@@ -5,6 +5,7 @@ import asyncio
 import json
 import math
 import struct
+import subprocess
 import tempfile
 import time
 from contextlib import asynccontextmanager, closing
@@ -22,6 +23,7 @@ from tools import touch_observer as observer
 from tools import touch_startup as startup
 
 GENERATION = 15
+SOURCE = "44ea5acb6b031d89373c6aebe26683c0a8bbceb4"
 BEFORE = "first revisiom\bn\nkeep this line"
 AFTER = (
     "\nedit while the peer is awaz\by\nindependent input works through a worker change"
@@ -34,9 +36,20 @@ EDITED = (
 KEYS = {" ": "spc", "\n": "ret", "\b": "backspace"}
 
 
+def measured_source():
+    """Generation 15 includes the per-edit timing log and a mouse stub."""
+    return subprocess.check_output(
+        ["git", "show", f"{SOURCE}:bench/operator/note.c"], cwd=build_x86.ROOT
+    )
+
+
 def build():
     return trial_build.build(
-        ("route.h", "revision.h", "note.c"), "note.c", GENERATION, "note_entry"
+        ("route.h", "revision.h"),
+        "note.c",
+        GENERATION,
+        "note_entry",
+        archived={"note.c": measured_source()},
     )
 
 

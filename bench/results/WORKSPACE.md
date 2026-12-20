@@ -425,6 +425,94 @@ can leave the outcome unknown indefinitely. It does not cover process
 or power loss, a new session, physical input, radio interference or
 Wi-Fi. The operator was explicitly told to keep a particular revision.
 
+## Booting straight into the notebook dashboard
+
+On 20 December 2026 a separate generation 16 EFI started on both
+modeled laptop profiles. **N** opened an editable note before the first
+connection. The [guest record](workspace/notebook-boot.json) covers
+eight successful boots and four boots with an unrelated public key.
+Repeating all twelve with fresh guest keys produced identical JSON.
+Each of the following cells passed under both KVM and TCG.
+
+| QEMU profile | F2 before a claim | F2 after publication and link loss | Wrong public key |
+|---|---|---|---|
+| Predator, 1920 × 1080 | 1 create, 1 read | 1 create, 1 read | Local console |
+| ThinkPad, 1920 × 1200 | 1 create, 1 read | 1 create, 1 read | Local console |
+
+All eight notebook runs typed **sun** while disconnected. After attaching
+a temporary Linux folder, Tab selected those three bytes. The guest
+received four more characters and switched workers. A second drawing
+stopped one byte short with 4,169 or 4,183 bytes in the upload area.
+Returning to the note discarded that drawing. Esc restored the map byte
+for byte in the checked panel. The copy request kept its original ticket.
+
+F2 changed the pairing key. The guest rejected the old ticket and
+waited for the folder again. Before a claim the peer could still create
+the requested revision. In the other case the link had dropped between
+linking the file and syncing its directory. The peer completed the sync
+and only needed to reopen the file after pairing. Every run had zero
+transport retries and verified **sun**, with **sunrise** still editable.
+The harness decoded the text, caret, CPU sample and controls from QEMU
+frames. It typed the dashboard shortcuts **0** and **p** as ordinary
+characters in the note, erased them, and checked the private pad
+separately. The screenshot comes from the Predator profile in KVM.
+
+![The guest shows sunrise, a verified copy and unsaved later edits](workspace/notebook-boot.png)
+
+### What fits
+
+| Item | Size |
+|---|---:|
+| Receiver sources | 2,420 lines |
+| Dashboard and notebook sources | 1,499 lines |
+| Identical files shared by both | −161 lines |
+| Full wired mouse generator | 242 lines |
+| Total | **4,000 lines** |
+| Runtime program | 25,795 bytes |
+| Zero-initialized data | 2,636 bytes at offset 28,672 |
+| Space after the last section | 1,460 bytes in the 32 KiB bank |
+
+The [builder](../operator/note_image.py) reproduces the generation 13
+USB receiver before deriving the experimental sources in a temporary
+directory. It counts the resulting sources, including headers and
+assembly. Two former full drivers give way to a
+[small startup routine](../operator/boot/initial.c) with the generation 6
+probe and transfer functions. The CPU graph shares the dashboard meter.
+The generation 15 timing log stays in the original experiment. The
+5,504-byte drawing upload now occupies its own field in the notebook,
+within the already checked, unpublished display pages.
+
+The build checks the original USB service addresses, firmware location,
+media image and a single copy of the measured wired mouse program.
+The standard signature check ran at boot. The unchanged generation 13
+builder reproduced the original EFI byte for byte with the same temporary
+key. The [generation 15 trial](../x86_note.py) reproduced its archived
+23,811-byte program. QEMU's USB controller did
+not match the mouse driver's Intel host check. It returned phase 3
+with no reports. A native test models the touchpad descriptor and failed
+wake and reset commands. **Physical pointer motion and startup are
+unverified.** Generation 16 also lacks a working Wi-Fi companion.
+That service still requires generation 13. No radio test ran.
+
+### Repeat the cold boots
+
+Use the full Git history, the project's x86 compiler and linker, QEMU
+with UEFI, and the firmware inputs for the two laptop profiles. The
+runner makes disposable guest keys and a temporary image. No stick or
+paired laptop is needed.
+
+```sh
+python3 -m bench.notebook_boot --output /tmp/notebook-boot.json
+cmp /tmp/notebook-boot.json bench/results/workspace/notebook-boot.json
+python3 -m unittest tests.test_notebook_boot tests.test_touch_startup
+```
+
+Use `--accel tcg` on a host without KVM for half the matrix. The
+optional `--screens DIR` writes only verified synthetic note frames.
+Individual CPU readings and disposable signatures vary and are omitted
+from the JSON. This tests replacement of a connection within one boot.
+A reboot still discards the note and the request.
+
 ## The ThinkPad revision service
 
 On 20 December 2026 the [physical readiness check](workspace/peer-check.json)

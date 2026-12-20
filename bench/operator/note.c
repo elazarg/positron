@@ -1,17 +1,16 @@
-/* An optional page on the generation 13 dashboard. Esc on the map still
+/* Generation 16 uses the same surfaces as the dashboard. Esc on the map
  * belongs to the private pad. Only N enters this separate note editor. */
 #include "touch/workspace.c"
 #include "revision.h"
 
-enum { COLS=30, LINES=5, RECORDS=160 };
+enum { COLS=30, LINES=5 };
 struct notebook {
     struct request job;
     u32 open, connections, size, at;
     u8 text[LIMIT_BYTES];
-    u64 first;
-    u32 elapsed[RECORDS], edits, samples, gap_ms, span_ms;
+    u8 upload[CAPACITY];
 };
-_Static_assert(3*PIXELS*4+CAPACITY+128+sizeof(struct notebook)
+_Static_assert(sizeof(*wifi)<=128 && 3*PIXELS*4+CAPACITY+128+sizeof(struct notebook)
                <=(PAGES-FIRST_PAGE)*4096,"notebook storage");
 static struct notebook *book;
 
@@ -35,6 +34,7 @@ static void status_line(void) {
     cells(660,178,2,WHITE,next,22);
     cells(660,126,1,SUB,r->ticket.folder ? "PAIRED PEER  /  FOLDER" : "NO FOLDER ATTACHED",44);
     if (r->ticket.revision) number_at(857,126,1,8,WHITE,r->ticket.revision);
+    cells(29,340,1,BLUE,r->ticket.folder ? "TAB   KEEP THIS COPY ON PAIRED PEER" : "ATTACH A FOLDER TO KEEP A COPY",48);
     cells(439,72,1,BLUE,r->worker ? "WORKER  B  /  BACKWARD" : "WORKER  A  /  FORWARD",25);
 }
 
@@ -60,6 +60,7 @@ static void open_note(struct service *api) {
     dashboard(api,PAUSE,0,0,0);
     received=total=0;
     book->open=1;
+    trace_panel(1);
     color(PANEL);
     rect(LEFT,TOP,WIDTH,HEIGHT);
     rect(274,16,299,18);
@@ -72,7 +73,6 @@ static void open_note(struct service *api) {
     rect(29,100,580,1);
     rect(29,321,580,1);
     label(534,299,SUB,"/ 112 BYTES");
-    label(29,340,BLUE,"TAB   KEEP THIS COPY ON PAIRED PEER");
     label(343,340,SUB,"`   CHANGE WORKER     ESC   DASHBOARD");
     for (u32 at=0,j=0;j<book->size;j++) {
         u8 ch=book->text[j];
@@ -90,7 +90,6 @@ static void edit(u32 ch) {
     if (ch=='\t') keep(r,book->text,n);
     else if (ch=='`') { r->worker^=1; decide(r); }
     else {
-        u64 start=ticks();
         caret(PANEL);
         if (ch=='\b' && n) {
             u32 at=0;
@@ -108,35 +107,23 @@ static void edit(u32 ch) {
         capacity();
         if (r->phase==VERIFIED) status_line();
         __asm__ volatile("sfence" ::: "memory");
-        if (book->size!=n && book->edits<RECORDS) {
-            u64 done=ticks();
-            if (!book->edits) book->first=start;
-            book->elapsed[book->edits++]=(done-start)*1000/perf.tsc_khz;
-            book->span_ms=(done-book->first)/perf.tsc_khz;
-        }
         return;
     }
     status_line();
 }
 
-static void note_tick(void) {
-    u64 now=ticks();
-    u32 before=perf.windows;
-    meter(now,perf.tsc_khz);
-    if (before!=perf.windows) {
-        trace_sample(now);
-        book->samples++;
-        if (perf.interval_ms>book->gap_ms) book->gap_ms=perf.interval_ms;
-    } else if (focus.pin && now-age_drawn>=perf.tsc_khz*250) trace_age(now);
-    connection();
-}
-
 int note_entry(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
     if (op==START) {
-        int rc=positron(api,op,i,data,n);
-        if (rc) return rc;
-        book=(void *)((u8 *)(front+PIXELS)+CAPACITY+128);
-        for (u32 j=0;j<sizeof(*book);j++) ((u8 *)book)[j]=0;
+        if (positron(api,op,i,data,n)) return -1;
+        /* The receiver also calls START to replace a pairing key. Keep
+         * the draft and the frozen request, discard the old offer. */
+        if (!book) {
+            book=(void *)((u8 *)(front+PIXELS)+CAPACITY+128);
+            for (u32 j=0;j<sizeof(*book);j++) ((u8 *)book)[j]=0;
+            scene=book->upload;
+        }
+        book->open=book->job.attached=book->job.offered=0;
+        decide(&book->job);
         return 0;
     }
     struct request *r=&book->job;
@@ -156,11 +143,6 @@ int note_entry(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
             copy(data,r->frozen,r->size);
             return r->size;
         }
-        if (i==26 && n>=16) { copy(data,(u8 *)&book->edits,16); return 16; }
-        if (i>=27 && i<27+RECORDS/32 && n>=128) {
-            copy(data,(u8 *)(book->elapsed+32*(i-27)),128);
-            return 128;
-        }
     }
     if (op==ACTION && i>=18 && i<=20) {
         if (evidence(r,i,data,n)) return -1;
@@ -170,7 +152,7 @@ int note_entry(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
     }
     if (book->open) {
         if (op==ACTION) return -1;
-        if (op==TICK) note_tick();
+        if (op==TICK) sample_display(ticks(),api->clock);
         if (op==KEY) edit(i);
         if (op==PAUSE) { book->open=0; typing=1; }
         else if (op!=REPORT) return 0;
@@ -179,11 +161,4 @@ int note_entry(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
         return 0;
     }
     return positron(api,op,i,data,n);
-}
-
-/* As in the original disconnected trial, QEMU has no physical USB mouse. */
-u32 wired(u64 base,u32 command,u32 *state) {
-    (void)base; (void)command;
-    state[0]=0;
-    return 0;
 }

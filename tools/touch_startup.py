@@ -26,10 +26,11 @@ STARTUP = (
 DRIVER_SHA = "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
 
 
-def scene(pad, *, preload=False, thinkpad=False):
+def scene(pad, *, preload=False, thinkpad=False, notebook=False):
     """No saved snapshot, connection claim or invented clock on a new boot."""
     if thinkpad and pad:
         raise ValueError("No Predator touchpad on the ThinkPad profile")
+    generation = 16 if notebook else 13
     display = "1080-row viewport" if thinkpad else "1920 x 1080 / UEFI"
     wifi = "Awaiting report"
     if preload:
@@ -38,7 +39,12 @@ def scene(pad, *, preload=False, thinkpad=False):
         state.item("ble", "Bluetooth", "F2 for recovery", "active"),
         state.item("cpu", "Processor", "Native x86-64", "active"),
         state.item("usb", "USB host", "xHCI / Bluetooth", "active"),
-        state.item("keys", "Keyboard", "Esc for local pad", "detected"),
+        state.item(
+            "keys",
+            "Keyboard",
+            "N note / Esc pad" if notebook else "Esc for local pad",
+            "detected",
+        ),
         state.item("display", "Display", display, "active"),
         state.item("wifi", "Wi-Fi", wifi, "unknown"),
     ]
@@ -56,17 +62,19 @@ def scene(pad, *, preload=False, thinkpad=False):
                 "model": "X1 Carbon Gen 12 / USB boot"
                 if thinkpad
                 else "Acer PH315-52 / boot profile",
-                "generation": 13,
+                "generation": generation,
                 "hardware": hardware,
                 "link": "idle",
                 "operator": "Operator",
                 "now": "Running from USB",
                 "detail": "The dashboard works offline",
-                "next": "Bluetooth ready / Tab for stats",
+                "next": "N for a note / Tab for stats"
+                if notebook
+                else "Bluetooth ready / Tab for stats",
                 "beliefs": [
                     {
                         "state": "confirmed",
-                        "title": "Generation 13",
+                        "title": f"Generation {generation}",
                         "detail": "Signed runtime loaded from USB",
                     },
                     (
@@ -162,6 +170,23 @@ def preload_parts(tmp, firmware):
     }, programs
 
 
+def configure(tmp, *, preload):
+    """Prepare the same receiver sources for linking and independent line checks."""
+    # Only replace the initial call. The archived HCI loop still calls
+    # rekey() for local takeover and explicit F2 recovery.
+    console = tmp / "source/ble/console.c"
+    boot = b"    rekey();\n    radio_loop();"
+    source = console.read_bytes()
+    if source.count(boot) != 1:
+        raise ValueError("Unexpected boot key hook")
+    console.write_bytes(source.replace(boot, boot.replace(b"rekey", b"first_key")))
+    inputs = {"boot_console": sha256(console.read_bytes()).hexdigest()}
+    for unit, data in sources(preload):
+        (tmp / "source" / unit).write_bytes(data)
+        inputs[unit] = sha256(data).hexdigest()
+    return inputs
+
+
 def assemble(tmp, key, *, preload=False, firmware=Path("/lib/firmware")):
     original = touch_receiver.rebuild(tmp)
     parts = {
@@ -178,18 +203,7 @@ def assemble(tmp, key, *, preload=False, firmware=Path("/lib/firmware")):
             "firmware_bytes": len(parts["firmware"]),
         }
     inputs = {"receiver": sha256(original).hexdigest()}
-    # Only replace the initial call. The archived HCI loop still calls
-    # rekey() for local takeover and explicit F2 recovery.
-    console = tmp / "source/ble/console.c"
-    boot = b"    rekey();\n    radio_loop();"
-    source = console.read_bytes()
-    if source.count(boot) != 1:
-        raise ValueError("Unexpected boot key hook")
-    console.write_bytes(source.replace(boot, boot.replace(b"rekey", b"first_key")))
-    inputs["boot_console"] = sha256(console.read_bytes()).hexdigest()
-    for unit, data in sources(preload):
-        (tmp / "source" / unit).write_bytes(data)
-        inputs[unit] = sha256(data).hexdigest()
+    inputs.update(configure(tmp, preload=preload))
     for name, generation, expected in (
         ("driver", 6, DRIVER_SHA),
         ("workspace", 13, touch_observer.GEN13_SHA),
@@ -221,6 +235,23 @@ def assemble(tmp, key, *, preload=False, firmware=Path("/lib/firmware")):
     lines = line_count(kloc.count_tree(str(build.SOURCE)), preload=preload)
     if lines > kloc.BUDGETS["stage2"]:
         raise ValueError(f"Dashboard boot exceeds 4,000 lines ({lines})")
+    loader = link(tmp, source_id, parts, programs if preload else None)
+    return loader, {
+        **extra,
+        "receiver": source_id,
+        "inputs": inputs,
+        "lines": lines,
+        "generation": 13,
+        "runtime_sha256": touch_observer.GEN13_SHA,
+        "driver_sha256": DRIVER_SHA,
+        "efi_bytes": len(loader),
+        "efi_sha256": sha256(loader).hexdigest(),
+    }
+
+
+def link(tmp, source_id, parts, programs, *, control=None):
+    """Keep the measured loader, placement and media checks for both boots."""
+    preload = programs is not None
     sizes = []
     if preload:
         sizes.append(f"-DCATALOG_COUNT={max(map(int, programs)) + 1}")
@@ -237,6 +268,7 @@ def assemble(tmp, key, *, preload=False, firmware=Path("/lib/firmware")):
             "ble/att.c": ("ble/att.c", ["-Dexchange=provisioned"]),
             "ble/tones.c": ("touch/challenge.c", []),
             "touch/session.c": ("touch/startup.c", sizes),
+            **({"touch/control.c": (control, [])} if control else {}),
         },
         additional=("touch/bundle.S",),
         session_slot=preload,
@@ -257,17 +289,7 @@ def assemble(tmp, key, *, preload=False, firmware=Path("/lib/firmware")):
     if any(loader.count(data) != 1 for data in parts.values()):
         raise ValueError("Missing or duplicated dashboard boot input")
     x86_media.verify(x86_media.build(loader))
-    return loader, {
-        **extra,
-        "receiver": source_id,
-        "inputs": inputs,
-        "lines": lines,
-        "generation": 13,
-        "runtime_sha256": touch_observer.GEN13_SHA,
-        "driver_sha256": DRIVER_SHA,
-        "efi_bytes": len(loader),
-        "efi_sha256": sha256(loader).hexdigest(),
-    }
+    return loader
 
 
 def main():

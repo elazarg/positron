@@ -1123,6 +1123,17 @@ The [notebook protocol](bench/operator/GANGLION.md#notebook-protocol)
 uses an explicit local gesture to select a copy. The private pad remains
 separate.
 
+The [generation 16 guest](bench/results/WORKSPACE.md#booting-straight-into-the-notebook-dashboard)
+separates a new pairing from a new program. On the first start the
+notebook takes a bounded area after the committed drawing and Wi-Fi
+report. It keeps the incomplete drawing, live text and frozen request in
+separate fields there. A second start in the same loaded program closes
+the note, withdraws the offer and advances the decision epoch. Only the
+matching folder can resume the request. Replacing the program or losing
+power can still destroy this state. The boot selects the signed dashboard
+directly, with a local keyboard fallback and a single touchpad probe.
+The generation 13 USB image remains the physical default.
+
 The [ThinkPad service](bench/predator_note.py) serializes folder calls
 outside the Bluetooth loop. Cancelling the caller waits for the
 outstanding filesystem operation before closing the directory. The

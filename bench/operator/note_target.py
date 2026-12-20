@@ -10,7 +10,7 @@ from harness import x86_touch as touch
 from harness.cockpit import mouse, render, screen, state
 from tools import live_x86, touch_observer
 
-SOURCE = "44ea5acb6b031d89373c6aebe26683c0a8bbceb4"
+SOURCE = x86_note.SOURCE
 RECEIVER = touch_observer.PRELOAD_SOURCE
 
 

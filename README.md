@@ -105,7 +105,12 @@ revision. A claimed but empty slot stayed unresolved. The notebook
 stayed editable in all four cases under KVM and TCG.
 The [ThinkPad controller](bench/operator/GANGLION.md#try-the-notebook-on-the-predator)
 passed both guest rehearsals and a read-only check on the Predator.
-The physical keyboard trial remains open.
+The physical keyboard trial remains open. A separate
+[cold boot in QEMU](bench/results/WORKSPACE.md#booting-straight-into-the-notebook-dashboard)
+starts generation 16 with **N** for notes before pairing. It fits the
+4,000-line budget with the wired mouse driver included. Run
+`python3 -m bench.notebook_boot` to exercise it. The stick still boots
+generation 13.
 
 The workspaces and the machine inspector share the Predator dashboard’s
 [monitoring language](harness/monitor/README.md). **Now** shows the

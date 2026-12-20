@@ -1,0 +1,315 @@
+{
+  "build": {
+    "base": "9cdcf5a976972603",
+    "receiver": "1180264cf2669645",
+    "generation": 16,
+    "lines": {
+      "receiver": 2420,
+      "runtime": 1499,
+      "shared": 161,
+      "mouse": 242,
+      "total": 4000
+    },
+    "runtime_sha256": "1bfc31551cbf0bc014d91bbe40536b7525557f812aacab77227f6846fecd15a6",
+    "mouse_sha256": "b5bd6a9398f5e4cf4ae32f495f08941bf8623044b623c5df6a0b86537c4f69bf",
+    "layout": {
+      ".text": {
+        "offset": 0,
+        "bytes": 25795
+      },
+      ".data": {
+        "offset": 28672,
+        "bytes": 2636
+      }
+    },
+    "bank_bytes": 32768,
+    "efi_bytes": 1904640,
+    "inputs": {
+      "ble/att.c": "f381209e07f4025e2463a96aed146c7f4d660d288772861a24f61d021b431d39",
+      "ble/auth.c": "9d0a12789c71dea49a95eac9ea0b15ce80bb83e97a1ffe32b566b2888defe27d",
+      "ble/console.c": "5bd5f3144b4f3fa4619f1539965c3f18bdf7ec46519a679078f64ede327c2c77",
+      "ble/hci.c": "d7d643ae909d15202ff7a9c83d3f602035f3287650a967c83c2b3f04d54731c4",
+      "ble/intel.c": "07b8c32e505cc8e39257eb6b7216f12aa6e2ae9efb288968d3ed960afe5d98e8",
+      "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+      "ble/start.S": "8380e728a11a861259d838492124a49f8490c5fd1aa3cc08a4ac9f0412013ed5",
+      "ble/tones.c": "4dbd4d17149f0ae2d5631864008338e33854ba2c26696b3256e9d8587986dd3e",
+      "ble/usb.c": "cc25fde11b68bf02abc22ed0e3d37ccde7f62da72b1e0e3a5a53322f3bba5c0b",
+      "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "catalog": "2dd68fd124fe043b157650a79cc8d10db483ab0dcaffd9f4ff85f0f019fd93eb",
+      "draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "efi.c": "c22164cbde8f85a3e9e0c95c9b206328fce0b926333989c906f48e71a0b213da",
+      "firmware": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+      "keyboard.c": "dee55ace680853027deeb1e0b3cb85a8ee688cca3e6c99888b0853df4caeb055",
+      "layout": "a56d723ff407715a95ab4a144b6aa5eeb9ce8f180251e40cd5d1cb12cbfe963e",
+      "thinkpad": "90926516df48f4875cf875d9fde6d7f7d05ed2eb5d55fc987de08b08232652ee",
+      "touch/bundle.S": "9abef98d4b636b781f6707f97827ff5873de617af143c9fe57c5a9e1341b29e1",
+      "touch/challenge.c": "fee2e07917276f1dda69f2229bb7a6cb412586b3fd47a40531b0f2116107a0b4",
+      "touch/drive.c": "1dbb1cf01fbe8e6f6c431697447cc12f55d8e44987fe628432ae1ff345408c1f",
+      "touch/initial.c": "d82e0298b27ddd8ee67cd756268fc29152fcaefbdfe5df4ea1b1adf3c86579b8",
+      "touch/input.S": "f56fb21fde85f611c857232649df5fb4000d043dff2c37d9623dc4020fc4d2dc",
+      "touch/inventory.c": "0a6c67f3dc24c2e81ef6c510cc046c25c48b1400faccfee355c2b864c26ea1b1",
+      "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+      "touch/pairing.c": "7b2f56dc87fe18d2b1a7a83dc313efcef7594c545a092ae9631e799a8cdbdd5a",
+      "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+      "touch/preload.h": "8d08d8f03d2878cf91a1d6858168c4001c853fe643b378c838f8da029bda7845",
+      "touch/probe.h": "2b7bc3f9288d0b8b48b8666ea3b50881c30ff817e3ecca457b6b6d690c1f7771",
+      "touch/release.h": "65700eca82b60ab875ea5e0f700197b22ed989a8d41f7e7c7a51835508c25e88",
+      "touch/session.c": "40c1973861c537ee7a69873d83ef7fae738fffd66d5f2a04b6a1b590681ef34e",
+      "touch/slot.S": "e82a3d4d7504d74b9233680d245794f6f9715dab789fcfe2a5c3e241cefb853e",
+      "touch/startup.c": "3d23061d00db9f5b4d5b56aa8a7de83bf6398578415904591a920b8d609f6965",
+      "touch/transition.h": "95227a7e5c37dd5b73b1d02d03a0e1563c5a32dffad75453d14029423783b806",
+      "touch/verify.h": "c6cd755c3769323c9530d32626db28b096bb3d60c5f54afdbf6e752b448c6ad3",
+      "with_pad": "5846dedb16295b1c0ce368b7c1b7cffe09d6e5b98e393569b46ae9967e3f9960",
+      "workspace": "6ecfdf2e50f6628074e2628156b0cb835cbb7ebe9affa1fb43129c8844f2823f"
+    },
+    "runtime_sources": {
+      "touch/observer.c": "be863331d939777981d84c81e97f7bc072639a13a41af6030f539f3b1f08b90f",
+      "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+      "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+      "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+      "touch/fields.h": "a67907dc55cb2418131ecddfebbbd42c0542f74849d157b7c3893fa4ad328422",
+      "touch/performance.h": "449a08a60b283319b73c3c0b5407ae0ee46259e0a782e31dd1bbb5ffd67cb71c",
+      "touch/panels.h": "cf08a1ba743e84505ab708f4d877c3dccac28e237f90feebaee43c0fe05a0b13",
+      "touch/precision.h": "499b67ad3bb1ffb0bb49122f45ec9380ddffd2d58047d6b5343cbd4bfd0b9409",
+      "touch/focus.h": "a4d50a7b9e50132edaca460c1fd3c6cf31247886d38061b3e27b15a0acc3643c",
+      "touch/backlight.h": "e2ae82be20fe89693fe48fde7d0c492f3a8f63f72f131ec6fa65c81055e82e4c",
+      "touch/workspace.c": "8ffd0385539dc5941f8ecc9fadeb6a8161dc4af7df08dfafd98fafa9e4798fd4",
+      "route.h": "4782d73cc54f8614405afffe160bea69acd8b7f1468d7f7884beb12f4c8af380",
+      "revision.h": "261027c601db9291b491d986594a8bfb236c6b6b0cd040aa7900a929b65fa896",
+      "note.c": "23b8d42f7f1ee2e70407e22ef8d7f25df853a968849013c1719542c28b6dffd4"
+    }
+  },
+  "guests": [
+    {
+      "accel": "kvm",
+      "profile": "Predator",
+      "height": 1080,
+      "offline_map_sha256": "e6053768ce08a0d445ec7c3903d13e035c6c9883abd649564739f5d44b78f634",
+      "offline_keys": 3,
+      "partial_bytes_discarded": 4169,
+      "committed_map_restored": true,
+      "mouse_phase": 3,
+      "rekey_phase": "WAITING",
+      "stale_ticket_refused": true,
+      "draft_bytes": 7,
+      "frozen_bytes": 3,
+      "revision_sha256": "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17",
+      "worker": "B",
+      "puts": [
+        1
+      ],
+      "reads": [
+        1
+      ],
+      "phase": "VERIFIED",
+      "private_pad_round_trip": true,
+      "map_shortcuts_typed": true,
+      "retries": 0
+    },
+    {
+      "accel": "kvm",
+      "profile": "Predator",
+      "height": 1080,
+      "offline_map_sha256": "e6053768ce08a0d445ec7c3903d13e035c6c9883abd649564739f5d44b78f634",
+      "offline_keys": 3,
+      "partial_bytes_discarded": 4169,
+      "committed_map_restored": true,
+      "mouse_phase": 3,
+      "rekey_phase": "SENT",
+      "stale_ticket_refused": true,
+      "draft_bytes": 7,
+      "frozen_bytes": 3,
+      "revision_sha256": "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17",
+      "worker": "B",
+      "puts": [
+        1
+      ],
+      "reads": [
+        1
+      ],
+      "phase": "VERIFIED",
+      "private_pad_round_trip": true,
+      "map_shortcuts_typed": true,
+      "retries": 0
+    },
+    {
+      "accel": "kvm",
+      "profile": "ThinkPad",
+      "height": 1200,
+      "offline_map_sha256": "e7aae9e08970b05dd1dc4163910368b81a8814987969c79475362ac233c44f27",
+      "offline_keys": 3,
+      "partial_bytes_discarded": 4183,
+      "committed_map_restored": true,
+      "mouse_phase": 3,
+      "rekey_phase": "WAITING",
+      "stale_ticket_refused": true,
+      "draft_bytes": 7,
+      "frozen_bytes": 3,
+      "revision_sha256": "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17",
+      "worker": "B",
+      "puts": [
+        1
+      ],
+      "reads": [
+        1
+      ],
+      "phase": "VERIFIED",
+      "private_pad_round_trip": true,
+      "map_shortcuts_typed": true,
+      "retries": 0
+    },
+    {
+      "accel": "kvm",
+      "profile": "ThinkPad",
+      "height": 1200,
+      "offline_map_sha256": "e7aae9e08970b05dd1dc4163910368b81a8814987969c79475362ac233c44f27",
+      "offline_keys": 3,
+      "partial_bytes_discarded": 4183,
+      "committed_map_restored": true,
+      "mouse_phase": 3,
+      "rekey_phase": "SENT",
+      "stale_ticket_refused": true,
+      "draft_bytes": 7,
+      "frozen_bytes": 3,
+      "revision_sha256": "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17",
+      "worker": "B",
+      "puts": [
+        1
+      ],
+      "reads": [
+        1
+      ],
+      "phase": "VERIFIED",
+      "private_pad_round_trip": true,
+      "map_shortcuts_typed": true,
+      "retries": 0
+    },
+    {
+      "accel": "tcg",
+      "profile": "Predator",
+      "height": 1080,
+      "offline_map_sha256": "e6053768ce08a0d445ec7c3903d13e035c6c9883abd649564739f5d44b78f634",
+      "offline_keys": 3,
+      "partial_bytes_discarded": 4169,
+      "committed_map_restored": true,
+      "mouse_phase": 3,
+      "rekey_phase": "WAITING",
+      "stale_ticket_refused": true,
+      "draft_bytes": 7,
+      "frozen_bytes": 3,
+      "revision_sha256": "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17",
+      "worker": "B",
+      "puts": [
+        1
+      ],
+      "reads": [
+        1
+      ],
+      "phase": "VERIFIED",
+      "private_pad_round_trip": true,
+      "map_shortcuts_typed": true,
+      "retries": 0
+    },
+    {
+      "accel": "tcg",
+      "profile": "Predator",
+      "height": 1080,
+      "offline_map_sha256": "e6053768ce08a0d445ec7c3903d13e035c6c9883abd649564739f5d44b78f634",
+      "offline_keys": 3,
+      "partial_bytes_discarded": 4169,
+      "committed_map_restored": true,
+      "mouse_phase": 3,
+      "rekey_phase": "SENT",
+      "stale_ticket_refused": true,
+      "draft_bytes": 7,
+      "frozen_bytes": 3,
+      "revision_sha256": "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17",
+      "worker": "B",
+      "puts": [
+        1
+      ],
+      "reads": [
+        1
+      ],
+      "phase": "VERIFIED",
+      "private_pad_round_trip": true,
+      "map_shortcuts_typed": true,
+      "retries": 0
+    },
+    {
+      "accel": "tcg",
+      "profile": "ThinkPad",
+      "height": 1200,
+      "offline_map_sha256": "e7aae9e08970b05dd1dc4163910368b81a8814987969c79475362ac233c44f27",
+      "offline_keys": 3,
+      "partial_bytes_discarded": 4183,
+      "committed_map_restored": true,
+      "mouse_phase": 3,
+      "rekey_phase": "WAITING",
+      "stale_ticket_refused": true,
+      "draft_bytes": 7,
+      "frozen_bytes": 3,
+      "revision_sha256": "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17",
+      "worker": "B",
+      "puts": [
+        1
+      ],
+      "reads": [
+        1
+      ],
+      "phase": "VERIFIED",
+      "private_pad_round_trip": true,
+      "map_shortcuts_typed": true,
+      "retries": 0
+    },
+    {
+      "accel": "tcg",
+      "profile": "ThinkPad",
+      "height": 1200,
+      "offline_map_sha256": "e7aae9e08970b05dd1dc4163910368b81a8814987969c79475362ac233c44f27",
+      "offline_keys": 3,
+      "partial_bytes_discarded": 4183,
+      "committed_map_restored": true,
+      "mouse_phase": 3,
+      "rekey_phase": "SENT",
+      "stale_ticket_refused": true,
+      "draft_bytes": 7,
+      "frozen_bytes": 3,
+      "revision_sha256": "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17",
+      "worker": "B",
+      "puts": [
+        1
+      ],
+      "reads": [
+        1
+      ],
+      "phase": "VERIFIED",
+      "private_pad_round_trip": true,
+      "map_shortcuts_typed": true,
+      "retries": 0
+    }
+  ],
+  "controls": [
+    {
+      "accel": "kvm",
+      "profile": "Predator",
+      "other_key_generation": 1
+    },
+    {
+      "accel": "kvm",
+      "profile": "ThinkPad",
+      "other_key_generation": 1
+    },
+    {
+      "accel": "tcg",
+      "profile": "Predator",
+      "other_key_generation": 1
+    },
+    {
+      "accel": "tcg",
+      "profile": "ThinkPad",
+      "other_key_generation": 1
+    }
+  ]
+}

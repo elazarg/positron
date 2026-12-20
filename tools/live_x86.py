@@ -9,7 +9,7 @@ SIGNATURE = 256
 BANK = 32768
 
 
-def runtime(ld, tmp, generation, *, entry="positron"):
+def runtime(ld, tmp, generation, *, entry="positron", layout=None):
     # Only the known runtime and its hardware routines participate. Loader,
     # session keys, firmware and Bluetooth device state never cross the link.
     subprocess.run(
@@ -52,6 +52,9 @@ def runtime(ld, tmp, generation, *, entry="positron"):
         index = address - 4096
         if index < len(body) or index + size > BANK or start + count > len(pe):
             raise ValueError("Invalid live image sections")
+        if layout is not None:
+            name = pe[at : at + 8].rstrip(b"\0").decode("ascii")
+            layout[name] = {"offset": index, "bytes": size}
         if index == 0 and pe[at : at + 6] == b".text\0":
             text_end = min(count, size)
         if count:

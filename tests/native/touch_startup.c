@@ -11,6 +11,9 @@
 #define WITH_PAD_SIZE 7
 #define THINKPAD_SIZE 7
 #define FIRMWARE_SIZE 4
+#ifndef DASHBOARD
+#define DASHBOARD 13
+#endif
 static u8 stage[LIMIT];
 static struct service services;
 struct pad_info info;
@@ -19,9 +22,10 @@ struct usb_caps usb_caps;
 const u8 thinkpad[7]={2}, firmware[]={1,2,3,4};
 u32 local_only, audio_enabled;
 u64 ticks_per_ms = 1;
-const u8 driver[] = {6}, workspace[] = {13}, layout[7] = {0}, with_pad[7] = {1};
+const u8 driver[] = {6}, workspace[] = {DASHBOARD}, layout[7] = {0}, with_pad[7] = {1};
 static struct { u32 generation, trial, staged, enabled; } live;
-static u32 wrong_product, wake_error, rejected_frame, wake, reset, mouse, attached, frame, finished;
+u32 wrong_product, wake_error, reset_error, wake, reset;
+static u32 rejected_frame, mouse, attached, frame, finished;
 
 static u32 number(const u8 *p) { return word(p) | word(p+2)<<16; }
 static int modeled(struct service *s, u32 op, u32 i, u8 *p, u32 n) {
@@ -29,7 +33,7 @@ static int modeled(struct service *s, u32 op, u32 i, u8 *p, u32 n) {
     if (op==REPORT) {
         memset(p,0,n);
         if (i==14) { put(p,live.generation); return 4; }
-        if (i==2) { put(p+76,wake_error); return 128; }
+        if (i==2) { put(p+76,reset ? reset_error : wake_error); return 128; }
         assert(i==3 && n==30);
         put(p,30); put(p+10,64); put(p+16,0x22); put(p+18,0x23);
         put(p+20,0x06cb); put(p+22,wrong_product ? 0 : 0xcd41);

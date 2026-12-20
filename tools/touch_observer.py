@@ -184,7 +184,7 @@ def unsigned(generation=CURRENT):
     }
 
 
-def link_dashboard(inputs, unit, generation, mouse, *, entry="positron"):
+def link_dashboard(inputs, unit, generation, mouse, *, entry="positron", layout=None):
     """Link one complete dashboard source set, including its mouse extension."""
     with tempfile.TemporaryDirectory() as d:
         for name, data in inputs.items():
@@ -223,7 +223,7 @@ def link_dashboard(inputs, unit, generation, mouse, *, entry="positron"):
         linker = build.linker()
         if generation >= 10:
             linker = [*linker, "/merge:.rdata=.text"]
-        raw = live_x86.runtime(linker, Path(d), generation, entry=entry)
+        raw = live_x86.runtime(linker, Path(d), generation, entry=entry, layout=layout)
         if mouse and raw.count(mouse) != 1:
             raise ValueError("Linked input extension mismatch")
     return raw

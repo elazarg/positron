@@ -24,8 +24,8 @@ def archived(revision, name, digest):
     return data
 
 
-def rebuild(tmp):
-    """Rebuild the pinned first receiver without changing the current checkout."""
+def source_tree(tmp):
+    """Extract and verify the pinned first receiver into a temporary tree."""
     record = json.loads(touch_observer.MANIFEST.read_text())
     source = tmp / "source"
     for name, digest in record["sources"].items():
@@ -33,6 +33,12 @@ def rebuild(tmp):
         target = source / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    return record
+
+
+def rebuild(tmp):
+    """Rebuild the pinned first receiver without changing the current checkout."""
+    record = source_tree(tmp)
     link(tmp, build.source_id(record["sources"]))
     loader = (tmp / "loader.efi").read_bytes()
     check(

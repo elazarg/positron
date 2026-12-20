@@ -204,14 +204,17 @@ stays outside these trials.
 
 ### Notebook protocol
 
-The [generation 15 page](note.c) runs only in an experiment. On the
+The [generation 15 trial](../x86_note.py) and the
+[generation 16 boot](note.c) share the same controls. On the
 dashboard press **N** to start or resume a local note. Type ordinary
 ASCII, use Enter for a new line and Backspace to correct the end.
 There are five rows of 30 cells including the caret and a 112-byte
 limit. **Tab** selects one copy for the attached peer. The **grave
 accent** key switches workers. **Esc** returns to the dashboard.
 Esc there still opens the receiver's private pad. Switching views keeps
-the note in RAM. Rekeying or changing runtimes can discard it.
+the note in RAM. Generation 15 can lose it on pairing again.
+Generation 16 preserves the draft and request through F2. Both lose
+them on reboot and can lose them on a runtime change.
 
 The [owner](revision.h) uses the existing authenticated dashboard
 messages. All integers are little-endian. Keep uses a separate payload
@@ -227,7 +230,7 @@ confidentiality. Use no private text.
 | Report 25 | Only for a current append proposal, return the locally selected snapshot. Reading it authorizes no write. |
 | Action 19 | Claim the 16-byte ticket. Wait for confirmation before creating that revision exactly once. A stale claim fails. |
 | Action 20 | Supply a current check ticket and the reopened bytes. The owner compares every byte before accepting the result. |
-| Reports 26–31 | Experiment counters, sampling windows and timings for up to 160 successful edits. No text. |
+| Reports 26–31 | Generation 15 only. Experiment counters, sampling windows and timings for up to 160 successful edits. No text. |
 
 The [workers](route.h) see facts and edges. For this one request the
 edges are draft to attempted revision and attempted revision to verified
@@ -252,6 +255,17 @@ The guest must stay alive. A missing claimed revision leaves the
 notebook asking for evidence even after a fresh process takes over.
 
 [Run the guest and rescore the evidence](../results/WORKSPACE.md#repeat-the-x86-run).
+
+### Start the notebook in QEMU
+
+Run `python3 -m bench.notebook_boot` for both profiles and accelerators.
+The [cold boot exercise](../results/WORKSPACE.md#repeat-the-cold-boots)
+uses a temporary generation 16 image. Type before pairing. A folder must
+have been attached once for Tab to select a copy. F2 restores the
+dashboard and withdraws the peer's offer. Press N again to resume the
+same note. The peer must advertise the same folder before work continues.
+For the generation 15 timing experiment the builder reads the original
+editor with `git show 44ea5ac:bench/operator/note.c`.
 
 ### Try the notebook on the Predator
 

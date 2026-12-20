@@ -196,7 +196,11 @@ class Evidence(unittest.TestCase):
                 self.assertLessEqual(build["body_bytes"], 32768)
                 builds.add(build["sha256"])
                 for name, digest in build["sources"].items():
-                    content = (ROOT / "bench/operator" / name).read_bytes()
+                    content = (
+                        x86_note.measured_source()
+                        if name == "note.c"
+                        else (ROOT / "bench/operator" / name).read_bytes()
+                    )
                     self.assertEqual(hashlib.sha256(content).hexdigest(), digest)
                 self.assertEqual(row["retries"], 0)
                 checks = x86_note.score(row)["checks"]

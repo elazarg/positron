@@ -38,7 +38,7 @@ int main(void) {
     info.bus[0]=0xa3688086;
     info.bus[1]=0xa3698086;
     run();
-    assert(live.generation==13 && !wake && !frame && finished);
+    assert(live.generation==DASHBOARD && !wake && !frame && finished);
     memcpy(info.names[5],"SYNA7DB5",8);
     wrong_product=1;
     run();
@@ -48,12 +48,16 @@ int main(void) {
     run();
     assert(wake && !reset && !attached && !mouse && finished);
     wake_error=0;
+    reset_error=1;
     run();
-    assert(wake && reset && attached && mouse && frame && finished && live.generation==13);
+    assert(wake && reset && !attached && !mouse && !frame && finished);
+    reset_error=0;
+    run();
+    assert(wake && reset && attached && mouse && frame && finished && live.generation==DASHBOARD);
     desktop_step();
     assert(mouse==1 && finished==1);
     rejected_frame=1;
     run();
-    assert(!mouse && !finished && live.generation!=13);
+    assert(!mouse && !finished && live.generation!=DASHBOARD);
     return 0;
 }

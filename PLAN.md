@@ -63,8 +63,11 @@ the link dropped inside the store.
 6. [ ] Run the [local keyboard trial](bench/operator/GANGLION.md#try-the-notebook-on-the-predator)
    on the Predator. The ThinkPad controller passed two guest rehearsals
    and a read-only check of the live receiver. Check the physical screen
-   and keyboard. Resolve the USB build's 268 extra lines over target and
-   wired mouse support before making the notebook a default.
+   and keyboard. A [generation 16 cold boot](bench/results/WORKSPACE.md#booting-straight-into-the-notebook-dashboard)
+   meets the 4,000-line target with the original wired mouse program.
+   Before changing the default, verify physical input on both profiles
+   and settle how the generation 13 Wi-Fi companion will coexist with
+   the notebook.
 7. [x] Test [Linux folder recovery](bench/results/WORKSPACE.md#recovering-one-linux-request)
    and [replacing the Linux peer](bench/results/WORKSPACE.md#replacing-the-linux-peer)
    after process loss. A claimed but missing file still needs a decision.
