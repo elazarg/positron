@@ -33,12 +33,12 @@ import argparse
 import json
 import os
 from pathlib import Path
-import select
-import subprocess
+import shlex
 import sys
 import time
 
 from harness import x86_lan as lan, x86_program as program, x86_world as world
+from harness.adviser import AdviserError, exchange
 from harness.x86_operator import action
 from harness.x86_relay import Journal
 
@@ -60,7 +60,7 @@ def check_rule(key, rule):
     """Accept only a rule this worker can apply and whose command begins with the key."""
     if key not in world.KEYS or len(key) != 1 or not isinstance(rule, dict):
         raise ValueError("Invalid rule")
-    if rule == dict(void=True):
+    if set(rule) == {"void"} and rule["void"] is True:
         return rule
     name = rule.get("command")
     if name in ("set", "add", "xor") and set(rule) == {"command", "operand"}:
@@ -96,29 +96,18 @@ class Adviser:
 
     def __init__(self, argv, timeout=30):
         self.argv, self.timeout = argv, timeout
-        self.process = None
 
     def ask(self, obs):
-        if self.process is None or self.process.poll() is not None:
-            self.process = subprocess.Popen(self.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        self.process.stdin.write(json.dumps(dict(observation=obs)) + "\n")
-        self.process.stdin.flush()
-        ready, _, _ = select.select([self.process.stdout], [], [], self.timeout)
-        if not ready:
-            self.process.kill()
-            raise TimeoutError("The adviser did not answer in time")
-        answer = json.loads(self.process.stdout.readline())
-        return check_rule(obs["input"], answer.get("rule"))
+        answer = exchange(self.argv, dict(observation=obs), self.timeout)
+        try:
+            rule = check_rule(obs["input"], answer.get("rule"))
+            apply(rule, obs)  # a rule that cannot serve this key must not be inherited
+            return rule
+        except ValueError:
+            raise AdviserError("Adviser returned an unusable rule") from None
 
     def close(self):
-        if self.process:
-            self.process.stdin.close()
-            try:
-                self.process.wait(2)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
-            self.process.stdout.close()
+        """Each exchange has already closed its pipes and reaped its child."""
 
 
 def advise(delay, stream=sys.stdin, out=sys.stdout):
@@ -282,6 +271,9 @@ class Worker:
                     return "parked"
             except Fenced:
                 return "fenced"
+            except AdviserError as exc:
+                self.write("adviser failed", why=str(exc))
+                return "adviser failed"
             except (OSError, ValueError) as exc:
                 if time.monotonic() - last > patience:
                     self.write("gave up", why=f"{type(exc).__name__}: {exc}"[:160])
@@ -311,18 +303,19 @@ def main(argv=None):
         return advise(args.delay)
     if not (args.port and args.key and args.journal):
         parser.error("--port, --key and --journal are required")
-    adviser = Adviser(args.adviser.split()) if args.adviser else None
+    adviser = Adviser(shlex.split(args.adviser)) if args.adviser else None
     try:
         worker = Worker(args.name, args.generation, args.journal, knows=args.knows, adviser=adviser,
                         think=args.think, fault=args.fault)
         ended = worker.run(args.address, args.port, lan.load_key(args.key), args.patience)
         print(json.dumps(dict(worker=args.name, ended=ended)), flush=True)
+        return 1 if ended in ("adviser failed", "gave up") else 0
     except KeyboardInterrupt:
-        pass
+        return 130
     finally:
         if adviser:
             adviser.close()
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

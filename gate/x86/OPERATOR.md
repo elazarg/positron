@@ -410,6 +410,22 @@ session, NEXT and held key on the display now. A relay that is stopped but
 not dead still holds the VM's monitor socket. Kill it before starting
 another.
 
+**A rule from another process.** To exercise one missing key, add
+`--knows 013456789 --adviser 'python3 -m harness.x86_worker --advise --delay 0'`
+to the worker command. The stand-in answers key 2 once and the worker
+keeps the validated rule. The operator chooses the local command. Each
+question starts a fresh process with one UTF-8 JSON object on stdin, then
+EOF. It must write one object on stdout and exit successfully within 30
+seconds, including pipe writes and reads. Each line including LF is at
+most 65,536 bytes. A stalled or malformed answer ends the worker with an
+`adviser failed` entry. The held key remains on the machine for a
+successor. A program started this way runs with the operator's normal
+host permissions. The exchange does not isolate it.
+
+Run `python3 -m unittest tests.test_adviser tests.test_x86_world.WorkerProcess`
+to check the deadline, partial replies, and rule inheritance with local
+processes and a gate model. These checks use no model service or account.
+
 ## What native Wi-Fi needs
 
 Linux currently operates this ThinkPad's Intel device through
