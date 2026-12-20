@@ -471,7 +471,8 @@ is tested against the font in [the display source](../../gate/x86/display.c).
 | Check | What must be on screen |
 |---|---|
 | Boot | READY, BOOT, NEXT 1, VALUE 2B |
-| 13 commands | The predicted NEXT and VALUE, the requested operation and its outcome. Fault needs FAULT RECOVERED and FAULT. Spin needs TIMER PREEMPTED and SPIN. Park needs PARKED, PARK and POWER OFF TO EXIT. |
+| Two pending programs | Before submitting each Load, decode the displayed digits, check the entire code against session and NEXT, and compare the decoded program with the intended text. |
+| 20 commands | The predicted NEXT and VALUE, the requested operation and its outcome. Fault needs FAULT RECOVERED and FAULT. Spin needs TIMER PREEMPTED and SPIN. Park needs PARKED, PARK and POWER OFF TO EXIT. |
 | Two invalid codes | Run with no program loaded, then a repeat of an accepted code. Each needs CODE REJECTED in red, RETRY CODE and no change to NEXT, VALUE or the operation shown. |
 | After Park | A correct code for the next sequence is typed. The frame must be identical afterwards. |
 
@@ -482,6 +483,20 @@ A behaviour failure no longer prevents the disk measurement, and a clean
 disk no longer implies the commands ran. A screen that cannot be read
 and a counter that cannot be read fail their own result. The command
 exits with status 1 unless both pass.
+
+The current qualification makes 26 screen checks. It runs the first
+program at 100 and 8. It runs the second at 5, 7, 8 and 13, including
+both sides of the strict comparison. It applies XOR 1 to 100 and then
+101. In the 16 December sequence, changing the threshold from 8 to 13
+or adding one while reporting XOR gave the same observed results. The
+keyboard double now tests both mistakes, including a program changed
+after correct entry. The pending entry is only visible before Enter.
+The recorded program and finite input samples cannot establish the
+identity of the resident machine code or its behaviour on all inputs.
+
+Build the two disposable images with `./positron build gate --platform x86-uefi`
+and `./positron build gate --platform x86-link`. On Linux QEMU also exits if
+the bench process dies.
 
 ```sh
 python3 -m unittest -v tests.test_x86_writes

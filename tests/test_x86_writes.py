@@ -19,7 +19,7 @@ FIELDS = ("wr_operations", "wr_bytes", "failed_wr_operations", "invalid_wr_opera
           "unmap_operations", "failed_unmap_operations", "invalid_unmap_operations")
 
 
-def render(state, *, exit_line=None, prompt=True, status=True):
+def render(state, *, exit_line=None, prompt=True, status=True, entry=""):
     """Draw the fields of the gate's operator screen that the bench reads, at 640 by 480."""
     pixels = bytearray(640*480*3)
 
@@ -41,6 +41,10 @@ def render(state, *, exit_line=None, prompt=True, status=True):
         text(502, 158, 3, "61ddeb", state["last"].upper())
     if parked if exit_line is None else exit_line:
         text(0, 226, 3, "60e6ad", "POWER OFF TO EXIT")
+    elif len(entry) > 8:
+        for i, digit in enumerate(entry):
+            row, column = divmod(i, 16)
+            text(column*12 + column//4*10, 210 + row*16, 2, "eff7ff", digit)
     elif prompt:
         text(0, 210, 2, "91aabf", "RETRY CODE" if state["state"] == "rejected" else "OPERATOR CODE")
     return b"P6\n640 480\n255\n" + bytes(pixels)
@@ -67,12 +71,13 @@ class Double:
     switches each break one promise the qualification is meant to check.
     """
 
-    def __init__(self, work, *, substitute=None, accept_stale=False, alive_after_park=False,
+    def __init__(self, work, *, substitute=None, display=None, xor_adds=False, accept_stale=False, alive_after_park=False,
                  reject_adds=0, blank=False, no_status=False, no_exit_line=False, writes=0, devices=("stick", "internal")):
         self.work = Path(work)
         (self.work/"vars.fd").write_bytes(b"variables")
         self.state = dict(session=SESSION, next=1, last="boot", state="ready", value=43)
         self.substitute = substitute or {}
+        self.display, self.xor_adds = display, xor_adds
         self.accept_stale, self.alive_after_park, self.reject_adds = accept_stale, alive_after_park, reject_adds
         self.blank, self.no_status, self.no_exit_line = blank, no_status, no_exit_line
         self.typed, self.executed, self.keys, self.stopped = "", [], 0, False
@@ -83,8 +88,11 @@ class Double:
 
     def execute(self, command, **args):
         if command == "screendump":
+            entry = self.typed
+            if self.display is not None and len(entry) > 8:
+                entry = op.code(SESSION, self.state["next"], self.display) if self.display else entry[:-1]
             frame = b"P6\n640 480\n255\n" + bytes(640*480*3) if self.blank else render(
-                self.state, status=not self.no_status, exit_line=False if self.no_exit_line else None)
+                self.state, status=not self.no_status, exit_line=False if self.no_exit_line else None, entry=entry)
             (self.work/args["filename"]).write_bytes(frame)
         elif command == "send-key":
             self.key(args["keys"][0]["data"])
@@ -112,6 +120,8 @@ class Double:
             return
         self.executed.append(text)
         self.state = op.expected(model, self.substitute.get(text, text))
+        if self.xor_adds and text == "xor 1":
+            self.state["value"] = model["value"] + 1
         if self.alive_after_park and text == "park":
             self.state = dict(self.state, state="parked")
 
@@ -121,6 +131,17 @@ ARITHMETIC = {"fault": "add 0", "spin": "xor 0", "park": "add 0"}
 
 
 class Qualification(unittest.TestCase):
+    def test_linux_qemu_tracks_parent(self):
+        args = ["qemu-system-x86_64", "-nodefaults"]
+        with patch.object(x86_writes.sys, "platform", "linux"):
+            python, helper, pid, *command = x86_writes._with_parent(args)
+        self.assertEqual(python, x86_writes.sys.executable)
+        self.assertTrue(Path(helper).is_file())
+        self.assertTrue(helper.endswith("/harness/rig/with_parent.py"))
+        self.assertEqual((pid, command), (str(os.getpid()), args))
+        with patch.object(x86_writes.sys, "platform", "darwin"):
+            self.assertEqual(x86_writes._with_parent(args), args)
+
     def run_double(self, **faults):
         work = self.enterContext(tempfile.TemporaryDirectory())
         double = Double(work, **faults)
@@ -136,6 +157,8 @@ class Qualification(unittest.TestCase):
         kinds = [step["check"] for step in behaviour["steps"]]
         self.assertEqual(kinds[0], "boot")
         self.assertEqual(kinds.count("command"), len(x86_writes.ACTIONS))
+        entries = [s["observed"]["entry"] for s in behaviour["steps"] if s["check"] == "entry"]
+        self.assertEqual(entries, ["x dup mul 3 add", "x 8 lt x 1 add x if"])
         self.assertNotIn(SESSION, str(behaviour))
         self.assertEqual(kinds.count("rejection"), 2)
         self.assertEqual(kinds[-1], "terminal")
@@ -168,6 +191,36 @@ class Qualification(unittest.TestCase):
         _, behaviour, _ = self.run_double(substitute={"add 1": "add 2"})
         self.assertFalse(behaviour["passed"])
         self.assertEqual(behaviour["steps"][-1]["command"], "add 1")
+
+    def test_mismatched_or_truncated_program_refuses_to_submit(self):
+        for display in ("load x 3 add", ""):
+            with self.subTest(display=display):
+                double, behaviour, storage = self.run_double(display=display)
+                self.assertFalse(behaviour["passed"])
+                self.assertTrue(storage["passed"])
+                self.assertEqual(double.executed, [])
+                entry = behaviour["steps"][-1]
+                self.assertEqual(entry["check"], "entry")
+                if display:
+                    self.assertEqual(entry["observed"]["entry"], "x 3 add")
+                else:
+                    self.assertIsNone(entry["observed"])
+
+    def test_different_threshold_after_correct_entry_fails_at_boundary(self):
+        for threshold in (7, 9, 13):
+            with self.subTest(threshold=threshold):
+                changed = {"load x 8 lt x 1 add x if": f"load x {threshold} lt x 1 add x if"}
+                double, behaviour, _ = self.run_double(substitute=changed)
+                self.assertFalse(behaviour["passed"])
+                self.assertEqual(double.executed[-2:], ["set 7" if threshold == 7 else "set 8", "run"])
+                self.assertEqual(behaviour["steps"][-1]["expected"]["value"], 8)
+
+    def test_xor_which_claims_xor_but_adds_fails_on_an_odd_number(self):
+        double, behaviour, _ = self.run_double(xor_adds=True)
+        self.assertFalse(behaviour["passed"])
+        self.assertEqual(double.executed[-2:], ["xor 1", "xor 1"])
+        self.assertEqual(behaviour["steps"][-1]["observed"]["value"], 102)
+        self.assertEqual(behaviour["steps"][-1]["expected"]["value"], 100)
 
     def test_invalid_code_must_be_rejected_and_change_nothing(self):
         double, behaviour, _ = self.run_double(accept_stale=True)

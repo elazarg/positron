@@ -10,9 +10,11 @@ from __future__ import annotations
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -46,8 +48,9 @@ def snapshot(work, monitor):
                 vars_sha256=sha256((work/"vars.fd").read_bytes()).hexdigest())
 
 
-ACTIONS = ("load x dup mul 3 add", "set 99", "fault", "spin", "add 1", "xor 1", "run",
-           "load x 8 lt x 1 add x if", "set 5", "run", "set 13", "run", "park")
+ACTIONS = ("load x dup mul 3 add", "set 99", "fault", "spin", "add 1", "xor 1", "xor 1", "run",
+           "set 8", "run", "load x 8 lt x 1 add x if",
+           "set 5", "run", "set 7", "run", "set 8", "run", "set 13", "run", "park")
 
 
 def commands(work, monitor, *, pause=.075, boot=20, patience=4, settle=1):
@@ -74,13 +77,13 @@ def commands(work, monitor, *, pause=.075, boot=20, patience=4, settle=1):
         monitor.execute("screendump", filename="screen.ppm")
         return (work/"screen.ppm").read_bytes()
 
-    def wait_for(wanted, seconds):
+    def wait_for(wanted, seconds, *, pending_program=False):
         """The first screen that satisfies `wanted`, else the last readable one, else None."""
         end = time.monotonic() + seconds
         seen = None
         while True:
             try:
-                seen = read_screen(look())
+                seen = read_screen(look(), pending_program=pending_program)
                 if wanted(seen):
                     return seen
             except ValueError:
@@ -94,6 +97,8 @@ def commands(work, monitor, *, pause=.075, boot=20, patience=4, settle=1):
         public = lambda screen: screen and {k: v for k, v in screen.items() if k != "session"}
         steps.append(dict(check=check, command=command, expected=public(wanted), observed=public(seen),
                           same_session=bool(seen) and seen["session"] == wanted["session"], passed=passed))
+        if not passed and check == "entry":
+            raise ValueError(f"Missing or different program entry before submitting {command}")
         if seen is None:
             raise TimeoutError(f"No readable screen after {command}")
         if not passed:
@@ -102,16 +107,23 @@ def commands(work, monitor, *, pause=.075, boot=20, patience=4, settle=1):
                              f"{wanted['last']} NEXT {wanted['next']} VALUE {wanted['value']}"
                              + ("" if extra else " and no change after Park"))
 
-    def type_code(digits):
-        for key in [*digits, "ret"]:
+    def type_code(digits, *, load=None):
+        def send(key):
             monitor.execute("send-key", keys=[dict(type="qcode", data=key)], **{"hold-time": 25})
             time.sleep(pause)
+        for key in digits:
+            send(key)
+        if load is not None:
+            wanted = dict(shown(model), prompt=None, entry=load[5:])
+            record("entry", load, wanted, wait_for(wanted.__eq__, patience, pending_program=True))
+        send("ret")
 
     def refuse(digits, why, model):
         """An invalid code must show CODE REJECTED and leave every other field alone."""
         type_code(digits)
         wanted = shown(dict(model, state="rejected"))
         record("rejection", why, wanted, wait_for(wanted.__eq__, patience))
+        model["state"] = "rejected"
 
     try:
         first = wait_for(lambda screen: True, boot)
@@ -123,7 +135,7 @@ def commands(work, monitor, *, pause=.075, boot=20, patience=4, settle=1):
         refuse(code(model["session"], 1, "run"), "run with no program loaded", model)
         for text in ACTIONS:
             digits = code(model["session"], model["next"], text)
-            type_code(digits)
+            type_code(digits, load=text if text.startswith("load ") else None)
             model = expected(model, text)
             wanted = shown(model)
             record("command", text, wanted, wait_for(wanted.__eq__, patience))
@@ -177,6 +189,13 @@ def verdict(report):
     return problems
 
 
+def _with_parent(args):
+    if sys.platform != "linux":
+        return args
+    helper = Path(__file__).resolve().parents[1] / "harness/rig/with_parent.py"
+    return [sys.executable, str(helper), str(os.getpid()), *args]
+
+
 def trial(accel, radio=None):
     with tempfile.TemporaryDirectory() as path:
         work = Path(path)
@@ -200,7 +219,7 @@ def trial(accel, radio=None):
         args[usb_index] = "if=none,id=stick,format=raw,readonly=off,file=usb.img"
         args += ["-drive", "if=none,id=internal,format=raw,readonly=off,file=internal.img",
                  "-device", "nvme,drive=internal,serial=TEST0001,bootindex=2"]
-        with subprocess.Popen(args, cwd=work, stdin=subprocess.DEVNULL) as process:
+        with subprocess.Popen(_with_parent(args), cwd=work, stdin=subprocess.DEVNULL) as process:
             try:
                 sock = str(work/"qmp.sock")
                 QmpClient.wait_for_socket(sock, time.monotonic()+8)

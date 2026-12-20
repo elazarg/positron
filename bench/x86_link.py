@@ -11,7 +11,7 @@ import threading
 import time
 
 from bench.x86_peer import exercise
-from harness import x86_boot, x86_lan as lan
+from harness import x86_boot, x86_lan as lan, x86_program as program
 from harness.rig.qmp import QmpClient
 from harness.x86_operator import OPS, code
 from harness.x86_relay import machine, serve
@@ -48,13 +48,15 @@ STATUS = {"READY": "ready", "RETURNED": "returned", "FAULT RECOVERED": "fault", 
           "PARKED": "parked", "CODE REJECTED": "rejected", "LOADED": "loaded"}
 
 
-def read_screen(ppm):
+def read_screen(ppm, *, pending_program=False):
     """Decode what the operator screen says: identity, value, operation and outcome.
 
     The result uses the controller's names. `last` and `state` come from the
     operation and status text the gate drew, so a result with the right
     number and the wrong kind of operation is visible. `prompt` is the entry
     label and `exit` is the POWER OFF TO EXIT line of a parked gate.
+    With pending_program=True decode the long entry before Enter and
+    require a complete load code for this session and sequence.
     This reads the gate's own claim. It is not an independent measurement
     of the fault or the timer interrupt.
     """
@@ -94,9 +96,17 @@ def read_screen(ppm):
     if status not in STATUS or operation.lower() not in OPS or (status == "CODE REJECTED") != bool(
             text(right, 132, 2, red, 15)):
         raise ValueError(f"Unreadable status {status!r} or operation {operation!r}")
-    return dict(session=session.lower(), next=int(index), value=int(value,16),
-                last=operation.lower(), state=STATUS[status],
-                prompt=text(0, 210, 2, dim, 13) or None, exit=text(0, 226, 3, green, 17) == "POWER OFF TO EXIT")
+    result = dict(session=session.lower(), next=int(index), value=int(value,16),
+                  last=operation.lower(), state=STATUS[status],
+                  prompt=text(0, 210, 2, dim, 13) or None, exit=text(0, 226, 3, green, 17) == "POWER OFF TO EXIT")
+    if pending_program:
+        digits = "".join(glyph(i%16*12 + (i%16)//4*10, 210 + i//16*16, 2, bytes.fromhex(white))
+                         for i in range(8 + 2*program.LIMIT)).rstrip()
+        body = program.decode(digits[4:-4])
+        if code(result["session"], result["next"], "load " + body) != digits:
+            raise ValueError("Incomplete or invalid program entry")
+        result["entry"] = body
+    return result
 
 
 def shown(state):
