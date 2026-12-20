@@ -382,9 +382,21 @@ class Dtb:
     def memory_ranges(self) -> list[tuple[int, int]]:
         """Usable RAM as (base, size), from every `device_type = "memory"` node."""
         out: list[tuple[int, int]] = []
-        for node in self.root.walk():
-            if node.prop_str("device_type") == "memory":
-                out.extend(node.prop_reg("reg"))
+        # Carry the nearest declarations rather than walking the whole
+        # ancestor chain for every range. Decode only when the cells are used.
+        stack = [(self.root, None, None)]
+        while stack:
+            node, addresses, sizes = stack.pop()
+            if node.prop_str("device_type") == "memory" and "reg" in node.props:
+                out.extend(node.prop_reg(
+                    address_cells=addresses.prop_u32("#address-cells") if addresses else DEFAULT_ADDRESS_CELLS,
+                    size_cells=sizes.prop_u32("#size-cells") if sizes else DEFAULT_SIZE_CELLS,
+                ))
+            if "#address-cells" in node.props:
+                addresses = node
+            if "#size-cells" in node.props:
+                sizes = node
+            stack.extend((child, addresses, sizes) for child in reversed(node.children))
         return out
 
     def harts(self) -> list[dict]:
@@ -419,10 +431,9 @@ class Dtb:
         by the interrupt parent's `#interrupt-cells` when that is discoverable.
         """
         out: list[dict] = []
-        for node in self.root.walk():
-            if node.parent is None or not node.props.get("compatible"):
-                continue
-            if node.path == "/cpus" or node.path.startswith("/cpus/"):
+        buses = (child for child in self.root.children if child.name != "cpus")
+        for node in (descendant for bus in buses for descendant in bus.walk()):
+            if not node.props.get("compatible"):
                 continue
             dev: dict = {
                 "path": node.path,
@@ -495,6 +506,11 @@ class Dtb:
         Addresses are plain integers so the summary can be hashed into a
         transcript and fed straight back into `peek`/`poke`; `describe()`
         renders the same content in hex for a human.
+
+        A traversal carries inherited cell declarations and the nearest
+        translating bus down the tree. Deep chains cost work proportional
+        to the input plus emitted paths. Run tests.test_dtb to check the
+        number of property reads for 8,000 nested memory ranges.
         """
         mem = self.memory_ranges()
         chosen = self.node("/chosen")
@@ -522,18 +538,16 @@ class Dtb:
         than a `poke` to a plausible wrong address.
         """
         out: list[str] = []
-        for node in self.root.walk():
-            if "reg" not in node.props:
-                continue
-            anc = node.parent
-            while anc is not None:
-                raw = anc.props.get("ranges")
-                if raw:  # present and non-empty => a real translation
-                    out.append(
-                        f"{node.path}: reg is untranslated; ancestor {anc.path} "
-                        f"has a non-empty 'ranges'")
-                    break
-                anc = anc.parent
+        stack = [(self.root, None)]
+        while stack:
+            node, ancestor = stack.pop()
+            if ancestor is not None and "reg" in node.props:
+                out.append(
+                    f"{node.path}: reg is untranslated; ancestor {ancestor.path} "
+                    f"has a non-empty 'ranges'")
+            if node.props.get("ranges"):
+                ancestor = node
+            stack.extend((child, ancestor) for child in reversed(node.children))
         return out
 
     def describe(self) -> str:

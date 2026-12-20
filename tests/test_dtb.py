@@ -32,6 +32,7 @@ from harness.dtb import (
     DEFAULT_SIZE_CELLS,
     Dtb,
     DtbError,
+    Node,
     parse_file,
 )
 
@@ -429,6 +430,36 @@ class TestStructure(unittest.TestCase):
         dtb = Dtb.parse(blob)
         self.assertEqual(len(list(dtb.root.walk())), depth + 1)
         self.assertEqual(dtb.summary()["devices"], [])
+
+    def test_summary_resolves_nested_bus_properties_once_per_level(self):
+        # Count property reads instead of measuring host load or clock speed.
+        class Counting(dict):
+            reads = 0
+
+            def get(self, name, default=None):
+                Counting.reads += 1
+                return super().get(name, default)
+
+        depth = 8000
+        root = current = Node("", Counting({"#address-cells": u32(1), "#size-cells": u32(1)}))
+        for index in range(depth):
+            node = Node("memory", Counting(device_type=b"memory\0", reg=u32(index, 1)), parent=current)
+            current.children.append(node)
+            current = node
+        result = Dtb(root, [], {"boot_cpuid_phys": 0}).summary()
+        self.assertEqual(result["memory_bytes"], depth)
+        self.assertEqual(result["memory"][-1], {"base": depth-1, "size": 1})
+        self.assertEqual(result["warnings"], [])
+        self.assertLess(Counting.reads, 16 * depth)
+
+    def test_nearest_translation_is_reported_without_affecting_siblings(self):
+        leaf = Build("leaf", {"reg": u32(0, 1)})
+        nested = Build("inner", {"ranges": u32(4), "reg": u32(0, 1)}, [leaf])
+        outer = Build("outer", {"ranges": u32(8)}, [nested])
+        warnings = Dtb.parse(build_fdt(Build("", {}, [outer, leaf]))).warnings()
+        self.assertEqual(len(warnings), 2)
+        self.assertIn("ancestor /outer has", warnings[0])
+        self.assertIn("ancestor /outer/inner has", warnings[1])
 
     def test_empty_ranges_is_identity_and_silent(self) -> None:
         tree = Build("", {"#address-cells": u32(1), "#size-cells": u32(1)},
