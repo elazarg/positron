@@ -28,6 +28,20 @@ static void number_at(int x,int y,int scale,int width,u32 fg,u32 value) {
     cells(x,y,scale,fg,digits,width);
 }
 
+/* Share the log space with a short key guide until the first event. */
+static void activity_panel(int events) {
+    cells(29,396,2,WHITE,events ? "ACTIVITY" : "SHORTCUTS",9);
+    if (events) return;
+    static const char keys[][9]={"ESC","TAB","0","F2"};
+    static const char help[][42]={"OPEN OR CLOSE PRIVATE TYPING","SWITCH MAP AND STATS",
+        "CLEAR THE SELECTED DEVICE","PAIRING RECOVERY / SHOWS A PRIVATE KEY"};
+    for (int i=0;i<4;i++) {
+        int y=431+18*i;
+        label(29,y,BLUE,keys[i]);
+        label(102,y,SUB,help[i]);
+    }
+}
+
 /* Each command updates one retained field. No coordinates or colors on
  * the text channel. Validate the entire transaction before applying it. */
 enum { NOW, NEXT, DETAIL, FIRST, SECOND, THIRD, LOG, ROWS=LOG+4 };
@@ -56,6 +70,7 @@ static void paint_field(int id) {
     } else if (id==DETAIL) cells(660,126,1,SUB,s,44);
     else if (id<LOG) {
         int y=282+75*(id-FIRST);
+        if (id==THIRD) { color(PANEL); rect(660,428,264,58); }
         u32 tone=*s=='+' ? GREEN : *s=='?' ? AMBER : RED;
         color(tone);
         rect(660,y+1,5,5);
@@ -69,6 +84,7 @@ static void paint_field(int id) {
         s[sep]='|';
         cells(660,y+38,1,SUB,s+sep+1,44);
     } else {
+        if (id==LOG) activity_panel(1);
         int y=431+18*(id-LOG);
         char stamp[9];
         copy((u8 *)stamp,(u8 *)s,8);

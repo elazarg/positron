@@ -48,9 +48,18 @@ async def run(args):
         try:
             await link.reconnect()
             op = ble.Operator(link, key)
-            if await touch.identify(op) not in touch_observer.DASHBOARD_RECEIVERS:
+            receiver = await touch.identify(op)
+            if receiver not in touch_observer.DASHBOARD_RECEIVERS:
                 raise ValueError("Wrong receiver")
             version = await touch.revision(op)
+            desktop = receiver == touch_observer.DESKTOP_SOURCE
+            if desktop and (
+                version["generation"] != 13
+                or version["digest"] != touch_observer.DESKTOP_SHA
+                or not version["enabled"]
+                or version["staged"]
+            ):
+                raise ValueError("Expected the V13.1 desktop")
             result = {}
             if args.action == "install":
                 from harness.cockpit import __main__ as cockpit
@@ -82,7 +91,9 @@ async def run(args):
             elif args.action == "stop":
                 await op.request(12, 13)
             mouse = await inspect(op)
-            if args.action != "status":
+            # V13.1 owns its input cards and recovery instructions. Preserve
+            # the operator's current task, next action and activity log.
+            if not desktop and args.action != "status":
                 msg = mouse["description"]
                 task = (
                     "Move the wired mouse"

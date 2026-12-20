@@ -12,6 +12,9 @@ static struct {
     u32 armed, owner;
 } focus;
 
+#include "devices.h"
+
+static int chart(u32 id) { return id==2 || id==5 || id==7; }
 static void reset_focus(void) {
     focus=(__typeof__(focus)){0};
     previous_reports=device[3];
@@ -31,10 +34,44 @@ static u32 hit(int x,int y) {
     if (x<left || x>=left+133 || y<108 || y>=312 || (y-108)%51>=44) return 0;
     return 1+4*column+(y-108)/51;
 }
-static const u32 *selected_map(void) {
+/* The third status field can replace the switch with a controller
+ * alert. Its old buttons then stop taking input, including a held click. */
+enum { MAP=9, STATS, CLEAR, RETRY, HOLD };
+static void view_switch(void) {
+    if (fields[THIRD][0]) return;
+    color(PANEL);
+    rect(660,428,264,58);
+    label(660,432,SUB,"VIEW   /   TAB TO SWITCH");
+    for (int j=0;j<2;j++) {
+        int x=660+126*j,w=j ? 138 : 118;
+        u32 tone=perf.page==(u32)j ? BLUE : EDGE;
+        color(tone);
+        rect(x,448,w,32);
+        color(PANEL);
+        rect(x+1,449,w-2,30);
+        if (tone==BLUE) { color(tone); rect(x,477,w,3); }
+        cells(x+(j ? 39 : 41),457,2,tone==BLUE ? BLUE : WHITE,j ? "STATS" : "MAP",j ? 5 : 3);
+    }
+}
+static u32 action_at(int x,int y) {
+    if (!fields[THIRD][0] && y>=448 && y<480) {
+        if (x>=660 && x<778) return MAP;
+        if (x>=786 && x<924) return STATS;
+    }
+    if (focus.pin && x>=446 && x<606) {
+        if (y>=470 && y<491) {
+            if (x<530) return CLEAR;
+            if (chart(focus.pin)) return HOLD;
+        }
+        if (focus.pin==3 && retryable() && y>=450 && y<470) return RETRY;
+    }
+    if (perf.page) return x>=529 && x<609 && y>=65 && y<86 ? MAP : 0;
+    return hit(x,y);
+}
+static const u16 *selected_map(void) {
     if (!focus.pin) return map_pixels;
     int id=focus.pin-1,x=23+464*(id/4),y=108+51*(id%4);
-    copy((u8 *)stats_pixels,(u8 *)map_pixels,4*PIXELS);
+    copy((u8 *)stats_pixels,(u8 *)map_pixels,sizeof(cache->map));
     target=stats_pixels;
     color(BLUE);
     rect(x,y,133,1);
@@ -52,33 +89,57 @@ static u32 age_ms(u64 now) {
 }
 static void trace_age(u64 now) {
     age_drawn=now;
-    if (!focus.pin || !stamp[focus.pin]) return;
+    if (!chart(focus.pin) || !stamp[focus.pin]) return;
     u32 age=age_ms(now);
     label(454,464,age>=2000 ? AMBER : SUB,age>=2000 ? "STALE" : "AGE  ");
     number_at(497,464,1,10,WHITE,age);
     label(561,464,SUB,"MS");
 }
+/* A progress edit always takes precedence over local navigation hints. */
+static void next_hint(void) {
+    if (fields[NEXT][0]) return;
+    const char *first="CLICK A DEVICE OR", *second="PRESS 1-8";
+    if (focus.pin==3 && retryable()) { first="PLUG IN THE MOUSE"; second="OR PRESS M TO RETRY"; }
+    else if (focus.pin==3 && device[0]==13) { first="RESTART TO RESTORE"; second="THE USB MOUSE"; }
+    else if (perf.page) { first="TAB RETURNS TO"; second="THE HARDWARE MAP"; }
+    else if (chart(focus.pin)) { first=focus.held ? "P RESUMES THE CHART" : "P HOLDS THE CHART"; second="0 CLEARS SELECTION"; }
+    else if (focus.pin) { first="CHOOSE ANOTHER CARD"; second="OR PRESS 0 TO CLEAR"; }
+    cells(660,178,2,WHITE,first,22);
+    cells(660,194,2,WHITE,second,22);
+}
 static void trace_panel(int reset) {
-    static const char names[][24]={"","BLE / LINK 0-1","CPU / DISPATCHES/S",
-        "USB MOUSE / REPORTS/S","KEYBOARD","DISPLAY / SWITCHES/S",
-        "WI-FI","I2C / MEAN TIME US","PAD / POLLS/S"};
+    static const char names[][24]={"","BLUETOOTH","CPU / DISPATCHES/S",
+        "WIRED MOUSE","KEYBOARD","DISPLAY / SWITCHES/S",
+        "WI-FI","I2C / MEAN TIME US","TOUCHPAD"};
     u32 id=focus.pin;
     if (reset) {
+        next_hint();
         color(PANEL);
         rect(446,399,160,92);
         if (!id) {
             cells(454,409,2,WHITE,"SELECT",6);
-            label(454,435,BLUE,"CLICK A DEVICE OR");
-            label(454,447,BLUE,"PRESS 1-8 TO PIN");
-            label(454,477,SUB,"LOCAL INPUT");
+            label(454,435,SUB,"DEVICE STATUS AND");
+            label(454,447,SUB,"ACTIONS APPEAR HERE");
         } else {
             number_at(454,406,1,1,GREEN,id);
             label(467,406,WHITE,names[id]);
-            label(454,477,SUB,id==6 ? "REPORT   0 CLEAR" : "LOCAL   0 CLEAR");
+            label(454,477,BLUE,"0  CLEAR");
         }
     }
     if (!id) return;
-    if (id==4) { label(454,434,SUB,"INVENTORY ONLY"); return; }
+    if (id==1) {
+        cells(454,423,1,online==1 ? GREEN : BLUE,online==1 ? "CONNECTED" : "WAITING FOR CONTROLLER",24);
+        label(454,441,SUB,"F2  PAIRING RECOVERY");
+        label(454,458,AMBER,"SHOWS A PRIVATE KEY");
+        return;
+    }
+    if (id==3 || id==8) { input_detail(id); return; }
+    if (id==4) {
+        label(454,423,WHITE,"ESC   PRIVATE TYPING");
+        label(454,440,SUB,"TAB   CHANGE VIEW");
+        label(454,457,SUB,"CTRL ALT DEL  LOCAL ONLY");
+        return;
+    }
     if (id==6) {
         if (!wifi->now[0]) { label(454,434,SUB,"AWAITING WI-FI REPORT"); return; }
         cells(454,420,1,WHITE,wifi->now,20);
@@ -111,8 +172,7 @@ static void trace_panel(int reset) {
         rect(x,456-h,25,1+h);
     }
     u32 last=trace[id][4];
-    if (last==GAP) cells(454,421,1,AMBER,
-        id==3 && device[0]==11 && !focus.held ? "DETACHED" : "NO SAMPLE",10);
+    if (last==GAP) cells(454,421,1,AMBER,"NO SAMPLE",10);
     else number_at(454,421,1,10,WHITE,last);
     label(541,421,SUB,focus.held ? "ON HOLD  " : "5 WINDOWS");
     trace_age(ticks());
@@ -135,15 +195,21 @@ static void trace_sample(u64 now) {
     if (focus.pin) trace_panel(0);
 }
 
-/* Restore the pixels under the cursor from the clean cache. */
+/* Keep the hot spot at the actual tip. Turn the arrow inward near
+ * the right and bottom edges so even a corner has a visible pointer.
+ * Overlay writes never enter the clean surface. */
 static void cursor(int erase) {
-    if (!shown || perf.page || !pointer_source) return;
+    dirty=0;
+    if (!shown || !pointer_source) return;
+    static const u16 shape[]={1,3,7,15,31,63,127,255,511,1023,2047,127,247,243,481,480,192};
     int x=pad[4],y=pad[5];
-    color(pad[6] || usb_buttons || tap_until ? GREEN : pointer_source==2 ? AMBER : BLUE);
-    for (int i=-4;i<=4;i++) for (int axis=0;axis<2;axis++) {
-        int a=x+(axis ? i : 0),b=y+(axis ? 0 : i);
-        if (erase) ink=front[(b-TOP)*WIDTH+a-LEFT];
-        rect(a,b,1,1);
+    ink=native(pad[6] || usb_buttons || tap_until ? GREEN : WHITE);
+    for (int j=0;j<17;j++) for (int i=0;i<11;i++) {
+        if (!(shape[j]>>i&1)) continue;
+        int a=x+(x>CANVAS_W-11 ? -i : i),b=y+(y>CANVAS_H-17 ? -j : j);
+        int inside=j && j<16 && (shape[j-1]&shape[j+1]&(shape[j]<<1)&(shape[j]>>1))>>i&1;
+        u32 value=erase ? cache->palette[front[b*CANVAS_W+a]] : inside || !j ? ink : native(0x040e16);
+        pixel(at(a,b),value);
     }
 }
 static void resume_trace(void) {
@@ -165,6 +231,21 @@ static void pick(u32 id) {
     if (focus.last_us>focus.peak_us) focus.peak_us=focus.last_us;
     if (focus.last_us>=50000) focus.slow++;
 }
+static void flip(void);
+static void start_mouse(void);
+static void hold_trace(void) {
+    cancel();
+    if (focus.held) resume_trace();
+    else focus.held=1;
+    trace_panel(1);
+}
+static void select_action(u32 id) {
+    if (id==MAP || id==STATS) {
+        if (perf.page!=id-MAP) flip();
+    } else if (id==RETRY) start_mouse();
+    else if (id==HOLD) hold_trace();
+    else pick(id==CLEAR ? 0 : id);
+}
 static void move(u32 source,int dx,int dy,u32 button,int tap) {
     u32 *state=source==1 ? &pad[6] : &usb_buttons;
     u32 old=*state, other=source==1 ? usb_buttons : pad[6];
@@ -172,8 +253,8 @@ static void move(u32 source,int dx,int dy,u32 button,int tap) {
     cursor(1);
     pointer_source=source;
     int x=(int)pad[4]+dx,y=(int)pad[5]+dy;
-    pad[4]=x<LEFT+4 ? LEFT+4 : x>=LEFT+WIDTH-4 ? LEFT+WIDTH-5 : x;
-    pad[5]=y<TOP+4 ? TOP+4 : y>=TOP+HEIGHT-4 ? TOP+HEIGHT-5 : y;
+    pad[4]=x<0 ? 0 : x>=CANVAS_W ? CANVAS_W-1 : x;
+    pad[5]=y<0 ? 0 : y>=CANVAS_H ? CANVAS_H-1 : y;
     *state=button;
     if (!old && button) presses++;
     if (tap) {
@@ -181,13 +262,13 @@ static void move(u32 source,int dx,int dy,u32 button,int tap) {
         presses++;
         tap_until=ticks()+180ull*perf.tsc_khz;
     } else tap_until=0;
-    u32 id=hit(pad[4],pad[5]);
+    u32 id=action_at(pad[4],pad[5]);
     if (focus.armed && (focus.owner!=source || focus.armed!=id)) cancel();
-    if (shown && !perf.page && id && !other && !(button&~1u)) {
+    if (shown && id && !other && !(button&~1u)) {
         if (button && !old) { focus.armed=id; focus.owner=source; }
         if (tap || (!button && focus.armed)) {
             focus.armed=0;
-            pick(id);
+            select_action(id);
         }
     } else cancel();
     cursor(0);

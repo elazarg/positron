@@ -89,7 +89,11 @@ def template(state):
     commands = b"".join(c.commands)
     rows = [
         field("NOW", state["now"]),
-        field("NEXT", state["next"]),
+        *(
+            []
+            if state.get("desktop") and state["next"] is None
+            else [field("NEXT", state["next"])]
+        ),
         field("DETAIL", state["detail"]),
     ]
     for i, b in enumerate(state["beliefs"], 1):

@@ -464,3 +464,38 @@ native station and Python peer. Both sides verified 640 objects. The
 simulated device completes each batch before the first read, so the
 detail reported no paired readings. The new cues have yet to run on
 the physical Predator.
+
+## V13.1 desktop on USB
+
+On 20 December 2026 the [desktop build](x86-touch/dashboard-desktop.json)
+replaced the previous station on the dedicated SanDisk. Its single
+1,904,640-byte EFI reports receiver `48ea6955d938761f`. The runtime
+reports generation 13 and the map shows V13.1. The controller checks
+the new runtime digest and receiver together. It retains the 27 station
+templates and the same 9560 firmware. The linked boot source count is
+3,932 lines including the entire mouse generator.
+
+The [four candidate and four readback cases](x86-touch/dashboard-desktop-usb.json)
+each include a positive boot and a negative boot with a different
+verification key. The two profiles were tested on KVM and TCG.
+The read-only mount matched all ten public checksums and the provisioned
+files. For each laptop the four pre-pairing screenshots matched pixel
+for pixel. The guests have no physical touchpad or Logitech mouse.
+
+| Boot screen | Display | Matching 9560 blocks | Station request | Retries |
+|---|---|---:|---:|---:|
+| [Predator](x86-touch/desktop-predator.png) | 1920 × 1080 | 47 | 352 bytes | 0 |
+| [ThinkPad](x86-touch/desktop-thinkpad.png) | 1920 × 1200 | 0 | 352 bytes | 0 |
+
+The guests switched views offline, paired on the map, entered and left
+private typing, retained a Wi-Fi update across a reconnect and returned
+to the confirmed dashboard. With the other verification key they stayed
+on generation 1. This checks boot and staging. No Wi-Fi traffic was sent.
+The [Predator pointer check](X86-BLE.md#desktop-pointer-and-input-check)
+uses the actual laptop. A physical ThinkPad boot remains open.
+
+Follow the [controller build and readback procedure](../../gate/x86/touch/README.md#build-and-check-the-receiver)
+at this revision. Add `--screens build/x86/screens` to each invocation
+of `python3 -m bench.dashboard_preload --desktop` with a separate directory
+per pass. The archived PNGs are lossless conversions of the readback
+KVM PPMs before pairing.

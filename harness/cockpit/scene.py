@@ -192,6 +192,8 @@ def _version(c, state):
         + "  "
         + (f"V{gen}" if gen else "--")
     )
+    if state.get("desktop"):
+        version += ".1"
     c.text(610 - len(version) * 6, 72, version, CYAN)
 
 
@@ -226,16 +228,18 @@ def diagram(c, state):
         c.text(611 - len(label) * 6, 346, label, SUB)
 
 
-def narrative(c):
+def narrative(c, desktop=False):
     frame(c, 642, 52, 306, 166)
     c.rect(642, 52, 3, 166, CYAN)
     c.text(660, 68, "NOW", CYAN)
     c.line(660, 148, 929, 148, BORDER)
     c.text(660, 162, "NEXT", CYAN)
     frame(c, 642, 230, 306, 278)
-    c.text(660, 246, "BELIEF STATE", TEXT, 2)
+    c.text(660, 246, "SYSTEM STATUS" if desktop else "BELIEF STATE", TEXT, 2)
     for y in (273, 348, 423):
         c.line(660, y, 928, y, BORDER)
+    if desktop:
+        return  # The resident paints view controls or a controller alert here.
     c.rect(660, 433, 5, 5, CYAN)
     c.text(671, 432, "LOCAL", CYAN)
     c.text(660, 447, "POINTER REPORTS", TEXT, 2)
@@ -251,7 +255,11 @@ def draw(c, state):
     c.text(68, 17, "P O S I T R O N", TEXT, 2)
     c.line(268, 16, 268, 31, BORDER)
     workspace = (state.get("generation") or 0) >= 12
-    if workspace:
+    desktop = state.get("desktop", False)
+    if desktop:
+        c.text(281, 21, "DASHBOARD", TEXT)
+        c.text(351, 21, "1-8 SELECT   0 CLEAR   ESC TYPE", CYAN)
+    elif workspace:
         c.text(281, 21, "DASHBOARD", TEXT)
         c.text(351, 21, "1-8 PIN  0 CLEAR  TAB VIEW  ESC PAD", CYAN)
     elif interactive:
@@ -266,14 +274,14 @@ def draw(c, state):
     c.text(690, 21, fit(state.get("transport", "Bluetooth LE"), 17), CYAN)
     _link(c, state)
     diagram(c, state)
-    narrative(c)
+    narrative(c, desktop)
     frame(c, 12, 380, 618, 128)
-    c.text(29, 396, "EVENT LOG", TEXT, 2)
+    c.text(29, 396, "ACTIVITY" if desktop else "EVENT LOG", TEXT, 2)
     c.line(29, 420, 411, 420, BORDER)
     c.text(
         299,
         401,
-        "MAP / LOCAL BOOT"
+        ("LOCAL BOOT" if desktop else "MAP / LOCAL BOOT")
         if state.get("sampled_at") is None
         else time.strftime("MAP / %H:%M:%S UTC", time.gmtime(state["sampled_at"])),
         SUB,

@@ -144,7 +144,7 @@ async def exercise(
                 else "9560 FW ON USB /"
             )
             check(read(493, 179, len(label), DIM) == label, "Wrong Wi-Fi card")
-            if profile == PREDATOR:
+            if profile.name == PREDATOR.name:
                 second = read(493, 189, 7, DIM)
                 check(second == "OFFLINE", "Unexpected radio status")
                 label += " " + second
@@ -189,7 +189,8 @@ async def exercise(
         version = await touch.revision(op)
         check(
             version["generation"] == 13
-            and version["digest"] == touch_observer.GEN13_SHA
+            and version["digest"]
+            == touch_observer.dashboard_digest(profile.receiver, 13)
             and not version["trial"]
             and not version["staged"],
             "Unexpected boot runtime",

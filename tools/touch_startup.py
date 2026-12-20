@@ -134,15 +134,21 @@ def line_count(counts, *, preload=True):
     if not preload:
         return json.loads(PAIRED_MANIFEST.read_text())["build"]["lines"] - 305 + mouse
     base = json.loads(touch_observer.MANIFEST.read_text())
-    current = {*STARTUP, *touch_observer.observer_sources(), "touch/control.c"}
+    # The archived dashboard is part of the station. Count the exact
+    # generation 13 sources, excluding headers already in the receiver.
+    runtime = json.loads(
+        touch_observer.MANIFEST.with_name("physical13.json").read_bytes()
+    )["build"]
+    if runtime["sha256"] != touch_observer.GEN13_SHA:
+        raise ValueError("Unexpected station dashboard")
     extra = sum(
         counts[str(Path("gate/x86") / name)]
-        for name in current
+        for name in (*STARTUP, "touch/control.c")
         if base["sources"].get(name)
         != sha256((build.SOURCE / name).read_bytes()).hexdigest()
     )
-    # Both units replace the original receiver sources in this build.
-    return base["lines"] - 90 - 58 + extra + mouse
+    # The session and transition replace two units in the original receiver.
+    return runtime["resident_lines"] - 305 + mouse - 90 - 58 + extra
 
 
 def sources(preload):
@@ -251,7 +257,7 @@ def assemble(tmp, key, *, preload=False, firmware=Path("/lib/firmware")):
     }
 
 
-def link(tmp, source_id, parts, programs, *, control=None):
+def link(tmp, source_id, parts, programs, *, control=None, console="touch/pairing.c"):
     """Keep the measured loader, placement and media checks for both boots."""
     preload = programs is not None
     sizes = []
@@ -266,7 +272,7 @@ def link(tmp, source_id, parts, programs, *, control=None):
         name="dashboard",
         overrides={
             "ble/hci.c": ("ble/hci.c", ["-Dkeyboard_step=desktop_step"]),
-            "ble/console.c": ("touch/pairing.c", []),
+            "ble/console.c": (console, []),
             "ble/att.c": ("ble/att.c", ["-Dexchange=provisioned"]),
             "ble/tones.c": ("touch/challenge.c", []),
             "touch/session.c": ("touch/startup.c", sizes),

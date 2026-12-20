@@ -14,6 +14,16 @@ handles the session. The receiver stays in place. The generation 13 dashboard ad
 retained Wi-Fi report. The writer still needs an explicit producer
 and a live connection to publish to the Predator.
 
+On the [V13.1 USB dashboard](../gate/x86/touch/README.md#dashboard-boot),
+the boot scene omits `NEXT` to show guidance for the selected device
+and view. Every progress record supplies a next step. It takes precedence
+until the next record or a fresh scene. The first log entry replaces
+the shortcut list. A third status
+message takes the place of the view buttons and disables their hit
+targets. Tab still switches views. Input devices update their own
+cards locally. Keep their counters out of the activity stream unless
+they are the result of the task.
+
 The [monitoring guide](../harness/monitor/README.md) shows how the
 same reading order works in the Linux window, the tab and the inspector.
 Those local displays require no writer or connection. The public wire

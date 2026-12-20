@@ -37,6 +37,25 @@ int main(void) {
     profiles();
     info.bus[0]=0xa3688086;
     info.bus[1]=0xa3698086;
+#ifdef DESKTOP
+    /* V13.1 only tries the wired mouse on the Predator. A missing or
+     * rejected I2C pad may change the scene, never the USB decision. */
+    usb_caps.count=65; /* no firmware copy into the fake session */
+    health.product=0x33;
+    assert(draw());
+    assert(frame==2 && finished && !mouse && !attached && !wake);
+    health.product=0xaaa;
+    run();
+    assert(!frame && finished && mouse==1 && !attached && !wake);
+    memcpy(info.names[5],"SYNA7DB5",8);
+    wrong_product=1;
+    run();
+    assert(!frame && finished && mouse==1 && !attached && !wake);
+    wrong_product=0;
+    reset_error=1;
+    run();
+    assert(!frame && finished && mouse==1 && !attached && wake && reset);
+#else
     run();
     assert(live.generation==DASHBOARD && !wake && !frame && finished);
     memcpy(info.names[5],"SYNA7DB5",8);
@@ -51,6 +70,7 @@ int main(void) {
     reset_error=1;
     run();
     assert(wake && reset && !attached && !mouse && !frame && finished);
+#endif
     reset_error=0;
     run();
     assert(wake && reset && attached && mouse && frame && finished && live.generation==DASHBOARD);

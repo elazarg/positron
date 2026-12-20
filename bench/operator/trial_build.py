@@ -3,14 +3,14 @@
 from hashlib import sha256
 from pathlib import Path
 
-from tools import build_x86, kloc, live_x86, touch_observer
+from tools import kloc, live_x86, touch_observer
 
 
 def build(files, unit, generation, entry, mouse=None, *, archived=None):
     _, base = touch_observer.unsigned(13)
     if base["sha256"] != touch_observer.GEN13_SHA:
         raise ValueError("Expected the measured generation 13")
-    inputs = {name: (build_x86.SOURCE / name).read_bytes() for name in base["sources"]}
+    inputs = touch_observer.measured_sources(13)
     additions = {name: (Path(__file__).parent / name).read_bytes() for name in files}
     if archived:
         additions.update(archived)

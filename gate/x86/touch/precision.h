@@ -11,9 +11,9 @@ static u32 pad_mode(u32 mode) {
 /* ID + 1 tracks a single finger, 0 is clear and 255 suppresses taps
  * after palm input or multiple fingers until everyone has lifted. */
 static struct {
-    u64 start;
-    int x, y, sx, sy;
-    u32 finger, button, candidate;
+    u64 start, moved;
+    int x, y, sx, sy, rx, ry;
+    u32 finger, button, candidate, fine;
 } contact;
 
 static void reset_contact(void) {
@@ -46,20 +46,34 @@ static void precise(const u8 *input,u64 now,u64 clock) {
         } else if (id!=contact.finger) {
             contact.candidate=!contact.finger && !button && !contact.button;
             contact.finger=id;
-            contact.start=now;
+            contact.start=contact.moved=now;
+            contact.fine=1;
             contact.x=x;
             contact.y=y;
-            contact.sx=contact.sy=0;
+            contact.sx=contact.sy=contact.rx=contact.ry=0;
         } else {
             x-=contact.x;
             y-=contact.y;
-            /* 12 counts/mm. Allow about 1.3 mm of tap drift and retain
-             * the fractional part of each four-count pointer step. */
-            if (x*x+y*y>16*16) contact.candidate=0;
-            dx=x/4-contact.sx;
-            dy=y/4-contact.sy;
-            contact.sx=x/4;
-            contact.sy=y/4;
+            /* Keep the original tap radius in sensor space. At 12
+             * counts/mm a 54 mm brisk sweep can cross the whole screen.
+             * Use the same gain on both axes. Carry eighths of a pixel. */
+            if (x*x+y*y>16*16) contact.candidate=contact.fine=0;
+            int vx=x-contact.sx,vy=y-contact.sy;
+            if (vx || vy) {
+                u64 ms=(now-contact.moved)/clock;
+                int elapsed=ms<6 ? 6 : ms>32 ? 32 : ms;
+                int speed=8*(__builtin_abs(vx)>__builtin_abs(vy) ? __builtin_abs(vx) : __builtin_abs(vy))/elapsed;
+                int gain=contact.fine && now-contact.start<=180*clock ? 2 : speed<4 ? 4 : speed>12 ? 12 : speed;
+                contact.rx+=vx*gain;
+                contact.ry+=vy*gain;
+                dx=contact.rx/8;
+                dy=contact.ry/8;
+                contact.rx%=8;
+                contact.ry%=8;
+                contact.sx=x;
+                contact.sy=y;
+                contact.moved=now;
+            }
         }
     }
     if (dx || dy || tap || button!=contact.button) pad_move(dx,dy,button,tap);

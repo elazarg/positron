@@ -15,7 +15,9 @@ PAIRED_SOURCE = "4d7a70558da4c8e2"
 FIRST_PRELOAD_SOURCE = "8907c3e8ad5fe200"
 FIRST_SERVICE_SOURCE = "7e2b1c8d6f59557d"
 PRELOAD_SOURCE = "9cdcf5a976972603"
-SERVICE_RECEIVERS = (FIRST_SERVICE_SOURCE, PRELOAD_SOURCE)
+DESKTOP_SOURCE = "48ea6955d938761f"
+DESKTOP_SHA = "e023556356520dde7fca7e25ffea1a114f8f17daa2f6dcf4d395bdd4242a1e3d"
+SERVICE_RECEIVERS = (FIRST_SERVICE_SOURCE, PRELOAD_SOURCE, DESKTOP_SOURCE)
 BOOT_RECEIVERS = (BOOT_SOURCE, PAIRED_SOURCE, FIRST_PRELOAD_SOURCE, *SERVICE_RECEIVERS)
 DASHBOARD_RECEIVERS = (SOURCE, *BOOT_RECEIVERS)
 MANIFEST = build.ROOT / "bench/results/x86-touch/manifest.json"
@@ -25,8 +27,18 @@ GEN11_SHA = "0388a84361cd598aac0775fdbc6f748db6a541bc1f7f50d154a12cb327f50d2d"
 GEN12_SHA = "b0b272688f0306fd7f803c47059e95a06e2b97e1646f7f27a96c4e26ce3081bb"
 GEN13_SHA = "263b3ab8f80ae070aa3978e2a45031b19130814a7c10c28bc1a75b2658638468"
 BACKLIGHT_BUILDS = {11: GEN11_SHA, 12: GEN12_SHA, 13: GEN13_SHA}
+GEN13_REV = "7d0bbc68bfdcefb52f35531695eff7dce232f6ea"
 GEN12_REV = "e05c8709f6ecee4b6f71286eb4b802fe4c82b95d"
 CURRENT = 13
+
+
+def dashboard_digest(receiver, generation):
+    """The USB-only V13.1 build shares a protocol with the original station.
+    Match the receiver and runtime together, even for a read-only check.
+    """
+    if receiver == DESKTOP_SOURCE:
+        return DESKTOP_SHA if generation == 13 else None
+    return BACKLIGHT_BUILDS.get(generation)
 
 
 def observer_sources(generation=CURRENT):
@@ -48,6 +60,28 @@ def observer_sources(generation=CURRENT):
     return files
 
 
+def measured_sources(generation):
+    """Reproduce an earlier signed dashboard even when the working sources move."""
+    revisions = {10: GEN10_REV, 11: GEN12_REV, 12: GEN12_REV, 13: GEN13_REV}
+    revision = revisions[generation]
+    record = MANIFEST.with_name(f"physical{generation}.json")
+    archive = json.loads(record.read_bytes())["build"]
+    if archive["sha256"] != BACKLIGHT_BUILDS.get(generation, GEN10_SHA):
+        raise ValueError("Unexpected measured dashboard")
+    inputs = {}
+    for name in observer_sources(generation):
+        data = (build.SOURCE / name).read_bytes()
+        expected = archive["sources"][name]
+        if sha256(data).hexdigest() != expected:
+            data = subprocess.check_output(
+                ["git", "show", f"{revision}:gate/x86/{name}"], cwd=build.ROOT
+            )
+            if sha256(data).hexdigest() != expected:
+                raise ValueError("Archived dashboard inputs changed")
+        inputs[name] = data
+    return inputs
+
+
 def unsigned(generation=CURRENT):
     if generation not in (6, 10, 11, 12, CURRENT):
         raise ValueError("Unsupported dashboard generation")
@@ -64,21 +98,11 @@ def unsigned(generation=CURRENT):
     prior = json.loads((MANIFEST.parent / "physical12.json").read_text())["build"]
     if prior["sha256"] != GEN12_SHA:
         raise ValueError("Unexpected generation 12 baseline")
-    archive = old if generation == 10 else prior
-    revision = GEN10_REV if generation == 10 else GEN12_REV
-    inputs = {}
-    for name in files:
-        data = (build.SOURCE / name).read_bytes()
-        if (
-            10 <= generation <= 12
-            and sha256(data).hexdigest() != archive["sources"][name]
-        ):
-            data = subprocess.check_output(
-                ["git", "show", f"{revision}:gate/x86/{name}"], cwd=build.ROOT
-            )
-            if sha256(data).hexdigest() != archive["sources"][name]:
-                raise ValueError("Archived dashboard inputs changed")
-        inputs[name] = data
+    inputs = (
+        measured_sources(generation)
+        if generation >= 10
+        else {name: (build.SOURCE / name).read_bytes() for name in files}
+    )
     sources = {name: sha256(data).hexdigest() for name, data in inputs.items()}
     counts = kloc.count_tree(str(build.SOURCE))
     for name, data in inputs.items():

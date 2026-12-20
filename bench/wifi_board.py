@@ -90,7 +90,8 @@ async def ready(op):
     check(
         prior["generation"] in (12, 13)
         and (receiver == touch_observer.SOURCE or prior["generation"] == 13)
-        and prior["digest"] == touch_observer.BACKLIGHT_BUILDS[prior["generation"]]
+        and prior["digest"]
+        == touch_observer.dashboard_digest(receiver, prior["generation"])
         and prior["enabled"]
         and not (prior["trial"] or prior["staged"]),
         "Need confirmed generation 12 or 13",
@@ -111,7 +112,8 @@ async def trial(op, release, prior, page=24, collect=None, *, companion=False):
         check(
             prior.get("receiver") in touch_observer.SERVICE_RECEIVERS
             and prior["generation"] == 13
-            and prior["digest"] == touch_observer.GEN13_SHA,
+            and prior["digest"]
+            == touch_observer.dashboard_digest(prior["receiver"], 13),
             "Need the service receiver and confirmed dashboard",
         )
     check(await render.keyboard(op) == "dashboard", "Dashboard not in focus")

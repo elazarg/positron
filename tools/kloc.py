@@ -276,11 +276,16 @@ def main(argv: list[str] | None = None) -> int:
         combined = images["x86-touch"] + sum(counts[os.path.normpath(f"gate/x86/{f}")] for f in TRANSITION)
         images["x86-touch base"] = images.pop("x86-touch")
         if args.stage == "stage2":
-            from tools import touch_startup
+            from tools import touch_desktop, touch_observer, touch_startup
+
             images["x86-dashboard boot"] = touch_startup.line_count(counts)
+            images["x86-desktop boot"] = touch_desktop.line_count()["total"]
             images["x86-touch + transition"] = combined
+            runtime = set(touch_observer.observer_sources()) | set(touch_desktop.EXTRA)
             images["x86-touch + observer"] = combined + sum(
-                counts[os.path.normpath(f"gate/x86/touch/{f}")] for f in ("observer.c", "workspace.c", "fields.h", "performance.h", "panels.h", "precision.h", "focus.h", "backlight.h"))
+                counts[os.path.normpath(f"gate/x86/{f}")]
+                for f in runtime.difference(build_x86.sources(touch=True))
+            )
             # Charge the complete hand-encoded mouse source, including its
             # comments and relative-branch writer, to this separate release.
             with open(os.path.join(REPO, "tools", "mouse_bytes.py"), encoding="utf-8") as mouse:

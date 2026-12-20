@@ -964,12 +964,14 @@ timed return to the map took 6.2 ms. The pad registered 15 taps and
 [Generation 11](bench/results/X86-BLE.md#interactive-map-and-panel-sleep)
 added local traces and backlight control. [Generation 12](bench/results/X86-BLE.md#dashboard-and-local-typing)
 added a local return from typing. Wake the panel before replacing
-either runtime. Test physical mouse detach before using the second
-USB slot for a signed release on SanDisk reinsertion. Repeat the
-combined startup on a cold boot. The [port snapshot](bench/results/X86-BLE.md#missed-wired-mouse-on-the-station)
-found the earlier mouse port connected but disabled. A [temporary
-trial](bench/results/X86-BLE.md#logitech-on-the-disabled-port) configured
-the Logitech there. Check motion, clicks and reconnection on the dashboard.
+either runtime. The [port snapshot](bench/results/X86-BLE.md#missed-wired-mouse-on-the-station)
+found the Logitech's port connected but disabled. The [V13.1 USB
+dashboard](bench/results/DISPLAYS.md#v131-desktop-on-usb) starts the
+mouse independently of the touchpad and keeps input counters on the
+selected device. The [Predator check](bench/results/X86-BLE.md#desktop-pointer-and-input-check)
+received reports from both, with 124 touchpad polls/s. Check physical
+detach before reusing the second USB slot for a signed release on
+SanDisk reinsertion. Repeat the Wi-Fi workload on this build.
 The CPU advertises performance counters. Reading event counts and
 recovering from a failed counter access remain open. Keep the radio,
 verifier and local takeover fixed for these trials.

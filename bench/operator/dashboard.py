@@ -107,7 +107,12 @@ async def sample(
         raise ValueError("Expected the generation 13 foreground")
     if companion is None and (
         runtime["generation"] != release
-        or runtime["digest"] != RELEASES[release]
+        or runtime["digest"]
+        != (
+            touch_observer.dashboard_digest(receiver, 13)
+            if release == 13
+            else RELEASES[release]
+        )
         or runtime["trial"]
         or runtime["staged"]
     ):

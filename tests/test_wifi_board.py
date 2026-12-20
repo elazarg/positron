@@ -1256,7 +1256,7 @@ class Receiver(unittest.IsolatedAsyncioTestCase):
                 "enabled": 1,
                 "staged": 0,
                 "trial": 0,
-                "digest": touch_observer.BACKLIGHT_BUILDS[generation],
+                "digest": touch_observer.dashboard_digest(receiver, generation),
             }
             with (
                 patch.object(board.touch, "identify", return_value=receiver),
@@ -1266,6 +1266,8 @@ class Receiver(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(op.transport.stream)
         for receiver, changes in (
             ("unknown", {}),
+            (touch_observer.DESKTOP_SOURCE, {"digest": touch_observer.GEN13_SHA}),
+            (touch_observer.PRELOAD_SOURCE, {"digest": touch_observer.DESKTOP_SHA}),
             (
                 touch_observer.BOOT_SOURCE,
                 {"generation": 12, "digest": touch_observer.GEN12_SHA},

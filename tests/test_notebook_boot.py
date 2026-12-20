@@ -17,6 +17,7 @@ from tools import (
     kloc,
     live_x86,
     mouse_bytes,
+    touch_boot,
     touch_observer,
     touch_receiver,
     touch_startup,
@@ -30,9 +31,13 @@ def digest(content):
     return sha256(content).hexdigest()
 
 
-def input_test(work, flags=(), *, generation=note_image.GENERATION):
-    start = (build_x86.SOURCE / "touch/startup.c").read_text()
-    (work / "startup.c").write_text(note_image.startup(start, generation))
+def input_test(work, flags=(), *, generation=note_image.GENERATION, desktop=None):
+    if desktop is None:
+        start = (build_x86.SOURCE / "touch/startup.c").read_text()
+        (work / "startup.c").write_text(note_image.startup(start, generation))
+    else:
+        (work / "startup.c").write_bytes(desktop)
+        flags = (*flags, "-DDESKTOP")
     shutil.copy(NATIVE / "touch_startup.c", work / "session.c")
     shutil.copy(NATIVE / "note_probe.h", work / "probe.h")
     exe = work / "start"
@@ -50,7 +55,7 @@ def input_test(work, flags=(), *, generation=note_image.GENERATION):
             "-I",
             build_x86.SOURCE / "touch",
             NATIVE / "touch_boot.c",
-            note_image.ROOT / "boot/initial.c",
+            touch_boot.ROOT / "initial.c",
             "-o",
             exe,
         ],
@@ -105,10 +110,10 @@ class NotebookBoot(unittest.TestCase):
         for name, data in boot.items():
             self.assertEqual(build["inputs"][name], digest(data), name)
         self.assertEqual(build["mouse_sha256"], digest(mouse_bytes.mouse_bytes()))
-        self.assertEqual(build["lines"], note_image.line_count(boot, app))
+        self.assertEqual(build["lines"], touch_boot.line_count(boot, app))
         self.assertLessEqual(build["lines"]["total"], kloc.BUDGETS["stage2"])
         with self.assertRaisesRegex(ValueError, "4,000"):
-            note_image.line_count(boot, app | {"overflow.c": b"int excess;\n" * 50})
+            touch_boot.line_count(boot, app | {"overflow.c": b"int excess;\n" * 50})
         self.assertEqual(build["bank_bytes"], live_x86.BANK)
         text, data = build["layout"][".text"], build["layout"][".data"]
         self.assertEqual(text["offset"], 0)

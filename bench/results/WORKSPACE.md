@@ -476,7 +476,7 @@ The [builder](../operator/note_image.py) reproduces the generation 13
 USB receiver before deriving the experimental sources in a temporary
 directory. It counts the resulting sources, including headers and
 assembly. Two former full drivers give way to a
-[small startup routine](../operator/boot/initial.c) with the generation 6
+[small startup routine](../../gate/x86/touch/boot/initial.c) with the generation 6
 probe and transfer functions. The CPU graph shares the dashboard meter.
 The generation 15 timing log stays in the original experiment. The
 5,504-byte drawing upload now occupies its own field in the notebook,

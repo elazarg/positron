@@ -4,6 +4,8 @@ import argparse
 import asyncio
 import json
 import tempfile
+from dataclasses import replace
+from hashlib import sha256
 from pathlib import Path
 
 from bench import touch_startup as boot
@@ -19,6 +21,8 @@ from harness import x86_ble as ble
 from harness import x86_touch as touch
 from tools import (
     live_x86,
+    touch_desktop,
+    touch_observer,
     touch_startup,
     usb_programs,
     x86_ble_kit,
@@ -113,7 +117,7 @@ async def station(tmp, op, key, prior):
 async def verify_profile(tmp, op, key, profile, accel):
     prior = await board.ready(op)
     result = await cache.transfer(tmp, op, key, accel, limit=0)
-    seeded = profile == boot.PREDATOR
+    seeded = profile.name == boot.PREDATOR.name
     check(
         result["initial_matches"] == (cache.PARTS if seeded else 0)
         and not result["sent"]
@@ -136,9 +140,11 @@ async def verify_profile(tmp, op, key, profile, accel):
     }
 
 
-def inputs(tmp, readback):
+def inputs(tmp, readback, *, desktop=False):
     """Only public files from the stick enter the guest. It gets a fake root."""
-    manifest = json.loads(usb_programs.MANIFEST.read_text())
+    record_path = usb_programs.DESKTOP_MANIFEST if desktop else usb_programs.MANIFEST
+    output = touch_desktop.OUTPUT if desktop else touch_startup.PRELOAD_OUTPUT
+    manifest = json.loads(record_path.read_text())
     bluetooth = x86_ble_kit.inputs(Path("/lib/firmware/intel"))
     bluetooth[ble_art.NAME] = ble_art.encode(ble_art.theme())
     if readback:
@@ -146,16 +152,26 @@ def inputs(tmp, readback):
         root = readback / "EFI/POSITRON"
         public = (root / "UPDATE.PUB").read_bytes()
         check(
-            loader == (touch_startup.PRELOAD_OUTPUT / x86_media.PATH).read_bytes()
+            loader == (output / x86_media.PATH).read_bytes()
             and public == live_x86.public(touch.key_path()),
             "Readback differs from the local build",
         )
         files = {name: (root / name).read_bytes() for name in bluetooth}
         check(files == bluetooth, "Bluetooth firmware or startup art mismatch")
     else:
-        loader, record, public = boot.candidate(tmp, preload=True)
+        if desktop:
+            key = touch.key_path()
+            loader, record = touch_desktop.assemble(tmp, key)
+            public = live_x86.public(key)
+            check(
+                loader == (output / x86_media.PATH).read_bytes(),
+                "Local desktop differs",
+            )
+        else:
+            loader, record, public = boot.candidate(tmp, preload=True)
         check(record == manifest, "Update the reviewed build record")
         files = bluetooth
+    check(sha256(loader).hexdigest() == manifest["efi_sha256"], "Unreviewed boot image")
     image = x86_radio.checked_input(Path("/lib/firmware"), *PREDATOR)
     check(loader.count(image) == 1, "Missing firmware")
     return loader, public, files
@@ -187,13 +203,20 @@ def main():
         type=Path,
         help="Save pre-pairing QMP screenshots in this directory",
     )
+    parser.add_argument(
+        "--desktop",
+        action="store_true",
+        help="Check the V13.1 desktop and the existing station catalog",
+    )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
-        source = inputs(tmp, args.readback)
+        source = inputs(tmp, args.readback, desktop=args.desktop)
         results = []
         for accel in ("kvm", "tcg") if args.accel == "both" else (args.accel,):
             for profile in (boot.PREDATOR, boot.THINKPAD):
+                if args.desktop:
+                    profile = replace(profile, receiver=touch_observer.DESKTOP_SOURCE)
                 results.append(
                     asyncio.run(exercise(tmp, accel, *source, profile, args.screens))
                 )

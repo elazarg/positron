@@ -124,10 +124,33 @@ int *deliver(const u8 *input,u32 millis) {
         self.assertIsNone(self.frame(0))
         self.assertIsNone(self.frame(12, 303, 398))
         self.assertEqual(self.frame(24, 304, 396), (1, -1, 0, 0))
-        self.assertEqual(self.frame(36, 320, 396), (4, 0, 0, 0))
+        self.assertEqual(self.frame(36, 320, 396), (20, 0, 0, 0))
         self.assertIsNone(self.frame(48, 320, 396))
-        self.assertEqual(self.frame(60), (-5, 1, 0, 0))
+        self.assertEqual(self.frame(60), (-15, 3, 0, 0))
         self.assertIsNone(self.frame(72, tip=0))
+
+    def test_swipe_reaches_both_edges_and_slow_drag_keeps_fractions(self):
+        for start, sign in ((200, 1), (1000, -1)):
+            self.assertIsNone(self.frame(0, start))
+            distance = 0
+            for j in range(1, 35):
+                report = self.frame(j * 8, start + 20 * sign * j)
+                distance += report[0]
+                self.assertEqual(report[1:], (0, 0, 0))
+                self.assertIsNone(self.frame(j * 8 + 1, start + 20 * sign * j))
+            self.assertEqual(distance, sign * 1020)
+            self.assertIsNone(self.frame(300, tip=0))
+        self.assertIsNone(self.frame(500))
+        self.assertIsNone(self.frame(700, 301, 399))
+        self.assertEqual(self.frame(708, 302, 398), (1, -1, 0, 0))
+        self.assertIsNone(self.frame(716, 301, 399))
+        self.assertEqual(self.frame(724), (-1, 1, 0, 0))
+
+    def test_acceleration_uses_time_and_preserves_diagonals(self):
+        for dt, distance in ((8, 36), (16, 36), (24, 24), (48, 18)):
+            self.lib.clear_contact()
+            self.assertIsNone(self.frame(0))
+            self.assertEqual(self.frame(dt, 324, 388), (distance, -distance // 2, 0, 0))
 
     def test_ambiguous_contact_cancels_tap_and_reanchors(self):
         for change in (

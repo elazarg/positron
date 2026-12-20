@@ -31,6 +31,56 @@ def pci(value):
     )
 
 
+def desktop(pad, *, thinkpad=False):
+    if thinkpad and pad:
+        raise ValueError("No Predator touchpad on the ThinkPad profile")
+    hardware = [
+        item("ble", "Bluetooth", "Paired control", "active"),
+        item("cpu", "Processor", "x86-64", "active"),
+        item(
+            "usb", "Wired mouse", "Starting", "detected" if not thinkpad else "unknown"
+        ),
+        item("keys", "Keyboard", "Esc for typing", "active"),
+        item(
+            "display",
+            "Display",
+            "1080-row viewport" if thinkpad else "1920 x 1080",
+            "active",
+        ),
+        item(
+            "wifi",
+            "Wi-Fi",
+            "Intel CNVi / offline" if thinkpad else "9560 FW on USB / offline",
+            "detected",
+        ),
+        item(
+            "i2c",
+            "I2C host",
+            "Touchpad on bus 1" if pad else "No touchpad report",
+            "active" if pad else "unknown",
+        ),
+        item("pad", "Touchpad", "Starting", "detected" if pad else "unknown"),
+    ]
+    return {
+        "desktop": True,
+        "generation": 13,
+        "target": "ThinkPad" if thinkpad else "Predator",
+        "model": "X1 Carbon Gen 12" if thinkpad else "Acer PH315-52",
+        "hardware": hardware,
+        "link": "idle",
+        "now": "Dashboard ready",
+        "detail": "Running locally from memory",
+        "next": None,
+        "beliefs": [
+            {
+                "state": "confirmed",
+                "title": "Signed dashboard",
+                "detail": "Ctrl Alt Del ends remote control",
+            }
+        ],
+    }
+
+
 def view(header, revision, pad, descriptor=None):
     """Project approved public fields only. Never return raw diagnostics or typed input."""
     version, source, _, *words = ble.DIAGNOSTICS.unpack_from(header)

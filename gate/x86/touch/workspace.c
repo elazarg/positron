@@ -1,4 +1,4 @@
-/* Keep the measured dashboard intact. Esc lends its surface to the
+/* Esc lends the dashboard surface to the
  * receiver's local console. Only the console handles the typed bytes. */
 #define positron dashboard
 #include "observer.c"
@@ -6,7 +6,7 @@
 
 /* A new upload can overwrite scene before validation. Retain only the
  * committed drawing in the unpublished pages already checked by panels(). */
-_Static_assert(3*PIXELS*4+CAPACITY+sizeof(struct wifi_report) <= (PAGES-FIRST_PAGE)*4096,"saved drawing");
+_Static_assert(sizeof(struct backing)+sizeof(struct wifi_report) <= (PAGES-FIRST_PAGE)*4096,"saved drawing");
 static u32 typing, pad_mode_before, had_mouse;
 
 /* Action offset 17 is a complete progress edit. Validate the shape as well as
@@ -61,7 +61,7 @@ static void wifi_map(void) {
     if (!perf.page) { cursor(1); present(selected_map()); cursor(0); }
 }
 
-int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
+static int step(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
     if (op==START) typing=0;
     if (op==REPORT && i==22 && n>=2) { put(data,typing); return 2; }
     if (op==REPORT && i==23 && n>=sizeof(*wifi)) {
@@ -79,13 +79,13 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
         if (typing) {
             typing=0; shown=1;
             pad[0]=pad_mode_before;
-            copy(scene,(u8 *)(front+PIXELS),bytes);
+            copy(scene,cache->drawing,bytes);
             repaint();
             wifi_map();
-            if (had_mouse && !device[0]) extension(1);
+            if (had_mouse && device[0]!=13) start_mouse();
         } else {
             pad_mode_before=pad[0];
-            had_mouse=device[0]==1 || device[0]==2;
+            had_mouse=device[0]==1 || device[0]==2 || retry_at;
             dashboard(api,PAUSE,0,0,0);
             received=total=0;
             typing=1;
@@ -103,12 +103,19 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
     }
     int rc=dashboard(api,op,i,data,n);
     if (!rc && op==START) {
-        wifi=(void *)((u8 *)(front+PIXELS)+CAPACITY);
+        wifi=(void *)(cache+1);
         *wifi=(struct wifi_report){0};
     }
     if (!rc && op==ACTION && i==11) {
-        copy((u8 *)(front+PIXELS),scene,bytes);
+        copy(cache->drawing,scene,bytes);
         wifi_map();
     }
+    return rc;
+}
+
+int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
+    int rc=step(api,op,i,data,n);
+    if (shown) sync_inputs();
+    if (dirty) cursor(0);
     return rc;
 }

@@ -126,7 +126,7 @@ class PreloadedBuild(unittest.TestCase):
             record = json.loads(path.read_text())
             self.assertEqual(record["receiver"], receiver)
             self.assertEqual(usb_programs.installed(receiver), record["programs"])
-            if receiver != RECEIVER:
+            if receiver != touch_observer.DESKTOP_SOURCE:
                 self.assertIn(record["efi_sha256"], touch_media.previous_receivers())
 
     @unittest.skipUnless(
@@ -217,9 +217,16 @@ class PreloadedBuild(unittest.TestCase):
                     release = h + bytes(live_x86.SIGNATURE) + body
                     request = usb_programs.compact(release, RECEIVER)
                     self.assertEqual(len(request), 312 + len(marker))
+                    self.assertEqual(
+                        request,
+                        usb_programs.compact(release, touch_observer.DESKTOP_SOURCE),
+                    )
                     if version == wifi_join.RESIDENT_VERSION:
                         self.assertEqual(len(request), 352)
-                        for old in usb_programs.CATALOGS.keys() - {RECEIVER}:
+                        for old in usb_programs.CATALOGS.keys() - {
+                            RECEIVER,
+                            touch_observer.DESKTOP_SOURCE,
+                        }:
                             self.assertIsNone(usb_programs.compact(release, old))
                     actual = subprocess.check_output([binary], input=request)
                     self.assertEqual(actual, release)

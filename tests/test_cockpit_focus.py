@@ -141,6 +141,13 @@ class Focus(unittest.IsolatedAsyncioTestCase):
                 ],
                 check=True,
             )
+            from tools import touch_desktop
+
+            subprocess.run(
+                [exe, "--desktop"],
+                input=fixture()[: 128 * 7] + touch_desktop.scene(True),
+                check=True,
+            )
             image = Path(tmp) / "focus.ppm"
             subprocess.run([exe, image], input=fixture(), check=True)
             observed = inspect(image.read_bytes())

@@ -1,48 +1,72 @@
 # USB dashboard and live updates
 
-The dedicated SanDisk carries one [generation 13 dashboard](#dashboard-boot)
-for the Acer Predator PH315-52 and the ThinkPad X1 Carbon Gen 12.
-Press **F12**, select the **UEFI SanDisk** entry and look for **RUNTIME V13**
-on the built-in display. Bluetooth pairing can start on the map. No microphone
-or keypress is needed for a provisioned controller.
+The dedicated SanDisk carries one **V13.1** dashboard for the Acer
+Predator PH315-52 and the ThinkPad X1 Carbon Gen 12. Press **F12**,
+select the **UEFI SanDisk** entry and look for **RUNTIME V13.1** on
+the built-in display. The map works offline. A provisioned controller
+can pair on the map over Bluetooth without a keypress or microphone.
 
-[USB readback](../../../bench/results/DISPLAYS.md#resident-station-on-usb)
-passed on KVM and TCG. The [physical Predator](../../../bench/results/WIFI-INIT.md#usb-station-on-the-predator)
-booted the same revision, confirmed all 47 firmware blocks and staged
-the station in 352 bytes. A physical ThinkPad boot remains due.
+The [USB readback](../../../bench/results/DISPLAYS.md#v131-desktop-on-usb)
+passed on KVM and TCG. The [earlier station](../../../bench/results/WIFI-INIT.md#usb-station-on-the-predator)
+confirmed all 47 firmware blocks and staged the station in 352 bytes
+on the physical Predator. A physical ThinkPad boot remains due.
 The dashboard does not drive NVIDIA HDMI. Keep the [display probe](../README.md#display-build)
 and older loaders on separate test media.
-
-Use this experiment to change the pointing-device driver without restarting
-the laptop. The controller chooses the driver, reads the result and can
-ship a newer runtime over Bluetooth. The basic driver moves a pointer
-locally in a 256 by 128 panel. The [dedicated screen](#dedicated-screen)
-uses the rest of the display for a hardware map, beliefs, actions and events.
-Tab switches views. Esc switches between the [dashboard and local
-typing](#dashboard-and-local-typing). [Wired mouse input](#one-shot-wired-mouse)
-shares the pointer with the touchpad.
 
 ## Dashboard boot
 
 | Laptop | Boot profile | Local input |
 |---|---|---|
-| [Predator screen](../../../bench/results/x86-touch/dashboard-predator.png) | Intel Bluetooth `8087:0AAA`, 1920 × 1080 | Keyboard and a matched Synaptics pad. Mouse discovery follows a successful pad setup. |
-| [ThinkPad screen](../../../bench/results/x86-touch/dashboard-thinkpad.png) | Intel Bluetooth `8087:0033`, 1920 × 1200 or 1920 × 1080 | Keyboard. The taller panel has a centered dashboard and 60 extra pixels above and below it. |
+| [Predator screen](../../../bench/results/x86-touch/desktop-predator.png) | Intel Bluetooth `8087:0AAA`, 1920 × 1080 | Keyboard, Synaptics pad and direct Logitech mouse. Each pointer starts independently. |
+| [ThinkPad screen](../../../bench/results/x86-touch/desktop-thinkpad.png) | Intel Bluetooth `8087:0033`, 1920 × 1200 or 1920 × 1080 | Keyboard. The taller panel has a centered dashboard and 60 extra pixels above and below it. |
 
-The screen links show QEMU before pairing. The guest has no physical pad.
+The screen links show the USB readback in QEMU before pairing. Those
+guests have neither physical pointer. On the Predator the arrow travels
+over the entire 1920 × 1040 dashboard, including the right and bottom
+panels. The receiver owns the top 40 rows. The tip is the click point
+and turns green on press. Press and release on the same control to
+activate it. Moving off it or changing pointers cancels a press.
 
-On the Predator, leave just the stick and the usual directly connected
-Logitech mouse attached. The [mouse driver](#one-shot-wired-mouse)
-can reset another low or full speed device during discovery. A waiting
-driver can see a new attachment. A
-[phase 4 failure](../../../bench/results/X86-BLE.md#missed-wired-mouse-on-the-station)
-stops discovery on this build, even after replugging. The [separate
-port 5 test](../../../bench/results/X86-BLE.md#logitech-on-the-disabled-port)
-can check the Logitech on that original station without replacing the dashboard.
+| To do this | Use the mouse, touchpad or keyboard |
+|---|---|
+| See a device's status and actions | Click or tap its card, or press **1–8**. **3** shows the wired mouse, **6** Wi-Fi and **8** the touchpad. |
+| Return to the overview | Click **CLEAR** or press **0**. The report and poll counters disappear. |
+| Switch views | Click **MAP** or **STATS**, or press **Tab**. Tab still works when a controller message occupies the buttons. |
+| Hold or resume a chart | Select the processor, display or I²C host, then click **HOLD** or **LIVE**, or press **P**. |
+| Type locally and return | Press **Esc** to enter or leave [private typing](#dashboard-and-local-typing). |
 
-Use **1–8** to pin a device, **0** to clear, **Tab** for performance
-and **Esc** to enter or leave local typing. **6** selects Wi-Fi.
-The [startup scenes](../../../tools/touch_startup.py) contain no previous
+### Wired mouse on V13.1
+
+Plug the wired Logitech `046D:C077` directly into its usual Predator
+socket (xHCI port 5). It can be present at power-on. Discovery only
+tries low-speed devices on that port. It can reset a different low-speed
+device there before identifying it. Other ports, including the
+[previously selected port 7](../../../bench/results/X86-BLE.md#missed-wired-mouse-on-the-station),
+are outside this search.
+
+The wired card shows **READY** when configured. If the mouse stops,
+select **3** for the cause and recovery action. Unplugging resumes
+discovery in the same socket. A reset or input transfer failure gets
+one delayed retry. Press **M** or click **RETRY CONNECTION** to try
+again after checking the cable. **RESTART REQUIRED** means the
+controller did not confirm slot release. Reboot in that case.
+
+For the [input check](../../../bench/results/X86-BLE.md#desktop-pointer-and-input-check),
+move the Logitech and click a card. With the pad, switch to **STATS**,
+move to all four corners, then return to **MAP**. From the provisioned
+ThinkPad run the following while the normal dashboard is visible.
+It reads two aggregate samples without uploading a driver or recording
+coordinates, button state, individual reports or typed text.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.touch_inputs
+```
+
+Look for mouse phase 2 on port 5 with increasing reports and presses.
+Touchpad mode 4 with requested mode 3 and both errors zero indicates
+the precision path. A poll rate alone cannot establish responsiveness.
+
+The [startup scenes](../../../tools/touch_desktop.py) contain no previous
 timestamps, typed text or test results. A controller can publish fresh
 [progress](../../../protocols/progress.md) while the dashboard runs.
 The Predator profile copies its 9560 firmware into RAM. Check the cache
@@ -84,13 +108,13 @@ from the ThinkPad.
 The [keyboard trial](../../../bench/operator/GANGLION.md#try-the-notebook-on-the-predator)
 uses a separate RAM dashboard with an explicit copy to a temporary
 ThinkPad folder. A read-only check and both USB guest rehearsals passed.
-The experiment replaces the Wi-Fi companion path for that boot and
-omits the wired mouse. Rebooting from the same SanDisk brings back
-generation 13.
+That installer targets the previous station `9cdcf5a976972603` with
+an inactive mouse. It refuses V13.1. Use its guest reproduction to try
+the notebook until a combined release has been tested.
 
 ## Pair on the dashboard
 
-**Receiver `9cdcf5a976972603` on the SanDisk.** The provisioned ThinkPad
+**Receiver `48ea6955d938761f` on the SanDisk.** The provisioned ThinkPad
 can connect while the Predator shows the map. There is no timer, keypress
 or microphone in this path. Both devices must have their matching
 [provisioning file](../ble/README.md#audio-pairing). The existing
@@ -108,7 +132,9 @@ uv run --no-project --with bleak==3.1.0 python -m harness.x86_ble --provisioned 
 uv run --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
 ```
 
-Check for confirmed generation 13 with no trial or staged bytes. Keep
+Check for generation 13 with digest beginning `e02355635652`,
+no trial and no staged bytes. V13.1 keeps the station's generation 13
+protocol. The controller checks the receiver and runtime together. Keep
 using that file after a normal disconnect. On reboot or after F2, use
 a new file. The public challenge alone cannot authorize a command.
 Anyone with the provisioning file can pair while in range. Use
@@ -119,27 +145,28 @@ available there. No fallback opens the microphone on its own.
 
 ### Build and check the receiver
 
-Use a checkout containing `db35776`, the [pinned toolchain](#dedicated-screen),
+Use a full checkout containing `db35776` and `7d0bbc6`, the [pinned toolchain](#dedicated-screen),
 the existing controller signing key and the local Intel firmware under
-`/lib/firmware`. The [builder](../../../tools/touch_startup.py) checks
+`/lib/firmware`. The [builder](../../../tools/touch_desktop.py) checks
 the 9560 file and the executable headers, links in a read-only catalog
 and compares the USB and display service addresses. Run these commands
 on the controller from the project root.
 
 ```sh
-python3 -m unittest tests.test_touch_startup tests.test_usb_programs tests.test_touch_media
+python3 -m unittest tests.test_touch_desktop tests.test_touch_startup tests.test_usb_programs tests.test_touch_media
 python3 -m tools.kloc --root gate/x86 --stage stage2
-python3 -m tools.touch_startup --preload
-python3 -m bench.dashboard_preload --accel both
+python3 -m tools.touch_desktop
+python3 -m bench.dashboard_preload --desktop --accel both
 ```
 
 The last command rebuilds and compares the exact installation file
-and its [reviewed record](../../../bench/results/x86-touch/dashboard-station.json).
+and its [reviewed record](../../../bench/results/x86-touch/dashboard-desktop.json).
 It tests two laptop profiles with a synthetic Bluetooth pairing root,
 checks station activation and verifies that an altered binding is refused.
-The controller keeps its signing key. Running `tools.touch_startup`
-without `--preload` reproduces the earlier Predator pairing build from
-Git for firmware-independent guests.
+The controller keeps its signing key. For older evidence only,
+`python3 -m tools.touch_startup --preload` reproduces the previous
+station and omitting `--preload` reproduces the pairing build. The
+installer takes its single EFI from `build/x86/desktop`.
 
 ### Refresh the dedicated stick
 
@@ -162,7 +189,7 @@ The tests boot copied files in QEMU. Eject the stick when they finish.
 ```sh
 python3 -m tools.touch_media --verify "$USB"
 (cd "$USB" && sha256sum --check SHA256SUMS)
-python3 -m bench.dashboard_preload --readback "$USB" --accel both
+python3 -m bench.dashboard_preload --desktop --readback "$USB" --accel both
 ```
 
 If the map fails to appear, check the selected UEFI mode, the public key
@@ -573,6 +600,9 @@ reports do not separate tap and switch activity. Esc stops polling and
 allows typing. Ctrl+Alt+Del revokes the session and clears the display.
 
 ### One-shot wired mouse
+
+This describes the earlier releases. For the current stick use the
+[V13.1 wired mouse guide](#wired-mouse-on-v131).
 
 The [first run](../../../bench/results/X86-BLE.md#one-shot-wired-mouse)
 used generation 8 as a prebuilt binary. To reproduce that historical

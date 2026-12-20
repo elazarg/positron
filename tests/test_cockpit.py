@@ -89,8 +89,8 @@ int main(void) {
     assert(panels((u64)image)<0);
     image[0x2e7064/4]=FIRST_PAGE;
     assert(!panels((u64)image));
-    assert(map_pixels==image+(USB_SCRATCH+FIRST_PAGE*4096)/4);
-    assert(front+PIXELS<=image+sizeof(image)/4);
+    assert((void *)map_pixels==image+(USB_SCRATCH+FIRST_PAGE*4096)/4);
+    assert((u8 *)(cache+1)<=(u8 *)(image+sizeof(image)/4));
     mock.stride++;
     assert(panels((u64)image)<0);
     mock.stride--;

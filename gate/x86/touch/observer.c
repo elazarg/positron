@@ -13,16 +13,6 @@ static volatile u32 *bar;
 
 #include "panels.h"
 
-static void color(u32 c) {
-    ink = screen->format ? c : (c&255)<<16 | (c&0xff00) | c>>16;
-}
-static void rect(int x,int y,int w,int h) {
-    if (x<0 || y<0 || w<=0 || h<=0 || x+w>960 || y+h>520) return;
-    if (target) { tile(x,y,w,h); return; }
-    volatile u32 *p = (volatile u32 *)screen->framebuffer + (40+2*y)*screen->stride + 2*x;
-    for (int j=0; j<2*h; j++,p+=screen->stride)
-        for (int i=0; i<w; i++) pixel_pair(p+2*i,ink);
-}
 static void line(int x,int y,int a,int b) {
     int dx=__builtin_abs(a-x),dy=-__builtin_abs(b-y), err=dx+dy;
     for (;;) {
@@ -55,7 +45,7 @@ static int draw(u8 *p,u32 n,int paint) {
         if (n<9) return -1;
         u32 kind=p[0], size=kind>=128 ? 9+kind-128 : 12;
         if (size>n) return -1;
-        color(p[1]<<16 | p[2]<<8 | p[3]);
+        if (paint) color(p[1]<<16 | p[2]<<8 | p[3]);
         int x=(short)word(p+4), y=(short)word(p+6);
         if (kind>=128) {
             u32 k=p[8];
@@ -111,21 +101,25 @@ static void connection(void) {
     u32 active = link->phase[0]=='O' ? 1 : 2;
     if (online==active) return;
     online=active;
+    if (focus.pin==1) trace_panel(1);
     color(0x0a2030);
     rect(813,13,130,23);
-    u8 label[] = {134,0x70,0xf5,0xbf,68,3,21,0,1,'O','N','L','I','N','E'};
-    if (active==2) {
-        label[1]=0x69; label[2]=0xe2; label[3]=0xf4;
-        copy(label+9,(const u8 *)"IDLE  ",6);
-    }
-    draw(label,sizeof(label),1);
+    u32 tone=active==1 ? GREEN : BLUE;
+    label(836,21,tone,active==1 ? "ONLINE" : "IDLE");
+    color(tone);
     rect(820,22,6,6);
+    if (!fields[SECOND][0]) {
+        color(active==1 ? GREEN : BLUE);
+        rect(660,358,5,5);
+        label(671,357,active==1 ? GREEN : BLUE,"CONTROLLER");
+        cells(660,372,2,WHITE,active==1 ? "CONNECTED" : "READY TO CONNECT",22);
+        cells(660,395,1,SUB,active==1 ? "BLUETOOTH / LIVE UPDATES" : "USE YOUR PAIRED COMPUTER",44);
+    }
 }
 
 /* The displayed scene lives in the pixel cache and the field table.
  * No reader depends on the command buffer after a completed repaint. */
-enum { CAPACITY=5504 };
-static u8 scene[CAPACITY];
+static u8 *scene;
 static u32 bytes, expected, graphics, received, total, frames;
 static void stats(int first) {
     target=stats_pixels;
@@ -140,6 +134,8 @@ static void flip(void) {
     perf.page^=1;
     if (perf.page) stats(1);
     changed=present(perf.page ? stats_pixels : selected_map());
+    view_switch();
+    next_hint();
     cursor(0);
     flips++;
     flip_us=(ticks()-t)*1000/perf.tsc_khz;
@@ -147,31 +143,26 @@ static void flip(void) {
 }
 static void repaint(void) {
     u64 start=ticks();
+    colors=0;
+    color(0);
+    /* A valid partial scene can omit the normal opaque background. */
+    if (scene[0] || word(scene+4) || word(scene+6) ||
+        word(scene+8)!=CANVAS_W || word(scene+10)!=CANVAS_H) rect(0,0,CANVAS_W,CANVAS_H);
     target=map_pixels;
     for (int j=0;j<PIXELS;j++) map_pixels[j]=0;
     draw(scene,bytes,1);
     target=0;
     draw(scene,bytes,1);
-    copy((u8 *)front,(u8 *)map_pixels,4*PIXELS);
     for (int j=0;j<ROWS;j++) if (fields[j][0]) paint_field(j);
     online=0;
     connection();
     cancel();
     contact.candidate=0;
+    input_view=~0u;
     trace_panel(1);
-    if (pad[0] || device[0]==2) {
-        label(446,496,SUB,"TAP");
-        label(495,496,SUB,"PRESS");
-        label(557,496,SUB,"USB");
-        if (!fields[THIRD][0]) {
-            label(727,470,SUB,"CHANGED");
-            label(865,470,SUB,"POLLS");
-        }
-        for (int j=0;j<3;j++) seen[j]=~0u;
-        live_counts();
-    }
+    view_switch();
+    if (!fields[LOG][0]) activity_panel(0);
     if (perf.page) { stats(1); present(stats_pixels); }
-    else if (focus.pin) present(selected_map());
     cursor(0);
     perf.graphics_us=(ticks()-start)*1000/perf.tsc_khz;
 }
@@ -207,37 +198,7 @@ static int update_screen(u32 i,u8 *p,u32 n) {
     return 0;
 }
 
-/* The identical generation 9 mouse body linked as executable data. */
-extern u32 wired(u64,u32,u32 *);
-static u64 base_address, next_input;
-static u32 extension(u32 command) {
-    return wired(base_address,command,device);
-}
-static void release_mouse(void) {
-    if (focus.owner==2) cancel();
-    usb_buttons=0;
-    if (pointer_source==2) {
-        cursor(1);
-        pointer_source=0;
-    } else cursor(0);
-}
-static void stop_input(void) {
-    if (device[0]==1 || device[0]==2) extension(0);
-    release_mouse();
-}
-static void input_tick(u64 now,u64 clock) {
-    if ((device[0]!=1 && device[0]!=2) || now-next_input<clock*3) return;
-    next_input=now;
-    u32 data=extension(2);
-    if (device[0]!=2) { release_mouse(); return; }
-    if (!(data>>31)) return;
-    /* A quiet report does not take a pending click away from the pad. */
-    if (!(data&0xffff00) && (data&7)==usb_buttons) return;
-    contact.candidate=0;
-    if (!usb_buttons && (data&7)) usb_presses++;
-    move(2,(signed char)(data>>8),(signed char)(data>>16),data&7,0);
-    live_counts();
-}
+#include "pointers.h"
 
 int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
     const u32 generation=POS_VERSION;
@@ -253,6 +214,7 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
         font=(const u8 *)(base+0x110f0);
         pad[0]=pad[1]=pad[3]=pad[6]=pad[7]=pad[12]=count=0;
         if (!api->clock || panels(base)) return -1;
+        scene=cache->upload;
         wake();
         if (light.asleep) return -1;
         light=(__typeof__(light)){0};
@@ -283,7 +245,7 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
             cursor(0);
         }
         input_tick(now,api->clock);
-        if (now-last>api->clock*12) {
+        if (now-last>=api->clock*8) {
             last=now;
             if (pad[0]) {
                 u64 start=ticks();
@@ -291,7 +253,6 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
                 u64 elapsed=ticks()-start;
                 sum_time+=elapsed;
                 if (elapsed>peak_time) peak_time=elapsed;
-                live_counts();
             }
             connection();
         }
@@ -309,12 +270,10 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
         flip();
     } else if (op==KEY && shown) {
         if (i>='0' && i<='8') { contact.candidate=0; pick(i-'0'); }
-        if ((i=='p' || i=='P') && focus.pin && focus.pin!=4 && focus.pin!=6) {
-            cancel();
+        if ((i=='m' || i=='M') && retryable()) start_mouse();
+        if ((i=='p' || i=='P') && chart(focus.pin)) {
             contact.candidate=0;
-            if (focus.held) resume_trace();
-            else focus.held=1;
-            trace_panel(1);
+            hold_trace();
         }
     } else if (op==KEY && !pad[0]) api->type(i);
     else if (op==ACTION) {
@@ -327,7 +286,7 @@ int positron(struct service *api,u32 op,u32 i,u8 *data,u32 n) {
             light.idle=1;
             return 0;
         }
-        if (i==12 && !n && shown && !device[0]) { extension(1); return 0; }
+        if (i==12 && !n && shown && retryable()) { start_mouse(); return 0; }
         if (i==13 && !n) { stop_input(); return 0; }
         if (i==14 && !n && shown) { flip(); return 0; }
         if (i==15 && n==1 && pad[12] && (*data==0 || *data==3)) {

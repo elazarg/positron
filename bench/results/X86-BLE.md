@@ -2286,3 +2286,48 @@ driver with fake registers and receiver helpers. It covers 600 packets,
 ring wrap, detach, reconnect, changed speed, mismatched identity and
 uncertain slot release. The hardware test proves configuration and
 release only.
+
+### Desktop pointer and input check
+
+On 20 December 2026 the [V13.1 desktop](DISPLAYS.md#v131-desktop-on-usb)
+booted on the Predator. The operator confirmed clicking with both
+pointers and unplugging and reconnecting the Logitech in its original
+socket. Moving it to a different socket failed. This build deliberately
+searches only port 5. The earlier driver had [stopped on port 7](#missed-wired-mouse-on-the-station).
+
+| [Two samples per check](x86-touch/desktop-inputs.json) | USB state | Wired reports | Wired presses | Pad polls/s |
+|---|---|---:|---:|---:|
+| Previous station on the same laptop | Port 7, reset or speed error | 0 | 0 | 83 |
+| V13.1 just after boot | Port 5, 046D:C077 active | 286 → 321 | 0 | 124 |
+| After motion | Port 5, active | 367 | 0 | 124 |
+| After clicks and reconnection | Port 5, active | 133 | 15 | 125 |
+
+The driver starts its report counter again on attachment. The dashboard
+keeps the press count across that change. The last sample also showed
+two taps, four view switches and ten selection changes. The touchpad
+reported precision mode without a transfer error. All four Bluetooth
+checks had zero retries. The counts cannot establish where the pointer
+went or how it felt. The poll rate measures attempts, including repeat
+reads. It is neither a frame rate nor a latency measurement.
+
+Reproduce on the [provisioned controller](../../gate/x86/touch/README.md#wired-mouse-on-v131)
+by running the first command before and after each step. The check
+does not send a driver, change focus or retain a motion stream. The
+second command exercises the production renderer and input paths with
+synthetic hardware.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.touch_inputs
+python3 -m unittest tests.test_touch_desktop tests.test_cockpit_focus tests.test_precision tests.test_wired
+```
+
+The [pixel test](../../tests/native/cockpit.c) drives the arrow along
+all four edges on both views, moves it over incoming text, changes
+views and compares the underlying framebuffer with the clean scene.
+It checks both pixel orders, an incomplete upload and cancellation
+when a message replaces a button. The [precision test](../../tests/test_precision.py)
+feeds 34 successive moves of 20 counts at 8 ms intervals. They yield
+1,020 logical pixels in either direction before clipping, enough for
+the 960-pixel width. Small movements keep fractional progress. Repeated
+reports produce no drift. The 180 ms and 16-count tap limits remain
+in sensor space.

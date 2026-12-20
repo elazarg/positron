@@ -10,14 +10,14 @@ static struct boot_info mock;
 static struct diagnostics status;
 static u8 glyphs[128*7];
 static int detach;
-static u32 next_report;
+static u32 next_report, start_result=1;
 static u8 typed;
 static void console(u8 c) { typed=c; }
 static struct service api={.clock=2500000,.type=console};
 
 u32 wired(u64 base,u32 op,u32 *state) {
     if (!op) { state[0]=0; return 0; }
-    if (op==1) { state[0]=1; return 0; }
+    if (op==1) { state[0]=start_result; return 0; }
     assert(op==2);
     if (detach) { state[0]=11; return 0; }
     state[3]++;
@@ -39,9 +39,9 @@ static void report(u32 buttons) {
 }
 static void check_pixels(void) {
     cursor(1);
-    for (int y=0;y<HEIGHT;y++) for (int x=0;x<WIDTH;x++)
+    for (int y=0;y<CANVAS_H;y++) for (int x=0;x<CANVAS_W;x++)
         for (int j=0;j<2;j++) for (int i=0;i<2;i++)
-            assert(fb[40+2*(TOP+y)+j][2*(LEFT+x)+i]==front[y*WIDTH+x]);
+            assert(fb[40+2*y+j][2*x+i]==cache->palette[front[y*CANVAS_W+x]]);
     cursor(0);
 }
 static void tick_window(void) {
@@ -115,9 +115,11 @@ static void setup(void) {
     mock.image_size=sizeof(image);
     screen=&mock;
     assert(!panels((u64)image));
-    wifi=(void *)((u8 *)(front+PIXELS)+CAPACITY);
+    scene=cache->upload;
+    wifi=(void *)(cache+1);
     link=&status;
     status.phase[0]='O';
+    status.pci[0][0]=0xa36d8086;
     detect(api.clock);
     reset_focus();
     pad[0]=4;
@@ -136,11 +138,143 @@ static void setup(void) {
     assert(!positron(&api,ACTION,11,0,0));
     for (int i=0;i<5;i++) tick_window();
 }
+/* The first 40 rows belong to the keyboard and link. All other pixels
+ * must survive pointer movement, local repaint and controller edits. */
+static void point_at(u32 x,u32 y) {
+    pad_move((int)x-(int)pad[4],(int)y-(int)pad[5],0,0);
+    assert(pad[4]==x && pad[5]==y);
+    assert(fb[40+2*y][2*x]==native(WHITE));
+}
+static void tap_at(u32 x,u32 y) {
+    point_at(x,y);
+    pad_move(0,0,0,1);
+    assert(fb[40+2*y][2*x]==native(GREEN));
+}
+static void desktop_test(void) {
+    requested_mode=3;
+    key('0');
+    assert(!fields[NEXT][0] && !fields[THIRD][0]);
+    for (int i=0;i<2;i++) {
+        assert(perf.page==(u32)i);
+        for (int y=0;y<CANVAS_H;y+=13) {
+            point_at(0,y);
+            point_at(959,y);
+        }
+        for (int x=0;x<CANVAS_W;x+=7) {
+            point_at(x,0);
+            point_at(x,519);
+        }
+        point_at(959,519);
+        point_at(0,0);
+        point_at(0,519);
+        point_at(959,0);
+        key('2');
+        check_pixels();
+        tap_at(i ? 690 : 840,460);
+        check_pixels();
+    }
+    assert(!perf.page && focus.pin==2);
+    tap_at(562,477);
+    assert(focus.held);
+    tap_at(562,477);
+    assert(!focus.held);
+    tap_at(473,477);
+    assert(!focus.pin);
+    point_at(793,455);
+    report(1);
+    report(0);
+    assert(perf.page);
+    tap_at(550,74);
+    assert(!perf.page);
+    /* A drag off a button or across two controls cancels the press. */
+    point_at(800,460);
+    report(1);
+    report((156<<8)|1);
+    report(0);
+    assert(!perf.page && !focus.armed);
+    tap_at(113,229);
+    assert(focus.pin==3);
+    detach=1;
+    report(0);
+    assert(!usb_buttons && device[0]==11 && retry_at);
+    detach=0;
+    start_result=2;
+    input_tick(retry_at,api.clock);
+    assert(device[0]==2 && !retry_at);
+    /* A reset failure gets one delayed attempt; a manual retry can
+     * succeed later without reloading the dashboard. */
+    assert(!positron(&api,ACTION,13,0,0));
+    start_result=4;
+    key('m');
+    assert(device[0]==4 && retry_at);
+    input_tick(retry_at,api.clock);
+    assert(device[0]==4 && !retry_at);
+    start_result=2;
+    tap_at(505,456);
+    assert(device[0]==2 && !retry_at);
+    assert(!positron(&api,ACTION,13,0,0));
+    start_result=4;
+    key('M');
+    assert(retry_at);
+    assert(!positron(&api,ACTION,13,0,0) && !retry_at);
+    start_result=13;
+    key('m');
+    assert(device[0]==13 && !retry_at && !retryable());
+    start_result=2;
+    key('M');
+    assert(positron(&api,ACTION,12,0,0)<0 && device[0]==13);
+    check_pixels();
+    device[0]=2;
+    key('8');
+    point_at(667,92);
+    u8 edit[]="NOW WORKING\nNEXT REVIEW COPY\nLOG 15:03:12 CHECK COMPLETE";
+    assert(!positron(&api,ACTION,9,edit,sizeof(edit)-1));
+    assert(fb[40+2*92][2*667]==native(WHITE));
+    check_pixels();
+    key('7');
+    assert(!strcmp(fields[NEXT],"REVIEW COPY"));
+    point_at(815,463);
+    report(1);
+    u8 alert[]="B3 !NO STORAGE|ATTACH A FOLDER";
+    assert(!positron(&api,ACTION,9,alert,sizeof(alert)-1));
+    assert(!action_at(815,463));
+    report(0);
+    assert(!perf.page && !focus.armed);
+    key(9);
+    key(9);
+    check_pixels();
+    /* The status strip and reserved storage remain untouched. */
+    for (int y=0;y<40;y++) for (int x=0;x<1920;x++) assert(!fb[y][x]);
+    assert(!image[(USB_SCRATCH+FIRST_PAGE*4096)/4-1]);
+    assert(!image[sizeof(image)/4-1]);
+    /* Invalid uploads do not change the colour table of the visible
+     * scene. A maximum-length sequence of different colours also fits. */
+    u32 before=colors;
+    u8 bad[]={0,3,2,1,1,0,1,0,1,0,1,0,0};
+    for(int i=0;i<2048;i++) {
+        put(bad+1,i);
+        assert(draw(bad,sizeof(bad),0)<0);
+    }
+    assert(colors==before);
+    mock.format=0;
+    for(int i=0;i<CAPACITY/12;i++) {
+        u8 *cmd=scene+12*i;
+        copy(cmd,bad,12);
+        put(cmd+1,i);
+        put(cmd+4,i);
+    }
+    bytes=12*(CAPACITY/12);
+    repaint();
+    assert(colors>=CAPACITY/12 && colors<COLORS);
+    point_at(958,518);
+    check_pixels();
+}
 int main(int argc,char **argv) {
     setup();
+    if (argc==2 && !strcmp(argv[1],"--desktop")) { desktop_test(); return 0; }
     backlight_test();
     for (int x=0;x<960;x++) for (int y=0;y<520;y++) {
-        int want=0;
+        u32 want=0;
         for (int k=0;k<8;k++) {
             int left=k<4 ? 23 : 487, top=108+(k%4)*51;
             if (x>=left && x<left+133 && y>=top && y<top+44) want=k+1;
@@ -167,9 +301,9 @@ int main(int argc,char **argv) {
     check_pixels();
     /* Edge clamps must protect the cached pixel read under the cursor. */
     move(1,-4096,-4096,0,0);
-    assert(pad[4]==LEFT+4 && pad[5]==TOP+4);
+    assert(pad[4]==0 && pad[5]==0);
     move(1,4096,4096,0,0);
-    assert(pad[4]==LEFT+WIDTH-5 && pad[5]==TOP+HEIGHT-5);
+    assert(pad[4]==959 && pad[5]==519);
     check_pixels();
     locate(80,170);
     report(1);
@@ -255,7 +389,9 @@ int main(int argc,char **argv) {
     assert(focus.pin==2 && frames==1);
     check_pixels();
     key('0');
-    assert(!focus.pin && !memcmp(front,map_pixels,4*PIXELS));
+    assert(!focus.pin);
+    for (int y=0;y<HEIGHT;y++)
+        assert(!memcmp(front+(y+TOP)*CANVAS_W+LEFT,map_pixels+y*WIDTH,WIDTH*sizeof(*front)));
     key('6'); key('p');
     assert(focus.pin==6 && !focus.held && trace[6][4]==GAP);
     pad_move(0,0,1,0);
@@ -264,7 +400,7 @@ int main(int argc,char **argv) {
     key('2');
     assert(typed=='2' && focus.pin==6);
     assert(!positron(&api,PAUSE,0,0,0));
-    assert(!typing && shown && !pad[0] && device[0]==11);
+    assert(!typing && shown && !pad[0] && device[0]==1);
     check_pixels();
     device[0]=2;
     pad[0]=4;

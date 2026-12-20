@@ -14,7 +14,7 @@ from harness import ble_art, x86_ble, x86_touch
 from tools import (
     build_x86,
     live_x86,
-    touch_startup,
+    touch_desktop,
     usb_programs,
     x86_ble_kit,
     x86_media,
@@ -90,8 +90,8 @@ def mounted(root):
 
 def public_files():
     """The pairing root is never part of the build, checksums or guest files."""
-    record = json.loads(usb_programs.MANIFEST.read_text())
-    build = touch_startup.PRELOAD_OUTPUT
+    record = json.loads(usb_programs.DESKTOP_MANIFEST.read_text())
+    build = touch_desktop.OUTPUT
     loader = (build / BOOT).read_bytes()
     check(
         json.loads((build / "manifest.json").read_text()) == record
@@ -152,7 +152,7 @@ def previous_receivers():
     return {
         json.loads(path.read_text())["efi_sha256"]
         for path in usb_programs.CATALOGS.values()
-        if path != usb_programs.MANIFEST
+        if path != usb_programs.DESKTOP_MANIFEST
     } | {
         json.loads((usb_programs.MANIFEST.parent / name).read_text())["build"][
             "efi_sha256"

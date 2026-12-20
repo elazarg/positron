@@ -4,14 +4,16 @@ static struct {
     u32 interval_ms, calls_s, polls_s, changes_s, mean_us, max_us;
     u32 windows, page, graphics_us;
 } perf;
-static u32 calls, old_polls, old_changes, presses, history[3][60], seen[3];
-static u64 epoch, sum_time, peak_time;
+static u32 calls, old_polls, old_changes, presses, history[3][60];
+static u64 epoch, sum_time, peak_time, previous_tick, longest_gap;
+static u32 last_edits, edit_rate, gap_us;
 static u32 sampled;
 static const u32 GAP=~0u;
 static void detect(u64 clock) {
     u32 a,b,c,d;
     /* A rekey can start this same bank again. Drop the previous session. */
     perf=(__typeof__(perf)){.tsc_khz=clock};
+    previous_tick=longest_gap=last_edits=edit_rate=gap_us=0;
     calls=old_polls=old_changes=sampled=sum_time=peak_time=0;
     for (int j=0;j<3;j++) for (int i=0;i<60;i++) history[j][i]=GAP;
     __asm__ volatile("cpuid" : "=a"(a),"=b"(b),"=c"(c),"=d"(d) : "a"(0),"c"(0));
@@ -64,8 +66,8 @@ static void performance(int first) {
         rect(530,66,78,19);
         label(536,72,BLUE,"TAB  /  MAP");
         label(29,102,BLUE,"DISPATCHES / S");
-        label(29,159,GREEN,"PAD POLLS / S");
-        label(29,216,AMBER,"MEAN PAD TIME / US");
+        label(29,159,GREEN,"CONTROLLER EDITS / S");
+        label(29,216,AMBER,"LONGEST LOOP GAP / US");
         for (int i=0;i<3;i++) {
             int y=102+57*i;
             label(514,y,SUB,"PEAK");
@@ -79,44 +81,28 @@ static void performance(int first) {
         rect(29,270,580,1);
         rect(29,324,580,1);
         for (int x=164;x<600;x+=146) rect(x,283,1,30);
-        label(29,283,SUB,"TSC / MHZ");
-        number_at(29,299,2,5,WHITE,perf.tsc_khz/1000);
-        label(175,283,SUB,"PEAK PAD TIME / US");
-        label(321,283,SUB,"REPORT CHANGES / S");
-        label(467,283,SUB,"MAP DRAW / US");
-        number_at(467,299,2,9,WHITE,perf.graphics_us);
-        if (perf.version) {
-            label(29,339,BLUE,"PMU V");
-            number_at(59,339,1,2,BLUE,perf.version);
-            label(103,339,SUB,"GENERAL");
-            number_at(153,339,1,3,WHITE,perf.general);
-            label(178,339,SUB,"X");
-            number_at(190,339,1,3,WHITE,perf.general_width);
-            label(215,339,SUB,"BIT");
-            label(275,339,SUB,"FIXED");
-            number_at(311,339,1,3,WHITE,perf.fixed);
-            label(336,339,SUB,"X");
-            number_at(348,339,1,3,WHITE,perf.fixed_width);
-            label(372,339,SUB,"BIT");
-            label(464,339,AMBER,"CAPABILITY ONLY");
-        } else label(29,339,AMBER,"INTEL PMU / NOT ENUMERATED");
+        label(29,283,SUB,"VIEW SWITCHES");
+        label(175,283,SUB,"LAST SWITCH / MS");
+        label(321,283,SUB,"TOTAL EDITS");
+        label(467,283,SUB,"MAP DRAW / MS");
+        label(29,339,SUB,"A LONG GAP MEANS THE DASHBOARD WAITED LONGER TO HANDLE INPUT.");
     }
+    number_at(29,299,2,9,WHITE,flips);
+    if (flips) number_at(175,299,2,9,WHITE,(flip_us+500)/1000);
+    else cells(175,299,2,SUB,"        -",9);
+    number_at(321,299,2,9,WHITE,edits);
+    number_at(467,299,2,9,WHITE,(perf.graphics_us+500)/1000);
     if (perf.windows) number_at(332,72,1,8,BLUE,perf.interval_ms);
     else cells(332,72,1,SUB,"       -",8);
     graph(0,102,perf.calls_s,BLUE);
-    graph(1,159,perf.polls_s,GREEN);
-    graph(2,216,sampled ? perf.mean_us : GAP,AMBER);
-    if (sampled) {
-        number_at(175,299,2,9,WHITE,perf.max_us);
-        number_at(321,299,2,5,WHITE,perf.changes_s);
-    } else {
-        cells(175,299,2,SUB,"        -",9);
-        cells(321,299,2,SUB,"    -",5);
-    }
+    graph(1,159,edit_rate,GREEN);
+    graph(2,216,gap_us,AMBER);
 }
 static void meter(u64 now,u64 clock) {
     /* The first tick follows scene upload. Exclude the transfer delay. */
     if (!calls && !perf.windows) epoch=now;
+    if (previous_tick && now-previous_tick>longest_gap) longest_gap=now-previous_tick;
+    previous_tick=now;
     calls++;
     u64 elapsed=now-epoch;
     if (elapsed<clock*1000) return;
@@ -134,18 +120,9 @@ static void meter(u64 now,u64 clock) {
     epoch=now;
     u32 at=perf.windows++%60;
     history[0][at]=perf.calls_s;
-    history[1][at]=perf.polls_s;
-    history[2][at]=polls ? perf.mean_us : GAP;
-}
-static void live_counts(void) {
-    u32 values[]={pad[3],pad[7],presses};
-    for (int i=0;i<3;i++) if (seen[i]!=values[i]) {
-        seen[i]=values[i];
-        if (i==2) {
-            number_at(465,496,1,4,BLUE,taps);
-            number_at(527,496,1,4,GREEN,clicks);
-            number_at(577,496,1,4,AMBER,usb_presses);
-        }
-        else if (!fields[THIRD][0]) number_at(i ? 799 : 660,470,1,10,SUB,values[i]);
-    }
+    history[1][at]=edit_rate=(u64)(edits-last_edits)*1000/perf.interval_ms;
+    u64 gap=longest_gap/clock;
+    history[2][at]=gap_us=gap>GAP/1000 ? GAP-1 : longest_gap*1000/clock;
+    longest_gap=0;
+    last_edits=edits;
 }

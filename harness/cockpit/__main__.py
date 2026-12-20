@@ -45,18 +45,70 @@ async def prepare(op, key, version, device):
     return await touch.sample(op)
 
 
+async def redraw_desktop(op, next_step, events, note, sleep):
+    """The USB edition already owns both input paths. Only replace its drawing."""
+    revision = await touch.revision(op)
+    if (
+        revision["generation"] != 13
+        or revision["digest"] != touch_observer.DESKTOP_SHA
+        or not revision["enabled"]
+        or revision["trial"]
+        or revision["staged"]
+        or await render.keyboard(op) != "dashboard"
+        or (await render.status(op))["received"]
+    ):
+        raise ValueError("Need the confirmed V13.1 dashboard without another update")
+    ident, source, _, *words = ble.DIAGNOSTICS.unpack_from(
+        (await op.request(offset=1)).data
+    )
+    if (
+        ident != int.from_bytes(b"PAD1", "little")
+        or source.decode("ascii") != touch_observer.DESKTOP_SOURCE
+        or words[6] not in (0x33, 0xAAA)
+    ):
+        raise ValueError("Unexpected desktop profile")
+    pad = await touch.sample(op)
+    view = state.desktop(bool(pad["mode"]), thinkpad=words[6] == 0x33)
+    if note:
+        events.insert(0, event(note))
+    view.update(events=events[:4], next=next_step)
+    if sleep:
+        from harness.cockpit.screen import control
+
+        await control(op, "sleep")
+    result = await render.render(op, view)
+    result.update(
+        mouse=await inspect(op),
+        focus=await render.focus(op),
+        input=await render.details(op),
+    )
+    return {
+        "build": {"generation": 13, "sha256": touch_observer.DESKTOP_SHA},
+        "display": result,
+        "state": view,
+        "retries": op.retries,
+        "pointer_active": bool(pad["mode"] or result["mouse"]["phase"] == 2),
+        "changed_reports": pad["packets"],
+    }
+
+
 async def display(
     op,
     key,
     *,
-    next_step="Click or press 1-8",
+    next_step=None,
     events=None,
     note=None,
     release=None,
     sleep=False,
 ):
     events = [] if events is None else events
-    if await touch.identify(op) not in touch_observer.DASHBOARD_RECEIVERS:
+    receiver = await touch.identify(op)
+    if receiver == touch_observer.DESKTOP_SOURCE:
+        if release is not None:
+            raise ValueError("The V13.1 desktop is installed at boot")
+        return await redraw_desktop(op, next_step, events, note, sleep)
+    if receiver not in touch_observer.DASHBOARD_RECEIVERS:
         raise ValueError("Display requires a verified Predator receiver layout")
     if release is None:
         current = await touch.revision(op)
@@ -139,7 +191,7 @@ async def display(
         operator="ThinkPad",
         link="online",
         events=events[:4],
-        next=next_step,
+        next=next_step or "Click or press 1-8",
     )
     start = time.monotonic()
     result = await render.render(op, measured)
@@ -256,7 +308,7 @@ async def run(args):
                 data = await display(
                     op,
                     touch.key_path(),
-                    next_step=args.next or "Click or press 1-8",
+                    next_step=args.next,
                     note=args.note,
                     sleep=args.sleep,
                 )

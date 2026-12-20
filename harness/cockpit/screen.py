@@ -34,11 +34,13 @@ async def reading(op):
 
 
 async def control(op, command):
-    if await touch.identify(op) not in touch_observer.DASHBOARD_RECEIVERS:
+    receiver = await touch.identify(op)
+    if receiver not in touch_observer.DASHBOARD_RECEIVERS:
         raise ValueError("Unexpected receiver")
     version = await touch.revision(op)
     if (
-        version["digest"] != touch_observer.BACKLIGHT_BUILDS.get(version["generation"])
+        version["digest"]
+        != touch_observer.dashboard_digest(receiver, version["generation"])
         or version["trial"]
         or version["staged"]
     ):

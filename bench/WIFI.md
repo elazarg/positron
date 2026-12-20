@@ -66,9 +66,13 @@ coexistence, read the world profile and reset the device. Press **6**
 for the latest report. Bluetooth remains the control path.
 
 **20 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
-uses receiver `9cdcf5a976972603`.** The Wi-Fi runner identifies the receiver
-and the confirmed dashboard independently. The [resident station](#resident-station)
-uses a 352-byte staging request on this build. The previous
+uses V13.1 receiver `48ea6955d938761f`.** The Wi-Fi runner checks the
+receiver and its matching dashboard digest. V13.1 and the earlier
+station `9cdcf5a976972603` carry the same 27 templates. The
+[resident station](#resident-station) uses a 352-byte staging request
+on both. [USB readback](results/DISPLAYS.md#v131-desktop-on-usb)
+checked this on V13.1 in QEMU. Physical transfer measurements used
+the earlier build. The previous
 [service receiver](results/DISPLAYS.md#dashboard-with-a-companion)
 `7e2b1c8d6f59557d` accepts the same station by full upload.
 Ordinary trials still work on the
@@ -77,7 +81,7 @@ Ordinary trials still work on the
 [earlier Predator boot](results/DISPLAYS.md#dashboard-on-the-predator)
 `5a7f0298b0a05c99`, the [Bluetooth pairing build](results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
 `4d7a70558da4c8e2` and the original receiver `972b8c7e5cd34114`.
-All six support the same generation 13 dashboard and signed trials.
+These builds share the generation 13 interface and signed trials.
 Group enrollment requires a USB dashboard receiver. During bring-up the runner
 [reports the source count](results/WIFI-INIT.md#receiver-compatibility)
 even when it exceeds 4,000. Each program must fit its 32 KiB bank.
@@ -1944,7 +1948,8 @@ ThinkPad and authenticated receipt. There is no router, Internet
 service, file installation or general IP interface here.
 
 1. Follow [USB startup](#starting-from-the-dedicated-usb) and require
-   receiver `9cdcf5a976972603`, generation 13 and 47 matching blocks
+   receiver `48ea6955d938761f` (or `9cdcf5a976972603` for the original
+   run), generation 13 and 47 matching blocks
    to check the new USB staging path.
    Open [one echo group](#application-message-and-file-transfer) on the
    ThinkPad. Wait for the group and keep that terminal open.
