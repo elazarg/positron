@@ -15,9 +15,11 @@ extern ABI u32 wired(u64,u32,u32 *);
 #define PENDING AT(u32,0x2f8054)
 static u32 host[512],bells[4],state[16];
 static unsigned waits, commands, requested, resets, changed, fail, id;
+static unsigned expected=5;
+static u32 before[33];
 
 static void unchanged(void) {
-    assert(PORT(7)==0x6e1 && PORT(14)==0x603 && PORT(1)==0x1003);
+    for (unsigned i=1;i<=32;i++) if (i!=expected) assert(PORT(i)==before[i]);
     assert(!bells[0] && !bells[1]);
 }
 ABI void wait_mock(u64 ticks) {
@@ -25,11 +27,11 @@ ABI void wait_mock(u64 ticks) {
     assert(BUSY);
     waits++;
     if (ticks==100) {
-        if (changed) PORT(5)=changed;
+        if (changed) PORT(expected)=changed;
     } else if (ticks==80) {
-        assert(PORT(5)==0x210);
+        assert(PORT(expected)==0x210);
         resets++;
-        PORT(5)=fail==4 ? 0xae1 : 0xa03;
+        PORT(expected)=fail==4 ? 0xae1 : 0xa03;
     } else assert(ticks==10);
 }
 ABI int command_mock(u32 op) {
@@ -40,6 +42,7 @@ ABI int command_mock(u32 op) {
     if (op==9) return fail!=5;
     if (op==10) return fail!=13;
     assert(op==11 || op==12);
+    assert(((AT(u32,0x2f1004+AT(u32,0x2e7000))>>16)&255)==expected);
     return 1;
 }
 ABI int descriptor_mock(u32 setup,u32 n) {
@@ -64,11 +67,13 @@ ABI int descriptor_mock(u32 setup,u32 n) {
     return 1;
 }
 static u32 call(u32 op) {
+    for (unsigned i=1;i<=32;i++) before[i]=PORT(i);
     u32 data=wired((u64)station,op,state);
     unchanged();
     return data;
 }
 static void initial(u32 port) {
+    expected=5;
     memset(station+0x10000,0,0x6f0000);
     memset(host,0,sizeof(host));
     memset(bells,0,sizeof(bells));
@@ -88,7 +93,45 @@ static void initial(u32 port) {
     PORT(7)=0x6e1;
     PORT(14)=0x603;
 }
-int main(void) {
+static void sockets(void) {
+    /* Try every candidate at both context sizes, including bit 31.
+     * Even an implausible low-speed reading on port 14 must be ignored. */
+    for (unsigned port=1;port<=32;port++) {
+        initial(0);
+        AT(unsigned char,0x2e705b)=32;
+        AT(u32,0x2e7000)=port&1 ? 32 : 64;
+        PORT(port)=port&1 ? 0xae1 : 0xa03;
+        if (port==14) {
+            expected=0;
+            assert(!call(1) && state[0]==1 && !state[4] && !waits);
+        } else {
+            expected=port;
+            assert(!call(1) && state[0]==2 && state[1]==port && state[2]==id);
+            assert(resets==1 && !call(2));
+            PORT(port)=0;
+            assert(!call(2) && state[0]==11 && !BUSY);
+            expected=port==5 ? 3 : 5;
+            PORT(expected)=0xae1;
+            assert(!call(1) && state[0]==2 && state[1]==expected && resets==2);
+        }
+        assert(!call(0) && !BUSY);
+    }
+    initial(0xae1);
+    expected=0;
+    PORT(3)=0xa03;
+    assert(!call(1) && state[0]==1 && state[4]==0x14);
+    assert(!call(2) && !waits && !resets && !requested && !commands);
+    PORT(5)=0;
+    expected=3;
+    assert(!call(2) && state[0]==2 && state[1]==3 && resets==1);
+    assert(!call(0) && !BUSY);
+    initial(0);
+    expected=0;
+    PORT(17)=0xae1;
+    assert(!call(1) && !call(2) && state[0]==1 && !waits);
+}
+int main(int argc,char **argv) {
+    if (argc==2 && !strcmp(argv[1],"--sockets")) sockets();
     /* Enabled and disabled mouse, including the live three-port snapshot. */
     for (int enabled=0;enabled<2;enabled++) {
         initial(enabled ? 0xa03 : 0xae1);

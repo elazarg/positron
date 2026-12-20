@@ -1,4 +1,4 @@
-"""Build the V13.1 USB dashboard with the station's Wi-Fi program interface."""
+"""Build the V13.2 USB dashboard with the station's Wi-Fi program interface."""
 
 import json
 import tempfile
@@ -67,7 +67,7 @@ def assemble(tmp, key):
         scene=scene,
         unit="touch/workspace.c",
         entry="positron",
-        mouse=mouse_bytes.mouse_bytes(logitech=True),
+        mouse=mouse_bytes.mouse_bytes(any_port=True),
     )
     record.update(
         efi_sha256=sha256(loader).hexdigest(),

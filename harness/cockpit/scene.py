@@ -193,7 +193,7 @@ def _version(c, state):
         + (f"V{gen}" if gen else "--")
     )
     if state.get("desktop"):
-        version += ".1"
+        version += f".{state['minor']}"
     c.text(610 - len(version) * 6, 72, version, CYAN)
 
 

@@ -54,7 +54,8 @@ static void input_tick(u64 now,u64 clock) {
     move(2,(signed char)(data>>8),(signed char)(data>>16),data&7,0);
 }
 static void sync_inputs(void) {
-    u32 current=device[0] | pad[0]<<8 | !!pad[1]<<16 | requested_mode<<17 | !!mode_error<<24;
+    u32 current=device[0] | pad[0]<<8 | !!pad[1]<<16 | requested_mode<<17 |
+                !!mode_error<<24 | ambiguous()<<25 | device[1]<<26;
     if (input_view==current) return;
     input_view=current;
     input_cards();

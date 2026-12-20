@@ -150,10 +150,37 @@ static void tap_at(u32 x,u32 y) {
     pad_move(0,0,0,1);
     assert(fb[40+2*y][2*x]==native(GREEN));
 }
+static void counter_visibility(void) {
+    /* Compare the rendered surface after changing one device at a time.
+     * A stale label on Clear would also differ from the initial overview. */
+    static u16 overview[CANVAS], before[CANVAS];
+    memcpy(overview,front,sizeof(overview));
+    const char views[]={'0','1','3','8','6','0'};
+    for (unsigned i=0;i<sizeof(views);i++) {
+        key(views[i]);
+        for (int usb=0;usb<=1;usb++) {
+            memcpy(before,front,sizeof(before));
+            if (usb) { device[3]++; usb_presses++; }
+            else { perf.polls_s++; taps++; }
+            sync_inputs();
+            trace_panel(0);
+            unsigned changed=0;
+            for (int j=0;j<CANVAS;j++) if (before[j]!=front[j]) {
+                int x=j%CANVAS_W, y=j/CANVAS_W;
+                assert(x>=528 && x<588 && y>=447 && y<465);
+                changed++;
+            }
+            assert(!!changed==(views[i]==(usb ? '3' : '8')));
+            check_pixels();
+        }
+    }
+    assert(!memcmp(overview,front,sizeof(overview)));
+}
 static void desktop_test(void) {
     requested_mode=3;
     key('0');
     assert(!fields[NEXT][0] && !fields[THIRD][0]);
+    counter_visibility();
     for (int i=0;i<2;i++) {
         assert(perf.page==(u32)i);
         for (int y=0;y<CANVAS_H;y+=13) {
@@ -194,6 +221,19 @@ static void desktop_test(void) {
     assert(!perf.page && !focus.armed);
     tap_at(113,229);
     assert(focus.pin==3);
+    device[0]=1;
+    device[4]=0x14;
+    sync_inputs();
+    assert(!strcmp(mouse_status(),"MULTIPLE DEVICES") && !retryable());
+    assert(!action_at(505,456));
+    device[4]=0;
+    sync_inputs();
+    assert(!strcmp(mouse_status(),"WAITING FOR MOUSE") && retryable());
+    device[0]=2;
+    device[1]=32;
+    sync_inputs();
+    assert(!strcmp(mouse_status(),"READY") && !retryable());
+    check_pixels();
     detach=1;
     report(0);
     assert(!usb_buttons && device[0]==11 && retry_at);

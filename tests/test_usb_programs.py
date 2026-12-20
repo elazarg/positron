@@ -217,15 +217,15 @@ class PreloadedBuild(unittest.TestCase):
                     release = h + bytes(live_x86.SIGNATURE) + body
                     request = usb_programs.compact(release, RECEIVER)
                     self.assertEqual(len(request), 312 + len(marker))
-                    self.assertEqual(
-                        request,
-                        usb_programs.compact(release, touch_observer.DESKTOP_SOURCE),
-                    )
+                    for desktop in touch_observer.DESKTOP_BUILDS:
+                        self.assertEqual(
+                            request, usb_programs.compact(release, desktop)
+                        )
                     if version == wifi_join.RESIDENT_VERSION:
                         self.assertEqual(len(request), 352)
                         for old in usb_programs.CATALOGS.keys() - {
                             RECEIVER,
-                            touch_observer.DESKTOP_SOURCE,
+                            *touch_observer.DESKTOP_BUILDS,
                         }:
                             self.assertIsNone(usb_programs.compact(release, old))
                     actual = subprocess.check_output([binary], input=request)

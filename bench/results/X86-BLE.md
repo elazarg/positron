@@ -2310,7 +2310,7 @@ checks had zero retries. The counts cannot establish where the pointer
 went or how it felt. The poll rate measures attempts, including repeat
 reads. It is neither a frame rate nor a latency measurement.
 
-Reproduce on the [provisioned controller](../../gate/x86/touch/README.md#wired-mouse-on-v131)
+Reproduce on the [provisioned controller](../../gate/x86/touch/README.md#wired-mouse-on-v132)
 by running the first command before and after each step. The check
 does not send a driver, change focus or retain a motion stream. The
 second command exercises the production renderer and input paths with
@@ -2331,3 +2331,59 @@ feeds 34 successive moves of 20 counts at 8 ms intervals. They yield
 the 960-pixel width. Small movements keep fractional progress. Repeated
 reports produce no drift. The 180 ms and 16-count tap limits remain
 in sensor space.
+
+### Moving the Logitech between sockets
+
+On 20 December 2026 the owner reported that the wired Logitech worked
+on the Predator in **all four sockets**, including USB-C. The [two
+Bluetooth checks](x86-touch/sockets-inputs.json) saw receiver
+`cf3a065ffea101b1` and the V13.2 dashboard digest throughout, with
+zero retries.
+
+| Dashboard sample window | Driver state | USB port | Device | Reports on this attachment |
+|---|---|---:|---|---:|
+| 37 | Active | 1 | 046D:C077 | 132 |
+| 39 | Waiting | — | — | 0 |
+| 55 | Active | 5 | 046D:C077 | 64 |
+| 58 | Active | 5 | 046D:C077 | 64 |
+
+These samples confirm a change of port without a restart. They cover
+only two port numbers. They do not identify which one is USB-C or
+establish how long reattachment took. The touchpad stayed in precision
+mode with zero errors and 123–124 polls/s. Neither check captured a
+press. The [V13.1 check](#desktop-pointer-and-input-check) recorded
+presses, taps and view changes.
+
+The Predator operator found that a different socket failed on V13.1.
+[V13.2](DISPLAYS.md#v132-usb-sockets) accepts one low-speed candidate
+on any direct port except the live Bluetooth port. There is no
+requirement that the controller has already enabled the port. A
+present device can need a reset before identification. The driver
+checks its speed again on both sides of reset and requires Logitech
+`046D:C077` and the boot mouse interface before configuring input.
+
+The [native test](../../tests/native/wired.c) ran the emitted code with
+a synthetic controller. It tried all 32 port numbers, including a
+low-speed indication on the reserved port 14, checked the port in
+the slot context and moved the device after unplugging. Two candidates
+caused no reset. Removing one allowed attachment. An apparent device
+past the host's port count was ignored. The [dashboard test](../../tests/native/cockpit.c)
+also checked that **MULTIPLE DEVICES** disables the Retry action.
+The test varied the input counts on the overview and four different
+cards. Pixels changed only in the counter area of the matching card.
+Clearing the selection restored the original overview pixel for pixel.
+These tests use simulated hardware. Neither hubs nor other mouse
+models are supported.
+
+```sh
+python3 -m unittest tests.test_wired tests.test_cockpit_focus tests.test_touch_desktop
+```
+
+To reproduce on the provisioned Predator, follow the
+[direct socket check](../../gate/x86/touch/README.md#wired-mouse-on-v132).
+Run the following on the ThinkPad for each socket, allowing time
+for a click before sampling.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.touch_inputs
+```

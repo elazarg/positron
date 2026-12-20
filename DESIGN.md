@@ -818,14 +818,14 @@ active. Decoding a packet does not establish that someone moved a finger.
 
 The [dual-laptop boot](gate/x86/touch/README.md#dashboard-boot)
 packages the signed dashboard and three initial scenes in one EFI.
-V13.1 links the [small input probe](gate/x86/touch/boot/initial.c)
+The desktop links the [small input probe](gate/x86/touch/boot/initial.c)
 from the same driver source the earlier build loaded as generation 6.
 With the recorded Predator I²C functions and device name it identifies
 and wakes the Synaptics pad. The receiver verifies generation 13,
 supplies a verified descriptor if available and commits a complete
 scene before confirmation. On the Predator it then starts the USB
 mouse even if the pad was absent. The ThinkPad uses the keyboard.
-The visible version V13.1 identifies a new receiver and runtime pair
+Each visible desktop version identifies a distinct receiver and runtime pair
 with the same generation 13 interface. The controller checks both
 identities. Older builds use their recorded sources from Git.
 Pairing and subsequent edits stay in RAM. Booting again starts the
@@ -856,7 +856,7 @@ timeout and rollback use the existing transition path. The controller
 selects the catalog by exact receiver identity. A missing template
 or a changed program falls back to a full upload. The original service
 receiver accepts a full version 72 upload. The [station](bench/results/DISPLAYS.md#resident-station-on-usb)
-and [desktop](bench/results/DISPLAYS.md#v131-desktop-on-usb) carry its body
+and [desktop builds](bench/results/DISPLAYS.md#v132-usb-sockets) carry its body
 on USB, so they need just the signed header and 40 bytes for the current
 group. The USB stores no group
 session or signing key. A new owner signature is still required for each
@@ -867,7 +867,7 @@ text slot and compares the service addresses with the archived receiver.
 The boot count includes the staging logic, header replacement and slot
 assembly. The 272,998-byte data catalog has 27 inactive programs.
 Each Wi-Fi handoff adds its trial sources and headers to the boot code
-(3,995 lines on the station, 3,932 on V13.1). The limit applies to
+(3,995 lines on the station, 3,932 on V13.1 and 3,941 on V13.2). The limit applies to
 the boot path. The handoff count covers the code used for that trial.
 
 The [dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)
@@ -928,7 +928,7 @@ staging damaged the command buffer. Ordinary Tab switches still use
 the pixel cache. A hardware failure during USB release or rediscovery
 can leave the mouse unavailable.
 
-V13.1 gives the local input loop ownership of the pointer, the two
+The desktop gives the local input loop ownership of the pointer, the two
 input cards and their detail panels. The default scene shows availability
 and how to act. Polls, reports and presses appear only on the selected
 device. Navigation hints yield to controller guidance. A status message
@@ -947,10 +947,13 @@ an incomplete edit. Moving the pointer restores pixels from RAM, then
 draws the arrow over the latest scene. Its tip stays at the target when
 the arrow turns inward near a corner. No scanout read is needed.
 
-The [wired path](gate/x86/touch/pointers.h) uses the measured low-speed
-socket, port 5, on the Predator's xHCI controller. A connected device can
-need a reset before the controller marks it enabled. The driver checks
-the speed and Logitech identity before configuring the endpoint. A
+The [wired path](gate/x86/touch/pointers.h) uses one slot on the Predator's
+xHCI controller. V13.1 matched port 5. V13.2 checks the current low-speed
+ports on each discovery tick. It ignores the Bluetooth port and ports in
+reset. It waits for exactly one candidate and reports any ambiguity on
+the card. A connected device can need a reset before the controller marks
+it enabled. The driver checks the speed again before and after the reset
+and verifies the Logitech identity before configuring the endpoint. A
 detach restarts discovery after half a second. A reset or input failure
 gets one delayed retry. An uncertain slot release blocks further starts.
 Both sources share the same pointer but each owns its press. An unchanged

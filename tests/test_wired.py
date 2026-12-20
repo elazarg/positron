@@ -52,12 +52,18 @@ class WiredTests(unittest.TestCase):
     )
     def test_disabled_mouse_alongside_full_speed_accessory(self):
         native = Path(__file__).resolve().parent / "native"
+        for any_port, expected in (
+            (False, "bc434440695fda46b7b28fb4596998ffa09d65212609a431d6f0a3fb88dea0ce"),
+            (True, "1c914642ed38308c928e3bd0627d8df902d66a9bde6e8959a45220f965cb7574"),
+        ):
+            with self.subTest(any_port=any_port):
+                raw = mouse_bytes.mouse_bytes(logitech=True, any_port=any_port)
+                self.assertEqual(sha256(raw).hexdigest(), expected)
+                self.execute(native, raw, ["--sockets"] if any_port else [])
+
+    @staticmethod
+    def execute(native, raw, args):
         with tempfile.TemporaryDirectory() as d:
-            raw = mouse_bytes.mouse_bytes(logitech=True)
-            self.assertEqual(
-                sha256(raw).hexdigest(),
-                "bc434440695fda46b7b28fb4596998ffa09d65212609a431d6f0a3fb88dea0ce",
-            )
             (Path(d) / "mouse.bin").write_bytes(raw)
             subprocess.run(
                 [
@@ -75,4 +81,4 @@ class WiredTests(unittest.TestCase):
                 cwd=d,
                 check=True,
             )
-            subprocess.run(["./test"], cwd=d, check=True, timeout=5)
+            subprocess.run(["./test", *args], cwd=d, check=True, timeout=5)

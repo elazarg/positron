@@ -499,3 +499,24 @@ at this revision. Add `--screens build/x86/screens` to each invocation
 of `python3 -m bench.dashboard_preload --desktop` with a separate directory
 per pass. The archived PNGs are lossless conversions of the readback
 KVM PPMs before pairing.
+
+## V13.2 USB sockets
+
+The [updated desktop](x86-touch/dashboard-sockets.json) keeps the
+V13.1 layout and Wi-Fi catalog. It discovers the Logitech across the
+direct USB ports. Its receiver is `cf3a065ffea101b1`, the map shows
+V13.2 and the boot count is 3,941 lines. The [Predator](x86-touch/sockets-predator.png)
+and [ThinkPad](x86-touch/sockets-thinkpad.png) screenshots come from the
+SanDisk readback. The guest images have no mouse or touchpad.
+
+The [candidate and readback results](x86-touch/dashboard-sockets-usb.json)
+repeat the previous matrix with the same checks and zero retries.
+Both profiles booted and staged the station with 352 bytes on KVM and
+TCG. Each rejected a dashboard signed under a different key. The four
+screenshots for each profile were byte-identical before conversion.
+The updated USB contains one EFI. A read-only remount matched the
+provisioning files and public checksums.
+
+Repeat the [build and USB checks](../../gate/x86/touch/README.md#build-and-check-the-receiver)
+with a full checkout. The [wired driver test](X86-BLE.md#moving-the-logitech-between-sockets)
+covers the port selection and the per-device behavior separately.

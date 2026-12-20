@@ -1,0 +1,249 @@
+{
+  "base": "9cdcf5a976972603",
+  "receiver": "cf3a065ffea101b1",
+  "generation": 13,
+  "lines": 3941,
+  "runtime_sha256": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+  "mouse_sha256": "1c914642ed38308c928e3bd0627d8df902d66a9bde6e8959a45220f965cb7574",
+  "layout": {
+    ".text": {
+      "offset": 0,
+      "bytes": 26003
+    },
+    ".data": {
+      "offset": 28672,
+      "bytes": 2696
+    }
+  },
+  "bank_bytes": 32768,
+  "efi_bytes": 1904640,
+  "inputs": {
+    "ble/att.c": "f381209e07f4025e2463a96aed146c7f4d660d288772861a24f61d021b431d39",
+    "ble/auth.c": "9d0a12789c71dea49a95eac9ea0b15ce80bb83e97a1ffe32b566b2888defe27d",
+    "ble/console.c": "eac6819ad93bc1708def8347f25e645ab445a6901799368efe9243273070f34d",
+    "ble/hci.c": "d7d643ae909d15202ff7a9c83d3f602035f3287650a967c83c2b3f04d54731c4",
+    "ble/intel.c": "07b8c32e505cc8e39257eb6b7216f12aa6e2ae9efb288968d3ed960afe5d98e8",
+    "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+    "ble/start.S": "8380e728a11a861259d838492124a49f8490c5fd1aa3cc08a4ac9f0412013ed5",
+    "ble/tones.c": "4dbd4d17149f0ae2d5631864008338e33854ba2c26696b3256e9d8587986dd3e",
+    "ble/usb.c": "cc25fde11b68bf02abc22ed0e3d37ccde7f62da72b1e0e3a5a53322f3bba5c0b",
+    "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+    "catalog": "2dd68fd124fe043b157650a79cc8d10db483ab0dcaffd9f4ff85f0f019fd93eb",
+    "draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+    "efi.c": "c22164cbde8f85a3e9e0c95c9b206328fce0b926333989c906f48e71a0b213da",
+    "firmware": "9a0c5d938646942f9798e6212579c25771e4bb44301cd409b82abe361ca2c3e0",
+    "keyboard.c": "dee55ace680853027deeb1e0b3cb85a8ee688cca3e6c99888b0853df4caeb055",
+    "layout": "a82182b9198baa43c1a443554b9d495e25b14d76cc07d6f76c47d19e979f5057",
+    "thinkpad": "d736b2d244b8f5299c74145ca8ad6c2a5e7f15be6208c260d24ec21dfbd2d35f",
+    "touch/bundle.S": "9abef98d4b636b781f6707f97827ff5873de617af143c9fe57c5a9e1341b29e1",
+    "touch/challenge.c": "fee2e07917276f1dda69f2229bb7a6cb412586b3fd47a40531b0f2116107a0b4",
+    "touch/console.S": "186171b7072c5ee528a9e0440fb1f17af54f743b122953fbcbcb9025e4faefd0",
+    "touch/drive.c": "1dbb1cf01fbe8e6f6c431697447cc12f55d8e44987fe628432ae1ff345408c1f",
+    "touch/initial.c": "d82e0298b27ddd8ee67cd756268fc29152fcaefbdfe5df4ea1b1adf3c86579b8",
+    "touch/input.S": "f56fb21fde85f611c857232649df5fb4000d043dff2c37d9623dc4020fc4d2dc",
+    "touch/inventory.c": "0a6c67f3dc24c2e81ef6c510cc046c25c48b1400faccfee355c2b864c26ea1b1",
+    "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+    "touch/pairing.c": "7b2f56dc87fe18d2b1a7a83dc313efcef7594c545a092ae9631e799a8cdbdd5a",
+    "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+    "touch/preload.h": "8d08d8f03d2878cf91a1d6858168c4001c853fe643b378c838f8da029bda7845",
+    "touch/probe.h": "2b7bc3f9288d0b8b48b8666ea3b50881c30ff817e3ecca457b6b6d690c1f7771",
+    "touch/release.h": "65700eca82b60ab875ea5e0f700197b22ed989a8d41f7e7c7a51835508c25e88",
+    "touch/session.c": "40c1973861c537ee7a69873d83ef7fae738fffd66d5f2a04b6a1b590681ef34e",
+    "touch/slot.S": "e82a3d4d7504d74b9233680d245794f6f9715dab789fcfe2a5c3e241cefb853e",
+    "touch/startup.c": "e38d7613a90f92b04fa9ee939579f8ebf41d1d0a614f9d7aa8b5b9e4288f650c",
+    "touch/transition.h": "95227a7e5c37dd5b73b1d02d03a0e1563c5a32dffad75453d14029423783b806",
+    "touch/verify.h": "c6cd755c3769323c9530d32626db28b096bb3d60c5f54afdbf6e752b448c6ad3",
+    "with_pad": "a7ae2aba307b3ee9d38ed251b9aac00ef6cf78a3834f2dd4426e7cdfff58149d",
+    "workspace": "46a7ec990f59ae8c59f1b42550b9c4978e02daddb60a39f3163cb53057a036ff"
+  },
+  "runtime_sources": {
+    "touch/observer.c": "1237cab3a62ef464510efa659be1f863e0bca1c65a3cceee8a68ed010e75fcd4",
+    "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+    "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+    "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+    "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+    "touch/fields.h": "b962836ae1f67eafb5e90f71b13818d674f061de4fd2254900fbf7429da53de3",
+    "touch/performance.h": "a5355eacfcc4d207c215bfed15daf9d84fb2d344db6b1b0accff53cd35ba2d49",
+    "touch/panels.h": "e78520c47d5624f3ccc21568defb042d3cf8ad3922e5ed1d56229e763714a3ff",
+    "touch/precision.h": "424f7e060fce9a2c0dfa0155d157b123caeaac51904833ddef9acfa2dc1220e6",
+    "touch/focus.h": "182b5733b2c1b32fec8349a99af7b1ddf78aa2e3d641c83d7b8fbc10886421d4",
+    "touch/backlight.h": "e2ae82be20fe89693fe48fde7d0c492f3a8f63f72f131ec6fa65c81055e82e4c",
+    "touch/workspace.c": "222ba5cfb299dd86a2a16a8727fe87719ad125534ed25da973fdb9f4afacf57f",
+    "touch/devices.h": "92cd56bdbc613c8a6aa75b6050ad77f89669f4f3d2a839ef48d779fdc34d7e55",
+    "touch/pointers.h": "e86e7647b0b4c1adb869be45dec3dd0bbb838b2e07a7721bc1f28ecaedac46cb"
+  },
+  "efi_sha256": "bcd86dd375da167eb8abc17a25218f42b19eb2122cb4873b952cf160fa53ded3",
+  "catalog_bytes": 272998,
+  "firmware_bytes": 1519568,
+  "programs": {
+    "14": {
+      "size": 1920,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "3ec0bd89d906498c0dba422ebf3ce1e21f4acb55ff9a882797a45a0b38d15fc5"
+    },
+    "15": {
+      "size": 3044,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "d5939de59dc08626e8a53dab3be16d34e624bd5a81429a27f1edd3ddfb940385"
+    },
+    "20": {
+      "size": 1752,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "19a0b892e2dffec62c2c8d27459dca4fc3a468f199e687dc1ded9cfef4db0a15"
+    },
+    "28": {
+      "size": 1840,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "da1bb5d4d04959935e82dd1b678e7c1a79b5c48cc9183675da0269cc87eb359d"
+    },
+    "61": {
+      "size": 4208,
+      "position": 4096,
+      "width": 56,
+      "fixed_sha256": "2c17a4d8c73c0ac64b9abbf0eb65f004f0eadb95d5bb487acb67a03c3365bf67"
+    },
+    "23": {
+      "size": 2320,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "56ef3876736a48ccc2fcbdfc4cc9ad4989bbcc8ce7b211a2e40d5936f399821a"
+    },
+    "30": {
+      "size": 2592,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "312d63326713173f0d63939be46cdbcef059b8c2f1b8c44b95ec85a8b2eca817"
+    },
+    "39": {
+      "size": 3700,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "9a772537b06746ffb169edf7c24c137ffe8c77af8f74614015b0e593b5997eb6"
+    },
+    "63": {
+      "size": 3716,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "ba4f60d377066b61e15a25f4029c1637de8b79a25cc127c351238eb1e060a2fa"
+    },
+    "27": {
+      "size": 2316,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "e57b6ee004161fb922874d574902f6c6eaece48741a5dd7bd40fa27f8d8d33ba"
+    },
+    "31": {
+      "size": 3852,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "255840c7c8465cffc8ed19dfebc9851a86057044f17cee8604c93e631a21de96"
+    },
+    "35": {
+      "size": 2336,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "513fc6be3eec0183aa0710c6eed8e300099bb6a305e7ce88bd43fff354a837ed"
+    },
+    "38": {
+      "size": 4480,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "c970cd215a6ece1cee3295ace2aed7d30a3c4f3f2a16752095b40b5ce40880d2"
+    },
+    "40": {
+      "size": 5984,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "71a9fd1b93c904a8f111cc06e8de32b6eea0c3cdb808f163ca85d8fe1e433cc4"
+    },
+    "41": {
+      "size": 6512,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "d726dd146b3f8d569e6dd5b91bdc61ff68b56cfdb280e655043059509fda31a7"
+    },
+    "47": {
+      "size": 7712,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "289a17103036ad635849076547656fefccbfe96ded93d7e0959fe5c0f0195966"
+    },
+    "50": {
+      "size": 8208,
+      "position": 0,
+      "width": 0,
+      "fixed_sha256": "d9c98d5c1bcb450da920848b1f92e3f1eeef81c641737e2c8e9ba85051f7ec0e"
+    },
+    "46": {
+      "size": 8680,
+      "position": 8192,
+      "width": 48,
+      "fixed_sha256": "b1483bb2c517c814d0700b3f10b60e7548b79d8f4fc5b6924338d9bd1e39acee"
+    },
+    "60": {
+      "size": 16896,
+      "position": 16384,
+      "width": 40,
+      "fixed_sha256": "07ba0c886cd6f7e34185291c5b93ce630246c381795eed2d7fc97dee3df1abad"
+    },
+    "66": {
+      "size": 20992,
+      "position": 20480,
+      "width": 40,
+      "fixed_sha256": "fa5ba3fefd9b9a609c168a210656c8fa2d38b72e19135af34f098f66282cfa05"
+    },
+    "67": {
+      "size": 20992,
+      "position": 20480,
+      "width": 40,
+      "fixed_sha256": "4045d784cf776add64158d6a3dd39e0c4a2aaad54599b4620ede4534a5adff21"
+    },
+    "68": {
+      "size": 25088,
+      "position": 24576,
+      "width": 40,
+      "fixed_sha256": "019bb1faa066b434e41567116fbbec47c58eb2552df206d9fd5de859b38fd15d"
+    },
+    "69": {
+      "size": 25088,
+      "position": 24576,
+      "width": 40,
+      "fixed_sha256": "006e6d83ef32b73d29370b5e6a3a16fd2905bba1808247cd28c0900eaba6d185"
+    },
+    "70": {
+      "size": 25088,
+      "position": 24576,
+      "width": 40,
+      "fixed_sha256": "da6c714fd9d95ca306a42e7c04807a74cd23f0307350c030dd3aa43e0399101c"
+    },
+    "71": {
+      "size": 25088,
+      "position": 24576,
+      "width": 40,
+      "fixed_sha256": "040b9cb9ffe7030899f78753e74bb0792324dd6c2aeaf20193e13bfaea8a8fec"
+    },
+    "72": {
+      "size": 29184,
+      "position": 28688,
+      "width": 40,
+      "fixed_sha256": "b9ece87af3a27a096d497f34077d2fe5f43941d56058e49507839ce2d8c37a89"
+    },
+    "45": {
+      "size": 8680,
+      "position": 8192,
+      "width": 48,
+      "fixed_sha256": "66f409a87edeb19e2f60fd7d7f7f86280e736e111a8cdac7163f621f4b0028e6"
+    }
+  },
+  "line_counts": {
+    "receiver": 2425,
+    "runtime": 1435,
+    "shared": 161,
+    "mouse": 242,
+    "total": 3941
+  }
+}

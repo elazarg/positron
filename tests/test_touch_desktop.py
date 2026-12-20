@@ -1,4 +1,4 @@
-"""Release checks for the V13.1 dashboard, its input owners and USB readback."""
+"""Release checks for the desktop dashboards, their input owners and USB readback."""
 
 import itertools
 import json
@@ -31,7 +31,6 @@ from tools import (
 )
 
 BUILD = usb_programs.DESKTOP_MANIFEST
-EVIDENCE = BUILD.with_name("dashboard-desktop-usb.json")
 
 
 def digest(data):
@@ -63,7 +62,7 @@ class DesktopBoot(unittest.TestCase):
         self.assertEqual(build["receiver"], build_x86.source_id(build["inputs"]))
         self.assertEqual(build["runtime_sha256"], touch_observer.DESKTOP_SHA)
         self.assertEqual(
-            build["mouse_sha256"], digest(mouse_bytes.mouse_bytes(logitech=True))
+            build["mouse_sha256"], digest(mouse_bytes.mouse_bytes(any_port=True))
         )
         self.assertEqual(build["programs"], base["programs"])
         for key in ("catalog", "firmware"):
@@ -93,7 +92,7 @@ class DesktopBoot(unittest.TestCase):
         ):
             raw = touch_desktop.scene(pad, thinkpad=thinkpad)
             self.assertEqual(digest(raw), inputs[which])
-            for label in (b"V13.1", b"SYSTEM STATUS", b"WIRED MOUSE"):
+            for label in (b"V13.2", b"SYSTEM STATUS", b"WIRED MOUSE"):
                 self.assertIn(label, raw)
             for label in (b"POLLS", b"REPORTS", b"POINTER", b"BELIEF STATE"):
                 self.assertNotIn(label, raw)
@@ -101,8 +100,42 @@ class DesktopBoot(unittest.TestCase):
             touch_desktop.scene(True, thinkpad=True)
 
     def test_four_profiles_before_and_after_install(self):
-        build = json.loads(BUILD.read_bytes())
-        record = json.loads(EVIDENCE.read_bytes())
+        for receiver, (_, digest) in touch_observer.DESKTOP_BUILDS.items():
+            with self.subTest(receiver=receiver):
+                self.check_readback(receiver, digest)
+
+    def test_predator_input_evidence_on_both_desktops(self):
+        earlier = json.loads(BUILD.with_name("desktop-inputs.json").read_bytes())
+        old = earlier["baseline"]["samples"][-1]
+        after = earlier["after_replug"]["samples"][-1]
+        self.assertEqual(old["mouse"]["phase"], 4)
+        self.assertEqual(after["mouse"]["device"], "046D:C077")
+        self.assertGreater(after["window"]["polls_s"], old["window"]["polls_s"])
+        self.assertGreater(after["mouse"]["presses"], 0)
+        self.assertGreater(after["touchpad"]["taps"], 0)
+        self.assertGreater(after["switches"], 0)
+        current = json.loads(BUILD.with_name("sockets-inputs.json").read_bytes())
+        seen = []
+        for name in ("discovery", "reattached"):
+            row = current[name]
+            self.assertEqual(row["receiver"], touch_observer.DESKTOP_SOURCE)
+            self.assertEqual(row["digest"], touch_observer.DESKTOP_SHA)
+            self.assertEqual(row["retries"], 0)
+            for sample in row["samples"]:
+                self.assertFalse(sample["touchpad"]["error"])
+                device = sample["mouse"]
+                if device["phase"] == 2:
+                    self.assertEqual(device["device"], "046D:C077")
+                    self.assertGreater(device["reports"], 0)
+                seen.append((device["phase"], device["port"]))
+        self.assertEqual(seen, [(2, 1), (1, 0), (2, 5), (2, 5)])
+
+    def check_readback(self, receiver, digest):
+        path = usb_programs.CATALOGS[receiver]
+        build = json.loads(path.read_bytes())
+        record = json.loads(path.with_name(path.stem + "-usb.json").read_bytes())
+        self.assertEqual(build["receiver"], receiver)
+        self.assertEqual(build["runtime_sha256"], digest)
         self.assertTrue(record["usb"]["read_only"])
         self.assertEqual(record["usb"]["efi_sha256"], build["efi_sha256"])
         panels = {}
@@ -112,8 +145,8 @@ class DesktopBoot(unittest.TestCase):
                 machine = run["machine"]
                 expected.remove((machine, run["accelerator"]))
                 self.assertEqual(run["efi_sha256"], build["efi_sha256"])
-                self.assertEqual(run["receiver"], touch_observer.DESKTOP_SOURCE)
-                self.assertEqual(run["digest"], touch_observer.DESKTOP_SHA)
+                self.assertEqual(run["receiver"], receiver)
+                self.assertEqual(run["digest"], digest)
                 self.assertEqual(run["generation"], 13)
                 self.assertEqual(run["other_public_key_generation"], 1)
                 self.assertFalse(run["trial"] or run["staged"] or run["retries"])
@@ -161,11 +194,12 @@ class DesktopController(unittest.IsolatedAsyncioTestCase):
         ):
             result = await cockpit.display(op, None)
             self.assertTrue(result["state"]["desktop"])
+            self.assertEqual(result["state"]["minor"], 2)
             self.assertTrue(result["pointer_active"])
             self.assertIsNone(result["state"]["next"])
             op.request.assert_awaited_once_with(offset=1)
             revision.return_value = dict(self.version, digest=touch_observer.GEN13_SHA)
-            with self.assertRaisesRegex(ValueError, "V13.1"):
+            with self.assertRaisesRegex(ValueError, "V13.2"):
                 await cockpit.display(op, None)
             draw.assert_awaited_once()
 

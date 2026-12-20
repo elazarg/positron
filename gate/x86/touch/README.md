@@ -1,13 +1,15 @@
 # USB dashboard and live updates
 
-The dedicated SanDisk carries one **V13.1** dashboard for the Acer
+The dedicated SanDisk carries one **V13.2** dashboard for the Acer
 Predator PH315-52 and the ThinkPad X1 Carbon Gen 12. Press **F12**,
-select the **UEFI SanDisk** entry and look for **RUNTIME V13.1** on
+select the **UEFI SanDisk** entry and look for **RUNTIME V13.2** on
 the built-in display. The map works offline. A provisioned controller
 can pair on the map over Bluetooth without a keypress or microphone.
 
-The [USB readback](../../../bench/results/DISPLAYS.md#v131-desktop-on-usb)
-passed on KVM and TCG. The [earlier station](../../../bench/results/WIFI-INIT.md#usb-station-on-the-predator)
+The [USB readback](../../../bench/results/DISPLAYS.md#v132-usb-sockets)
+passed on KVM and TCG. The owner confirmed the Logitech in all four
+[Predator sockets](../../../bench/results/X86-BLE.md#moving-the-logitech-between-sockets),
+including USB-C. The [earlier station](../../../bench/results/WIFI-INIT.md#usb-station-on-the-predator)
 confirmed all 47 firmware blocks and staged the station in 352 bytes
 on the physical Predator. A physical ThinkPad boot remains due.
 The dashboard does not drive NVIDIA HDMI. Keep the [display probe](../README.md#display-build)
@@ -17,8 +19,8 @@ and older loaders on separate test media.
 
 | Laptop | Boot profile | Local input |
 |---|---|---|
-| [Predator screen](../../../bench/results/x86-touch/desktop-predator.png) | Intel Bluetooth `8087:0AAA`, 1920 × 1080 | Keyboard, Synaptics pad and direct Logitech mouse. Each pointer starts independently. |
-| [ThinkPad screen](../../../bench/results/x86-touch/desktop-thinkpad.png) | Intel Bluetooth `8087:0033`, 1920 × 1200 or 1920 × 1080 | Keyboard. The taller panel has a centered dashboard and 60 extra pixels above and below it. |
+| [Predator screen](../../../bench/results/x86-touch/sockets-predator.png) | Intel Bluetooth `8087:0AAA`, 1920 × 1080 | Keyboard, Synaptics pad and direct Logitech mouse. Each pointer starts independently. |
+| [ThinkPad screen](../../../bench/results/x86-touch/sockets-thinkpad.png) | Intel Bluetooth `8087:0033`, 1920 × 1200 or 1920 × 1080 | Keyboard. The taller panel has a centered dashboard and 60 extra pixels above and below it. |
 
 The screen links show the USB readback in QEMU before pairing. Those
 guests have neither physical pointer. On the Predator the arrow travels
@@ -35,23 +37,30 @@ activate it. Moving off it or changing pointers cancels a press.
 | Hold or resume a chart | Select the processor, display or I²C host, then click **HOLD** or **LIVE**, or press **P**. |
 | Type locally and return | Press **Esc** to enter or leave [private typing](#dashboard-and-local-typing). |
 
-### Wired mouse on V13.1
+### Wired mouse on V13.2
 
-Plug the wired Logitech `046D:C077` directly into its usual Predator
-socket (xHCI port 5). It can be present at power-on. Discovery only
-tries low-speed devices on that port. It can reset a different low-speed
-device there before identifying it. Other ports, including the
-[previously selected port 7](../../../bench/results/X86-BLE.md#missed-wired-mouse-on-the-station),
-are outside this search.
+Plug the wired Logitech `046D:C077` directly into a Predator USB
+socket, at startup or later. You can move it between direct sockets.
+Press **3** to see the current port number. It is the controller's
+number and can differ from the order of sockets on the case. USB hubs
+are outside this driver.
+
+V13.1 could [only use port 5](../../../bench/results/X86-BLE.md#desktop-pointer-and-input-check).
+V13.2 looks for one connected low-speed device, even on a disabled
+port. It skips the Bluetooth port, devices at other speeds and ports
+in reset. A lone low-speed device can be reset before its model is
+known. Configuration requires the Logitech identity and matching
+mouse interface. **MULTIPLE DEVICES** means discovery is waiting.
+Leave just the mouse connected at low speed. Scanning resumes on its own.
 
 The wired card shows **READY** when configured. If the mouse stops,
 select **3** for the cause and recovery action. Unplugging resumes
-discovery in the same socket. A reset or input transfer failure gets
+discovery across the direct sockets. A reset or input transfer failure gets
 one delayed retry. Press **M** or click **RETRY CONNECTION** to try
 again after checking the cable. **RESTART REQUIRED** means the
 controller did not confirm slot release. Reboot in that case.
 
-For the [input check](../../../bench/results/X86-BLE.md#desktop-pointer-and-input-check),
+For the [input check](../../../bench/results/X86-BLE.md#moving-the-logitech-between-sockets),
 move the Logitech and click a card. With the pad, switch to **STATS**,
 move to all four corners, then return to **MAP**. From the provisioned
 ThinkPad run the following while the normal dashboard is visible.
@@ -62,7 +71,9 @@ coordinates, button state, individual reports or typed text.
 uv run --no-project --with bleak==3.1.0 python -m bench.touch_inputs
 ```
 
-Look for mouse phase 2 on port 5 with increasing reports and presses.
+Look for mouse phase 2 with increasing reports and presses. Move the
+mouse to a second direct socket, click and repeat the check. The port
+should change. The report counter starts over on attachment.
 Touchpad mode 4 with requested mode 3 and both errors zero indicates
 the precision path. A poll rate alone cannot establish responsiveness.
 
@@ -109,12 +120,12 @@ The [keyboard trial](../../../bench/operator/GANGLION.md#try-the-notebook-on-the
 uses a separate RAM dashboard with an explicit copy to a temporary
 ThinkPad folder. A read-only check and both USB guest rehearsals passed.
 That installer targets the previous station `9cdcf5a976972603` with
-an inactive mouse. It refuses V13.1. Use its guest reproduction to try
+an inactive mouse. It refuses V13.2. Use its guest reproduction to try
 the notebook until a combined release has been tested.
 
 ## Pair on the dashboard
 
-**Receiver `48ea6955d938761f` on the SanDisk.** The provisioned ThinkPad
+**Receiver `cf3a065ffea101b1` on the SanDisk.** The provisioned ThinkPad
 can connect while the Predator shows the map. There is no timer, keypress
 or microphone in this path. Both devices must have their matching
 [provisioning file](../ble/README.md#audio-pairing). The existing
@@ -132,8 +143,8 @@ uv run --no-project --with bleak==3.1.0 python -m harness.x86_ble --provisioned 
 uv run --no-project --with bleak==3.1.0 python -m harness.x86_touch "$session" version
 ```
 
-Check for generation 13 with digest beginning `e02355635652`,
-no trial and no staged bytes. V13.1 keeps the station's generation 13
+Check for generation 13 with digest beginning `1af7c4bc33c0`,
+no trial and no staged bytes. V13.2 keeps the station's generation 13
 protocol. The controller checks the receiver and runtime together. Keep
 using that file after a normal disconnect. On reboot or after F2, use
 a new file. The public challenge alone cannot authorize a command.
@@ -145,7 +156,8 @@ available there. No fallback opens the microphone on its own.
 
 ### Build and check the receiver
 
-Use a full checkout containing `db35776` and `7d0bbc6`, the [pinned toolchain](#dedicated-screen),
+Use a full checkout containing `db35776` and `7d0bbc6`, the
+[pinned toolchain](#dedicated-screen),
 the existing controller signing key and the local Intel firmware under
 `/lib/firmware`. The [builder](../../../tools/touch_desktop.py) checks
 the 9560 file and the executable headers, links in a read-only catalog
@@ -160,7 +172,7 @@ python3 -m bench.dashboard_preload --desktop --accel both
 ```
 
 The last command rebuilds and compares the exact installation file
-and its [reviewed record](../../../bench/results/x86-touch/dashboard-desktop.json).
+and its [reviewed record](../../../bench/results/x86-touch/dashboard-sockets.json).
 It tests two laptop profiles with a synthetic Bluetooth pairing root,
 checks station activation and verifies that an altered binding is refused.
 The controller keeps its signing key. For older evidence only,
@@ -370,14 +382,15 @@ On one already running Predator boot the combined command took the
 receiver from generation 1 through driver 6 to dashboard 12. The
 [recovery after the HDMI test](../../../bench/results/DISPLAYS.md#receiver-restored)
 repeated this sequence after a reboot, then reached generation 13.
-Boot selection and pairing still require an operator.
+Boot selection and pairing still require an operator on that receiver.
 
 A full command from generation 12 installs [generation 13](../../../bench/results/X86-BLE.md#wi-fi-card-and-pin).
 From a fresh **recovery** boot run the full command twice, checking for generation 12
 before the second run. Wake the panel first if asleep and leave the
 dashboard visible. An upgrade briefly releases the mouse and clears
 the local pin, held trace, text edits and history. A full command from
-13 redraws the layout. Use the text channel for routine updates.
+13 redraws the layout. On V13.1 and V13.2 a redraw preserves the local
+input drivers. Use the text channel for routine updates.
 
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m harness.cockpit "$session"
@@ -401,17 +414,18 @@ command still sends the entire layout.
 
 ### Dashboard and local typing
 
-Read the large surface below the thin receiver strip. The installed
-receiver always says LOCAL PAD in the center of that strip. The main
-screen tells you where your keys go.
+Read the large surface below the thin receiver strip to see where
+your keys go. The desktop receiver says KEYBOARD in the strip.
+Older receivers always say LOCAL PAD there.
 
 | Action | DASHBOARD | LOCAL PAD |
 |---|---|---|
 | **Esc** | Open the local pad | Return to the same view, pin and hold |
 | **Tab** | Switch between the map and the graphs | Advance to the next tab stop |
 | **1–8** or **0** | Pin a device or clear the pin | Type the digit |
-| **P** | Hold or resume the selected trace | Type the letter |
-| Tap or primary click | Pin a card on the map | Pointing devices paused |
+| **P** | Hold or resume the selected chart | Type the letter |
+| **M** on V13.1 and later | Retry the wired mouse when available | Type the letter |
+| Tap or primary click | Select a card or activate a displayed control | Pointing devices paused |
 | **Ctrl+Alt+Del** | End the session and clear the screen | Same, including clearing the pad |
 | **F2** | Start fresh pairing | Start fresh pairing |
 
@@ -457,28 +471,29 @@ commands work on generations 8 through 13.
 dashboard() {
     uv run --no-project --with bleak==3.1.0 python -m harness.cockpit "$session" "$@"
 }
-dashboard --next "Try the USB mouse"
+dashboard --next "Choose a device"
 dashboard --stream <<'EOF'
-{"now":"Tracking local input","next_step":"Click or press 1-8"}
+{"now":"Checking devices","next_step":"Click or press 1-8"}
 {"note":"Controller reconnected"}
-{"beliefs":{"2":{"state":"confirmed","title":"HID device identified","detail":"Synaptics 06CB:CD41"}}}
 EOF
 dashboard --metrics
 ```
 
 Use `--metrics --watch` for readback every 15 seconds. The graphs
 run locally with no controller required. **Tab** toggles the map and
-60 recent intervals. The three series measure runtime dispatches per
-second, touchpad polls per second and mean touchpad service time in
-microseconds. CPUID lists the CPU's counter capacity. The TSC value
-is the calibrated timestamp frequency. Neither number is a load reading.
+60 recent intervals. On the desktop, **STATS** shows dispatches and
+controller edits per second, the longest gap between loop turns in
+microseconds and timing for the views. A large gap can delay input.
+It does not measure time from a physical touch to a visible change.
+Earlier dashboards instead plot touchpad polls and service time next
+to the dispatch count.
 
 ### Pin a device on the map
 
-Generation 11 moves the crosshair onto the diagram. Select a numbered
-card with **1–8**, a tap, or a primary button press and release inside
-the same card. The amber crosshair is the wired mouse. Cyan is the pad
-and green indicates a press or tap. Moving off a card, changing pointers
+Select a numbered card with **1–8**, a tap, or a primary button press
+and release inside the same card. The desktop arrow turns green on
+a press or tap. Before V13.1 the crosshair was confined to the diagram
+and colored by source. Moving off a card, changing pointers
 or switching views cancels a pending click. A repeated idle report does
 not change the input owner.
 
@@ -489,16 +504,16 @@ not change the input owner.
 - On generation 11, **Esc** pauses the dashboard until a new scene
   arrives. On generations 12 and 13, press **Esc** again to return locally.
 
-| Card | Local reading |
+| Card | Desktop reading or action |
 |---|---|
-| 1 Bluetooth | Link state at the end of the window, 1 connected or 0 idle |
+| 1 Bluetooth | Current controller connection and F2 pairing recovery |
 | 2 Processor | Runtime dispatches per second |
-| 3 USB | Wired mouse reports per second while the endpoint is active |
-| 4 Keyboard | Inventory only |
+| 3 Wired mouse | Connection status, port, reports and presses or a recovery action |
+| 4 Keyboard | Shortcuts for private typing, switching views and taking local control |
 | 5 Display | Panel switches per second |
 | 6 Wi-Fi | Last Ganglion report with evidence and UTC publication time on generation 13. Inventory only on 11 and 12. |
 | 7 I²C | Mean touchpad service time in microseconds |
-| 8 Touchpad | Polls per second |
+| 8 Touchpad | Input mode, polls per second and taps |
 
 Press **6** to read the last Wi-Fi report in either view. The map
 shows its title, time and state. The pin adds the evidence. It waits
@@ -507,12 +522,12 @@ for a report on each new runtime. Check `dashboard --metrics` for
 trace or hold. The controller supplies this text. The dashboard makes
 no device access to verify it.
 
-The trace shows five windows, newest on the right. Green marks a fresh
+The charts on cards **2**, **5** and **7** show five windows, newest
+on the right. Green marks a fresh
 last value, including zero. A dim baseline means missing. Windows longer
 than 1.5 seconds leave a gap. The age is measured from the last valid
-sample. A quiet mouse can report zero. A missing mouse leaves a gap.
-The link indicator and trace are local. The names and descriptions on
-the map date from the operator's last inventory.
+sample. The link indicator, input status and charts are local.
+The processor and display descriptions come from the boot profile.
 
 Run these commands from the repository root with the same compiler and
 linker used for the original receiver. The guest starts on generation 10,
@@ -569,6 +584,10 @@ been exercised against simulated registers. Run
 
 ### Cached views and precision input
 
+The current USB desktop keeps these gestures, polls at an 8 ms interval
+and increases the distance travelled for a brisk sweep. The older
+measurements below describe the generation 10 runtime.
+
 On generations 10 through 13 use Tab locally, or switch the same panel remotely.
 
 ```sh
@@ -602,7 +621,7 @@ allows typing. Ctrl+Alt+Del revokes the session and clears the display.
 ### One-shot wired mouse
 
 This describes the earlier releases. For the current stick use the
-[V13.1 wired mouse guide](#wired-mouse-on-v131).
+[V13.2 wired mouse guide](#wired-mouse-on-v132).
 
 The [first run](../../../bench/results/X86-BLE.md#one-shot-wired-mouse)
 used generation 8 as a prebuilt binary. To reproduce that historical

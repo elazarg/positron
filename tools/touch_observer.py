@@ -15,9 +15,17 @@ PAIRED_SOURCE = "4d7a70558da4c8e2"
 FIRST_PRELOAD_SOURCE = "8907c3e8ad5fe200"
 FIRST_SERVICE_SOURCE = "7e2b1c8d6f59557d"
 PRELOAD_SOURCE = "9cdcf5a976972603"
-DESKTOP_SOURCE = "48ea6955d938761f"
-DESKTOP_SHA = "e023556356520dde7fca7e25ffea1a114f8f17daa2f6dcf4d395bdd4242a1e3d"
-SERVICE_RECEIVERS = (FIRST_SERVICE_SOURCE, PRELOAD_SOURCE, DESKTOP_SOURCE)
+FIRST_DESKTOP_SOURCE = "48ea6955d938761f"
+DESKTOP_SOURCE = "cf3a065ffea101b1"
+DESKTOP_SHA = "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747"
+DESKTOP_BUILDS = {
+    FIRST_DESKTOP_SOURCE: (
+        1,
+        "e023556356520dde7fca7e25ffea1a114f8f17daa2f6dcf4d395bdd4242a1e3d",
+    ),
+    DESKTOP_SOURCE: (2, DESKTOP_SHA),
+}
+SERVICE_RECEIVERS = (FIRST_SERVICE_SOURCE, PRELOAD_SOURCE, *DESKTOP_BUILDS)
 BOOT_RECEIVERS = (BOOT_SOURCE, PAIRED_SOURCE, FIRST_PRELOAD_SOURCE, *SERVICE_RECEIVERS)
 DASHBOARD_RECEIVERS = (SOURCE, *BOOT_RECEIVERS)
 MANIFEST = build.ROOT / "bench/results/x86-touch/manifest.json"
@@ -33,11 +41,11 @@ CURRENT = 13
 
 
 def dashboard_digest(receiver, generation):
-    """The USB-only V13.1 build shares a protocol with the original station.
+    """The USB-only desktop builds share a protocol with the original station.
     Match the receiver and runtime together, even for a read-only check.
     """
-    if receiver == DESKTOP_SOURCE:
-        return DESKTOP_SHA if generation == 13 else None
+    if receiver in DESKTOP_BUILDS:
+        return DESKTOP_BUILDS[receiver][1] if generation == 13 else None
     return BACKLIGHT_BUILDS.get(generation)
 
 

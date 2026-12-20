@@ -45,30 +45,33 @@ async def prepare(op, key, version, device):
     return await touch.sample(op)
 
 
-async def redraw_desktop(op, next_step, events, note, sleep):
+async def redraw_desktop(op, receiver, next_step, events, note, sleep):
     """The USB edition already owns both input paths. Only replace its drawing."""
+    minor, digest = touch_observer.DESKTOP_BUILDS[receiver]
     revision = await touch.revision(op)
     if (
         revision["generation"] != 13
-        or revision["digest"] != touch_observer.DESKTOP_SHA
+        or revision["digest"] != digest
         or not revision["enabled"]
         or revision["trial"]
         or revision["staged"]
         or await render.keyboard(op) != "dashboard"
         or (await render.status(op))["received"]
     ):
-        raise ValueError("Need the confirmed V13.1 dashboard without another update")
+        raise ValueError(
+            f"Need the confirmed V13.{minor} dashboard without another update"
+        )
     ident, source, _, *words = ble.DIAGNOSTICS.unpack_from(
         (await op.request(offset=1)).data
     )
     if (
         ident != int.from_bytes(b"PAD1", "little")
-        or source.decode("ascii") != touch_observer.DESKTOP_SOURCE
+        or source.decode("ascii") != receiver
         or words[6] not in (0x33, 0xAAA)
     ):
         raise ValueError("Unexpected desktop profile")
     pad = await touch.sample(op)
-    view = state.desktop(bool(pad["mode"]), thinkpad=words[6] == 0x33)
+    view = state.desktop(bool(pad["mode"]), thinkpad=words[6] == 0x33, minor=minor)
     if note:
         events.insert(0, event(note))
     view.update(events=events[:4], next=next_step)
@@ -83,7 +86,7 @@ async def redraw_desktop(op, next_step, events, note, sleep):
         input=await render.details(op),
     )
     return {
-        "build": {"generation": 13, "sha256": touch_observer.DESKTOP_SHA},
+        "build": {"generation": 13, "sha256": digest},
         "display": result,
         "state": view,
         "retries": op.retries,
@@ -104,10 +107,10 @@ async def display(
 ):
     events = [] if events is None else events
     receiver = await touch.identify(op)
-    if receiver == touch_observer.DESKTOP_SOURCE:
+    if receiver in touch_observer.DESKTOP_BUILDS:
         if release is not None:
-            raise ValueError("The V13.1 desktop is installed at boot")
-        return await redraw_desktop(op, next_step, events, note, sleep)
+            raise ValueError("The desktop is installed at boot")
+        return await redraw_desktop(op, receiver, next_step, events, note, sleep)
     if receiver not in touch_observer.DASHBOARD_RECEIVERS:
         raise ValueError("Display requires a verified Predator receiver layout")
     if release is None:

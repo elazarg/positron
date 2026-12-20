@@ -16,9 +16,10 @@ HEADER = live_x86.HEADER.size + live_x86.SIGNATURE
 # Index the table by generation. Absent entries have size zero.
 ENTRY = struct.Struct("<IHHH")  # body offset, size, binding offset and width
 MANIFEST = touch_observer.MANIFEST.with_name("dashboard-station.json")
-DESKTOP_MANIFEST = MANIFEST.with_name("dashboard-desktop.json")
+DESKTOP_MANIFEST = MANIFEST.with_name("dashboard-sockets.json")
 CATALOGS = {
     touch_observer.DESKTOP_SOURCE: DESKTOP_MANIFEST,
+    touch_observer.FIRST_DESKTOP_SOURCE: MANIFEST.with_name("dashboard-desktop.json"),
     touch_observer.FIRST_PRELOAD_SOURCE: MANIFEST.with_name("dashboard-preload.json"),
     touch_observer.FIRST_SERVICE_SOURCE: MANIFEST.with_name("dashboard-service.json"),
     touch_observer.PRELOAD_SOURCE: MANIFEST,

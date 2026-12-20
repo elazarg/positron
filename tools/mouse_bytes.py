@@ -1,15 +1,12 @@
-"""Boot mouse for the measured db35776 Predator controller layout.
-
-Literal x64 bytes with four-byte relative branch displacements.
-Microsoft ABI: EAX mouse(RCX receiver, EDX operation, R8 state[16]).
-Call the byte following MUS1. Operations: 1 arm, 2 tick, 0 release.
-State words 0..3 are phase, root port, packed VID/PID, report count.
-The remaining words belong to this driver. A result with bit 31 set carries
-three boot-mouse bytes, least significant first. Keep those bytes local.
+"""Predator db35776 boot mouse. Call just after MUS1 with the Microsoft ABI.
+EAX mouse(RCX receiver, EDX operation, R8 state[16]). Arm 1, tick 2, release 0.
+State starts with phase, root port, packed VID/PID, report count and port mask.
+Bit 31 marks three local input bytes in the low 24 bits of the result.
 """
 
 
-def mouse_bytes(*, logitech=False):
+def mouse_bytes(*, logitech=False, any_port=False):
+    logitech = logitech or any_port
     body = bytearray(b"MUS1")
     labels = {}
     offsets = []
@@ -20,7 +17,6 @@ def mouse_bytes(*, logitech=False):
     def mark(label):
         labels[label] = len(body)
 
-    # Fix up the displacements together once every label has an address.
     jumps = {"je": "0f 84", "jne": "0f 85", "jb": "0f 82", "ja": "0f 87", "jmp": "e9"}
 
     def branch(condition, label, code=""):
@@ -66,27 +62,31 @@ def mouse_bytes(*, logitech=False):
     branch("je", "active", "83 7d 00 02")
     branch("jne", "empty", "83 7d 00 01")
 
-    if logitech:
-        # Only port 5, connected at low speed outside reset. Do not require
-        # PED here. The port can need a reset before it becomes enabled.
+    if logitech and not any_port:
+        # V13.1 only looked at the original socket, even before enable.
         branch("jne", "empty", "41 8b 44 24 40 25 11 3c 00 00 3d 01 08 00 00")
         put("be 10 00 00 00")
     else:
-        # First scan: only already enabled low/full speed devices. Later
-        # scans: one new port (before port reset its speed may be unknown).
-        # Never choose the radio or a recognized high/super speed device.
+        # Skip Bluetooth. Require exactly one candidate before resetting.
         put("4c 89 e7 31 c9 31 d2 31 f6")
         mark("scan")
         branch("je", "advance", "83 f9 0d")
-        branch("je", "advance", "8b 07 a8 01")
-        branch("ja", "advance", "41 89 c0 c1 e8 0a 83 e0 0f 83 f8 02")
-        branch("je", "advance", "0f ab ca 85 c0")
-        branch("je", "advance", "41 f6 c0 02")
+        if any_port:
+            # Connected, low speed, outside reset. PED may still be clear.
+            branch("jne", "advance", "8b 07 25 11 3c 00 00 3d 01 08 00 00")
+        else:
+            branch("je", "advance", "8b 07 a8 01")
+            branch("ja", "advance", "41 89 c0 c1 e8 0a 83 e0 0f 83 f8 02")
+            branch("je", "advance", "0f ab ca 85 c0")
+            branch("je", "advance", "41 f6 c0 02")
         put("0f ab ce")
         mark("advance")
         branch("jb", "scan", "48 83 c7 10 ff c1 3a 8b 5b 70 2e 00")
-        branch("je", "first", "83 7d 3c 00")
-        put("8b 75 10 f7 d6 21 d6")
+        if any_port:
+            put("89 f2")  # State[4] carries the current candidate mask.
+        else:
+            branch("je", "first", "83 7d 3c 00")
+            put("8b 75 10 f7 d6 21 d6")
         mark("first")
         branch("je", "empty", "89 55 10 c7 45 3c 01 00 00 00 85 f6")
         branch("jne", "empty", "8d 46 ff 85 f0")

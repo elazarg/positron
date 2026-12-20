@@ -14,7 +14,7 @@ handles the session. The receiver stays in place. The generation 13 dashboard ad
 retained Wi-Fi report. The writer still needs an explicit producer
 and a live connection to publish to the Predator.
 
-On the [V13.1 USB dashboard](../gate/x86/touch/README.md#dashboard-boot),
+On the [USB desktop](../gate/x86/touch/README.md#dashboard-boot),
 the boot scene omits `NEXT` to show guidance for the selected device
 and view. Every progress record supplies a next step. It takes precedence
 until the next record or a fresh scene. The first log entry replaces

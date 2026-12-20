@@ -99,7 +99,8 @@ static void trace_age(u64 now) {
 static void next_hint(void) {
     if (fields[NEXT][0]) return;
     const char *first="CLICK A DEVICE OR", *second="PRESS 1-8";
-    if (focus.pin==3 && retryable()) { first="PLUG IN THE MOUSE"; second="OR PRESS M TO RETRY"; }
+    if (focus.pin==3 && ambiguous()) { first="LEAVE ONE LOW-SPEED"; second="USB DEVICE CONNECTED"; }
+    else if (focus.pin==3 && retryable()) { first="PLUG IN THE MOUSE"; second="OR PRESS M TO RETRY"; }
     else if (focus.pin==3 && device[0]==13) { first="RESTART TO RESTORE"; second="THE USB MOUSE"; }
     else if (perf.page) { first="TAB RETURNS TO"; second="THE HARDWARE MAP"; }
     else if (chart(focus.pin)) { first=focus.held ? "P RESUMES THE CHART" : "P HOLDS THE CHART"; second="0 CLEARS SELECTION"; }

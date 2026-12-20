@@ -1,0 +1,138 @@
+{
+  "discovery": {
+    "receiver": "cf3a065ffea101b1",
+    "generation": 13,
+    "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+    "samples": [
+      {
+        "mouse": {
+          "phase": 2,
+          "description": "USB mouse active",
+          "port": 1,
+          "device": "046D:C077",
+          "reports": 132,
+          "presses": 0
+        },
+        "touchpad": {
+          "mode": 4,
+          "error": 0,
+          "packets": 0,
+          "polls": 4379,
+          "requested_mode": 3,
+          "mode_error": 0,
+          "precision_reports": 0,
+          "taps": 0,
+          "button_presses": 0
+        },
+        "window": {
+          "windows": 37,
+          "window_ms": 1000,
+          "polls_s": 124,
+          "mean_us": 1495
+        },
+        "view": "map",
+        "switches": 0,
+        "selections": 0
+      },
+      {
+        "mouse": {
+          "phase": 1,
+          "description": "Waiting for one port",
+          "port": 0,
+          "device": null,
+          "reports": 0,
+          "presses": 0
+        },
+        "touchpad": {
+          "mode": 4,
+          "error": 0,
+          "packets": 0,
+          "polls": 4679,
+          "requested_mode": 3,
+          "mode_error": 0,
+          "precision_reports": 0,
+          "taps": 0,
+          "button_presses": 0
+        },
+        "window": {
+          "windows": 39,
+          "window_ms": 1000,
+          "polls_s": 124,
+          "mean_us": 1495
+        },
+        "view": "map",
+        "switches": 0,
+        "selections": 0
+      }
+    ],
+    "retries": 0
+  },
+  "reattached": {
+    "receiver": "cf3a065ffea101b1",
+    "generation": 13,
+    "digest": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747",
+    "samples": [
+      {
+        "mouse": {
+          "phase": 2,
+          "description": "USB mouse active",
+          "port": 5,
+          "device": "046D:C077",
+          "reports": 64,
+          "presses": 0
+        },
+        "touchpad": {
+          "mode": 4,
+          "error": 0,
+          "packets": 0,
+          "polls": 6611,
+          "requested_mode": 3,
+          "mode_error": 0,
+          "precision_reports": 0,
+          "taps": 0,
+          "button_presses": 0
+        },
+        "window": {
+          "windows": 55,
+          "window_ms": 1000,
+          "polls_s": 124,
+          "mean_us": 1495
+        },
+        "view": "map",
+        "switches": 0,
+        "selections": 0
+      },
+      {
+        "mouse": {
+          "phase": 2,
+          "description": "USB mouse active",
+          "port": 5,
+          "device": "046D:C077",
+          "reports": 64,
+          "presses": 0
+        },
+        "touchpad": {
+          "mode": 4,
+          "error": 0,
+          "packets": 0,
+          "polls": 6910,
+          "requested_mode": 3,
+          "mode_error": 0,
+          "precision_reports": 0,
+          "taps": 0,
+          "button_presses": 0
+        },
+        "window": {
+          "windows": 58,
+          "window_ms": 1000,
+          "polls_s": 123,
+          "mean_us": 1494
+        },
+        "view": "map",
+        "switches": 0,
+        "selections": 0
+      }
+    ],
+    "retries": 0
+  }
+}

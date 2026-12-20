@@ -969,9 +969,13 @@ found the Logitech's port connected but disabled. The [V13.1 USB
 dashboard](bench/results/DISPLAYS.md#v131-desktop-on-usb) starts the
 mouse independently of the touchpad and keeps input counters on the
 selected device. The [Predator check](bench/results/X86-BLE.md#desktop-pointer-and-input-check)
-received reports from both, with 124 touchpad polls/s. Check physical
-detach before reusing the second USB slot for a signed release on
-SanDisk reinsertion. Repeat the Wi-Fi workload on this build.
+confirmed both inputs and same-socket reconnection. The [V13.2
+receiver](bench/results/DISPLAYS.md#v132-usb-sockets) searches all direct
+sockets for a single low-speed candidate. The owner confirmed that
+the [Logitech worked in all four sockets](bench/results/X86-BLE.md#moving-the-logitech-between-sockets),
+including USB-C. Test switching the second
+USB slot from a detached mouse to a signed release on SanDisk
+reinsertion. Repeat the Wi-Fi workload on this build.
 The CPU advertises performance counters. Reading event counts and
 recovering from a failed counter access remain open. Keep the radio,
 verifier and local takeover fixed for these trials.

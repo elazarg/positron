@@ -51,19 +51,21 @@ passed the gate checks on the internal screen with one framebuffer.
 The external HDMI screen showed no POSITRON output. The dashboard
 has no NVIDIA HDMI driver.
 
-**The SanDisk boots the [V13.1 dashboard](gate/x86/touch/README.md#dashboard-boot)
-on the Predator.** Select the UEFI USB entry with F12. Click a card or
+**The SanDisk carries the [V13.2 dashboard](gate/x86/touch/README.md#dashboard-boot)
+for the Predator and ThinkPad.** Select the UEFI USB entry with F12.
+Click a card or
 press **1–8** to see its details. **0** clears the selection. Click
 **MAP** or **STATS** to change views. Both pointers can reach the
 entire dashboard below the receiver's status strip. Only the selected
 input card shows its counters.
 
-The [physical Predator](bench/results/X86-BLE.md#desktop-pointer-and-input-check)
-recognized the wired Logitech in its original socket (port 5) and read
-the Synaptics touchpad at 124 polls/s, up from 83. Both laptop profiles
-passed [USB readback boots](bench/results/DISPLAYS.md#v131-desktop-on-usb)
+On the [physical Predator](bench/results/X86-BLE.md#moving-the-logitech-between-sockets)
+the wired Logitech worked in all four sockets, including USB-C. Press
+**3** to see the current port. The [touchpad check](bench/results/X86-BLE.md#desktop-pointer-and-input-check)
+measured 124–125 polls/s, up from 83. Both laptop profiles
+passed [USB readback boots](bench/results/DISPLAYS.md#v132-usb-sockets)
 under KVM and TCG. The ThinkPad profile uses the keyboard and still
-needs a physical boot. V13.1 retains the generation 13 Wi-Fi interface.
+needs a physical boot. V13.2 retains the generation 13 Wi-Fi interface.
 The [physical Wi-Fi transfers](bench/results/WIFI-INIT.md#eight-objects-on-one-association)
 used the earlier dashboard.
 

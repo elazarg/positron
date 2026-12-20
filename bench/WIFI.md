@@ -66,12 +66,13 @@ coexistence, read the world profile and reset the device. Press **6**
 for the latest report. Bluetooth remains the control path.
 
 **20 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
-uses V13.1 receiver `48ea6955d938761f`.** The Wi-Fi runner checks the
-receiver and its matching dashboard digest. V13.1 and the earlier
-station `9cdcf5a976972603` carry the same 27 templates. The
+uses V13.2 receiver `cf3a065ffea101b1`.** The Wi-Fi runner checks the
+receiver and its matching dashboard digest. V13.2, V13.1
+(`48ea6955d938761f`) and the earlier station `9cdcf5a976972603`
+carry the same 27 templates. The
 [resident station](#resident-station) uses a 352-byte staging request
-on both. [USB readback](results/DISPLAYS.md#v131-desktop-on-usb)
-checked this on V13.1 in QEMU. Physical transfer measurements used
+on all three. [USB readback](results/DISPLAYS.md#v132-usb-sockets)
+checked this on V13.2 in QEMU. Physical transfer measurements used
 the earlier build. The previous
 [service receiver](results/DISPLAYS.md#dashboard-with-a-companion)
 `7e2b1c8d6f59557d` accepts the same station by full upload.
@@ -1948,8 +1949,8 @@ ThinkPad and authenticated receipt. There is no router, Internet
 service, file installation or general IP interface here.
 
 1. Follow [USB startup](#starting-from-the-dedicated-usb) and require
-   receiver `48ea6955d938761f` (or `9cdcf5a976972603` for the original
-   run), generation 13 and 47 matching blocks
+   receiver `cf3a065ffea101b1`, `48ea6955d938761f` or the original
+   `9cdcf5a976972603`, generation 13 and 47 matching blocks
    to check the new USB staging path.
    Open [one echo group](#application-message-and-file-transfer) on the
    ThinkPad. Wait for the group and keep that terminal open.

@@ -206,7 +206,7 @@ def main():
     parser.add_argument(
         "--desktop",
         action="store_true",
-        help="Check the V13.1 desktop and the existing station catalog",
+        help="Check the current desktop and the existing station catalog",
     )
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as d:

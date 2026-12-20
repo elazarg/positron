@@ -287,7 +287,7 @@ does not qualify as a target of the physical operator.
 ### Try the notebook on the Predator
 
 This experiment requires the earlier station `9cdcf5a976972603`.
-The current [V13.1 stick](../../gate/x86/touch/README.md#dashboard-boot)
+The current [V13.2 stick](../../gate/x86/touch/README.md#dashboard-boot)
 uses a different receiver and starts the wired mouse. The installer
 will decline it. The guest reproductions still use the original inputs.
 

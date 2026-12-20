@@ -52,14 +52,14 @@ async def run(args):
             if receiver not in touch_observer.DASHBOARD_RECEIVERS:
                 raise ValueError("Wrong receiver")
             version = await touch.revision(op)
-            desktop = receiver == touch_observer.DESKTOP_SOURCE
+            desktop = receiver in touch_observer.DESKTOP_BUILDS
             if desktop and (
                 version["generation"] != 13
-                or version["digest"] != touch_observer.DESKTOP_SHA
+                or version["digest"] != touch_observer.dashboard_digest(receiver, 13)
                 or not version["enabled"]
                 or version["staged"]
             ):
-                raise ValueError("Expected the V13.1 desktop")
+                raise ValueError("Expected the installed desktop")
             result = {}
             if args.action == "install":
                 from harness.cockpit import __main__ as cockpit
@@ -91,7 +91,7 @@ async def run(args):
             elif args.action == "stop":
                 await op.request(12, 13)
             mouse = await inspect(op)
-            # V13.1 owns its input cards and recovery instructions. Preserve
+            # The desktop owns its input cards and recovery instructions. Preserve
             # the operator's current task, next action and activity log.
             if not desktop and args.action != "status":
                 msg = mouse["description"]

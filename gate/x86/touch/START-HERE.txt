@@ -2,12 +2,14 @@ POSITRON   /   THINKPAD X1 CARBON GEN 12   +   PREDATOR PH315-52
 
 1. Insert the SanDisk before starting the laptop. Use the built-in screen.
 2. Press F12 at the logo and select the UEFI USB entry for the SanDisk.
-3. Wait for the hardware map and RUNTIME V13.1. It works offline.
+3. Wait for the hardware map and RUNTIME V13.2. It works offline.
 
 The Predator uses its 1920 x 1080 screen. The touchpad and wired mouse
-work independently. Keep the usual Logitech 046D:C077 in its original
-socket (USB port 5). It can already be plugged in when the machine boots.
-Discovery can reset a different low-speed device in that socket.
+work independently. Connect the usual Logitech 046D:C077 directly to
+the laptop before or after boot. You can move it between USB sockets.
+Press 3 to see the active port. If MULTIPLE DEVICES appears, leave only
+the mouse connected at low speed. Discovery can reset a lone low-speed
+device before it knows the model. Hubs are unsupported.
 The ThinkPad uses the keyboard and a centered map on its 1920 x 1200 screen.
 HDMI is optional. The dashboard does not switch on an external display.
 

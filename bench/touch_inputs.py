@@ -46,7 +46,7 @@ async def observe(op):
     prior = await wifi_board.ready(op)
     check(
         prior["receiver"]
-        in (touch_observer.PRELOAD_SOURCE, touch_observer.DESKTOP_SOURCE),
+        in (touch_observer.PRELOAD_SOURCE, *touch_observer.DESKTOP_BUILDS),
         "Expected a measured USB station",
     )
     first = await sample(op)
