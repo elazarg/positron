@@ -146,7 +146,8 @@ choose a further task only after freezing the available behavior.
 The [first comparison](../results/WORKSPACE.md#one-worker-across-three-stores)
 passed on 20 December 2026. Chrome ran the worker locally. For the RV64
 case the guest handled the record operations and Linux ran the worker.
-Only a completed result crossed the restart. Step 2 is next.
+Only a completed result crossed the restart. The [x86 guest](../results/WORKSPACE.md#a-disconnected-minute-on-x86)
+has since completed the emulated part of step 2.
 
 1. Replay the same decisions in the tab and with an RV64 guest provider.
    Advertise the actual storage lifetime. A tab-only copy cannot meet a
@@ -172,6 +173,45 @@ missing strategy with adequate evidence is a candidate for
 recorded cases first, then measure whether the controller can repeat a
 useful new behavior disconnected. Inferring an unknown machine API
 stays outside these trials.
+
+### Notebook protocol
+
+The [generation 15 page](note.c) runs only in an experiment. On the
+dashboard press **N** to start or resume a local note. Type ordinary
+ASCII, use Enter for a new line and Backspace to correct the end.
+There are five rows of 30 cells including the caret and a 112-byte
+limit. **Tab** selects one copy for the attached peer. The **grave
+accent** key switches workers. **Esc** returns to the dashboard.
+Esc there still opens the receiver's private pad. Switching views keeps
+the note in RAM. Rekeying or changing runtimes can discard it.
+
+The [owner](revision.h) uses the existing authenticated dashboard
+messages. All integers are little-endian. Keep uses a separate payload
+report. The general keyboard report on page 22 identifies the destination
+only, with 0 for dashboard, 1 for private pad and 2 for notebook. This is
+a lab protocol for synthetic samples. Authentication alone provides no
+confidentiality. Use no private text.
+
+| Message | Meaning |
+|---|---|
+| Action 18 | A 64-bit attachment ID and a 32-bit next revision. Zero revision offers reads only. A new [service instance](../../harness/cockpit/revisions.py) gets a different ID. |
+| Report 24 | `REV1`, a 16-byte ticket, a 32-bit step and a 32-bit phase. The ticket holds the attachment ID, revision and a 32-bit decision epoch. |
+| Report 25 | Only for a current append proposal, return the locally selected snapshot. Reading it authorizes no write. |
+| Action 19 | Claim the 16-byte ticket. Wait for confirmation before creating that revision exactly once. A stale claim fails. |
+| Action 20 | Supply a current check ticket and the reopened bytes. The owner compares every byte before accepting the result. |
+| Reports 26–31 | Experiment counters, sampling windows and timings for up to 160 successful edits. No text. |
+
+The [workers](route.h) see facts and edges. For this one request the
+edges are draft to attempted revision and attempted revision to verified
+copy. An unavailable store leaves no route. The caller explicitly
+supplies the goal and destination. A connection change withdraws offers
+until the service advertises again. Replacing the worker changes the
+epoch. A claimed ticket survives as a pending revision even when the
+reply is missing. A successful read can settle it on a full store.
+The client keeps the same folder object for the session. Losing that
+object or the owner needs a separate recovery design.
+
+[Run the guest and rescore the evidence](../results/WORKSPACE.md#repeat-the-x86-run).
 
 ## What we can build on
 

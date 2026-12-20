@@ -1,0 +1,104 @@
+"""Serve one attached store to the experimental x86 notebook.
+
+Only an explicit Keep on the guest can offer a frozen revision. The service
+has no editor controls. Losing the connection after a claim leaves the
+owner asking for a read of exactly that slot, even if the file is missing.
+"""
+
+import secrets
+import struct
+from dataclasses import dataclass
+from enum import IntEnum
+
+from harness.workspace import Store
+
+OFFER = struct.Struct("<QI")
+TICKET = struct.Struct("<QII")
+STATUS = struct.Struct("<4sQ4I")
+LIMIT = 112
+LAST = 99_999_999
+
+
+class Step(IntEnum):
+    WAIT = 0
+    APPEND = 1
+    CHECK = 2
+
+
+class Phase(IntEnum):
+    IDLE = 0
+    WAITING = 1
+    SENT = 2
+    VERIFIED = 3
+    CONFLICT = 4
+
+
+@dataclass(frozen=True)
+class Request:
+    folder: int
+    revision: int
+    epoch: int
+    step: Step
+    phase: Phase
+
+    @property
+    def ticket(self):
+        return TICKET.pack(self.folder, self.revision, self.epoch)
+
+
+async def status(op) -> Request:
+    data = (await op.request(offset=24)).data
+    if len(data) != STATUS.size:
+        raise ValueError("Expected a notebook report")
+    tag, folder, revision, epoch, step, phase = STATUS.unpack(data)
+    if (
+        tag != b"REV1"
+        or revision > LAST
+        or (step and not (folder and revision))
+        or (step == Step.APPEND and phase != Phase.WAITING)
+        or (step == Step.CHECK and phase != Phase.SENT)
+    ):
+        raise ValueError("Inconsistent notebook report")
+    return Request(folder, revision, epoch, Step(step), Phase(phase))
+
+
+class RevisionPeer:
+    """One store instance per attachment, retained across link loss."""
+
+    def __init__(self, store: Store):
+        self._store = store
+        self.folder = secrets.randbelow(2**64 - 1) + 1
+
+    def _next(self):
+        offer = self._store.probe()
+        if not offer.reopen or offer.objection(LIMIT) or not 0 <= offer.head < LAST:
+            return 0  # Checks can continue with a read-only offer.
+        return offer.head + 1
+
+    async def attach(self, op) -> Request:
+        await op.request(12, 18, OFFER.pack(self.folder, self._next()))
+        return await status(op)
+
+    async def serve(self, op, request: Request) -> Step:
+        """Perform one selected step. The caller schedules the next observation."""
+        if request.folder != self.folder:
+            raise ValueError("The folder attachment changed")
+        if request.step == Step.APPEND:
+            if not request.revision or self._next() != request.revision:
+                return Step.WAIT
+            payload = (await op.request(offset=25)).data
+            if not 0 < len(payload) <= LIMIT:
+                raise ValueError("Invalid frozen revision")
+            # The owner checks the attachment, slot and decision epoch again.
+            # Only a confirmed claim permits the single create-if-absent.
+            await op.request(12, 19, request.ticket)
+            self._store.put(request.revision, payload)
+        elif request.step == Step.CHECK:
+            try:
+                payload = self._store.read(request.revision)
+            except FileNotFoundError:
+                return Step.WAIT
+            if not 0 < len(payload) <= LIMIT:
+                raise ValueError("Peer revision outside notebook bounds")
+            await op.request(12, 20, request.ticket + payload)
+        return request.step

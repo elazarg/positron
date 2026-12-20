@@ -1075,6 +1075,20 @@ measurement while the cheaper setting remains in force. The experiment
 uses an emulated dashboard and synthetic delays. Deferral to a different
 worker is [proposed](bench/operator/GANGLION.md#when-to-call-another-decision-maker).
 
+The [x86 note experiment](bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
+places the editable draft and one immutable request in the resident
+dashboard. Two bounded decision functions search from the known facts
+or backwards from the goal. Both select the first step of a shortest
+route, breaking ties in offer order. A worker switch invalidates the last
+proposal. The owner keeps the request and any issued revision.
+The [peer](harness/cockpit/revisions.py) must claim a current proposal
+before writing. Once claimed, only readback is eligible. An absent
+file cannot establish whether a writer is still in progress. A newer
+draft keeps its own dirty indication even after the copy is verified.
+The [notebook protocol](bench/operator/GANGLION.md#notebook-protocol)
+uses an explicit local gesture to select a copy. The private pad remains
+separate.
+
 The [progress protocol](protocols/progress.md) separates public
 observations from authority to act. A producer supplies a source,
 state, activity, evidence and next step in stream order. One writer

@@ -9,48 +9,23 @@ import struct
 import sys
 import tempfile
 import time
-from hashlib import sha256
 from pathlib import Path
 
 from bench.cockpit_focus import inspect
 from bench.cockpit_witness import DIM, WHITE, reader
+from bench.operator import trial_build
 from bench.touch_observer import dashboard
 from bench.x86_ble import check, panel
 from harness import x86_touch as touch
 from harness.cockpit import render
-from tools import build_x86, kloc, live_x86, touch_observer
+from tools import live_x86
 
 
 def build():
     """Include the test workload in both the runtime and the handoff charge."""
-    _, base = touch_observer.unsigned(13)
-    if base["sha256"] != touch_observer.GEN13_SHA:
-        raise ValueError("Expected the measured generation 13")
-    inputs = {name: (build_x86.SOURCE / name).read_bytes() for name in base["sources"]}
-    additions = {
-        name: (Path(__file__).parent / "operator" / name).read_bytes()
-        for name in ("ganglion.h", "ganglion_demo.c")
-    }
-    lines = {name: len(kloc.strip_c(data.decode())) for name, data in additions.items()}
-    total = base["resident_lines"] + sum(lines.values())
-    if total > kloc.BUDGETS["stage2"]:
-        raise ValueError(f"Dashboard handoff exceeds budget: {total}")
-    raw = touch_observer.link_dashboard(
-        inputs | additions,
-        "ganglion_demo.c",
-        14,
-        None,
-        entry="ganglion_entry",
+    return trial_build.build(
+        ("ganglion.h", "ganglion_demo.c"), "ganglion_demo.c", 14, "ganglion_entry"
     )
-    body = raw[live_x86.HEADER.size :]
-    return raw, {
-        "baseline": base["sha256"],
-        "sources": {k: sha256(v).hexdigest() for k, v in additions.items()},
-        "lines": lines,
-        "handoff_lines": total,
-        "body_bytes": len(body),
-        "sha256": sha256(body).hexdigest(),
-    }
 
 
 ARMS = {"retained": "g", "cleared": "c", "fixed": "f"}

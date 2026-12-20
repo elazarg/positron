@@ -335,3 +335,92 @@ of unfinished work after process loss, physical disk removal, Predator
 trial or live Windows run. Reopening depends on continued access to the
 original store. A path check cannot guarantee that a directory or disk
 will remain in place.
+
+## A disconnected minute on x86
+
+On 20 December 2026 the x86 guest accepted **109 edits in just over
+a minute without the revision service**. It kept the request, caret,
+private pad and CPU pin while the operator switched between two resident
+workers. All four runs reopened exactly one 29-byte file. The later
+106-byte draft remained on screen with **EDITS UNSAVED**.
+
+The [runner](../x86_note.py) boots a disposable receiver and installs a
+signed generation 15 dashboard in RAM. The original receiver starts with
+the earlier keyboard panel. The USB build starts with the generation 13
+dashboard and its preload catalog, as on the SanDisk. Both used QEMU's
+keyboard and a model of the Bluetooth controller. The folder was a real
+temporary directory on Linux.
+
+| Receiver and recording | First to last edit in guest (ms) | Samples | Longest window (ms) | Draw p95 (µs) | Max (µs) |
+|---|---:|---:|---:|---:|---:|
+| [Original, KVM](workspace/x86-original-kvm.json) | 61,850 | 62 | 1,008 | 41 | 45 |
+| [Original, TCG](workspace/x86-original-tcg.json) | 61,214 | 61 | 1,000 | 201 | 302 |
+| [USB build, KVM](workspace/x86-preload-kvm.json) | 61,849 | 62 | 1,000 | 46 | 51 |
+| [USB build, TCG](workspace/x86-preload-tcg.json) | 61,148 | 61 | 1,000 | 269 | 433 |
+
+The timer covers handling a character in the editor through the fence
+after framebuffer writes. It excludes the keyboard queue, display scanout
+and the host's screenshot delay. The [pixel reader](../note_witness.py)
+checked 119 complete frames per run. It compared all five lines, the
+byte count and the caret including erased positions, the worker, Now,
+Next and a recent CPU sample. Only synthetic input was used. Screenshots,
+session material, folder identities and raw inputs stay out of the records.
+
+### What the disconnect tested
+
+1. The operator attached a folder, pinned CPU and left a separate edit
+   on the private pad. A request for note bytes before Keep was refused.
+2. The radio model disconnected. QEMU kept sending local keys and
+   capturing pixels. No operator requests crossed the link. Tab froze A.
+   The test edited B, including a correction and a line wrap, and
+   switched workers halfway through the minute.
+3. Reconnecting alone transferred nothing. A second folder was refused.
+   The right folder returned, the worker changed again, and the owner
+   rejected the previous worker's ticket. The current ticket allowed a
+   single create-if-absent. The test disconnected inside the Linux
+   store, after linking the numbered file and before syncing the directory.
+4. The owner displayed **OUTCOME UNKNOWN**. It accepted another worker
+   change and another character. After reconnect it refused a second
+   payload fetch and asked the peer to read revision 1. Only a matching
+   readback changed Now to **COPY VERIFIED**. Next still said
+   **EDITS UNSAVED**. The test revisited the pad and the note, then
+   shut down the guest, closed both stores and independently reopened
+   the only numbered file.
+
+The [native test](../../tests/native/notebook.c) checks both resident
+decision functions against the [Python worker](../../harness/ganglion.py)
+on 21,681 graphs. These include every ordered list of up to three
+offers on three facts under all initial facts and goals. The remaining
+cases use eight facts. A changed head, lost claim reply, missing result,
+read-only offer, stale ticket and conflicting readback have additional
+[offline checks](../../tests/test_x86_note.py).
+
+### Repeat the x86 run
+
+Use the [dashboard build prerequisites](../../gate/x86/touch/README.md#dedicated-screen)
+and the pinned Git history. The USB build also needs the
+[startup inputs](../../gate/x86/touch/README.md#build-and-check-the-receiver).
+Run from the root on Linux. KVM needs access to `/dev/kvm`. For the
+other accelerator substitute `tcg` for `kvm`.
+
+```sh
+python3 -m bench.x86_note --accel kvm --output /tmp/note-usb.json
+python3 -m bench.x86_note --original --accel kvm --output /tmp/note-original.json
+python3 -m bench.x86_note --verify bench/results/workspace/x86-preload-kvm.json
+python3 -m unittest tests.test_x86_note
+```
+
+One run per combination, zero transport retries. The body was 23,811
+bytes in a 32 KiB bank. The trial adds 273 source lines. The older
+receiver handoff totals 3,950 lines with the current mouse generator
+count. The USB build already uses 3,995, so the experiment reaches
+**4,268 lines**, 268 over the design target. Both counts include the
+previous dashboard. The note build stubs the wired mouse to fit the bank.
+The production boot image and gate are unchanged.
+
+The worker change selects a different prelinked function. Both functions
+share the owner's address space. This trial covers a lost observation
+while the store completes its write. A lost claim before publication
+can leave the outcome unknown indefinitely. It does not cover process
+or power loss, a new session, physical input, radio interference or
+Wi-Fi. The operator was explicitly told to keep a particular revision.

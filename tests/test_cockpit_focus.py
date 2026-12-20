@@ -153,11 +153,11 @@ class Focus(unittest.IsolatedAsyncioTestCase):
 
     async def test_keyboard_destination_has_no_text(self):
         op = SimpleNamespace(request=AsyncMock())
-        for byte, name in enumerate(("dashboard", "local pad")):
+        for byte, name in enumerate(("dashboard", "local pad", "notebook")):
             op.request.return_value = SimpleNamespace(data=bytes([byte, 0]))
             self.assertEqual(await render.keyboard(op), name)
             op.request.assert_called_with(offset=22)
-        for malformed in (b"", b"\2\0", b"\1\0text"):
+        for malformed in (b"", b"\3\0", b"\1\1", b"\1\0text"):
             op.request.return_value = SimpleNamespace(data=malformed)
             with self.assertRaises(ValueError):
                 await render.keyboard(op)

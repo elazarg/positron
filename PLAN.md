@@ -43,8 +43,9 @@ The [Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change
 starts with known operations and an explicit request. The [first trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
 tied a small retry handler. The [next trial](bench/results/WORKSPACE.md#keeping-a-derived-result)
 reused the same worker for a computed result. The [portability run](bench/results/WORKSPACE.md#one-worker-across-three-stores)
-matched the decisions across three stores. The next question is how
-much of the interaction can continue locally while a peer is away.
+matched the decisions across three stores. The [x86 trial](bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
+kept editing for a disconnected minute and verified a revision after
+the link dropped inside the store.
 
 1. [x] Record what happens today when a requested store is offline and
    when a write succeeds but its reply is lost. Add a test that requires
@@ -56,16 +57,18 @@ much of the interaction can continue locally while a peer is away.
    counting and storage. Publish where the worker needed special cases.
 4. [x] Replay the decisions in a browser and with a guest provider.
    Check the storage lifetime against a fresh tab and a new RV64 boot.
-5. [ ] In x86 QEMU, keep a draft editable for a minute without a peer
-   and replace the controller while disconnected. On the Predator keep
-   local input alive through a peer disconnect and check a retrieved
-   revision. Test recovery of unfinished requests separately.
-6. [ ] Use the remaining failures to choose a [teaching and escalation
+5. [x] In x86 QEMU, keep a draft editable for a minute without a peer,
+   switch decision workers and check a retrieved revision.
+6. [ ] Repeat on the Predator with the ThinkPad folder service.
+   Check physical input and the screen during a disconnect. Account for
+   the USB build's 268 extra lines over target and the wired mouse.
+7. [ ] Test recovery of unfinished requests across process loss.
+8. [ ] Use the remaining failures to choose a [teaching and escalation
    experiment](bench/operator/GANGLION.md#when-to-call-another-decision-maker).
 
 Pause Wi-Fi tuning until a workspace task exposes a bottleneck. The
-existing transfer results establish a usable experimental link. A peer
-that can store and retrieve a user revision is still to build.
+existing transfer results establish a usable experimental link. The
+first revision service uses the dashboard's existing control transport.
 
 ## Hardware status and backlog
 

@@ -79,6 +79,12 @@ browser storage to reopen a note in a fresh tab, or tab storage for
 the current session. [Browser walkthrough](worlds/tab/README.md) ·
 [Linux, RV64 and Chrome measurements](bench/results/WORKSPACE.md)
 
+The [x86 notebook trial](bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
+kept a draft editable for a minute in QEMU with the peer disconnected.
+A worker change and a second disconnect during publication left one
+verified copy on Linux. Later edits stayed local. Run
+`python3 -m bench.x86_note --accel kvm` for the keyboard exercise.
+
 The workspaces and the machine inspector share the Predator dashboard’s
 [monitoring language](harness/monitor/README.md). **Now** shows the
 current observation and its evidence. **Next** shows an available action

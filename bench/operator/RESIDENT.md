@@ -38,8 +38,9 @@ the plan, when blocked and when done. Say which machine produced the
 evidence. Report a missing observation as unknown. Keep secrets and
 raw input out of every field. If the job owns Bluetooth, use its
 existing operator between trials. The [first measurements](../results/X86-BLE.md#ganglion-progress)
-cover a writer on the ThinkPad. A disconnected resident still needs
-a local display owner.
+cover a writer on the ThinkPad. In the [x86 notebook](../results/WORKSPACE.md#a-disconnected-minute-on-x86)
+a resident owner repaints Now and Next while the peer is disconnected.
+Those updates and the decision workers share one dashboard runtime.
 
 ## Start three pieces in parallel
 

@@ -16,11 +16,11 @@ describe what actually ran on 17 December 2026.
 ## Hardware workstreams
 
 Prioritize **1C** for the [next operator experiment](../../bench/operator/GANGLION.md#one-request-across-a-change-of-provider).
-Start with a local draft and a disappearing provider in emulation.
-The Predator's guide transfers exercise Wi-Fi in one direction.
-Writing a revision to the ThinkPad and independently reopening it
-requires a storage service and a return path. Test those before tuning
-the link further.
+The [QEMU notebook](../../bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
+kept a local draft through a minute offline and a change of decision
+worker. It used a Linux folder for one requested revision. Check the
+same interaction on the Predator. The existing Wi-Fi guide transfers
+exercise a different direction and workload.
 
 | Order | User-visible result | Test that closes the step |
 |---|---|---|

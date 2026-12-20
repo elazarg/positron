@@ -136,11 +136,12 @@ async def status(op):
 
 
 async def keyboard(op):
-    """Generation 12 exports the input destination, never its contents."""
+    """Only the destination is public. The note has a separate Keep action."""
     data = (await op.request(offset=22)).data
-    if data not in (b"\0\0", b"\1\0"):
+    destinations = ("dashboard", "local pad", "notebook")
+    if len(data) != 2 or data[1] or data[0] >= len(destinations):
         raise ValueError("Invalid keyboard destination")
-    return "local pad" if data[0] else "dashboard"
+    return destinations[data[0]]
 
 
 async def focus(op):
