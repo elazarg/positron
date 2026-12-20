@@ -46,7 +46,8 @@ const dosFault = r=>['Kernel rejected','session aborted','DOS observer failed','
   'DOS operator timeout','DOS intervention failed','DOS rule rejected','DOS receipt mismatch',
   'DOS rule removal failed','DOS rule withdrawn','DOS discovery stopped'].includes(r.args.text);
 const fault = r=>r.args.text==='Live optimization'&&r.args.state?.event==='rejected'||r.name==='trap'||!r.ok||r.args.action==='refused'||r.args.text==='user fault'||dosFault(r);
-const idle = r => r.name==='tick'&&r.dir==='evt'||r.name==='peek'||r.name==='poke'||['Unix provider sample','DOS drive sample','DOS decision sample'].includes(r.args.text);
+const idle = r => r.ok&&(r.name==='tick'&&r.dir==='evt'||r.name==='peek'||r.name==='poke'||['Unix provider sample','DOS drive sample','DOS decision sample'].includes(r.args.text));
+const failureLabel = r=>r.outcome==='refused'?'Refused':'Unknown outcome';
 function role(r,prior){
   const a=r.args, p=a.regs||{};
   if (exchange()) {
@@ -187,7 +188,7 @@ function reduce(end) {
 }
 function describe(r){
   const a=r.args;
-  if(!r.ok)return r.name+' refused · '+(r.error||'request failed');
+  if(!r.ok)return r.name+' · '+failureLabel(r)+' · '+(r.error||'request failed');
   switch(r.name){
     case 'hello':return 'Gate connected · '+(r.result?.nharts??'?')+' harts';
     case 'session':return 'Recording opened';
@@ -400,7 +401,7 @@ function controller(m) {
   let state=done?'confirmed':'info';
   if(fault(current)){
     state='fault';
-    title=current.name==='trap'?'Trap on hart '+current.args.hart:'Fault or refusal';
+    title=!current.ok?failureLabel(current):current.name==='trap'?'Trap on hart '+current.args.hart:'Fault';
     detail=describe(current);
   }else if(m.aborted || m.mission?.status==='failed'){
     state='fault';
@@ -581,7 +582,7 @@ function learningPanel(m){
 
 function decisions(m){
   let status=kv('Session',session.id)+kv('Port commands',num(m.commands))+kv('Heartbeat events',num(m.ticks))+
-             kv('Last sample',ms(clock(cursor)))+kv('Faults and refusals',num(m.faults.length));
+             kv('Last sample',ms(clock(cursor)))+kv('Issues',num(m.faults.length));
   if(m.report!=null&&rows[m.report].args.text!=='Live optimization'){
     const state=rows[m.report].args.state;
     status=Object.entries(state).map(([k,v])=>kv(k,typeof v==='object'?JSON.stringify(v):v)).join('')+jumpLink(m.report,'Reported state')+status;
@@ -679,7 +680,7 @@ function trace(locate=false,page=0){
     const r=rows[i];
     return `<tr data-record="${i}" class="${cursor===i?'active-row':''}"><td class="mono">${r.seq}</td>
       <td class="mono muted">${ms(r.t)}</td><td>${tag(r.dir,({cmd:'blue',evt:'green',note:'violet'})[r.dir])}</td>
-      <td class="mono">${esc(r.name)}</td><td class="msg">${esc(describe(r))}</td><td>${fault(r)?tag(dosFault(r)?'Check':r.ok?'Trap':'Refused','amber'):r.dir==='cmd'?tag('OK','green'):'—'}</td></tr>`;
+      <td class="mono">${esc(r.name)}</td><td class="msg">${esc(describe(r))}</td><td>${fault(r)?tag(!r.ok?failureLabel(r):dosFault(r)?'Check':'Trap','amber'):r.dir==='cmd'?tag('OK','green'):'—'}</td></tr>`;
   })):empty('No matching records. Try clearing filters or showing idle traffic.');
   if(locate){
     const selected=root.querySelector('.active-row')||root.querySelectorAll('tbody tr')[Math.min(center-start,entries.length-start-1)];

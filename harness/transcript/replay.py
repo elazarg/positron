@@ -17,10 +17,14 @@ Two failure modes are kept apart on purpose:
   record where it happened, with the arguments, both digests, and a
   byte-offset or register-name level diff where the values can be recovered.
   Everything after a divergence is meaningless, so replay stops there.
-* **Refusal mismatch** — the transcript recorded `ok=false` and the rig
+* **Refusal mismatch** — the transcript recorded a mechanical refusal and the rig
   succeeded, or vice versa.  This is a divergence too: a backend that can do
   more than the recorded one is not replaying that history, it is writing a
   new one.
+
+A missing reply is an unknown outcome. Preflight reports that uncertainty
+before issuing commands. Repeating an interruption would prove nothing about
+whether the original operation took effect.
 
 `strict=False` exists for the case where a transcript is replayed against a
 *different* backend (the M0 puppet's transcript against the M1 gate, say).
@@ -90,7 +94,7 @@ from ..become import WorldDescriptor
 from ..protocol import schema
 from ..protocol.codec import Snapshot
 from ..protocol.schema import Priv
-from ..verbs.api import Event, Rig, RouteTarget, VerbError, VerbUnsupported
+from ..verbs.api import Event, Rig, RouteTarget, VerbError
 from .record import (
     DIR_CMD,
     DIR_EVT,
@@ -532,26 +536,18 @@ def _issue(rec: Record, call: Callable[[Rig], Any], rig: Rig, strict: bool,
     observation = _is_observation(rec)
     try:
         actual = call(rig)
-    except VerbUnsupported as exc:
-        if rec.ok:
-            return "diverged", (
-                f"seq {rec.seq} {rec.name}: rig refused (unsupported) a verb the "
-                f"transcript performed\n  args     : {_fmt_args(rec)}\n  {exc}")
-        return "match", None
     except VerbError as exc:
         reason = exc.reason.name.lower()
-        if rec.ok or (rec.error not in (None, reason)):
+        if rec.outcome != "refused" or rec.error != reason:
             return "diverged", (
                 f"seq {rec.seq} {rec.name}: rig refused ({reason}) but the transcript "
                 f"recorded {'success' if rec.ok else rec.error!r}"
                 f"\n  args     : {_fmt_args(rec)}\n  {exc}")
         return "match", None
     except Exception as exc:  # a broken backend, not a refusal
-        if (not rec.ok and rec.error == "exception"
-                and rec.meta.get("type") == type(exc).__name__):
-            return "match", None  # it broke the same way twice: same history
         return "diverged", (
-            f"seq {rec.seq} {rec.name}: rig raised {type(exc).__name__}: {exc}"
+            f"seq {rec.seq} {rec.name}: rig raised {type(exc).__name__}: {exc} "
+            "(unknown outcome)"
             f"\n  args     : {_fmt_args(rec)}")
 
     if not rec.ok:
@@ -626,6 +622,9 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
             return result(False, rec, f"seq {rec.seq}: the transcript is incomplete: "
                           + "; ".join(problems))
         if rec.dir == DIR_CMD:
+            if rec.outcome == "unknown":
+                return result(False, rec, f"seq {rec.seq} {rec.name}: unknown outcome "
+                              f"({rec.error!r}). No commands replayed.")
             try:
                 calls[i] = bind(rec.name, rec.args, store)
             except TranscriptIncomplete as exc:

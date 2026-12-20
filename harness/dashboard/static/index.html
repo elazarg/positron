@@ -32,7 +32,7 @@
       <div class="path mono" id="path"></div>
     </div>
     <div class="session-actions"><span id="elapsed"></span>
-      <label title="Pause the display on a trap or refusal. The guest keeps running."><input type="checkbox" id="breakpoint"> Pause on fault</label>
+      <label title="Pause the display on a trap, refusal or unknown outcome. The guest keeps running."><input type="checkbox" id="breakpoint"> Pause on fault</label>
       <button id="follow" hidden>Follow live</button><button id="stop" class="danger" hidden>End demo</button></div>
   </section>
   <section class="timeline panel" aria-label="Recording playback">
@@ -77,7 +77,7 @@
     <div class="section-head"><h2><i data-icon="list"></i>Trace explorer</h2>
       <button class="link" id="export">Save trace <i data-icon="down"></i></button></div>
     <div class="tools"><label class="search"><i data-icon="search"></i><input id="filter" type="search" aria-label="Search trace" placeholder="Find a command, address or message"></label>
-      <select id="category" aria-label="Filter events"><option value="">All records</option><option value="cmd">Commands</option><option value="evt">Events</option><option value="note">Messages</option><option value="fault">Faults &amp; refusals</option></select>
+      <select id="category" aria-label="Filter events"><option value="">All records</option><option value="cmd">Commands</option><option value="evt">Events</option><option value="note">Messages</option><option value="fault">Faults, refusals &amp; unknowns</option></select>
       <label><input type="checkbox" id="noise" checked> Hide idle traffic</label>
       <span id="matches"></span><button id="locate">Go to cursor</button>
     </div>

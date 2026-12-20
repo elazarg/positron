@@ -34,12 +34,27 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Iterator
 
+from ..protocol.schema import Nak
+
 #: Byte payloads at or below this size are written inline as hex.
 INLINE_MAX = 64
 
 DIR_CMD = "cmd"
 DIR_EVT = "evt"
 DIR_NOTE = "note"  # operator prose: why, not what.  Never replayed.
+
+_REFUSALS = frozenset(nak.name.lower() for nak in Nak)
+
+
+def outcome(ok: bool, error: str | None) -> str:
+    """Only a mechanical reason establishes that a command was refused."""
+    if ok:
+        return "ok"
+    if isinstance(error, str) and (
+            error in _REFUSALS or
+            (error.startswith("unknown_nak_") and error.removeprefix("unknown_nak_").isdecimal())):
+        return "refused"
+    return "unknown"
 
 
 def sha256(data: bytes) -> str:
@@ -132,6 +147,10 @@ class Record:
     error: str | None = None
     t_wall: float = field(default_factory=time.time)
     meta: dict = field(default_factory=dict)
+
+    @property
+    def outcome(self) -> str:
+        return outcome(self.ok, self.error)
 
     def to_json(self) -> dict:
         out: dict[str, Any] = {

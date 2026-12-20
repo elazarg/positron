@@ -11,8 +11,15 @@ running, open the printed address in another tab.
 
 The [monitor](../monitor/README.md) in **Controller** shows the source
 and record number, the observation at the cursor and a next action.
-At a trap or refusal the selected event takes precedence over an earlier
-successful stage. **Paused** refers to the view of a live session.
+At a trap, refusal or unknown outcome the selected event takes precedence
+over an earlier successful stage. **Refused** means the machine or backend
+gave a reason. **Unknown outcome** means that a command may have landed,
+for example when a reply was lost. Inspect the affected state before
+retrying. Replay reports such a record before issuing commands. Diff cannot
+establish agreement from two missing replies. **Paused** refers to the view
+of a live session.
+
+Check the classification with `python3 -m unittest tests.test_dashboard.RecordingTests tests.test_transcript.TestUnknownOutcomes`.
 
 ## A short demonstration
 

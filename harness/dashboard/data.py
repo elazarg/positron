@@ -12,6 +12,7 @@ import time
 from bench.exchange import MAX, META, PROGRESS, STREAM, CONSUMER, decode
 from harness.dtb import Dtb, DtbError
 from harness.protocol.schema import vec_describe
+from harness.transcript.record import outcome
 
 ROOT = Path(__file__).resolve().parents[2]
 FEATURED = {
@@ -238,6 +239,9 @@ def read_batch(path, kind, offset=0):
                 for field in ("sample", "metric", "virtio", "vector"):
                     r.pop(field, None)
                 r.setdefault("ok", True)
+                if type(r["ok"]) is not bool:
+                    raise ValueError("invalid command status")
+                r["outcome"] = outcome(r["ok"], r.get("error"))
                 enrich(r, path, kind)
                 if r.get("warning"):
                     warnings.append(f"Record {r['seq']} · {r['warning']}")

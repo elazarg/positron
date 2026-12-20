@@ -18,6 +18,18 @@ from harness.dashboard.server import Dashboard, Handler
 
 
 class RecordingTests(unittest.TestCase):
+    def test_a_lost_reply_and_a_known_refusal_get_different_labels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "transcript.jsonl"
+            errors = ("gate_range", "unknown_nak_299", "timeout", "rig-closed", "exception")
+            with p.open("w") as stream:
+                for i, error in enumerate(errors):
+                    row = dict(name="poke", dir="cmd", args={}, t_wall=i, seq=i, ok=False,
+                               error=error, outcome="refused")
+                    stream.write(json.dumps(row) + "\n")
+            rows = read_batch(p, "gate")["rows"]
+            self.assertEqual([row["outcome"] for row in rows], ["refused"] * 2 + ["unknown"] * 3)
+
     def test_discovery_and_byte_cursor(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

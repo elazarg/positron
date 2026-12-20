@@ -70,7 +70,7 @@ def _render(rec: Record) -> str:
     body = canonical({"args": _norm(rec.args)}).decode()
     head = f"#{rec.seq} {rec.dir} {rec.name}"
     if not rec.ok:
-        head += f" !{rec.error}"
+        head += f" !{_outcome(rec)}"
     if rec.result_digest:
         head += f" -> {rec.result_digest[:19]}"
     line = f"{head} {body}"
@@ -124,7 +124,7 @@ def _short(v: Any) -> str:
 
 
 def _outcome(rec: Record) -> str:
-    return "ok" if rec.ok else f"refused({rec.error})"
+    return "ok" if rec.ok else f"{rec.outcome}({rec.error})"
 
 
 def _is_stream(rec: Record) -> bool:
@@ -164,6 +164,10 @@ def compare(a_path: str, b_path: str) -> Comparison:
     ]
     doubts: list[str] = []
     for label, sc in (("a", sa), ("b", sb)):
+        unknown = [r for r in sc.records if r.dir == DIR_CMD and r.outcome == "unknown"]
+        if unknown:
+            doubts.append(f"{label} has {len(unknown)} command(s) with unknown outcome, "
+                          f"first at seq {unknown[0].seq}")
         if sc.truncated:
             doubts.append(f"{label} is truncated: that session crashed mid-record")
         if sc.corrupt:

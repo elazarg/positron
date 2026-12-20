@@ -611,6 +611,38 @@ class TestTranscribingRig(TranscriptCase):
 # --------------------------------------------------------------------------
 
 
+class TestUnknownOutcomes(TranscriptCase):
+    def test_lost_reply_cannot_establish_replay_or_equality(self):
+        args = {"addr": 0x1000, "data": b"write"}
+        with Transcript(self.path("refused")) as t:
+            t.cmd("poke", args)
+            t.cmd("poke", args, ok=False, error="gate_range")
+        for error in ("rig-closed", "exception", "timeout", "unrecognized"):
+            with self.subTest(error=error):
+                path = self.path(error)
+                with Transcript(path) as t:
+                    t.cmd("poke", args)
+                    t.cmd("poke", args, ok=False, error=error)
+                rig = FakeRig()
+                result = replay(path, rig, strict=False, observe_window=0)
+                self.assertFalse(result.ok)
+                self.assertIn("unknown outcome", result.detail)
+                self.assertNotIn("refusal", result.detail)
+                self.assertEqual(rig.calls, [])
+                self.assertEqual(differ.compare(path, path).status, 2)
+                diff = differ.compare(path, self.path("refused"))
+                self.assertEqual(diff.status, 1)
+                self.assertIn(f"unknown({error}) -> refused(gate_range)", "\n".join(diff.lines))
+
+    def test_unsupported_is_not_a_match_for_a_different_refusal(self):
+        with Transcript(self.path()) as t:
+            t.cmd("tick", {"period_us": 1000}, ok=False, error="out_of_range")
+        result = replay(self.path(), FakeRig(), observe_window=0)
+        self.assertFalse(result.ok)
+        self.assertIn("unsupported", result.detail)
+        self.assertIn("out_of_range", result.detail)
+
+
 class TestReplay(TranscriptCase):
     def test_round_trip(self):
         path, rig, _ = self.record_session()
@@ -894,7 +926,7 @@ class TestCrashedSession(TranscriptCase):
         """Chop the file inside its last line, as a killed process would."""
         with open(path, "rb") as f:
             raw = f.read()
-        body, last = raw.rsplit(b"\n", 2)[:-1][0], raw.rsplit(b"\n", 2)[-2]
+        last = raw.rsplit(b"\n", 2)[-2]
         cut = len(raw) - len(last) - 1 + len(last) // 2
         with open(path, "wb") as f:
             f.write(raw[:cut])
