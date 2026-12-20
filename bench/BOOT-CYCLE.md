@@ -154,11 +154,25 @@ temporary keys and disposable disks. They require no physical device.
 
 ```sh
 python3 -m unittest tests.test_boot_cycle tests.test_touch_desktop tests.test_touch_media tests.test_usb_programs
+python3 -m unittest tests.test_boot_stall
+python3 -m bench.boot_cycle.stall --accel both
 for accel in kvm tcg; do
     python3 -m bench.boot_cycle.rehearse --accel "$accel"
     python3 -m bench.boot_cycle.recovery --accel "$accel"
 done
 ```
+
+The [stall rehearsal](boot_cycle/stall.py) uses a temporary signing key,
+two dashboard builds, the selector and an [inert trial](boot_cycle/stall.c)
+compiled only for QEMU. Starting on confirmed A, it publishes B and
+requests a one-shot USB boot through the normal maintenance service.
+The host reads four snapshots of the guest's temporary OVMF variable
+store. It checks the exact Q35 USB path, BootNext and BootOrder before
+selection, after selection, during the stall and after recovery.
+The test port marks entry. Two QEMU register samples must show the CPU
+halted at the same instruction. The host checks the update file, resets
+the guest with QMP and requires confirmed A to return on the same media.
+This test cannot restart a hung physical machine.
 
 See the [measurements](results/BOOT-CYCLE.md) for the observed boot
 sequence, reset failures, recovery checks and internal disk counters.

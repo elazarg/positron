@@ -76,7 +76,16 @@ def image(boot, recovery, public, arena, *, files=None):
 
 
 @contextmanager
-def guest(accel, media, *, readonly=False, revision=None, files=None, height=1080):
+def guest(
+    accel,
+    media,
+    *,
+    readonly=False,
+    revision=None,
+    files=None,
+    height=1080,
+    witness=False,
+):
     """The only writable drives and EFI variables live in TemporaryDirectory."""
     with tempfile.TemporaryDirectory() as d:
         work = Path(d)
@@ -91,6 +100,12 @@ def guest(accel, media, *, readonly=False, revision=None, files=None, height=108
         pos = (fat.ROOT_LBA + 4) * 512
         internal.write_bytes(fat.build(media[pos : pos + size]))
         original = x86_boot._argv
+        if witness:
+            # Only the stall fixture needs a test port and an independent
+            # host view of the writable OVMF variables.
+            variables = work / "vars.fd"
+            variables.write_bytes((x86_boot.OVMF / "OVMF_VARS_4M.fd").read_bytes())
+            signal = work / "trial.log"
 
         def argv(*args, **kwargs):
             args = original(*args, **kwargs)
@@ -100,6 +115,15 @@ def guest(accel, media, *, readonly=False, revision=None, files=None, height=108
             args[args.index(old)] = (
                 f"if=none,id=stick,format=raw,readonly={'on' if readonly else 'off'},file={usb}"
             )
+            if witness:
+                old = "if=pflash,unit=1,format=raw,file=vars.fd"
+                args[args.index(old)] = old.replace("vars.fd", str(variables))
+                args += [
+                    "-chardev",
+                    f"file,id=trial,path={signal}",
+                    "-device",
+                    "isa-debugcon,iobase=0xe9,chardev=trial",
+                ]
             return [
                 *args,
                 "-drive",
@@ -114,4 +138,7 @@ def guest(accel, media, *, readonly=False, revision=None, files=None, height=108
         ):
             radio, capture, press = vm
             radio.files = files
+            if witness:
+                radio.variables = variables
+                radio.trial_signal = signal
             yield radio, capture, press, usb, internal
