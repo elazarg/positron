@@ -55,6 +55,11 @@ task, adding a visible cue to a prediction about input helped when
 the dashboard changed between releases. This experiment uses no
 language model. The cue and the features were chosen by hand.
 
+The x86 link now [reports two user execution errors](bench/results/X86-LINK.md#user-execution-errors)
+and preserves the previous result. The tests used private guest fixtures.
+A [Wi-Fi receipt inspector](bench/WIFI.md#recovering-observations-from-an-interrupted-job)
+shows completed and uncertain steps after a controller interruption.
+
 ## Run the Rust gate
 
 Run `cargo xtask run` from this checkout on Windows or Linux. The Rust

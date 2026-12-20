@@ -13,7 +13,7 @@ drops blank lines, comments and Rust test-only code.
 | Build | Counted lines | Budget | How to recount |
 |---|---:|---:|---|
 | RV64, 16 files including `gate/link.ld` | 3,600 | 4,000 | `python3 -m tools.kloc --stage stage2` |
-| x86 EFI self-test, display, link, BLE | 938, 1,036, 1,540, 1,990 | 2,000 each | `python3 -m tools.kloc --root gate/x86` |
+| x86 EFI self-test, display, link, BLE | 963, 1,061, 1,592, 1,990 | 2,000 each | `python3 -m tools.kloc --root gate/x86` |
 | x86 touch base | 2,000 | 2,000 | same command |
 | x86 touch with transitions | 2,368 | 4,000 | same command |
 
@@ -22,6 +22,10 @@ sets and budgets per image. The separate [startup count](../../tools/touch_start
 includes the preloaded dashboard. Historical gate counts of 3,307 RV64
 and 1,388 x86 lines used an earlier source set and omitted the RV64
 linker script. Retain those figures with the measurements they describe.
+
+The EFI totals include conditional source in shared files. Only x86-link
+installs the two [user execution error handlers](X86-LINK.md#user-execution-errors).
+The ordinary EFI self-test and display builds exclude them at compile time.
 
 The two gates are separate binaries with different feature sets. The x86
 gate is a single-processor EFI application and has none of the RV64 gate's

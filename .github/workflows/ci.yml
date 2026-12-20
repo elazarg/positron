@@ -75,6 +75,9 @@ jobs:
           if [[ -f "$RUNNER_TEMP/tests.log" ]]; then
             grep -E '^(Ran [0-9]+ tests|OK|FAILED|platform exception:|skipped )' "$RUNNER_TEMP/tests.log" >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [[ -d "$RUNNER_TEMP/suite" ]]; then
+            grep -h '^timing evidence: ' "$RUNNER_TEMP"/suite/*.log >> "$GITHUB_STEP_SUMMARY" || true
+          fi
 
   x86:
     runs-on: ubuntu-24.04

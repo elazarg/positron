@@ -19,12 +19,15 @@ snapshot=https://snapshot.ubuntu.com/ubuntu/20261217T000000Z/
 list=$temp/positron.list
 source /etc/os-release
 [[ $VERSION_CODENAME == "$release" ]] || { echo "Expected Ubuntu $release" >&2; exit 1; }
+# Keep apt's native architecture variants. On 26.04 a runner can have
+# amd64v3 libraries installed alongside the ordinary amd64 packages.
 for suite in "$release" "$release-updates" "$release-security"; do
-    echo "deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] $snapshot $suite main restricted universe"
+    echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] $snapshot $suite main restricted universe"
 done >"$list"
-args=(-o Dir::Etc::sourcelist="$list" -o Dir::Etc::sourceparts=- -o Acquire::Retries=4
-      -o Dir::Etc::preferences=- -o Dir::Etc::preferencesparts=-)
+args=(-o Dir::Etc::sourcelist="$list" -o Dir::Etc::sourceparts=- -o Acquire::Retries=4)
 sudo apt-get "${args[@]}" --error-on=any update
+apt-config dump | grep -i '^APT::Architectur'
+apt-cache "${args[@]}" policy clang-21 libvorbis0a zlib1g-dev
 # A runner can ship newer updates than the snapshot. Preserve them and
 # record the versions in use, including any preinstalled LLVM packages.
 sudo apt-get "${args[@]}" install -y --no-upgrade --no-install-recommends "${packages[@]}"
