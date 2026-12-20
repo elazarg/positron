@@ -16,7 +16,6 @@ import subprocess
 import sys
 import tempfile
 import termios
-import tty
 import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
@@ -30,6 +29,7 @@ from .identity import IMAGE_HASH, ImageContract, check_spec
 from .machine import GATE, RELAY, ROOT, machine
 from .optimistic import Optimistic
 from .provider import Provider
+from .terminal import Display, raw_input
 from .workshop import HART, Workshop
 
 PACKAGE = "busybox-static_1.37.0-6+b9_riscv64.deb"
@@ -68,6 +68,7 @@ class Terminal:
         self.master = None
         self.input = 0
         self.output = 1
+        self.display = {1: Display(), 2: Display()}
         self.interrupted = False
 
     def ready(self):
@@ -77,7 +78,7 @@ class Terminal:
         if self.master is not None:
             readable = select.select([0, self.master], [], [], 0)[0]
             if self.master in readable:
-                os.write(1, os.read(self.master, 65536))
+                self.display[1].write(1, os.read(self.master, 65536))
             if 0 in readable:
                 data = os.read(0, 4096)
                 if not data or b"\x1d" in data:
@@ -105,7 +106,11 @@ class Terminal:
     def write(self, data, stderr):
         if self.interactive:
             data = data[:4096]
-        written = os.write(2 if stderr and not self.interactive else self.output, data)
+        fd = 2 if stderr and not self.interactive else self.output
+        if not self.interactive and os.isatty(fd):
+            written = self.display[fd].write(fd, data)
+        else:
+            written = os.write(fd, data)
         if self.policy:
             self.policy.wrote(data[:written])
         return written
@@ -130,19 +135,19 @@ class Terminal:
         if not self.interactive:
             yield
             return
-        saved = termios.tcgetattr(0)
         self.master, slave = os.openpty()
         self.input = self.output = slave
         try:
             termios.tcsetwinsize(slave, termios.tcgetwinsize(0))
-            tty.setraw(0)
-            yield
-            while select.select([self.master], [], [], 0)[0]:
-                os.write(1, os.read(self.master, 65536))
+            with raw_input(0):
+                yield
+                while select.select([self.master], [], [], 0)[0]:
+                    self.display[1].write(1, os.read(self.master, 65536))
         finally:
-            termios.tcsetattr(0, termios.TCSADRAIN, saved)
             os.close(slave)
             os.close(self.master)
+            self.master = None
+            self.input, self.output = 0, 1
 
 
 def session(args, directory, binary, *, boot=None):

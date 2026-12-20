@@ -39,6 +39,7 @@ from harness.worlds.unix.control import Control, Services, propose, send, stage
 from harness.worlds.unix.files import INLINE, MAX_FDS, MAX_FILE, Node, Tree
 from harness.worlds.unix.machine import BANK, FRAME, GATE, MASK, RELAY, ROOT, SLOTS, mailbox
 from harness.worlds.unix.provider import FAULT_NOTES, Halt, Provider
+from harness.worlds.unix.terminal import Display
 from harness.worlds.unix.workshop import Failure, Guard, Program, Reply
 from tests.test_elf import make_elf
 
@@ -222,6 +223,95 @@ class ProviderCase(unittest.TestCase):
         return self.world.tasks[self.call(task or self.shell, 220, abi.SIGCHLD, 0)]
 
 
+class ExecAndBulk(ProviderCase):
+    def test_removed_cwd_can_only_fail_before_the_old_image_is_replaced(self):
+        proc = self.shell
+        tree, home = self.world.tree, proc.cwd
+        tree.create(home, "copy", stat.S_IFREG | 0o700).write(0, executable(*leave()))
+        proc.cwd = tree.create(home, "gone", stat.S_IFDIR | 0o700)
+        tree.remove(home, "gone", True)
+        before = list(proc.frame)
+        self.put(proc, b"live")
+        with self.assertRaises(OSError) as error:
+            self.world.execute(proc, "../copy", ["copy"], [])
+        self.assertEqual(error.exception.errno, errno.ENOENT)
+        self.assertEqual(proc.mem.read(SCRATCH, 4), b"live")
+        self.assertEqual((proc.frame, proc.command), (before, ["sh"]))
+        self.world.execute(proc, "/home/guest/copy", ["copy"], [])
+        self.assertEqual(proc.frame[0], 0x12000)
+        self.assertEqual(proc.executable, "/home/guest/copy")
+
+    def test_bulk_transfer_uses_guest_flags_and_preflights_the_offset_destination(self):
+        from worlds.unix import bulk
+
+        proc = self.shell
+        source = self.open(proc, "source")
+        dest = self.open(proc, "dest")
+        proc.fds[source].node.write(0, b"some")
+        proc.frame[20] = 71
+        proc.frame[13:17] = [dest, source, 0, 4]
+        with patch.multiple(os, O_APPEND=8, O_WRONLY=8, O_ACCMODE=24):
+            for flags, expected in ((abi.O_APPEND, errno.EINVAL), (abi.O_WRONLY, errno.EBADF)):
+                handle = proc.fds[dest if flags == abi.O_APPEND else source]
+                with patch.object(handle, "flags", flags), self.assertRaises(OSError) as error:
+                    bulk.syscall(self.world, proc)
+                self.assertEqual(error.exception.errno, expected)
+            proc.frame[15] = self.put(proc, bytes(8))
+            with patch.object(proc.mem, "code", {SCRATCH // 4096}), self.assertRaises(OSError) as error:
+                bulk.syscall(self.world, proc)
+            self.assertEqual(error.exception.errno, errno.EFAULT)
+            self.assertEqual(proc.fds[dest].node.size, 0)
+            self.assertEqual(bulk.syscall(self.world, proc), 4)
+        self.assertEqual(proc.fds[dest].node.read(0, 4), b"some")
+        self.assertEqual(proc.mem.read(SCRATCH, 8), struct.pack("<q", 4))
+
+
+class TerminalOutput(unittest.TestCase):
+    def test_split_text_and_cursor_controls_survive_but_terminal_queries_do_not(self):
+        display = Display()
+        raw = "aπ\t\x1b[2Cb\r\n\x1b[6n\x1b]test\x07\x9b".encode()
+        for size in (1, 3, len(raw)):
+            with self.subTest(size=size):
+                rendered = b"".join(display.filter(raw[i:i+size]) for i in range(0, len(raw), size))
+                self.assertTrue(rendered.startswith("aπ\t\x1b[2Cb\r\n".encode()), rendered)
+                self.assertEqual(rendered.count(b"\x1b"), 1)
+                self.assertNotIn(b"\x07", rendered)
+                self.assertNotIn("\x9b".encode(), rendered)
+
+    def test_redirected_output_preserves_the_bytes(self):
+        read, write = os.pipe()
+        self.addCleanup(os.close, read)
+        self.addCleanup(os.close, write)
+        data = bytes(range(256))
+        self.assertEqual(Display().write(write, data), len(data))
+        self.assertEqual(os.read(read, 256), data)
+
+    def test_sigterm_restores_the_operator_terminal(self):
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        before = termios.tcgetattr(slave)
+        sample = """\
+import signal
+from harness.worlds.unix.__main__ import Terminal
+with Terminal(True).connect():
+    print("ready", flush=True)
+    signal.pause()
+"""
+        with subprocess.Popen([sys.executable, "-c", sample], cwd=ROOT, stdin=slave,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                self.assertTrue(select.select([process.stdout], [], [], 10)[0])
+                self.assertEqual(process.stdout.readline(), b"ready\n")
+                self.assertNotEqual(termios.tcgetattr(slave), before)
+                process.terminate()
+                self.assertEqual(process.wait(10), 128 + signal.SIGTERM)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+        self.assertEqual(termios.tcgetattr(slave), before)
+
+
 class GuestAbiTests(ProviderCase):
     # RISC-V uses asm-generic. These literals are an independent copy of the
     # headers, so a changed table cannot agree with itself by construction.
@@ -323,9 +413,9 @@ class GuestAbiTests(ProviderCase):
                 self.assertEqual(terminal.ioctl(self.shell.mem, abi.TCSETS, SCRATCH), 0)
             self.assertEqual(calls, [(7, 0x402c7413, bytes(36)), (7, 0x802c7414, reply)])
             self.assertEqual(self.shell.mem.read(SCRATCH, 36), reply)
-            for request in (abi.TIOCSPGRP, 0x5459, 0):
+            for operation in (abi.TIOCSPGRP, 0x5459, 0):
                 with self.assertRaises(OSError) as refused:
-                    terminal.ioctl(self.shell.mem, request, SCRATCH)
+                    terminal.ioctl(self.shell.mem, operation, SCRATCH)
                 self.assertEqual(refused.exception.errno, errno.ENOTTY)
             # A host with another termios layout must not exchange raw bytes.
             with patch.object(abi, "host_termios_matches", lambda: False):

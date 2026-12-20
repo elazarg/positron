@@ -12,12 +12,12 @@ import stat
 import struct
 import termios
 import time
-import tty
 
 from harness.contract import encode
 from harness.history import parse
 from . import abi
 from .access import Access, expected, identifier, proof_digest
+from .terminal import Display, raw_input
 
 # No client text interpolated. The shell waits for the receiver to check
 # its output. The actual command remains a separate argv element.
@@ -380,10 +380,8 @@ def client(directory: Path, command, *, stop=False, pin=None, rescue=False):
                 os.fsync(out.fileno())
             send(sock, encode(dict(proof=proof_digest(data[1:]), client_ns=observed,
                                    size=termios.tcgetwinsize(0) if interactive else None)).encode())
-        saved = termios.tcgetattr(0) if interactive else None
-        try:
-            if interactive:
-                tty.setraw(0)
+        display = {1: Display(), 2: Display()}
+        with raw_input(0, interactive):
             sock.settimeout(None)
             while True:
                 ready = select.select([sock, 0] if interactive else [sock], [], [])[0]
@@ -394,13 +392,10 @@ def client(directory: Path, command, *, stop=False, pin=None, rescue=False):
                         return int(data)
                     if tag not in (b"o", b"e"):
                         raise ValueError(data.decode(errors="replace"))
-                    while data:
-                        data = data[os.write(2 if tag == b"e" else 1, data):]
+                    fd = 2 if tag == b"e" else 1
+                    display[fd].write(fd, data)
                 if 0 in ready:
                     data = os.read(0, 4096)
                     if not data or b"\x1d" in data:
                         return 0
                     send(sock, b"i"+data)
-        finally:
-            if interactive:
-                termios.tcsetattr(0, termios.TCSADRAIN, saved)

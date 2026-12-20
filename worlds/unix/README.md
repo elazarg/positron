@@ -14,6 +14,14 @@ There is one account, UID 1000, with no password or network login. Start in
 The [owner console](#keep-a-machine-running-across-consoles) keeps that
 machine alive across multiple shell sessions.
 
+Both local and attached consoles restore the operator's terminal settings
+on normal exit and SIGTERM. SIGKILL and host failure can still interrupt
+cleanup. Output to a terminal preserves UTF-8 text, basic line editing,
+cursor movement, erasing and colors. Other terminal controls appear as
+text. Redirected output retains the original bytes, including binary data.
+Use `python3 -m unittest tests.test_unix_world.TerminalOutput` for the
+split-write, pipe and SIGTERM checks on a disposable pseudo-terminal.
+
 After login, run `./positron dashboard --open` in another terminal. Under
 **Sessions**, select the run and open **Controller** for process snapshots,
 dispatch counts, provider changes and pending requests. The
@@ -590,6 +598,14 @@ host and check that guest behavior does not change. The 36-byte terminal
 settings structure passes through unconverted. The provider refuses
 `TCGETS` and `TCSETS*` with `ENOTTY` on a host whose terminal constants
 disagree with the generic ones. No such host has been tried.
+
+The optional bulk provider also reads guest open flags. A sendfile with
+an explicit offset checks its writable destination before transferring
+bytes. A relative executable path that requires the name of a removed
+working directory fails before replacing the calling process. An
+absolute path still works. Run
+`python3 -m unittest tests.test_unix_world.ExecAndBulk` to exercise these
+cases with an in-memory namespace and simulated foreign flags.
 
 ## Current envelope
 

@@ -7,6 +7,7 @@ import sys
 import time
 
 from .control import send
+from .terminal import Display
 
 
 def request(directory, *args):
@@ -53,7 +54,7 @@ def main():
                 params.append(base64.b64encode(data).decode())
             result = request(args.workdir, op, *params)
             if op == "read" and "data" in result:
-                sys.stdout.buffer.write(base64.b64decode(result["data"]))
+                Display().write(1, base64.b64decode(result["data"]))
                 if result["size"] > 65536:
                     print("truncated to 64 KiB", file=sys.stderr)
                 return

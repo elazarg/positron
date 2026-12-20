@@ -227,6 +227,11 @@ class Provider:
             path = interp[0]
         if not self.contract:
             image = self.program(node)
+        # Looking up a removed working directory can fail. Do it before
+        # loading anything, and only for paths that actually depend on it.
+        executable = "/bin/busybox" if node is self.tree.executable else path
+        if not executable.startswith("/"):
+            executable = os.path.join(proc.cwd.path(), executable)
         proc.frame = proc.mem.load(image, argv or [path], env)
         if self.contract:
             self.journal("record", **action)
@@ -235,7 +240,7 @@ class Provider:
             proc.instance = action["instance"]
             proc.awaiting_dispatch = True
         proc.command = argv or [path]
-        proc.executable = "/bin/busybox" if node is self.tree.executable else os.path.join(proc.cwd.path(), path)
+        proc.executable = executable
         proc.heap_base = proc.heap = (image.end_addr + 4095) & ~4095
         proc.mappings.clear()
         for fd in proc.cloexec:

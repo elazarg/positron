@@ -1,9 +1,9 @@
 """Optional operator provider for bulk I/O and task affinity."""
 import errno
-import os
 import stat
 import struct
 
+from harness.worlds.unix import abi
 from harness.worlds.unix.files import require
 
 ABI = 1
@@ -32,10 +32,11 @@ def syscall(world, task):
     source = task.get(in_fd)
     dest = task.get(out_fd)
     require(stat.S_ISREG(source.node.mode), errno.EINVAL)
-    require(source.flags & os.O_ACCMODE != os.O_WRONLY, errno.EBADF)
-    require(not dest.flags & os.O_APPEND, errno.EINVAL)
+    require(source.flags & abi.O_ACCMODE != abi.O_WRONLY, errno.EBADF)
+    require(not dest.flags & abi.O_APPEND, errno.EINVAL)
     offset = source.offset
     if position:
+        task.mem.guard(position, 8)
         offset, = struct.unpack("<q", task.mem.read(position, 8))
         require(offset >= 0, errno.EINVAL)
     if offset >= source.node.size or not count:
