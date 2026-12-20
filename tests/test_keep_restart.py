@@ -11,8 +11,9 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
+from harness.worlds.native.folders import MARKER
 from harness.worlds.native.linux import Folder
-from harness.worlds.native.recovery import MARKER, RecoveringWorkspace
+from harness.worlds.native.recovery import RecoveringWorkspace
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED = ROOT / "bench/results/workspace/restart.json"

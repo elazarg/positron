@@ -162,8 +162,9 @@ has since completed the emulated part of step 2.
    now binds a selected copy and an issued revision to the original
    directory across process death. It shares the [mission journal's](../../harness/contract.py)
    prepare and readback distinction. The single private selection has a
-   shorter lifetime than mission history. Test a new peer process and
-   a machine reboot separately before claiming those recoveries.
+   shorter lifetime than mission history. A separate [peer restart](../results/WORKSPACE.md#replacing-the-linux-peer)
+   preserved the guest's request across the Linux service exiting.
+   A machine reboot is still untested.
 
 Classify remaining failures before adding intelligence. A missing
 observation needs a probe. Missing authority needs a decision by the
@@ -194,7 +195,7 @@ confidentiality. Use no private text.
 
 | Message | Meaning |
 |---|---|
-| Action 18 | A 64-bit attachment ID and a 32-bit next revision. Zero revision offers reads only. A new [service instance](../../harness/cockpit/revisions.py) gets a different ID. |
+| Action 18 | A 64-bit attachment ID and a 32-bit next revision. Zero revision offers reads only. A new [service instance](../../harness/cockpit/revisions.py) gets a different ID by default. |
 | Report 24 | `REV1`, a 16-byte ticket, a 32-bit step and a 32-bit phase. The ticket holds the attachment ID, revision and a 32-bit decision epoch. |
 | Report 25 | Only for a current append proposal, return the locally selected snapshot. Reading it authorizes no write. |
 | Action 19 | Claim the 16-byte ticket. Wait for confirmation before creating that revision exactly once. A stale claim fails. |
@@ -208,8 +209,20 @@ supplies the goal and destination. A connection change withdraws offers
 until the service advertises again. Replacing the worker changes the
 epoch. A claimed ticket survives as a pending revision even when the
 reply is missing. A successful read can settle it on a full store.
-The client keeps the same folder object for the session. Losing that
-object or the owner needs a separate recovery design.
+The default client keeps the same folder object for the session.
+
+For the optional [restart experiment](../peer_restart.py) use
+`RevisionPeer.for_folder(path, create=True)` for the initial attachment
+and `RevisionPeer.for_folder(path)` in a replacement service. Both are
+context managers. The latter requires the existing Linux directory
+and its 16-byte public marker. Call `await peer.resume(op)` before
+serving any request after a restart. The peer checks the notebook's
+attachment ID against the first eight bytes of SHA-256 over `REV1`,
+a zero byte and the [directory identity](../../harness/worlds/native/folders.py)
+in ASCII. It reads the result as little-endian and maps zero to one.
+This is a compact name. The existing operator still supplies authority.
+The guest must stay alive. A missing claimed revision leaves the
+notebook asking for evidence even after a fresh process takes over.
 
 [Run the guest and rescore the evidence](../results/WORKSPACE.md#repeat-the-x86-run).
 

@@ -66,8 +66,9 @@ the link dropped inside the store.
    and keyboard. Resolve the USB build's 268 extra lines over target and
    wired mouse support before making the notebook a default.
 7. [x] Test [Linux folder recovery](bench/results/WORKSPACE.md#recovering-one-linux-request)
-   after process loss. Restarting a disconnected x86 peer or a machine
-   with a pending request remains open.
+   and [replacing the Linux peer](bench/results/WORKSPACE.md#replacing-the-linux-peer)
+   after process loss. A claimed but missing file still needs a decision.
+   Rebooting a machine with a pending request remains open.
 8. [ ] Use the remaining failures to choose a [teaching and escalation
    experiment](bench/operator/GANGLION.md#when-to-call-another-decision-maker).
 

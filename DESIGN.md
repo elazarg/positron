@@ -1111,6 +1111,16 @@ and before syncing the directory. Reconnecting cannot authorize a
 second publication. The measured guest body and the selected receiver
 are checked separately before a physical handoff.
 
+With the [restartable peer](bench/results/WORKSPACE.md#replacing-the-linux-peer),
+the notebook still owns the selection and the record of a claim. The
+Linux process needs only the identity of the directory the operator
+selected. It derives the public attachment ID from the marker, device
+and inode used by the [editor](harness/worlds/native/folders.py).
+A replacement matches that ID to the live owner's report before
+offering service. Once a claim exists, the new offer admits only
+readback. This needs no local journal of the guest's text. Losing the
+guest also loses the outstanding request.
+
 The [progress protocol](protocols/progress.md) separates public
 observations from authority to act. A producer supplies a source,
 state, activity, evidence and next step in stream order. One writer

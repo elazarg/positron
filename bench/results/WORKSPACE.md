@@ -514,4 +514,51 @@ the folder's put operation. A crash inside the file writer can leave
 a temporary name. A crash after recording the slot but before the write
 can leave a missing revision. The user then decides whether to make a
 new request. No host reboot, disk removal, private-text recovery from
-unselected edits, x86 peer restart or Windows recovery was tested.
+unselected edits or Windows recovery was tested.
+
+## Replacing the Linux peer
+
+On 20 December 2026 a [Linux process](../peer_restart.py) serving a
+generation 15 notebook in x86 QEMU was killed with SIGKILL. The guest
+stayed up. Each row used a fresh USB boot, a temporary Linux folder and
+the same notebook binary as the disconnected minute. [KVM](workspace/peer-restart-kvm.json)
+and [TCG](workspace/peer-restart-tcg.json) gave the same results, with
+zero transport retries. A second set of eight boots reproduced both files
+byte for byte.
+
+| Cut or intervention | Replacement service | Notebook after one more edit |
+|---|---|---|
+| Received the selection, before claiming | Claimed, created slot 1 once, reopened it and sent the bytes back | COPY VERIFIED, EDITS UNSAVED |
+| Claim confirmed, before creating the file | Checked slot 1, observed absence and stopped | OUTCOME UNKNOWN, CHECK REVISION |
+| Slot 1 published and synced, another writer then created slot 2 | Read slot 1 and sent it back. Left slot 2 intact | COPY VERIFIED, EDITS UNSAVED |
+| Claim confirmed, another writer filled slot 1 | Read slot 1 and sent its different bytes back | COPY DIFFERS, CHECK PEER FOLDER |
+
+The guest selected `sun` with Tab. With the process gone and the link
+down, simulated keyboard input extended the note to `sunrise` and
+switched workers. A fresh operator reconnected. We moved the directory,
+created another in its place and copied the marker. A new service
+rejected the substitute before any availability probe or revision
+operation. The owner's report stayed unchanged. After we restored the
+original directory, another fresh service handled the request.
+A [pixel reader](../note_witness.py) checked the selected, disconnected
+and final frames, including caret, CPU sample, decision worker and
+the last edit to `sunrisex`. The parent independently reopened all
+numbered files. Only the verified cases had a copy of `sun`.
+
+```sh
+python3 -m bench.peer_restart --accel kvm
+python3 -m bench.peer_restart --accel tcg
+python3 -m unittest tests.test_peer_restart tests.test_predator_note tests.test_x86_note
+```
+
+After a claim, even the availability probe that creates a temporary
+file was absent from the new service's trace. The original guest
+still held its request in RAM. The test parent kept the radio model
+and relayed only notebook calls. The replacement received the folder
+path, with no saved attachment ID, previous ticket or draft. This
+tests loss of a service process on a running Linux host. Neither
+machine rebooted during the copy. The compact ID distinguishes these
+test folders and is public. No guarantee of uniqueness across all
+filesystems or resistance to deliberate substitution is claimed.
+A missing file after a claim remains unresolved. The guest lacks
+evidence that a previous writer could no longer publish it.

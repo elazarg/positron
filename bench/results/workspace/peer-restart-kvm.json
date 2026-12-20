@@ -1,0 +1,158 @@
+{
+  "accelerator": "kvm",
+  "receiver": "9cdcf5a976972603",
+  "runs": [
+    {
+      "case": "selected",
+      "cut": "selected",
+      "first": {
+        "result": "SIGKILL",
+        "trace": [
+          "probe",
+          "offer",
+          "probe",
+          "selection"
+        ]
+      },
+      "substitute": {
+        "result": "different folder",
+        "trace": []
+      },
+      "replacement": {
+        "result": "VERIFIED",
+        "trace": [
+          "probe",
+          "offer",
+          "probe",
+          "selection",
+          "claim",
+          "put 1",
+          "read 1",
+          "compare"
+        ]
+      },
+      "slot": 1,
+      "files": 1,
+      "contents_match": true,
+      "pixels": [
+        "selected",
+        "edited without service",
+        "edited after recovery"
+      ],
+      "retries": 0,
+      "generation": 15,
+      "sha256": "1c7cd6e5ea49fced2e236b62b693076a6a934a7356b310bc9e00a6b406b0bcf6"
+    },
+    {
+      "case": "claimed",
+      "cut": "claimed",
+      "first": {
+        "result": "SIGKILL",
+        "trace": [
+          "probe",
+          "offer",
+          "probe",
+          "selection",
+          "claim"
+        ]
+      },
+      "substitute": {
+        "result": "different folder",
+        "trace": []
+      },
+      "replacement": {
+        "result": "SENT",
+        "trace": [
+          "offer",
+          "read 1"
+        ]
+      },
+      "slot": 1,
+      "files": 0,
+      "contents_match": true,
+      "pixels": [
+        "selected",
+        "edited without service",
+        "edited after recovery"
+      ],
+      "retries": 0,
+      "generation": 15,
+      "sha256": "1c7cd6e5ea49fced2e236b62b693076a6a934a7356b310bc9e00a6b406b0bcf6"
+    },
+    {
+      "case": "published",
+      "cut": "published",
+      "first": {
+        "result": "SIGKILL",
+        "trace": [
+          "probe",
+          "offer",
+          "probe",
+          "selection",
+          "claim",
+          "put 1"
+        ]
+      },
+      "substitute": {
+        "result": "different folder",
+        "trace": []
+      },
+      "replacement": {
+        "result": "VERIFIED",
+        "trace": [
+          "offer",
+          "read 1",
+          "compare"
+        ]
+      },
+      "slot": 1,
+      "files": 2,
+      "contents_match": true,
+      "pixels": [
+        "selected",
+        "edited without service",
+        "edited after recovery"
+      ],
+      "retries": 0,
+      "generation": 15,
+      "sha256": "1c7cd6e5ea49fced2e236b62b693076a6a934a7356b310bc9e00a6b406b0bcf6"
+    },
+    {
+      "case": "conflict",
+      "cut": "claimed",
+      "first": {
+        "result": "SIGKILL",
+        "trace": [
+          "probe",
+          "offer",
+          "probe",
+          "selection",
+          "claim"
+        ]
+      },
+      "substitute": {
+        "result": "different folder",
+        "trace": []
+      },
+      "replacement": {
+        "result": "CONFLICT",
+        "trace": [
+          "offer",
+          "read 1",
+          "compare"
+        ]
+      },
+      "slot": 1,
+      "files": 1,
+      "contents_match": true,
+      "pixels": [
+        "selected",
+        "edited without service",
+        "edited after recovery"
+      ],
+      "retries": 0,
+      "generation": 15,
+      "sha256": "1c7cd6e5ea49fced2e236b62b693076a6a934a7356b310bc9e00a6b406b0bcf6"
+    }
+  ]
+}

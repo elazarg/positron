@@ -8,8 +8,11 @@ owner asking for a read of exactly that slot, even if the file is missing.
 import asyncio
 import secrets
 import struct
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from enum import IntEnum
+from hashlib import sha256
+from pathlib import Path
 
 from harness.workspace import Store
 
@@ -85,6 +88,22 @@ class RevisionPeer:
         self._store = store
         self.folder = secrets.randbelow(2**64 - 1) + 1
 
+    @classmethod
+    @contextmanager
+    def for_folder(cls, path: Path, *, create=False):
+        """Opt in to restart with the same marked Linux folder.
+
+        Only the first attachment should pass create=True. The public ID
+        lets the notebook recognize the folder. It grants no permission.
+        """
+        from harness.worlds.native.folders import Destination
+
+        with closing(Destination(path, create=create)) as store:
+            peer = cls(store)
+            digest = sha256(b"REV1\0" + store.expected.encode("ascii")).digest()
+            peer.folder = int.from_bytes(digest[:8], "little") or 1
+            yield peer
+
     async def _next(self):
         offer = await _storage(self._store.probe)
         if not offer.reopen or offer.objection(LIMIT) or not 0 <= offer.head < LAST:
@@ -94,6 +113,16 @@ class RevisionPeer:
     async def attach(self, op) -> Request:
         await op.request(12, 18, OFFER.pack(self.folder, await self._next()))
         return await status(op)
+
+    async def resume(self, op) -> Request:
+        """Rejoin a surviving owner. A claimed copy only needs a read."""
+        pending = await status(op)
+        if pending.folder != self.folder:
+            raise ValueError("The folder attachment changed")
+        if pending.phase == Phase.SENT:
+            await op.request(12, 18, OFFER.pack(self.folder, 0))
+            return await status(op)
+        return await self.attach(op)
 
     async def serve(self, op, request: Request) -> Step:
         """Perform one selected step. The caller schedules the next observation."""

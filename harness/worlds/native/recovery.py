@@ -1,18 +1,15 @@
 """A single opt-in Linux folder request. Keep the private selection until readback."""
 
 import os
-import secrets
 import sqlite3
 import stat
 from dataclasses import dataclass
 from pathlib import Path
 
 from harness.keep import Keep
-from harness.workspace import Offer, Snapshot, Workspace
+from harness.workspace import Snapshot, Workspace
 
-from .linux import Folder
-
-MARKER = ".positron-folder-id"
+from .folders import Destination
 
 
 @dataclass(frozen=True)
@@ -97,79 +94,6 @@ class Journal:
         self.db.close()
 
 
-def identity(folder, *, create=False):
-    """Bind to the open directory and a public marker, never the display name."""
-    info = os.fstat(folder.fd)
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-    try:
-        fd = os.open(MARKER, flags, dir_fd=folder.fd)
-    except FileNotFoundError:
-        if not create:
-            raise
-        try:
-            folder._publish(MARKER, secrets.token_bytes(16))
-        except FileExistsError:
-            pass
-        fd = os.open(MARKER, flags, dir_fd=folder.fd)
-    with os.fdopen(fd, "rb") as f:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise ValueError("Invalid folder identifier")
-        token = f.read(17)
-        if len(token) != 16:
-            raise ValueError("Invalid folder identifier")
-    return f"{info.st_dev}:{info.st_ino}:{token.hex()}"
-
-
-class Destination:
-    """Reopen the selected provider only after matching its identity."""
-
-    def __init__(self, path: Path, record: Record | None):
-        self.path = path.absolute()
-        self.expected = record.folder if record else None
-        self.bound = None
-        if not record:
-            self.bound = Folder(self.path)
-            try:
-                self.expected = identity(self.bound, create=True)
-            except BaseException:
-                self.close()
-                raise
-
-    def _get(self):
-        if self.bound is None:
-            candidate = Folder(self.path, create=False)
-            try:
-                if identity(candidate) != self.expected:
-                    raise ValueError("Different revision folder")
-            except BaseException:
-                candidate.close()
-                raise
-            self.bound = candidate
-        if (
-            not os.path.samestat(os.fstat(self.bound.fd), self.path.stat())
-            or identity(self.bound) != self.expected
-        ):
-            raise ValueError("Original revision folder unavailable")
-        return self.bound
-
-    def probe(self):
-        try:
-            return self._get().probe()
-        except (OSError, ValueError):
-            return Offer(0, None, 0, "Waiting for the original folder", reopen=False)
-
-    def read(self, revision):
-        return self._get().read(revision)
-
-    def put(self, revision, data):
-        self._get().put(revision, data)
-
-    def close(self):
-        if self.bound:
-            self.bound.close()
-            self.bound = None
-
-
 class RecoveringWorkspace(Workspace):
     """Persist only Keep for the pinned folder. Ordinary Save stays immediate."""
 
@@ -181,7 +105,7 @@ class RecoveringWorkspace(Workspace):
             raise ValueError("Recovery file is busy or unreadable") from exc
         try:
             prior = self.journal.current
-            self.destination = Destination(folder, prior)
+            self.destination = Destination(folder, prior.folder if prior else None)
             self.attach("folder", self.destination)
             self.restored = prior.data if prior else None
             if prior:
