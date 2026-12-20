@@ -82,6 +82,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import math
 import os
 import re
 import sys
@@ -152,6 +153,15 @@ class ReplayResult:
     gaps: int = 0
     #: Seconds replay kept watching for discrete events after the last record.
     window: float = 0.0
+    #: A partial prefix can match even when the session's end is missing.
+    incomplete: bool = False
+
+    def exit_status(self, *, allow_gaps: bool = False) -> int:
+        if self.incomplete:
+            return 2
+        if not self.ok:
+            return 1
+        return 2 if self.gaps and not allow_gaps else 0
 
     def __bool__(self) -> bool:
         return self.ok
@@ -530,7 +540,7 @@ def _issue(rec: Record, call: Callable[[Rig], Any], rig: Rig, strict: bool,
            volatile, store: BlobStore | None) -> tuple[str, str | None]:
     """Re-issue one recorded command and judge what came back.
 
-    Returns ("match" | "tolerated" | "volatile" | "diverged", text), where the
+    Returns ("match" | "tolerated" | "volatile" | "diverged" | "unknown", text), where the
     text is the divergence report or the name of the volatile region.
     """
     observation = _is_observation(rec)
@@ -545,7 +555,7 @@ def _issue(rec: Record, call: Callable[[Rig], Any], rig: Rig, strict: bool,
                 f"\n  args     : {_fmt_args(rec)}\n  {exc}")
         return "match", None
     except Exception as exc:  # a broken backend, not a refusal
-        return "diverged", (
+        return "unknown", (
             f"seq {rec.seq} {rec.name}: rig raised {type(exc).__name__}: {exc} "
             "(unknown outcome)"
             f"\n  args     : {_fmt_args(rec)}")
@@ -607,29 +617,30 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
     # must never be discovered after replaying earlier side effects.
     history = scan(path)
 
-    def result(ok: bool, rec: Record | None, detail: str) -> ReplayResult:
+    def result(ok: bool, rec: Record | None, detail: str, *,
+               incomplete: bool = False) -> ReplayResult:
         return ReplayResult(ok, compared, rec, detail, tolerated, skipped,
-                            volatile_n, volatile_why, len(history.gaps), window)
+                            volatile_n, volatile_why, len(history.gaps), window, incomplete)
 
     if history.corrupt or not history.records:
         return result(False, None, "Invalid history: " +
-                      ("; ".join(history.problems) or "empty transcript"))
+                      ("; ".join(history.problems) or "empty transcript"), incomplete=True)
     first = _first_real(history.records)
     calls = {}
     for i, rec in enumerate(history.records):
         problems = _problems(i, rec, store, first)
         if problems:
             return result(False, rec, f"seq {rec.seq}: the transcript is incomplete: "
-                          + "; ".join(problems))
+                          + "; ".join(problems), incomplete=True)
         if rec.dir == DIR_CMD:
             if rec.outcome == "unknown":
                 return result(False, rec, f"seq {rec.seq} {rec.name}: unknown outcome "
-                              f"({rec.error!r}). No commands replayed.")
+                              f"({rec.error!r}). No commands replayed.", incomplete=True)
             try:
                 calls[i] = bind(rec.name, rec.args, store)
             except TranscriptIncomplete as exc:
                 return result(False, rec,
-                              f"seq {rec.seq}: the transcript is incomplete: {exc}")
+                              f"seq {rec.seq}: the transcript is incomplete: {exc}", incomplete=True)
 
     watch = _Watch(rig, history.records, strict)
     #: Gaps already passed, so a later divergence can name its first suspect.
@@ -680,8 +691,8 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
                 skipped += 1
                 continue
             verdict, text = _issue(rec, calls[i], rig, strict, volatile, store)
-            if verdict == "diverged":
-                return result(False, rec, (text or "") + suspects())
+            if verdict in ("diverged", "unknown"):
+                return result(False, rec, (text or "") + suspects(), incomplete=verdict == "unknown")
             if verdict == "tolerated":
                 tolerated += 1
             else:
@@ -705,13 +716,17 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
     except _WatchFailed as exc:
         head = f"seq {at.seq} {at.name}: " if at is not None else ""
         return result(False, at, f"{head}the rig failed while replay was watching it "
-                      f"for events\n  {exc}" + suspects())
+                      f"for events\n  {exc}" + suspects(), incomplete=True)
 
     detail = (f"replayed {compared} commands against {rig.name}; all results matched; "
               "no unrecorded discrete event (drained after each command, then "
               f"watched {window:g}s after the last record)")
     if history.truncated:
-        detail += " (complete prefix only, truncated final record)"
+        detail += " (complete prefix only, transcript truncated)"
+    if history.seal_state == "open":
+        detail += " (no current seal, ending unverified)"
+    elif history.seal_state == "legacy":
+        detail += " (legacy log, whole-line loss cannot be checked)"
     if history.gaps:
         where = ", ".join(f"after seq {g.after_seq}" for g in history.gaps)
         detail += (f" ({len(history.gaps)} explicit gap(s) in the history, {where}: "
@@ -725,7 +740,8 @@ def replay(path: str, rig: Rig, *, strict: bool = True,
                    + "; ".join(volatile_why) + ")")
     if tolerated:
         detail += f" ({tolerated} observation mismatches tolerated: strict=False)"
-    return result(True, None, detail)
+    return result(True, None, detail,
+                  incomplete=history.truncated or history.seal_state == "open")
 
 
 # --------------------------------------------------------------------------
@@ -750,9 +766,11 @@ def validate(path: str, blobs: str | None = None, *,
     `allow_gaps=True` is for the caller that has decided a declared gap is
     acceptable: it leaves those entries out and reports everything else.
     """
-    problems: list[str] = []
-    sc: Scan = scan(path)
-    problems.extend(sc.problems)
+    return _validate_scan(scan(path), path, blobs, allow_gaps)
+
+
+def _validate_scan(sc: Scan, path: str, blobs: str | None, allow_gaps: bool) -> list[str]:
+    problems = list(sc.problems)
     if not allow_gaps:
         problems.extend(gap.describe() for gap in sc.gaps)
     root = blobs if blobs is not None else blob_root(path)
@@ -890,6 +908,41 @@ def load_rig(spec: str) -> Rig | None:
     return factory()
 
 
+def run_cli(path: str, opener: Callable[[], Rig | None], *, strict: bool = True,
+            blobs: str | None = None, window: float | None = None,
+            allow_gaps: bool = False) -> int:
+    """Shared status and reporting for both commands. Each owns its rig selector."""
+    if window is not None and (not math.isfinite(window) or window < 0):
+        print("--window needs a finite nonnegative number of seconds", file=sys.stderr)
+        return 2
+    rig = opener()
+    try:
+        if rig is None:
+            sc = scan(path)
+            problems = _validate_scan(sc, path, blobs, allow_gaps)
+            for p in problems:
+                print(f"transcript: {p}", file=sys.stderr)
+            cmds = sum(1 for r in sc.records if r.dir == DIR_CMD)
+            print(f"{path}: {len(sc.records)} records, {cmds} commands, "
+                  f"{len(problems)} problems"
+                  + (f" ({len(sc.gaps)} explicit gap(s))" if sc.gaps else "")
+                  + (" (truncated)" if sc.truncated else "")
+                  + f" (ending: {sc.seal_state})")
+            return 2 if problems else 0
+        result = replay(path, rig, strict=strict, blobs=blobs, observe_window=window)
+    except OSError as exc:
+        print(f"transcript: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        if rig is not None:
+            rig.close()
+    print(result.detail)
+    status = result.exit_status(allow_gaps=allow_gaps)
+    label = ("OK", "DIVERGED", "INCOMPLETE")[status]
+    print(f"{label}: {result.compared} operations compared")
+    return status
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="python3 -m harness.transcript.replay",
@@ -909,29 +962,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="do not count an explicit gap as a problem with the transcript")
     args = ap.parse_args(argv)
 
-    problems = validate(args.transcript, args.blobs, allow_gaps=args.allow_gaps)
-    for p in problems:
-        print(f"transcript: {p}", file=sys.stderr)
-
-    rig = load_rig(args.rig)
-    if rig is None:
-        sc = scan(args.transcript)
-        cmds = sum(1 for r in sc.records if r.dir == DIR_CMD)
-        print(f"{args.transcript}: {len(sc.records)} records, {cmds} commands, "
-              f"{len(problems)} problems"
-              + (f" ({len(sc.gaps)} explicit gap(s))" if sc.gaps else "")
-              + (" (file is truncated: the session crashed)" if sc.truncated else ""))
-        return 2 if problems else 0
-
-    try:
-        result = replay(args.transcript, rig, strict=not args.no_strict, blobs=args.blobs,
-                        observe_window=args.window)
-    finally:
-        rig.close()
-    print(result.detail)
-    if not result.ok:
-        return 1
-    return 2 if problems else 0
+    return run_cli(args.transcript, lambda: load_rig(args.rig), strict=not args.no_strict,
+                   blobs=args.blobs, window=args.window, allow_gaps=args.allow_gaps)
 
 
 if __name__ == "__main__":  # pragma: no cover

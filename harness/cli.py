@@ -53,12 +53,15 @@ class Session:
         self.workdir = workdir or os.path.join(REPO, "run", time.strftime("%Y%m%d-%H%M%S"))
         os.makedirs(self.workdir, exist_ok=True)
         self.path = transcript or os.path.join(self.workdir, "transcript.jsonl")
-        raw = open_rig(backend, workdir=self.workdir, **over)
-        self.transcript = Transcript(self.path, meta={"backend": raw.name,
-                                                      "capabilities": sorted(raw.capabilities)})
-        self.rig: Rig = TranscribingRig(raw, self.transcript)
-        self.raw = raw
-        self.lease = _lease_for(raw, self.rig, self.transcript)
+        with contextlib.ExitStack() as startup:
+            self.raw = open_rig(backend, workdir=self.workdir, **over)
+            startup.callback(self.raw.close)
+            self.transcript = Transcript(self.path, meta={
+                "backend": self.raw.name, "capabilities": sorted(self.raw.capabilities)})
+            startup.callback(self.transcript.close)
+            self.rig: Rig = TranscribingRig(self.raw, self.transcript)
+            self.lease = _lease_for(self.raw, self.rig, self.transcript)
+            startup.pop_all()
 
     def close(self) -> None:
         try:
@@ -246,24 +249,14 @@ def cmd_mcp(args) -> int:
 
 def cmd_replay(args) -> int:
     from harness.rig.factory import open_rig
-    from harness.transcript.replay import main as replay_main, replay
+    from harness.transcript.replay import run_cli
 
-    if args.rig == "none":
-        # Keep the top-level `positron` surface identical to the transcript module's
-        # tested structural-validation CLI. Passing None into `replay()` would
-        # attempt the first live verb against no machine at all.
-        return replay_main([args.transcript, "--rig", "none"])
+    def opener():
+        return None if args.rig == "none" else open_rig(args.rig, workdir=args.workdir)
 
-    rig = None
-    try:
-        rig = open_rig(args.rig, workdir=args.workdir)
-        result = replay(args.transcript, rig, strict=not args.loose)
-    finally:
-        if rig is not None:
-            rig.close()
-    print(result.detail)
-    print(f"{'OK' if result.ok else 'DIVERGED'}: {result.compared} operations compared")
-    return 0 if result.ok else 1
+    return run_cli(args.transcript, opener, strict=not args.loose,
+                   window=getattr(args, "window", None), blobs=getattr(args, "blobs", None),
+                   allow_gaps=getattr(args, "allow_gaps", False))
 
 
 def cmd_diff(args) -> int:
@@ -1030,6 +1023,11 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("transcript")
     sp.add_argument("--rig", default="puppet", help="'none' validates structure only")
     sp.add_argument("--workdir", default=None)
+    sp.add_argument("--window", type=float, metavar="SECONDS",
+                    help="watch for unrecorded discrete events after the last command")
+    sp.add_argument("--allow-gaps", action="store_true",
+                    help="accept explicit gap markers, but still report other damage")
+    sp.add_argument("--blobs", help="blob store (default <transcript>.blobs)")
     sp.add_argument("--loose", action="store_true",
                     help="tolerate observation mismatches, never mutation mismatches")
     sp.set_defaults(func=cmd_replay)

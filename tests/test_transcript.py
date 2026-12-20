@@ -922,6 +922,44 @@ class TestReplay(TranscriptCase):
 
 
 class TestCrashedSession(TranscriptCase):
+    def test_both_commands_report_incomplete_tails_and_use_the_same_window(self):
+        from harness.cli import main
+
+        for cut in ("none", "half", "whole", "seal"):
+            with self.subTest(cut=cut):
+                path = self.path(cut + ".jsonl")
+                with Transcript(path) as t:
+                    t.cmd("poke", {"addr": 5, "data": b"abc"})
+                    t.note("end")
+                if cut == "half":
+                    self.truncate_mid_line(path)
+                elif cut == "whole":
+                    with open(path, "rb") as f:
+                        lines = f.readlines()
+                    with open(path, "wb") as f:
+                        f.writelines(lines[:-1])
+                elif cut == "seal":
+                    os.unlink(integrity.seal_path(path))
+                expected = 0 if cut == "none" else 2
+                rig = FakeRig()
+                with quiet() as out, mock.patch("harness.rig.factory.open_rig", return_value=rig):
+                    self.assertEqual(main(["replay", path, "--window", "0"]), expected)
+                self.assertTrue(rig.closed)
+                self.assertIn("watched 0s", out.getvalue())
+                self.assertIn("INCOMPLETE" if expected else "OK", out.getvalue())
+                with quiet():
+                    self.assertEqual(replay_mod.main([
+                        path, "--rig", f"{__name__}:FakeRig", "--window", "0"]), expected)
+                    self.assertEqual(main(["replay", path, "--rig", "none"]), expected)
+
+    def test_invalid_window_does_not_launch_a_rig(self):
+        from harness.cli import main
+
+        with quiet(), mock.patch("harness.rig.factory.open_rig") as opener:
+            for arg in ("-1", "inf", "nan"):
+                self.assertEqual(main(["replay", self.path(), "--window", arg]), 2)
+            opener.assert_not_called()
+
     def truncate_mid_line(self, path: str) -> int:
         """Chop the file inside its last line, as a killed process would."""
         with open(path, "rb") as f:
@@ -1683,6 +1721,8 @@ class TestTornReopen(TranscriptCase):
         self.assertEqual(len(sc.gaps[0].data), 200_000 + 17 + 1)
 
     def test_the_cli_counts_a_gap_unless_told_it_is_acceptable(self):
+        from harness.cli import main
+
         path, _ = self.torn_then_resumed()
         with quiet() as out:
             self.assertEqual(replay_mod.main([path, "--rig", "none"]), 2)
@@ -1697,6 +1737,9 @@ class TestTornReopen(TranscriptCase):
         with quiet():
             self.assertEqual(
                 replay_mod.main([path, "--rig", spec, "--window", "0", "--allow-gaps"]), 0)
+        with quiet(), mock.patch("harness.rig.factory.open_rig", side_effect=lambda *a, **kw: FakeRig()):
+            self.assertEqual(main(["replay", path, "--window", "0"]), 2)
+            self.assertEqual(main(["replay", path, "--window", "0", "--allow-gaps"]), 0)
 
     def test_the_differ_reports_a_gap(self):
         path, _ = self.torn_then_resumed()

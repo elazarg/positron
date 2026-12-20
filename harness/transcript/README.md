@@ -1,5 +1,19 @@
 # Transcript checks
 
+Validate a log with `./positron replay SESSION --rig none`. To compare
+commands on a fresh machine, use the original backend, for example
+`./positron replay SESSION --rig gate --window 0.5`. The window is how
+long to watch for unrecorded events at the end. Zero still drains events.
+
+Both replay commands return 0 for agreement, 1 for a detected difference,
+and 2 when the check is incomplete. A matching prefix of a torn or unsealed
+log is incomplete. An explicit gap also gives 2 unless you use
+`--allow-gaps`. This flag leaves checks on both sides of the gap in place.
+In Python, `ReplayResult.ok` describes the surviving comparisons and
+`exit_status()` also accounts for incompleteness.
+
+## Saving a recording
+
 Keep `transcript.jsonl`, its `.blobs/` directory when present, and its
 `.seal` file together. If compressing a recording, preserve the original
 bytes when decompressing. Close the writer before archiving a session.

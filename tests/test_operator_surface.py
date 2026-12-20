@@ -643,6 +643,18 @@ class LeasedMachine:
 
 
 class TestFailedHello(unittest.TestCase):
+    def test_opened_rig_is_released_if_the_transcript_cannot_start(self):
+        from harness.cli import Session
+        from harness.transcript.writer import TranscriptError
+
+        rig = FakeRig()
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(rig, "close") as close, \
+                mock.patch("harness.rig.factory.open_rig", return_value=rig), \
+                mock.patch("harness.transcript.writer.Transcript", side_effect=TranscriptError):
+            with self.assertRaises(TranscriptError):
+                Session(workdir=folder)
+            close.assert_called_once()
+
     def test_rig_scratch_ends_at_close_or_failed_startup(self):
         from harness.rig import gateport, puppet
 
