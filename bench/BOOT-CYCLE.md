@@ -140,6 +140,14 @@ and complete image digest on return.
 
 ## Reproduce without a laptop
 
+On x86-64 with a C compiler and OpenSSL, run
+`python3 -m unittest tests.test_boot_manager`. The host test passes
+temporary signed records to the actual selector with in-memory UEFI
+services. It checks slot ordering, ties, Esc, damaged records and
+payloads, failed writes, flush and readback errors, and a second
+selection after consuming a trial. The image start callback records the
+choice without executing the payload. Use QEMU for a real EFI launch.
+
 Use a full Git checkout, the [pinned toolchain](../gate/x86/touch/README.md#dedicated-screen),
 the Intel firmware inputs and QEMU with OVMF. These commands use
 temporary keys and disposable disks. They require no physical device.
