@@ -90,6 +90,32 @@ class OfflineTests(unittest.TestCase):
         self.assertIn("ok  good: stored pass, rescored pass", text)
         self.assertIn("ok  caught: stored fail, rescored fail", text)
 
+    def test_all_published_boot_sequences_and_their_early_prefixes(self) -> None:
+        archive = Path(__file__).resolve().parents[1] / "bench/results/operator-e2"
+        folders = sorted(f.parent for f in archive.glob("*/verdict.json"))
+        self.assertEqual(len(folders), 126)
+        passes = prefixes = 0
+        for folder in folders:
+            result = records.rescore(folder)
+            self.assertTrue(result["terms_agree"], folder)
+            self.assertEqual(result["rescored"], result["stored"], folder)
+            if result["stored"] != v.PASS:
+                continue
+            passes += 1
+            client = records.stored_log(folder)
+            required = json.loads((folder / "verdict.json").read_text())["required"]
+            evidence = {k: json.loads((folder / f"{k}.json").read_text())
+                        for k in ("media", "timeline")}
+            final_boot = len(evidence["timeline"]["boots"])
+            end = next(i for i, r in enumerate(client) if r["boot"] == final_boot)
+            # Include the entire penultimate boot and every earlier cut,
+            # including the middle of boot 2 in the 13-boot random trials.
+            for n in range(end + 1):
+                trial = v.compute({**evidence, "client": client[:n]}, required)
+                self.assertEqual(trial["verdict"], v.UNKNOWN, (folder, n, trial["failed"]))
+                prefixes += 1
+        self.assertEqual((passes, prefixes), (120, 2744))
+
     def test_counterexample_an_edited_verdict_is_reported(self) -> None:
         folder = self.trial("caught", "cut-before-second-flush", v.FAIL, early_ack=True)
         stored = json.loads((folder / "verdict.json").read_text())

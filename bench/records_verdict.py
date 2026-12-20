@@ -10,6 +10,7 @@ Client log records (one JSON object per line, written by
 `bench/record_client.py`):
 
     attach    boot, stat
+    detach    boot, why
     intent    op, id, attempt, len, sha256, purpose [, payload]
     reply     op, id, attempt, status, receipt, delivered
     no-reply  op, id, attempt, why
@@ -43,6 +44,7 @@ SEGMENTATION = "framing does not depend on packet boundaries"
 OVERSIZED = "oversized input is rejected and the stream stays usable"
 CUT = "the cut landed where the case says"
 NO_OPERATOR = "no operator verb was issued while the client was served"
+COVERAGE = "the client log covers every boot in the injector timeline"
 
 ACKS = ("ok", "duplicate")
 AMBIGUOUS_STATUS = ("uncertain",)
@@ -109,13 +111,15 @@ def _last_boot(client: Any) -> int | None:
     return max(boots) if boots else None
 
 
-def retrievable(client: Any) -> dict[str, Any]:
+def retrievable(client: Any, *, final_boot: int | None = None) -> dict[str, Any]:
     if not isinstance(client, list) or not client:
         return _term(UNKNOWN, "no client log")
     held = _retained(put_attempts(client))
     if not held:
         return _term(UNKNOWN, "the client holds no receipt, so nothing was promised")
-    final = _last_boot(client)
+    final = _last_boot(client) if final_boot is None else final_boot
+    if final is None:
+        return _term(UNKNOWN, "no final boot was identified")
     lost, unverified = [], []
     for ident, attempt in held.items():
         gets = [g for g in _records(client, "get")
@@ -345,7 +349,12 @@ def quarantine(client: Any, timeline: Any) -> dict[str, Any]:
                      before=before, after=after)
     if not isinstance(client, list) or not client:
         return _term(UNKNOWN, "no client log")
-    stats = [r.get("stat") for r in _records(client, "attach") if isinstance(r.get("stat"), dict)]
+    # A client log cut before the damaged boot can still have a clean
+    # pre-damage attachment. Its state says nothing about quarantine.
+    boots = timeline.get("boots")
+    damaged_boot = len(boots) if isinstance(boots, list) else _last_boot(client)
+    stats = [r.get("stat") for r in _records(client, "attach")
+             if r.get("boot") == damaged_boot and isinstance(r.get("stat"), dict)]
     if not stats:
         return _term(UNKNOWN, "the service's state was never read")
     wanted = case.get("expect_state")
@@ -354,7 +363,6 @@ def quarantine(client: Any, timeline: Any) -> dict[str, Any]:
                      reported=stats[-1].get("state_names"))
     # Only the boot that was given the damaged image is judged; the boots
     # before it wrote the records the damage was then done to.
-    damaged_boot = _last_boot(client)
     puts = [a for a in put_attempts(client) if a["boot"] == damaged_boot]
     accepted = [a["id"] for a in puts if a["status"] == "ok"]
     if accepted:
@@ -500,6 +508,8 @@ def no_operator(timeline: Any) -> dict[str, Any]:
         return _term(UNKNOWN, "no boot was recorded")
     reads = 0
     for boot in boots:
+        if not isinstance(boot, dict):
+            return _term(UNKNOWN, "malformed boot record")
         records, keepalives = boot.get("transcript_records"), boot.get("keepalive_reads")
         for value in (records, keepalives):
             if not isinstance(value, int) or isinstance(value, bool):
@@ -518,11 +528,66 @@ def no_operator(timeline: Any) -> dict[str, Any]:
                  "renewed the gate's lease", boots=len(boots), keepalive_reads=reads)
 
 
+def boot_coverage(client: Any, timeline: Any) -> dict[str, Any]:
+    """Match the whole client log to the injector, including the last detach."""
+    boots = timeline.get("boots") if isinstance(timeline, dict) else None
+    if not isinstance(boots, list) or not boots:
+        return _term(UNKNOWN, "no boot timeline")
+    if not isinstance(client, list) or not client:
+        return _term(UNKNOWN, "no client log")
+    for number, boot in enumerate(boots, 1):
+        if (not isinstance(boot, dict) or type(boot.get("boot")) is not int
+                or boot["boot"] != number):
+            return _term(UNKNOWN, "the boot timeline is incomplete", expected=number)
+    completed = 0
+    attached = False
+    for n, row in enumerate(client):
+        if (not isinstance(row, dict) or type(row.get("n")) is not int or row["n"] != n
+                or type(row.get("boot")) is not int or not isinstance(row.get("kind"), str)):
+            return _term(UNKNOWN, "missing or malformed client record", expected=n)
+        number = completed + 1
+        if number > len(boots) or row["boot"] != number:
+            return _term(UNKNOWN, "client boot sequence does not cover the timeline", expected=number)
+        boot = boots[completed]
+        if not attached:
+            if row["kind"] != "attach":
+                return _term(UNKNOWN, "no client attachment", boot=number)
+            expected = boot.get("boot_id")
+            if expected is not None:
+                stat = row.get("stat")
+                if not isinstance(stat, dict) or not stat.get("boot_id"):
+                    return _term(UNKNOWN, "the client did not read a boot identifier", boot=number)
+                if stat["boot_id"] != expected:
+                    return _term(FAIL, "the client attached to a different boot", boot=number)
+            attached = True
+        elif row["kind"] == "attach":
+            return _term(UNKNOWN, "duplicate attachment", boot=number)
+        elif row["kind"] == "detach":
+            if not row.get("why") or not boot.get("ended"):
+                return _term(UNKNOWN, "boot end was not recorded", boot=number)
+            if row["why"] != boot["ended"]:
+                return _term(FAIL, "the client and injector disagree on the boot end", boot=number)
+            completed += 1
+            attached = False
+    if completed != len(boots):
+        return _term(UNKNOWN, "the client log ends before the timeline",
+                     complete_boots=completed, expected=len(boots))
+    return _term(PASS, f"client attached and detached on all {completed} boot(s)",
+                 final_boot=completed)
+
+
 def compute(evidence: dict[str, Any], required: list[str]) -> dict[str, Any]:
     """Every term, and a verdict over the ones this case requires."""
     client, media, timeline = (evidence.get(k) for k in ("client", "media", "timeline"))
+    coverage = boot_coverage(client, timeline)
+    if required and COVERAGE not in required:
+        required = [*required, COVERAGE]
+    boots = timeline.get("boots") if isinstance(timeline, dict) else None
+    retrieval = retrievable(client, final_boot=len(boots)) if isinstance(boots, list) else None
+    if retrieval is None or (coverage["outcome"] != PASS and retrieval["outcome"] != FAIL):
+        retrieval = _term(UNKNOWN, "the client's final boot could not be verified")
     terms = {
-        RETRIEVABLE: retrievable(client), RECEIPTS: receipts(client), RETRIES: retries(client),
+        COVERAGE: coverage, RETRIEVABLE: retrieval, RECEIPTS: receipts(client), RETRIES: retries(client),
         ONE_COMMIT: one_commit(client, media), RESOLVED: resolved(client),
         CONFLICT: conflict(client), FULL: full(client, media),
         FAILED_WRITE: failed_write(client, timeline), NO_FLUSH: no_flush(client),

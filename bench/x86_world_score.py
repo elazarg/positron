@@ -301,17 +301,27 @@ def unseen(evidence, limits=LIMITS):
         if not novel:
             unknown.append("the worker answered every key from rules it already had")
         for record in novel:
-            step = next((s for s in seen["steps"] if s["sequence"] == record["next"]), None)
-            press = step and next((p for p in seen["presses"] if p["index"] == step["press"]), None)
             if record.get("void"):
                 continue
-            if not press or press["key"] != record["input"]:
-                unknown.append(f"the worker's new decision at NEXT {record['next']} matches no key the client "
+            sequence = record.get("next")
+            step = next((s for s in seen["steps"]
+                         if type(sequence) is int and s["sequence"] == sequence), None)
+            press = step and next((p for p in seen["presses"] if p["index"] == step["press"]), None)
+            if (not press or press["outcome"] != "applied" or press["step"] != sequence
+                    or press["key"] != record.get("input") or step["legal"] is not True
+                    or ("session" in record and record["session"] not in seen["sessions"])):
+                unknown.append(f"the worker's new decision at NEXT {sequence} matches no key the client "
                                "pressed and saw applied")
+                continue
+            if any(p["key"] == press["key"] and p["index"] < press["index"]
+                   and p["outcome"] == "applied" for p in seen["presses"]):
+                unknown.append(f"key {press['key']} was already applied before NEXT {sequence}")
                 continue
             first.append(press)
             repeat += [p for p in seen["presses"] if p["key"] == press["key"] and p["index"] > press["index"]
                        and p["outcome"] == "applied" and not p["typeahead"]]
+        if not first and not unknown:
+            unknown.append("no new key was seen applied by the client")
         late, unsure = _timely(seen, first, limits["unseen"], "unseen")
         fail += late
         unknown += unsure

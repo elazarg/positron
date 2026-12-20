@@ -114,7 +114,7 @@ type-ahead. The policy drops it, so it counts as neither lost nor required.
 | Term | Passes when, beyond continuity | Unknown when |
 |---|---|---|
 | `healthy` | Nothing was stopped or restarted and each key showed its result within 5 s | No client log, no supervisor record, or the fixture was not healthy |
-| `unseen` | A key the worker had no rule for was applied once within 12 s, and later presses of it within 5 s | No worker journal, or every key had a rule |
+| `unseen` | The client saw a new key applied once within 12 s and later presses within 5 s, matching the adviser's first decision by key and sequence | No worker journal, only void decisions, or no matching first application |
 | `worker_replacement` | A worker was removed while it held a key whose result was not yet displayed, and that key showed its result within 20 s. Nothing but new keys changed the world after the old worker resumed. | The worker held nothing, or its result was already displayed, or a record is missing |
 | `relay_replacement` | A new relay attached and applied a later key, and every receipt in the journal agrees with what the client saw | No relay journal, or no key after the takeover |
 | `both` | Both of the above in one session | Either is unknown |
@@ -284,6 +284,11 @@ Python 3.14.4, Linux 7.0.0-48 and 14 host CPUs. Each `summary.json`
 records this. `--rescore` recomputes every verdict from the raw records.
 
 ## Reproduce
+
+`python3 -m unittest tests.test_x86_world.Unseen tests.test_x86_world.Archive`
+rechecks the ten stored `unseen` trials offline. Each has three new keys
+applied on the display. Holding the same client observations fixed and
+substituting a worker log with only a void decision gives `unknown`.
 
 ```sh
 ./positron bench x86-world --accel tcg --repeat 5 --out run/x86-world-tcg

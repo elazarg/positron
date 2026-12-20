@@ -231,6 +231,16 @@ otherwise. Each term has a control, at least one counterexample that changes
 the outcome and a missing-evidence case that scores `unknown`, in
 [`tests/test_records_verdict.py`](../../tests/test_records_verdict.py).
 
+The evaluator now requires every trial to cover the injector's entire boot
+timeline. Client records must be consecutive, with a matching attachment,
+boot identifier where recorded, and detach reason for each boot. Readback
+and quarantine use the last boot on the timeline. Missing observations
+give `unknown`. A contradictory boot identity or observed loss fails.
+The archive is unchanged. All 126 verdicts and their original term outcomes
+reproduce. Across the 120 passes, all 2,744 prefixes ending before the last
+boot, including empty logs, now give `unknown`. Repeat with
+`python3 -m unittest tests.test_records_bench.OfflineTests`.
+
 | Term | Test class | Counterexample also seen live |
 |---|---|---|
 | acknowledged records are retrievable in the final boot | `RetrievableTests` | early-ack build, cut before the second flush |

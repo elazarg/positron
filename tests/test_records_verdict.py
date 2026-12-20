@@ -34,6 +34,10 @@ class Log:
                                  "state_names": list(state), "tail": 0})
         return self
 
+    def detach(self, why: str = "shutdown") -> "Log":
+        self.add("detach", why=why)
+        return self
+
     def receipt(self, ident: str, seq: int, digest: str | None = None, length: int = 4) -> dict:
         return {"id": ident, "seq": seq, "store_id": STORE, "len": length,
                 "sha256": digest or f"sha-{ident}"}
@@ -451,9 +455,11 @@ class NoOperatorTests(Outcomes):
 
 class VerdictTests(Outcomes):
     def evidence(self) -> dict:
-        log = Log().attach().put("a").attach().get("a")
+        log = Log().attach().put("a").get("a").detach("killed").attach().get("a").detach()
+        boots = [{"boot": n, "ended": why, "transcript_records": 0, "keepalive_reads": 3}
+                 for n, why in enumerate(("killed", "shutdown"), 1)]
         return {"client": log.records, "media": media(("a", 1)),
-                "timeline": {"boots": [{"boot": 1, "transcript_records": 0, "keepalive_reads": 3}]}}
+                "timeline": {"boots": boots}}
 
     REQUIRED = [v.RETRIEVABLE, v.RECEIPTS, v.ONE_COMMIT, v.NO_OPERATOR]
 
@@ -463,7 +469,7 @@ class VerdictTests(Outcomes):
 
     def test_one_failed_term_fails_the_trial(self) -> None:
         evidence = self.evidence()
-        evidence["client"][-1]["status"] = "not-found"
+        evidence["client"][-2]["status"] = "not-found"
         result = v.compute(evidence, self.REQUIRED)
         self.assertEqual((result["verdict"], result["failed"]), (v.FAIL, [v.RETRIEVABLE]))
 
@@ -478,6 +484,39 @@ class VerdictTests(Outcomes):
         self.assertEqual(v.compute(self.evidence(), [])["verdict"], v.UNKNOWN)
         with self.assertRaises(ValueError):
             v.compute(self.evidence(), ["no such term"])
+
+    def test_client_prefixes_missing_a_boot_or_its_end_never_pass(self) -> None:
+        evidence = self.evidence()
+        for n in range(len(evidence["client"])):
+            for required in (self.REQUIRED, [v.RECEIPTS]):
+                trial = v.compute({**evidence, "client": evidence["client"][:n]}, required)
+                self.assertEqual(trial["verdict"], v.UNKNOWN)
+                self.assertIn(v.COVERAGE, trial["unknown"])
+                self.assertEqual(trial["terms"][v.RETRIEVABLE]["outcome"], v.UNKNOWN)
+
+    def test_end_reason_and_boot_identity_are_cross_checked(self) -> None:
+        evidence = self.evidence()
+        log, timeline = evidence["client"], evidence["timeline"]
+        self.outcome(v.boot_coverage(log, timeline), v.PASS)
+        self.outcome(v.boot_coverage(log, None), v.UNKNOWN)
+        self.outcome(v.boot_coverage(log[:2] + log[3:], timeline), v.UNKNOWN)
+        timeline["boots"][0]["boot_id"] = "0000000000000123"
+        self.outcome(v.boot_coverage(log, timeline), v.UNKNOWN)
+        log[0]["stat"]["boot_id"] = "0000000000000124"
+        self.outcome(v.boot_coverage(log, timeline), v.FAIL)
+        log[0]["stat"]["boot_id"] = "0000000000000123"
+        self.outcome(v.boot_coverage(log, timeline), v.PASS)
+        log[-1]["why"] = "killed"
+        self.assertEqual(v.compute(evidence, self.REQUIRED)["verdict"], v.FAIL)
+
+    def test_an_observed_loss_still_fails_if_the_final_detach_is_missing(self) -> None:
+        evidence = self.evidence()
+        evidence["client"].pop()
+        evidence["client"][-1]["status"] = "not-found"
+        result = v.compute(evidence, self.REQUIRED)
+        self.assertEqual(result["failed"], [v.RETRIEVABLE])
+        self.assertEqual(result["unknown"], [v.COVERAGE])
+        self.assertEqual(result["verdict"], v.FAIL)
 
 
 if __name__ == "__main__":

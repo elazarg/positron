@@ -453,6 +453,16 @@ class Unseen(unittest.TestCase):
         result = score.unseen(story.evidence(worker=known))
         self.assertEqual(outcome(result), ("unknown", ["the worker answered every key from rules it already had"]))
 
+    def test_void_unmatched_or_repeat_decisions_are_not_new_applications(self):
+        story = self.story()
+        record = next(r for r in story.worker if r.get("source") == "adviser")
+        for decision in (dict(record, void=True), dict(record, session="another"),
+                         dict(record, next=5), dict(record, input="8"),
+                         {"type": "decision", "source": "adviser"}):
+            result = score.unseen(story.evidence(worker=[decision]))
+            self.assertEqual((result["verdict"], result["measures"]["unseen_keys"]),
+                             ("unknown", []))
+
 
 class WorkerReplacement(unittest.TestCase):
     def story(self, late=False, after=None):
@@ -1466,6 +1476,19 @@ class Archive(unittest.TestCase):
         names = {path.name for path in ARCHIVE.rglob("*") if path.is_file()}
         self.assertLessEqual({name.rsplit(".", 1)[-1] for name in names}, {"json", "jsonl", "stderr"})
         self.assertNotIn("key", names)
+
+    def test_void_worker_alone_cannot_explain_an_archived_client_run(self):
+        folders = sorted(ARCHIVE.glob("*/*-unseen-*"))
+        self.assertEqual(len(folders), 10)
+        for folder in folders:
+            evidence = world_bench.evidence(folder)
+            intact = score.unseen(evidence)
+            self.assertEqual(intact["verdict"], "pass", folder)
+            self.assertEqual(len(intact["measures"]["unseen_keys"]), 3)
+            void = {"type": "decision", "next": 1, "source": "adviser", "void": True}
+            partial = score.unseen({**evidence, "worker": [void]})
+            self.assertEqual(partial["verdict"], "unknown", folder)
+            self.assertEqual(partial["measures"]["unseen_keys"], [])
 
     def test_real_records_with_evidence_removed_score_unknown(self):
         for accel in ("tcg", "kvm"):
