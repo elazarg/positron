@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from bench.operator import idle_traps as trial
 from harness.transcript.record import Record
@@ -32,6 +33,16 @@ class TestIdleTraps(unittest.TestCase):
                 f"| {arm} | {figures['runs']} | {figures['dropped_frames']} | "
                 f"{figures['phases_with_drops']} | {figures['wire_traps']} | "
                 f"{figures['delivered']} | {figures['missing']} |", report)
+
+    def test_each_observer_keeps_its_own_cadence_and_log(self):
+        first, second = [], []
+        with patch.object(trial.gateport, "_idle_read_pause", return_value=0.010) as read:
+            previous = trial._pause_observer("previous", first)
+            current = trial._pause_observer("current", second)
+        self.assertEqual(current(None, 0.25), 0.010)
+        self.assertEqual(previous(None, 0.25), 0.25)
+        read.assert_called_once_with(None, 0.25)
+        self.assertEqual((first, second), ([250], [10]))
 
     def test_drop_and_missing_wakeup_counts_are_distinct(self):
         # The last control phase lost a frame but its trap still reached the waiter.

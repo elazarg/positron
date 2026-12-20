@@ -235,14 +235,14 @@ def _measure(
                 before = _record(rig)[PROGRESS // 8]
                 attempt["progress_before"] = before
                 resumed = _wait_record(
-                    rig, lambda words: words[PROGRESS // 8] > before,
+                    rig, lambda words, baseline=before: words[PROGRESS // 8] > baseline,
                     "no fresh progress after the candidate became mutable",
                 )
                 attempt["progress_after"] = resumed[PROGRESS // 8]
                 expected = predecessor
             else:
                 changed = _wait_record(
-                    rig, lambda words: words[GENERATION // 8] != predecessor,
+                    rig, lambda words, old=predecessor: words[GENERATION // 8] != old,
                     "no successor publication",
                 )
                 attempt["first_publication"] = changed[GENERATION // 8]

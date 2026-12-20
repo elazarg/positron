@@ -106,10 +106,10 @@ class Media(unittest.TestCase):
     def test_direct_staging_failure_preserves_original_and_retires_temp(self):
         path = self.root / media.BOOT
         before = self.snapshot()
+        read = os.readv
         for fault in ("short", "corrupt"):
-            read = os.readv
 
-            def readback(fd, blocks):
+            def readback(fd, blocks, *, fault=fault):
                 count = read(fd, blocks)
                 if count == len(b"old"):
                     return count

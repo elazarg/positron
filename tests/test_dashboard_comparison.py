@@ -8,9 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from bench import (
     dashboard_preload,
-    predator_inventory as inventory,
     touch_ports,
-    wifi_board as board,
     wifi_cache,
     wifi_guard,
     wifi_load,
@@ -19,8 +17,9 @@ from bench import (
     wifi_wake,
     wifi_yield,
 )
+from bench import predator_inventory as inventory
+from bench import wifi_board as board
 from tools import touch_observer, usb_programs
-
 
 BEFORE = (1, 3, 0, 2, 0, 1)
 FRAME = (2, 3, 0, 2, 0, 1)

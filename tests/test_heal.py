@@ -77,22 +77,26 @@ class CodeHealTests(unittest.TestCase):
         rig.memory[20:24] = bytes(4)
         return rig
 
+    @staticmethod
+    def interrupt_write(rig, target, landed):
+        original = rig.poke_chunked
+
+        def fail(address, data):
+            if len(rig.pokes) + 1 == target:
+                if landed:
+                    original(address, data[:landed])
+                raise RigClosed("connection lost")
+            original(address, data)
+
+        return mock.patch.object(rig, "poke_chunked", fail)
+
     def test_replacement_reconciles_each_interrupted_write_from_actual_bytes(self):
         for target in (1, 2):
             for landed in (0, 2, 4):
                 with self.subTest(target=target, landed=landed):
                     rig = self.damaged()
                     save = []
-                    original = rig.poke_chunked
-
-                    def fail(address, data):
-                        if len(rig.pokes) + 1 == target:
-                            if landed:
-                                original(address, data[:landed])
-                            raise RigClosed("connection lost")
-                        original(address, data)
-
-                    with mock.patch.object(rig, "poke_chunked", fail):
+                    with self.interrupt_write(rig, target, landed):
                         with self.assertRaises(HealInterrupted) as stopped:
                             heal_executable_corruption(rig, trap(), image(), checkpoint=save.append)
                     self.assertIsInstance(stopped.exception.__cause__, RigClosed)
@@ -113,11 +117,10 @@ class CodeHealTests(unittest.TestCase):
         for delivered in (True, False):
             with self.subTest(delivered=delivered):
                 rig = self.damaged()
-                original = rig.run
 
-                def lose_reply(*args):
+                def lose_reply(*args, run=rig.run, delivered=delivered):
                     if delivered:
-                        original(*args)
+                        run(*args)
                     raise RigClosed("no reply")
 
                 with mock.patch.object(rig, "run", lose_reply):

@@ -25,9 +25,9 @@ def read(path: Path) -> tuple[list[dict[str, Any]] | None, str | None]:
         if not all(isinstance(row, dict) for row in rows):
             return None, None
         seal = seal_path(path)
-        if Path(seal).exists() or any("prev_sha256" in row for row in rows):
-            if verify_lines(raw.splitlines(keepends=True), seal):
-                return None, None
+        linked = Path(seal).exists() or any("prev_sha256" in row for row in rows)
+        if linked and verify_lines(raw.splitlines(keepends=True), seal):
+            return None, None
     except (OSError, lzma.LZMAError, EOFError, ValueError):
         return None, None
     return rows, hashlib.sha256(raw).hexdigest()

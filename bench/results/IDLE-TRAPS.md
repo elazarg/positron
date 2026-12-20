@@ -37,6 +37,9 @@ The [runner](../operator/idle_traps.py) used a clean checkout of
 One boot ran 30 pairs, reversing the order on every other pair.
 The control returns the old read interval at the helper's delay selection
 point. Both conditions run the same gate image and the same workload.
+The current runner gives each phase its own callback and delay log.
+A [host test](../../tests/test_idle_traps.py) calls the two callbacks
+in reverse order and checks each recorded interval separately.
 
 In each trial the runner reads `portdrops`, starts `probe-repair` on
 hart 1 and holds the daemon's idle helper open for 170 ms. It polls for

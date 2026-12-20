@@ -451,7 +451,7 @@ class TestPartialPoke(unittest.TestCase):
             addr = 0x8000_0000
             pieces = [bytes([n]) * schema.MAX_PAYLOAD for n in range(3)]
 
-            def write(frame: Frame):
+            def write(frame: Frame, *, gate=gate, lost_reply=lost_reply):
                 request = codec.decode_cmd(Verb.POKE, frame.body)
                 if len(gate.commands) == 3 and not lost_reply:
                     return codec.encode_frame(Kind.NAK, Nak.GATE_RANGE, frame.tag)
@@ -484,20 +484,22 @@ class TestPartialPoke(unittest.TestCase):
 
 class TestTornReply(unittest.TestCase):
     def test_gate_recovers_a_tagged_answer_with_and_without_ticks(self):
+        class Wire(FakeGate):
+            def __init__(self, ticks):
+                self.now = 100.0
+                self.ticks = ticks
+                super().__init__(clock=lambda: self.now)
+
+            def recv(self, length: int) -> bytes:
+                self.now += 0.1
+                if self.ticks:
+                    self.emit(schema.Event.TICK, count=1, running_mask=0)
+                return super().recv(length)
+
         for ticks in (False, True):
-            now = 100.0
-
-            class Wire(FakeGate):
-                def recv(self, length: int) -> bytes:
-                    nonlocal now
-                    now += 0.1
-                    if ticks:
-                        self.emit(schema.Event.TICK, count=1, running_mask=0)
-                    return super().recv(length)
-
+            gate = Wire(ticks)
             with self.subTest(ticks=ticks), mock.patch(
-                    "harness.rig.gateport.time.monotonic", side_effect=lambda: now):
-                gate = Wire()
+                    "harness.rig.gateport.time.monotonic", side_effect=gate.clock):
                 torn = codec.encode_frame(
                     Kind.REPLY, Verb.PEEK, 0, bytes(schema.MAX_PAYLOAD))[:schema.HEADER_LEN]
                 gate.to_host += torn
@@ -506,7 +508,7 @@ class TestTornReply(unittest.TestCase):
                 gate.memory[0x8000_0000] = b"live"
                 rig = rig_on(gate, keepalive_s=0.0, timeout=10.0)
                 self.assertEqual(rig.peek(0x8000_0000, 4), b"live")
-                self.assertLess(now, 102.0)
+                self.assertLess(gate.now, 102.0)
                 self.assertEqual(gate.verbs(), [Verb.PEEK])
                 self.assertEqual((rig._dec.torn, rig._dec.dropped), (1, len(torn)))
                 self.assertEqual(bool(rig._events), ticks)

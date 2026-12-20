@@ -45,11 +45,22 @@ def _order():
             yield group, arm
 
 
+def _pause_observer(arm, delays):
+    """Bind the policy and measurement list to this phase of the paired trial."""
+    read_pause = gateport._idle_read_pause
+
+    def observe(raw, pause):
+        chosen = pause if arm == "previous" else read_pause(raw, pause)
+        delays.append(chosen * 1000)
+        return chosen
+
+    return observe
+
+
 def _run(work: Path) -> None:
     image = ElfImage.from_file(str(PROBE))
     _, sums = _table_sums(image)
     qemu = subprocess.check_output(["qemu-system-riscv64", "--version"], text=True)
-    read_pause = gateport._idle_read_pause
     with Session("gate", workdir=str(work), kernel=str(GATE)) as session:
         rig = session.rig
         rig.hello()
@@ -63,13 +74,7 @@ def _run(work: Path) -> None:
             # Capture the actual delay chosen by the daemon's helper. Restore
             # the former cadence only for the control in this process.
             delays = []
-
-            def observe(raw, pause):
-                chosen = pause if arm == "previous" else read_pause(raw, pause)
-                delays.append(chosen * 1000)
-                return chosen
-
-            with patch.object(gateport, "_idle_read_pause", observe):
+            with patch.object(gateport, "_idle_read_pause", _pause_observer(arm, delays)):
                 session.transcript.note(PHASE, group=group, arm=arm)
                 rig.sysreg("portdrops")
                 rig.run(1, image.entry, {"a0": RESULT_ADDR, "a1": sums[1]}, Priv.S)
@@ -100,13 +105,18 @@ def recount(rows: list[Record]) -> dict:
                and r.result["backend"] == "gateport-uart" and r.result["tick_us"] == 100_000
                for r in rows[:marks[0]]):
         raise ValueError("missing gate identity or unexpected heartbeat period")
-    totals = {arm: dict(runs=0, dropped_frames=0, phases_with_drops=0,
-                        wire_traps=0, delivered=0, missing=0) for arm in ARMS}
+    totals = {
+        arm: {
+            "runs": 0, "dropped_frames": 0, "phases_with_drops": 0,
+            "wire_traps": 0, "delivered": 0, "missing": 0,
+        }
+        for arm in ARMS
+    }
     previous = None
     for (group, arm), start, end in zip(order, phases, phases[1:] + [len(rows)], strict=True):
         phase = rows[start:end]
         expected = 250 if arm == "previous" else 10
-        if rows[start].args != dict(text=PHASE, group=group, arm=arm):
+        if rows[start].args != {"text": PHASE, "group": group, "arm": arm}:
             raise ValueError("unexpected phase order")
         commands = [r for r in phase if r.dir == "cmd"]
         if ([r.name for r in commands] != ["sysreg", "run", "sysreg", "regs"]
@@ -123,8 +133,11 @@ def recount(rows: list[Record]) -> dict:
         previous = after.result
         snapshot = frozen.result
         pc = snapshot["pc"]
-        if (launch.args != dict(hart=1, pc=meta["entry"], priv=1,
-                                regs=dict(a0=RESULT_ADDR, a1=meta["target"]))
+        expected_launch = {
+            "hart": 1, "pc": meta["entry"], "priv": 1,
+            "regs": {"a0": RESULT_ADDR, "a1": meta["target"]},
+        }
+        if (launch.args != expected_launch
                 or frozen.args != {"hart": 1} or snapshot["priv"] != 1
                 or snapshot["csrs"]["mcause"] != 5 or snapshot["csrs"]["mtval"] != 0
                 or snapshot["csrs"]["mepc"] != pc or pc != meta["entry"] + 22):

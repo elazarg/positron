@@ -11,8 +11,8 @@ import json
 import os
 import re
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 from .record import Record, canonical, sha256
 

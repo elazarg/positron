@@ -74,15 +74,26 @@ def recount(test: unittest.TestCase, receipts: Receipts, sampler: list[dict],
         bounded = sum(math.isfinite(ms) for ms in latencies)
         timely = sum(ms <= budget.deadline_ms for ms in latencies)
         p95 = round(sorted(latencies)[(95 * per - 1) // 100], 3)
-        windows.append(dict(start_ns=start, end_ns=stop, answered=bounded, timely=timely,
-                            p95=None if math.isinf(p95) else p95,
-                            passed=p95 <= budget.p95_ms and timely >= budget.correct_fraction * per,
-                            monitored=len(seen) == budget.window_s))
+        windows.append(
+            {
+                "start_ns": start,
+                "end_ns": stop,
+                "answered": bounded,
+                "timely": timely,
+                "p95": None if math.isinf(p95) else p95,
+                "passed": p95 <= budget.p95_ms
+                and timely >= budget.correct_fraction * per,
+                "monitored": len(seen) == budget.window_s,
+            }
+        )
         start = stop
     test.assertTrue(medians, "no client window has ten samples for a host verdict")
     slow = {str(i): ms for i, ms in medians.items() if ms > 25.0}
-    host = dict(limit_ms=25.0, windows_judged=len(medians),
-                slowest_window_ms=max(medians.values()))
+    host = {
+        "limit_ms": 25.0,
+        "windows_judged": len(medians),
+        "slowest_window_ms": max(medians.values()),
+    }
     if slow:
         host["slow_windows"] = slow
     return windows, host
