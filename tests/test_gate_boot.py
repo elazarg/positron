@@ -1618,7 +1618,9 @@ class TestGateTransition(GateCase):
         # test gets a boot world so its expected identities are self-contained.
         self.rig.reset()
 
-    def _stage(self, generation: int, code: bytes, deadline_us: int = 100_000,
+    # Allow two guest seconds for the host's provisional reads and ACK, as
+    # in the port-hart handoff. A descheduled runner can miss a 100 ms lease.
+    def _stage(self, generation: int, code: bytes, deadline_us: int = 2_000_000,
                size: int = CELL_SIZE, hart: int = 2):
         capsule = ContinuationCapsule(
             predecessor_generation=0,
@@ -1661,12 +1663,30 @@ class TestGateTransition(GateCase):
             time.sleep(0.005)
         self.fail(f"word at 0x{address:x} never satisfied predicate (last {value})")
 
-    def _wait_cell(self, hart: int, expected: int):
-        deadline = time.monotonic() + 4
-        while self.rig.sysreg("pmpcell", hart=hart) != expected:
+    def _wait_rollback(self, hart: int, expected_cell: int):
+        # The guest starts its deadline after capture and hashing. Host time
+        # since ACTIVATE cannot tell us whether restoration finished.
+        deadline = time.monotonic() + 6
+        while (phase := self.rig.sysreg("phase")) != 0:
+            self.assertEqual(phase, 2, "expected provisional until rollback")
             if time.monotonic() >= deadline:
-                self.fail(f"hart {hart} never recovered cell 0x{expected:x}")
+                self.fail(f"hart {hart} still provisional after 6 s")
             time.sleep(0.01)
+        self.assertEqual(self.rig.sysreg("authority"), 0)
+        self.assertEqual(self.rig.sysreg("pmpcell", hart=hart), expected_cell)
+
+    def _wait_running_mask(self, expected: int):
+        # Only a fresh heartbeat can witness the harts after the last verb.
+        self.rig.poll_events(0)
+        last = None
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            for event in self.rig.poll_events(0.05):
+                if event.name == "tick":
+                    last = event.fields["running_mask"]
+                    if last == expected:
+                        return
+        self.fail(f"no heartbeat with running mask {expected:#x} (last {last})")
 
     def test_rollback_restores_the_supervisor_bank_on_the_successor_hart(self):
         for csr in ("phase", "authority"):
@@ -1676,7 +1696,7 @@ class TestGateTransition(GateCase):
             self.assertEqual(forbidden.exception.reason, Nak.SOVEREIGNTY)
         identity = self.rig.prepare()
         self.assertEqual(self.rig.sysreg("phase"), 1)
-        descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION, deadline_us=700_000)
+        descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION)
         # A parked hart's last sysreg write can be newer than its trap frame.
         # A successor must start in bare mode even when replacing an Sv39 world.
         values = {"stvec": SCRATCH, "sscratch": 0xBEEF, "sepc": SCRATCH + 4,
@@ -1691,8 +1711,7 @@ class TestGateTransition(GateCase):
         self.assertEqual(self.rig.sysreg("authority"), identity.generation)
         for reg in ("stvec", "sscratch", "satp"):
             self.assertEqual(self.rig.sysreg(reg, hart=2), 0, reg)
-        self._wait_cell(2, 0)
-        self.assertEqual((self.rig.sysreg("phase"), self.rig.sysreg("authority")), (0, 0))
+        self._wait_rollback(2, 0)
         self.assertEqual({reg: self.rig.sysreg(reg, hart=2) for reg in values}, accepted)
 
     def test_provisional_cells_must_be_ram_before_hash_or_install(self):
@@ -1742,18 +1761,28 @@ class TestGateTransition(GateCase):
         self.assertGreaterEqual(size, 8192)
         identity = self.rig.prepare()
         descriptor, _ = self._stage(identity.generation, SPIN)
-        self.rig.tick(10_000)
         for hart in range(4):
             pc = SCRATCH + hart * 4096
             self.rig.poke(pc, SPIN)
             self.rig.sysreg("pmpcell", "w", pc | 12, hart=hart)
-            self.rig.run(hart, pc, {}, Priv.S)
+        # RUN arms this hart's next timer. Give 0..2 long first periods, then
+        # let 3 take the normal 100 ms watchdog. Otherwise a timer on 0..2 can
+        # take ACTIVATE and correctly refuse it as BUSY even after 3 parks.
+        self.assertEqual(self.rig.tick(schema.TICK_MAX_US), schema.TICK_MAX_US)
+        for hart in range(3):
+            self.rig.run(hart, SCRATCH + hart * 4096, {}, Priv.S)
+        self.assertEqual(self.rig.tick(schema.TICK_DEFAULT_US), schema.TICK_DEFAULT_US)
+        self.rig.run(3, SCRATCH + 3 * 4096, {}, Priv.S)
         # There is no actuator. The timer path must take and answer this park.
+        self._wait_running_mask(0b1111)
         self.assertEqual(self.rig.park(3).pc, SCRATCH + 3 * 4096)
-        self.rig.tick(100_000)
+        # A self-park replies from the trap before returning to the actuator.
+        self._wait_running_mask(0b0111)
         with self.assertRaises(VerbError) as mismatch:
             self.rig.activate(identity.capability, replace(descriptor, cell_hash=bytes(32)))
         self.assertEqual(mismatch.exception.reason, Nak.HASH_MISMATCH)
+        self.assertEqual(mismatch.exception.detail, int.from_bytes(descriptor.cell_hash[:8], "little"))
+        self._wait_running_mask(0b0111)
         for hart in range(3):
             self.assertEqual(self.rig.park(hart).pc, SCRATCH + hart * 4096)
         for hart in range(4):
@@ -1804,31 +1833,21 @@ class TestGateTransition(GateCase):
         before = self._wait_word(counter, lambda value: value > 100)
 
         identity = self.rig.prepare()
-        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=500_000)
-        self.rig.poll_events(0)  # discard heartbeats from staging
-        activated_at = time.monotonic()
+        descriptor, _ = self._stage(identity.generation, SPIN)
         self.rig.activate(identity.capability, descriptor)
-        tick = None
-        tick_deadline = time.monotonic() + 0.35
-        while tick is None and time.monotonic() < tick_deadline:
-            tick = next(
-                (
-                    event
-                    for event in self.rig.poll_events(0.05)
-                    if event.name == "tick"
-                ),
-                None,
-            )
-        self.assertIsNotNone(
-            tick,
-            "the provisional successor suppressed the reserved machine timer",
-        )
+        # The predecessor also ran during staging. Its last value while
+        # suspended is the baseline for progress after the rollback.
+        frozen = int.from_bytes(self.rig.peek(counter, 8), "little")
+        self.assertGreaterEqual(frozen, before)
+        self._wait_running_mask(1 << 2)
         with self.assertRaises(VerbError) as still_provisional:
             self.rig.poke(SCRATCH, b"\x5a")
-        self.assertEqual(still_provisional.exception.reason, Nak.BAD_STATE)
-        time.sleep(max(0.0, activated_at + 0.6 - time.monotonic()))
-        after = self._wait_word(counter, lambda value: value > before)
-        self.assertGreater(after, before, "the exact predecessor context resumed")
+        self.assertEqual((still_provisional.exception.reason, still_provisional.exception.detail),
+                         (Nak.BAD_STATE, 2))
+        self.assertEqual(int.from_bytes(self.rig.peek(counter, 8), "little"), frozen)
+        self._wait_rollback(2, SCRATCH | 16)
+        after = self._wait_word(counter, lambda value: value > frozen)
+        self.assertGreater(after, frozen, "the exact predecessor context resumed")
 
         with self.assertRaises(VerbError) as late_ack:
             self.rig.ack(identity.generation)
@@ -1886,32 +1905,18 @@ class TestGateTransition(GateCase):
 
     def test_provisional_successor_cannot_touch_descriptor_io(self):
         identity = self.rig.prepare()
-        descriptor, _ = self._stage(
-            identity.generation,
-            READ_LITERAL_IO,
-            deadline_us=500_000,
-        )
+        descriptor, _ = self._stage(identity.generation, READ_LITERAL_IO)
         descriptor = replace(descriptor, io_cell=IO_SETTING)
         self.rig.activate(identity.capability, descriptor)
 
-        trap = None
-        deadline = time.monotonic() + 0.3
-        while trap is None and time.monotonic() < deadline:
-            trap = next(
-                (
-                    event
-                    for event in self.rig.poll_events(0.05)
-                    if event.name == "trap" and event.fields["hart"] == 2
-                ),
-                None,
-            )
-        self.assertIsNotNone(trap, "withheld MMIO load did not fault")
+        trap = self._wait_trap(2)
+        self.assertEqual((trap.fields["cause"], trap.fields["tval"]), (5, IO_BASE))
         self.assertEqual(self.rig.sysreg("pmpio", hart=2), 0)
         with self.assertRaises(VerbError) as remote_ack:
             self.rig.ack(identity.generation)
         self.assertEqual(remote_ack.exception.reason, Nak.BAD_ARGS)
 
-        time.sleep(0.55)
+        self._wait_rollback(2, 0)
         replacement = self.rig.prepare()
         self.assertEqual(replacement.generation, identity.generation + 1)
 
@@ -2138,8 +2143,7 @@ class TestGateTransition(GateCase):
         so naming it as successor waited a second and was refused."""
         self.rig.sysreg("pmpcell", "w", BUILDER_SETTING, hart=1)
         identity = self.rig.prepare(constructor=1)
-        descriptor, _ = self._stage(
-            identity.generation, PUBLISH_GENERATION, deadline_us=2_000_000, hart=0)
+        descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION, hart=0)
         descriptor_addr = RECOVERY_BASE + 0x1000
         self.rig.poke(descriptor_addr, descriptor.encode())
         self._become(1, identity.capability, descriptor_addr)
@@ -2315,7 +2319,7 @@ class TestGateTransition(GateCase):
             self.rig.activate(identity.capability, descriptor)
         self.assertEqual(duplicate.exception.reason, Nak.BAD_STATE)
 
-        self._wait_cell(2, 0)
+        self._wait_rollback(2, 0)
         replacement = self.rig.prepare()
         self.assertEqual(replacement.generation, identity.generation + 1)
         self.assertEqual(replacement.capability, identity.capability + 1)
