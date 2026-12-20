@@ -8,50 +8,64 @@ may not stop the producer or the gate.
 
 ## Frame ring
 
-The frame region is little-endian and 64-byte aligned:
+The frame region starts on a 64-byte boundary. The first eight words
+are little-endian unsigned 64-bit integers. The reference `media-sink`
+checks the first five values before it signals readiness. A packed
+width and height at offset 8 fails that check with error 2.
 
-| offset | size | meaning |
-|---:|---:|---|
-| 0 | 8 | magic `0x0031_5246_5849_5050` (`PPIXFR1\0`) |
-| 8 | 4 | geometry: width in the low 16 bits, height in the high 16 |
-| 16 | 4 | producer-defined; the Doom port keeps its text geometry here |
-| 24 | 4 | channels: `1` = indexed 8-bit pixels |
-| 32 | 8 | slot count, currently `2` |
-| 40 | 8 | published sequence (release store) |
-| 48 | 8 | consumed sequence (release store) |
-| 128 | 64,000 × 2 | slot payloads, row-major pixels |
+| offset | size | value at launch | meaning |
+|---:|---:|---:|---|
+| 0 | 8 | `0x0031_5246_5849_5050` | magic `PPIXFR1\0` |
+| 8 | 8 | `320` | width |
+| 16 | 8 | `200` | height |
+| 24 | 8 | `1` | one channel of 8-bit palette indices |
+| 32 | 8 | `2` | slot count |
+| 40 | 8 | `0` | published sequence |
+| 48 | 8 | `0` | consumed sequence |
+| 56 | 8 | `0` | reserved |
+| 64 | 64 | unused at launch | producer scratch space |
+| 128 | 64,000 × 2 | unused at launch | slot payloads, row-major pixels |
 
-Only the magic, the two sequences and the payload are load-bearing: they are
-what the reference producer, the `media-sink` recipe and the host reflex all
-agree on. The geometry fields are declarative, so a wrong offset in this table
-costs nothing until a consumer trusts it — and then that consumer reads the wrong
-address and gets no pixels, with every producer still reporting success. The
-offsets here are pinned by `tests/test_media_presentation.py`.
+The legacy port uses offsets 64 and 68 for its own packed 32-bit pixel
+and text dimensions. Old builds wrote them at 8 and 16, overwriting the
+header. Rebuild the producer before attaching a header-checking sink.
 
 Sequence zero means that no frame is published. To publish sequence `n`, the
-producer writes slot `(n - 1) % 2`, then release-stores `n` at offset 40. The
-consumer may retain the last complete frame and release-store its sequence at
-offset 48. A producer never overwrites the slot currently being consumed.
+producer writes slot `(n - 1) % 2`, then stores `n` at offset 40. The
+consumer acknowledges at offset 48. The reference producer alternates
+slots without waiting. The mapped host reader checks the sequence before
+and after copying and drops the frame if it changed. Slow port reads
+can straddle an overwrite. The producer uses volatile stores. The sink
+uses acquire loads and release stores. No portable memory-ordering
+guarantee has been verified for the pair.
 
 ## Audio ring
 
 The audio region is a bounded byte ring:
 
-| offset | size | meaning |
-|---:|---:|---|
-| 0 | 8 | magic `0x0031_4455_5849_5050` (`PPIXUD1\0` little-endian) |
-| 8 | 8 | sample rate (`44_100`) |
-| 16 | 8 | channels (`2`) |
-| 24 | 8 | format `1` = signed little-endian 16-bit PCM |
-| 32 | 8 | capacity in bytes |
-| 40 | 8 | producer byte sequence (release store) |
-| 48 | 8 | consumer byte sequence (release store) |
-| 64 | capacity | interleaved PCM bytes |
+| offset | size | value at launch | meaning |
+|---:|---:|---:|---|
+| 0 | 8 | `0x0031_4455_5849_5050` | magic `PPIXUD1\0` |
+| 8 | 8 | `44_100` | samples per second |
+| 16 | 8 | `2` | channels |
+| 24 | 8 | `1` | signed little-endian 16-bit PCM |
+| 32 | 8 | `65_536` | capacity in bytes |
+| 40 | 8 | `0` | producer byte sequence |
+| 48 | 8 | `0` | consumer byte sequence |
+| 56 | 8 | `0` | reserved |
+| 64 | capacity | unused at launch | interleaved PCM bytes |
 
-The producer may drop the oldest samples when the ring is full; the reflex
-reports an overrun counter. Audio is therefore best effort and bounded, just
-like a robot's telemetry path. It is not a hidden scheduler or a blocking
-write primitive.
+The sink checks the first four words and requires at least 1,024 bytes
+of capacity. A bad header gives error 3. The reference producer skips
+new samples when full. The sink counts an overrun if the producer gets
+more than one capacity ahead.
+
+Run `python3 -m tools.build gate media-sink` and then
+`python3 -m unittest tests.test_media_presentation.FrameRingLayoutTests`.
+The tests construct the headers from these tables and compare them with
+the launcher. The QEMU test checks the actual sink on valid and invalid
+geometry, using simulated producer writes. It requires no application
+assets and does not measure display timing.
 
 ## Host stream
 

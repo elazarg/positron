@@ -23,8 +23,10 @@
 /* The frame ring. worlds/interactive/world.json places it; a port to another
  * machine changes these together with the manifest. */
 #define fb_render_addr ((volatile unsigned char *)0x83c00000)
-#define fb_dimensions_addr (fb_render_addr + 8)
-#define term_dimensions_addr (fb_render_addr + 16)
+/* Private 32-bit packed dimensions. Leave the sink's two separate 64-bit
+ * geometry words at 8 and 16 intact during producer initialization. */
+#define fb_dimensions_addr (fb_render_addr + 64)
+#define term_dimensions_addr (fb_render_addr + 68)
 #define fb_channels_addr (fb_render_addr + 24)
 #define fb_sequence_addr (fb_render_addr + 40)
 #define fb_consumer_addr (fb_render_addr + 48)

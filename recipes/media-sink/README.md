@@ -12,15 +12,13 @@ without changing Doom or the gate.
 
 ## What it clobbers
 
-Nothing outside its own `CONFIG` and `STATS` — it reads the rings and writes
-five counters (ready, error, frames, audio bytes, overruns). On a header it does
-not recognise it stores an error code and parks in `wfi` rather than guessing,
-because a consumer that guesses at a malformed frame is how a torn frame becomes
-a wrong frame.
+It reads `CONFIG`, writes the consumer sequence at offset 48 of each
+ring and updates five words in `STATS` (ready, error, frames, audio bytes,
+overruns). On an unrecognized header it stores an error code and waits
+in `wfi`.
 
 ## Assurance: `tested`
 
-It ran in the workshop against the `media` producer and validated the headers
-it was given; `tests/test_media_presentation.py` pins the ring offsets it and
-the protocol document agree on. Not proved, not isolated: a bug here is a bug in
-S-mode code the gate can still park and freeze.
+The [protocol test](../../protocols/media.md#audio-ring) boots the sink in
+QEMU with the documented headers and simulated producer writes. A bug
+here is a bug in S-mode code the gate can still park and freeze.

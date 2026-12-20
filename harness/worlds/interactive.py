@@ -17,7 +17,6 @@ import struct
 import subprocess
 import sys
 import termios
-import threading
 import time
 import tty
 from pathlib import Path
@@ -94,6 +93,8 @@ HANDOFF_RECORD = _address("handoff_record")
 FRAME_RING = 0x83C00000
 AUDIO_RING = 0x83D00000
 AUDIO_CAPACITY = 65536
+FRAME_HEADER = struct.pack("<8Q", 0x0031_5246_5849_5050, 320, 200, 1, 2, 0, 0, 0)
+AUDIO_HEADER = struct.pack("<8Q", 0x0031_4455_5849_5050, 44_100, 2, 1, AUDIO_CAPACITY, 0, 0, 0)
 DOOM_STACK = 0x857F0000
 
 ETHERNET_MAGIC = 0x3147_4E49_5257_5850
@@ -365,17 +366,10 @@ class InteractiveWorld:
             rig.poke_chunked(APPLICATION_INPUT, stream_ring)
             rig.poke_chunked(APPLICATION_OUTPUT, stream_ring)
             if DOOM_MODE:
-                frame_header = struct.pack(
-                    "<8Q", 0x0031_5246_5849_5050, 320, 200, 1, 2, 0, 0, 0
-                )
                 # QEMU RAM is already zeroed; only the contract header needs a
                 # transcribed write. Slots remain operator-owned media memory.
-                rig.poke(FRAME_RING, frame_header)
-                audio_header = struct.pack(
-                    "<8Q", 0x0031_4455_5849_5050, 44_100, 2, 1,
-                    AUDIO_CAPACITY, 0, 0, 0
-                )
-                rig.poke(AUDIO_RING, audio_header)
+                rig.poke(FRAME_RING, FRAME_HEADER)
+                rig.poke(AUDIO_RING, AUDIO_HEADER)
 
             claim = plic + 0x20_0000 + 0x1000 * (2 * DRIVER_HART + 1) + 4
             driver_config = struct.pack(

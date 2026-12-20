@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
+import shutil
 import struct
 import tempfile
 import time
@@ -285,10 +287,27 @@ class FrameRingLayoutTests(unittest.TestCase):
 
     CONFIG = Path(__file__).resolve().parents[1] / "workloads" / "doom" / "port" / "positron_world.h"
     SPEC = Path(__file__).resolve().parents[1] / "protocols" / "media.md"
+    SINK = Path(__file__).resolve().parents[1] / "build" / "recipes" / "media-sink.elf"
+    GATE = Path(__file__).resolve().parents[1] / "build" / "gate" / "gate.elf"
+
+    def documented(self, name):
+        spec = self.SPEC.read_text(encoding="utf-8").split(f"## {name} ring")[1].split("## ")[0]
+        fields = re.findall(r"^\| (\d+) \| 8 \| `([0-9A-Fa-f_x]+)` \|", spec, re.MULTILINE)
+        self.assertEqual([int(offset) for offset, _ in fields], list(range(0, 64, 8)))
+        return struct.pack("<8Q", *(int(value, 0) for _, value in fields))
+
+    def test_documented_headers_are_the_launcher_bytes(self):
+        from harness.worlds import interactive
+
+        self.assertEqual(self.documented("Frame"), interactive.FRAME_HEADER)
+        self.assertEqual(self.documented("Audio"), interactive.AUDIO_HEADER)
 
     def test_the_producer_and_the_spec_agree_on_the_offsets(self) -> None:
         config = self.CONFIG.read_text(encoding="utf-8")
         for macro, offset in (
+            ("fb_dimensions_addr", 64),
+            ("term_dimensions_addr", 68),
+            ("fb_channels_addr", 24),
             ("fb_sequence_addr", 40),
             ("fb_consumer_addr", 48),
             ("framebuffer_start_addr", 128),
@@ -301,11 +320,49 @@ class FrameRingLayoutTests(unittest.TestCase):
     def test_the_recipe_acknowledges_at_the_documented_offset(self) -> None:
         recipe = Path(__file__).resolve().parents[1] / "recipes" / "media-sink" / "src"
         sources = list(recipe.glob("*.rs")) if recipe.is_dir() else []
-        if not sources:
-            self.skipTest("media-sink recipe is not in this tree")
+        self.assertTrue(sources, recipe)
         text = "\n".join(path.read_text(encoding="utf-8") for path in sources)
         self.assertIn("+ 40", text)
         self.assertIn("+ 48", text)
+
+    @unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
+    @unittest.skipUnless(GATE.is_file() and SINK.is_file() and shutil.which("qemu-system-riscv64"),
+                         "requires QEMU and python3 -m tools.build gate media-sink")
+    def test_sink_checks_both_headers_after_producer_setup(self):
+        from harness.elf import ElfImage
+        from harness.protocol.schema import Priv
+        from harness.rig.gateport import GatePortConfig, GatePortRig
+        from harness.worlds.interactive import AUDIO_RING, FRAME_RING
+
+        image = ElfImage.from_file(str(self.SINK))
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        rig = GatePortRig.launch(GatePortConfig(kernel=str(self.GATE), workdir=work.name))
+        self.addCleanup(rig.close)
+        for addr, data in image.load_plan():
+            rig.poke_chunked(addr, data)
+        rig.poke(image.symbols["CONFIG"], struct.pack("<2Q", FRAME_RING, AUDIO_RING))
+        stats = image.symbols["STATS"]
+        packed = struct.pack("<4H", 320, 200, 40, 16)
+        for case, expected in (("valid", (1, 0)), ("packed", (0, 2)), ("short audio", (0, 3))):
+            with self.subTest(case=case):
+                rig.poke(stats, bytes(40))
+                rig.poke(FRAME_RING, self.documented("Frame"))
+                rig.poke(AUDIO_RING, self.documented("Audio"))
+                rig.poke(FRAME_RING + 64, packed)  # private producer scratch words
+                if case == "packed":
+                    rig.poke(FRAME_RING + 8, packed[:4])
+                if case == "short audio":
+                    rig.poke(AUDIO_RING + 32, struct.pack("<Q", 512))
+                rig.run(1, image.entry, {"sp": 0x81000000}, Priv.S)
+                deadline = time.monotonic() + 5
+                while True:
+                    result = struct.unpack("<2Q", rig.peek(stats, 16))
+                    if any(result) or time.monotonic() >= deadline:
+                        break
+                    time.sleep(.01)
+                rig.park(1)
+                self.assertEqual(result, expected)
 
 
 class DoomArgumentTests(unittest.TestCase):
