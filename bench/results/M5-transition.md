@@ -60,3 +60,25 @@ The checked verdict is
 `bench/results/m5-transition/verdict.json`; the complete wire history,
 `port.bin`, QEMU log, and the exact gate and probe ELF inputs are in the same
 directory. The measuring instrument is tested by `tests/test_m5_transition.py`.
+
+## How to interpret incomplete attempts
+
+The original collector waited for the expected generation and a rollback
+gap at least as large as the deadline. Its three completion checks describe
+the samples it accepted. A timeout would have aborted the run without a
+verdict. The archived timings stand, with this selection limit.
+
+Schema 2 records each attempted transition. It scores the first changed
+generation before acknowledging a successor. For a forced rollback it waits
+for the gate to release the candidate cell, then for fresh progress. It
+compares the publisher to the predecessor and the observed maximum gap to
+the deadline separately. A short gap stays in the sample. The gap also
+includes any other pause between arming and reading the record, so it cannot
+identify the cause of each pause. A timeout or wrong generation stops the
+series with a failed verdict and preserves the completed samples.
+
+Run `python3 -m unittest tests.test_m5_transition` for the archived checks
+and synthetic short-gap, wrong-generation and timeout controls. After
+`python3 tools/build.py gate transition-probe`, use a fresh directory for
+each repetition, for example
+`python3 -m bench.m5_transition --workdir "$(mktemp -d)" --successes 2 --rollbacks 3`.

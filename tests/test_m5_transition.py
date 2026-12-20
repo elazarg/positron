@@ -7,6 +7,8 @@ import json
 import struct
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from bench import m5_transition as m5
 from bench.perf import nearest_rank
@@ -54,6 +56,66 @@ class TransitionBenchmarkInstrumentTests(unittest.TestCase):
         self.assertEqual(summary["p99_ticks"], nearest_rank(samples, 99))
         self.assertEqual(summary["max_ticks"], 50)
         self.assertEqual(summary["p50_us"], 3.0)
+
+
+class MeasurementOutcomes(unittest.TestCase):
+    @staticmethod
+    def record(generation, progress=1, gap=5_000):
+        return struct.pack("<8Q", 0, 45, generation, 1, gap, progress, 1, 1)
+
+    def measure(self, observations):
+        self.rig = Mock()
+        self.rig.prepare.side_effect = [
+            SimpleNamespace(generation=n, capability=b"") for n in (1, 2)
+        ]
+        self.rig.peek.side_effect = observations
+        with patch.object(m5, "_arm"):
+            return m5._measure(
+                self.rig, b"probe", successes=1, rollbacks=1,
+                rollback_deadline_us=5_000, timebase_hz=1_000_000,
+                watchdog_us=100_000,
+            )
+
+    def test_first_publication_must_match_even_if_next_read_matches(self):
+        result = self.measure([self.record(9), self.record(1)])
+        self.assertFalse(result["ok"])
+        self.assertFalse(result["checks"]["all successful handoffs published"])
+        self.assertEqual(result["attempts"][0]["first_publication"], 9)
+        self.rig.ack.assert_not_called()
+
+    def test_timing_threshold_is_a_verdict_and_never_a_wait_condition(self):
+        for gap, expected in [(4_999, False), (5_000, True)]:
+            with self.subTest(gap=gap):
+                result = self.measure([
+                    self.record(1), self.record(1), self.record(1),
+                    self.record(1, 2, gap), self.record(1, 3, gap),
+                ])
+                self.assertEqual(result["rollback_total_ticks"], [gap])
+                self.assertEqual(result["ok"], expected)
+                self.assertEqual(
+                    result["checks"]["every rollback crossed its configured deadline"],
+                    expected,
+                )
+
+    def test_advancing_wrong_publisher_does_not_establish_rollback(self):
+        result = self.measure([
+            self.record(1), self.record(1), self.record(1),
+            self.record(2, 2), self.record(2, 3),
+        ])
+        self.assertFalse(result["checks"]["all failed candidates rolled back"])
+        self.assertEqual(result["attempts"][-1]["observed_generation"], 2)
+
+    def test_timeout_retains_completed_samples_and_fails_unobserved_checks(self):
+        for readings in ([], [self.record(1), self.record(1), self.record(1)]):
+            with self.subTest(index=len(readings)):
+                result = self.measure([*readings, TimeoutError("missing response")])
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["successful_handoff"]["samples"], int(bool(readings)))
+                self.assertEqual(result["rollback_total"]["samples"], 0)
+                self.assertIn("missing response", result["attempts"][-1]["failure"])
+                self.assertFalse(
+                    result["checks"]["every rollback crossed its configured deadline"]
+                )
 
 
 @unittest.skipUnless(PUBLISHED.exists(), "no published M5 transition run")

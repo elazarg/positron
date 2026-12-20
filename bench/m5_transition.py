@@ -30,7 +30,7 @@ from harness.elf import ElfImage  # noqa: E402
 from harness.protocol.schema import Nak, Priv  # noqa: E402
 from harness.rig.gateport import GatePortConfig, GatePortRig  # noqa: E402
 from harness.transcript.writer import Transcript  # noqa: E402
-from harness.verbs.api import VerbError  # noqa: E402
+from harness.verbs.api import RigClosed, VerbError  # noqa: E402
 from harness.verbs.transcribe import TranscribingRig  # noqa: E402
 
 GATE = REPO / "build" / "gate" / "gate.elf"
@@ -170,6 +170,9 @@ def _wait_until_mutable(rig, address: int, timeout: float = 2.0) -> int:
 
 
 def _summary(samples: list[int], timebase_hz: int) -> dict:
+    if not samples:
+        return {"samples": 0}
+
     def micros(ticks: int) -> float:
         return ticks * 1_000_000 / timebase_hz
 
@@ -183,6 +186,131 @@ def _summary(samples: list[int], timebase_hz: int) -> dict:
         "p95_us": micros(nearest_rank(samples, 95)),
         "p99_us": micros(nearest_rank(samples, 99)),
         "max_us": micros(max(samples)),
+    }
+
+
+def _measure(
+    rig,
+    probe_code: bytes,
+    *,
+    successes: int,
+    rollbacks: int,
+    rollback_deadline_us: int,
+    timebase_hz: int,
+    watchdog_us: int,
+) -> dict:
+    attempts: list[dict] = []
+    current_base = CELL_A
+    predecessor = 0
+    for index in range(successes + rollbacks):
+        rollback = index >= successes
+        attempt = {
+            "kind": "rollback" if rollback else "handoff",
+            "predecessor": predecessor,
+        }
+        attempts.append(attempt)
+        try:
+            identity = rig.prepare()
+            attempt["candidate"] = identity.generation
+            destination = CELL_B if current_base == CELL_A else CELL_A
+            code = SPIN + probe_code[len(SPIN):] if rollback else probe_code
+            image, capsule = _image(code, predecessor, identity.generation)
+            _stage(rig, destination, code, capsule)
+            descriptor = _descriptor(
+                generation=identity.generation,
+                base=destination,
+                image=image,
+                capsule=capsule,
+                deadline_us=rollback_deadline_us if rollback else 5_000_000,
+            )
+            _arm(rig)
+            rig.activate(identity.capability, descriptor)
+            if rollback:
+                attempt["mutable_ns"] = _wait_until_mutable(
+                    rig, destination + 0x2000,
+                    timeout=2 + rollback_deadline_us / 1_000_000,
+                )
+                # Progress between arming and activation belongs to the old run.
+                # Require a fresh advance after the gate releases the candidate.
+                before = _record(rig)[PROGRESS // 8]
+                attempt["progress_before"] = before
+                resumed = _wait_record(
+                    rig, lambda words: words[PROGRESS // 8] > before,
+                    "no fresh progress after the candidate became mutable",
+                )
+                attempt["progress_after"] = resumed[PROGRESS // 8]
+                expected = predecessor
+            else:
+                changed = _wait_record(
+                    rig, lambda words: words[GENERATION // 8] != predecessor,
+                    "no successor publication",
+                )
+                attempt["first_publication"] = changed[GENERATION // 8]
+                expected = identity.generation
+            # A peek spans multiple words. Read the timing slot again once
+            # the later publication/progress word has been observed.
+            sample = _record(rig)
+            attempt["observed_generation"] = sample[GENERATION // 8]
+            attempt["gap_ticks"] = sample[(MAX_GAP if rollback else HANDOFF_GAP) // 8]
+            if (attempt.get("first_publication", expected) != expected
+                    or attempt["observed_generation"] != expected):
+                attempt["failure"] = "unexpected generation"
+                break
+            if not rollback:
+                rig.ack(identity.generation)
+                rig.finalize(identity.generation)
+                current_base = destination
+                predecessor = identity.generation
+        except (RuntimeError, TimeoutError, ValueError, RigClosed, VerbError) as exc:
+            attempt["failure"] = f"{type(exc).__name__}: {exc}"
+            break  # The next attempt would assume a state we did not establish.
+
+    generations = [row["candidate"] for row in attempts if "candidate" in row]
+    handoffs = [row for row in attempts if row["kind"] == "handoff"]
+    reversions = [row for row in attempts if row["kind"] == "rollback"]
+    success_ticks = [row["gap_ticks"] for row in handoffs if "failure" not in row]
+    rollback_ticks = [row["gap_ticks"] for row in reversions if "failure" not in row]
+    success_summary = _summary(success_ticks, timebase_hz)
+    rollback_summary = _summary(rollback_ticks, timebase_hz)
+    deadline_ticks = (rollback_deadline_us * timebase_hz + 999_999) // 1_000_000
+    overshoot_ticks = [max(0, sample - deadline_ticks) for sample in rollback_ticks]
+    checks = {
+        "all successful handoffs published": len(handoffs) == successes and all(
+            "failure" not in row
+            and row["first_publication"] == row["observed_generation"] == row["candidate"]
+            for row in handoffs
+        ),
+        "successful handoff p99 below one watchdog period": (
+            len(success_ticks) == successes and success_summary["p99_us"] < watchdog_us
+        ),
+        "all failed candidates rolled back": len(reversions) == rollbacks and all(
+            "failure" not in row and row["observed_generation"] == row["predecessor"]
+            and row["progress_after"] > row["progress_before"]
+            for row in reversions
+        ),
+        "every rollback crossed its configured deadline": len(rollback_ticks) == rollbacks
+        and all(sample >= deadline_ticks for sample in rollback_ticks),
+        "rollback p99 below one watchdog period": (
+            len(rollback_ticks) == rollbacks and rollback_summary["p99_us"] < watchdog_us
+        ),
+        "generation allocation strictly increasing": (
+            len(generations) == successes + rollbacks
+            and all(a < b for a, b in zip(generations, generations[1:]))
+        ),
+    }
+    return {
+        "attempts": attempts,
+        "successful_handoff_ticks": success_ticks,
+        "successful_handoff": success_summary,
+        "rollback_total_ticks": rollback_ticks,
+        "rollback_total": rollback_summary,
+        "rollback_deadline_overshoot": _summary(overshoot_ticks, timebase_hz),
+        "rollback_host_observed_us": [
+            row["mutable_ns"] / 1_000 for row in reversions if "mutable_ns" in row
+        ],
+        "generations": generations,
+        "checks": checks,
+        "ok": all(checks.values()),
     }
 
 
@@ -217,23 +345,19 @@ def run(
     shutil.copyfile(GATE, gate_archive)
     shutil.copyfile(PROBE, probe_archive)
 
-    raw = GatePortRig(GatePortConfig(kernel=str(GATE), workdir=str(workdir)))
+    raw = GatePortRig(GatePortConfig(kernel=str(gate_archive), workdir=str(workdir)))
     transcript = Transcript(
         str(transcript_path),
         meta={"backend": raw.name, "capabilities": sorted(raw.capabilities)},
     )
     rig = TranscribingRig(raw, transcript)
-    success_ticks: list[int] = []
-    rollback_ticks: list[int] = []
-    rollback_observed_ns: list[int] = []
-    generations: list[int] = []
     try:
         hello = rig.hello()
         total = int.from_bytes(rig.peek(hello.dtb_addr, 8)[4:8], "big")
         dtb = Dtb.parse(rig.peek_chunked(hello.dtb_addr, total)).summary()
         timebase_hz = int(dtb["timebase_hz"])
 
-        probe = ElfImage.from_file(str(PROBE))
+        probe = ElfImage.from_file(str(probe_archive))
         probe_base, probe_code = probe.flat()
         if probe_base != CELL_A or len(probe_code) > CAPSULE_OFFSET:
             raise RuntimeError("transition-probe image does not match benchmark layout")
@@ -262,103 +386,23 @@ def run(
             "initial transition probe did not start",
         )
 
-        current_base = CELL_A
-        current_generation = 0
-        for _ in range(successes):
-            identity = rig.prepare()
-            destination = CELL_B if current_base == CELL_A else CELL_A
-            image, capsule = _image(
-                probe_code,
-                current_generation,
-                identity.generation,
-            )
-            _stage(rig, destination, probe_code, capsule)
-            descriptor = _descriptor(
-                generation=identity.generation,
-                base=destination,
-                image=image,
-                capsule=capsule,
-                deadline_us=5_000_000,
-            )
-            _arm(rig)
-            rig.activate(identity.capability, descriptor)
-            sample = _wait_record(
-                rig,
-                lambda words: words[GENERATION // 8] == identity.generation,
-                "successor did not publish its generation",
-            )
-            success_ticks.append(sample[HANDOFF_GAP // 8])
-            generations.append(identity.generation)
-            rig.ack(identity.generation)
-            rig.finalize(identity.generation)
-            current_base = destination
-            current_generation = identity.generation
-
-        for _ in range(rollbacks):
-            identity = rig.prepare()
-            destination = CELL_B if current_base == CELL_A else CELL_A
-            bad_code = SPIN + probe_code[len(SPIN) :]
-            image, capsule = _image(
-                bad_code,
-                current_generation,
-                identity.generation,
-            )
-            _stage(rig, destination, bad_code, capsule)
-            descriptor = _descriptor(
-                generation=identity.generation,
-                base=destination,
-                image=image,
-                capsule=capsule,
-                deadline_us=rollback_deadline_us,
-            )
-            _, armed = _arm(rig)
-            progress_before = armed[PROGRESS // 8]
-            rig.activate(identity.capability, descriptor)
-            rollback_observed_ns.append(
-                _wait_until_mutable(rig, destination + 0x2000)
-            )
-            sample = _wait_record(
-                rig,
-                lambda words: (
-                    words[MAX_GAP // 8] * 1_000_000
-                    >= rollback_deadline_us * timebase_hz
-                    and words[PROGRESS // 8] > progress_before
-                ),
-                "predecessor did not resume across the rollback deadline",
-            )
-            rollback_ticks.append(sample[MAX_GAP // 8])
-            generations.append(identity.generation)
-
-        success_summary = _summary(success_ticks, timebase_hz)
-        rollback_summary = _summary(rollback_ticks, timebase_hz)
-        deadline_ticks = rollback_deadline_us * timebase_hz // 1_000_000
-        overshoot_ticks = [max(0, sample - deadline_ticks) for sample in rollback_ticks]
-        overshoot_summary = _summary(overshoot_ticks, timebase_hz)
-        host_observed_us = [sample / 1_000 for sample in rollback_observed_ns]
+        measured = _measure(
+            rig,
+            probe_code,
+            successes=successes,
+            rollbacks=rollbacks,
+            rollback_deadline_us=rollback_deadline_us,
+            timebase_hz=timebase_hz,
+            watchdog_us=hello.tick_us,
+        )
         qemu_version = subprocess.run(
             [raw.machine.cfg.qemu, "--version"],
             check=True,
             capture_output=True,
             text=True,
         ).stdout.splitlines()[0]
-        checks = {
-            "all successful handoffs published": len(success_ticks) == successes,
-            "successful handoff p99 below one watchdog period": (
-                success_summary["p99_us"] < hello.tick_us
-            ),
-            "all failed candidates rolled back": len(rollback_ticks) == rollbacks,
-            "every rollback crossed its configured deadline": all(
-                sample >= deadline_ticks for sample in rollback_ticks
-            ),
-            "rollback p99 below one watchdog period": (
-                rollback_summary["p99_us"] < hello.tick_us
-            ),
-            "generation allocation strictly increasing": all(
-                left < right for left, right in zip(generations, generations[1:])
-            ),
-        }
         result = {
-            "schema_version": 1,
+            "schema_version": 2,
             "parameters": {
                 "successful_handoffs": successes,
                 "forced_rollbacks": rollbacks,
@@ -373,21 +417,13 @@ def run(
                 "watchdog_us": hello.tick_us,
             },
             "artifacts": {
-                "gate": _sha256(GATE),
+                "gate": _sha256(gate_archive),
                 "gate_image": gate_archive.name,
-                "transition_probe": _sha256(PROBE),
+                "transition_probe": _sha256(probe_archive),
                 "transition_probe_image": probe_archive.name,
                 "transcript": os.path.relpath(transcript_path, REPO),
             },
-            "successful_handoff_ticks": success_ticks,
-            "successful_handoff": success_summary,
-            "rollback_total_ticks": rollback_ticks,
-            "rollback_total": rollback_summary,
-            "rollback_deadline_overshoot": overshoot_summary,
-            "rollback_host_observed_us": host_observed_us,
-            "generations": generations,
-            "checks": checks,
-            "ok": all(checks.values()),
+            **measured,
         }
     finally:
         try:
@@ -416,10 +452,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     for name in ("successful_handoff", "rollback_total", "rollback_deadline_overshoot"):
         summary = result[name]
+        if not summary["samples"]:
+            print(f"{name:30} no completed samples")
+            continue
         print(
             f"{name:30} p50={summary['p50_us']:.3f} us "
             f"p99={summary['p99_us']:.3f} us max={summary['max_us']:.3f} us"
         )
+    for attempt in result["attempts"]:
+        if "failure" in attempt:
+            print(f"{attempt['kind']} failed: {attempt['failure']}")
     for check, passed in result["checks"].items():
         print(f"{'PASS' if passed else 'FAIL'}  {check}")
     return 0 if result["ok"] else 1
