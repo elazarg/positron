@@ -43,7 +43,9 @@ chose nine correct items but made 11 wrong suggestions in 20 synthetic
 requests. It never asked for clarification. The [plan](PLAN.md#immediate-work)
 keeps decisions separate from authority to save. The Predator's current
 Wi-Fi link still depends on the ThinkPad. The Predator's internal
-Windows drive is outside the storage plan.
+Windows drive is outside the storage plan. A [timing replay](bench/results/GANGLION.md#which-decisions-can-wait-for-a-parent)
+supports keeping routine input local. The best way to group controllers
+remains open.
 
 ## Run the Rust gate
 

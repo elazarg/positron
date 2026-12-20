@@ -81,6 +81,12 @@ where the next decision runs without changing what “here” means.
    load time and interference with input. Consider a GPU only after a
    useful CPU model misses a measured target.
 
+**Test placement independently.** The [first replay](bench/results/GANGLION.md#which-decisions-can-wait-for-a-parent)
+shows a cost to waiting for a remote answer on every edit. It leaves
+a single local owner and cooperating local groups tied. Measure real
+handoff cost, interference and staleness under the same workload before
+committing to a device hierarchy.
+
 Keep power status, cancellable shutdown and the external display on the
 [hardware roadmap](gate/x86/ROADMAP.md). Always identify RAM-only work
 before a reset and keep the internal screen usable. For Predator

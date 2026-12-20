@@ -151,3 +151,55 @@ keystrokes and observed the screen through QMP. No model was invoked.
   physical keyboard or pointer under load, cold boot, GPU inference and
   an external decision maker remain untested here. See the
   [deferral plan](../operator/GANGLION.md#when-to-call-another-decision-maker).
+
+## Which decisions can wait for a parent
+
+20 December 2026. The [comparison specified before replay](../operator/PLACEMENT.md)
+at `a16083f` separates the cost of waiting from the scope of a decision.
+The [replay](../operator/placement.py) and [all 40 alignments per
+trace](ganglion/placement-v1/replay.json) use the original QEMU edits
+above and a separate [Predator link recording](x86-touch/wifi-linked-physical.json).
+The latter supplied 40 challenge round trips in five associations. Their
+median was 4.914 ms and p95 was 55.496 ms.
+
+| Trace | Original late / 240 | Late with one round trip | Original p95 ms | p95 with one round trip, ms |
+|---|---:|---:|---:|---:|
+| KVM fixed | 8 | 24–26 | 26.028 | 85.329–87.130 |
+| KVM cleared | 12 | 28–30 | 26.073 | 110.723–112.212 |
+| KVM retained | 10 | 26–28 | 26.044 | 87.415–108.859 |
+| TCG fixed | 8 | 24–26 | 30.451 | 85.406–87.378 |
+| TCG cleared | 12 | 28–30 | 30.572 | 110.849–112.304 |
+| TCG retained | 10 | 26–28 | 30.881 | 87.482–108.933 |
+
+Each comparison adds the round trip to the guest time, assuming an
+otherwise identical edit with no overlapping work, no queueing and
+zero extra processing. Ranges are minima and maxima over cyclic offsets.
+The 50 ms threshold is the original experiment's target. This is
+arithmetic on independent observations. No physical edit was timed.
+Actual interference, overlap, queueing and changed decisions could
+change the result. An entirely local flat policy and a tree that keeps
+this path local have exactly the same assumed cost.
+
+The separate host exercise uses four **constructed** dependencies.
+With the parent stalled, a controller relying on it for everything
+completed zero operations. Independent leaves completed pointer motion.
+A two-device group added the one action that used its pair, reaching
+two of four. Giving each effect owner the necessary observations from
+its peers completed all four. A single local controller that had all
+three observations did just as well. All placements finished the rest
+on recovery. Rebinding, incompatible firmware, stale state, a busy mouse
+and a competing grant were checked as separate controls. The simulator
+serializes effects. It demonstrates the dependency assumptions, without
+measuring actual concurrency, communication cost or availability.
+
+```sh
+python3 -m bench.operator.placement --check bench/results/ganglion/placement-v1/replay.json
+python3 -m unittest tests.test_placement
+```
+
+**Decision.** Keep routine input independent of a remote reply. Retain
+a single owner for a shared effect. Introduce another local controller
+when it can act on fresh evidence under a deadline its parent cannot
+meet, or when it measurably reduces contention. Test a simple local
+owner with direct observations first. Count handoffs, stale decisions,
+CPU use and missed deadlines before and after splitting it.

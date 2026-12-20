@@ -1109,6 +1109,16 @@ are observations that can change or be missing. Discovery initially
 matches offers to understood contracts. Inferring an unfamiliar API and
 interpreting free text are separate research questions.
 
+**How many controllers?** [Decision placement](bench/operator/PLACEMENT.md)
+depends on which observations and grants a task needs and when it needs
+them. A device interface can change slowly even while the queue and its
+outstanding operations change rapidly. Bind to the supported contract,
+refresh live evidence, and invalidate observations on reattachment or a
+change of authority. A delegation can have a parent. Observations can
+cross those boundaries. Keep one owner for each effect and make the
+fallback explicit when that owner cannot proceed. The [timing replay](bench/results/GANGLION.md#which-decisions-can-wait-for-a-parent)
+supports local input. A fixed topology remains an open question.
+
 **Where is the operator?** In the proposed [Ganglion design](bench/operator/AUTONOMY.md#where-ganglion-lives),
 the operator has a continuing identity and a current workspace. A
 worker's point of view comes from that workspace. On the Predator,

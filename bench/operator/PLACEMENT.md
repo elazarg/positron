@@ -78,3 +78,30 @@ A group that only forwards every decision adds no demonstrated value.
 A useful system must continue eligible work under a stalled parent and
 explain any operation it cannot complete. Measure the maintenance and
 data-sharing costs on a running system before choosing a permanent layout.
+
+## What to try first
+
+The [replay and dependency controls](../results/GANGLION.md#which-decisions-can-wait-for-a-parent)
+justify keeping input local. They leave the shape of the local operator
+open. Start with one task owner. Keep pointer motion local, let the
+surface owner interpret a click using the current view, and let the
+copy owner alone reconcile the selected revision. A USB owner has to
+consider both the mouse and the store before an exclusive operation.
+Exchange the observations required to make those decisions. Revalidate
+them before committing a shared effect.
+
+An escalation should identify the unresolved goal, observations and
+their ages, what the local controller already did, when an answer
+would still help, and what will continue in its absence. A return
+decision must still match the request, binding and current authority.
+A parent can replace a policy within its remit or ask the person who
+controls the workspace. The fastest local action may be to wait,
+preserve an outstanding receipt and keep the user informed.
+
+A language model may help with an unfamiliar instruction. That choice
+is independent of whether two drivers share a controller. Review the
+[actual choice errors](../results/WORKSPACE.md#choosing-between-a-draft-and-its-counts)
+before relying on one. The next discriminating test is an end-to-end
+comparison on the same running workload with real service costs and
+the same grants. Split an owner only if the improvement survives that
+control.
