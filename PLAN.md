@@ -65,9 +65,11 @@ the link dropped inside the store.
    and a read-only check of the live receiver. Check the physical screen
    and keyboard. A [generation 16 cold boot](bench/results/WORKSPACE.md#booting-straight-into-the-notebook-dashboard)
    meets the 4,000-line target with the original wired mouse program.
-   Before changing the default, verify physical input on both profiles
-   and settle how the generation 13 Wi-Fi companion will coexist with
-   the notebook.
+   [Generation 17 in QEMU](bench/results/WORKSPACE.md#sharing-the-notebook-with-a-background-service)
+   uses separate reports for the notebook and the Wi-Fi service. The
+   existing board and cache programs predate that dashboard. Before
+   changing the default, verify physical input on both profiles, provide
+   compatible startup checks and repeat a live transfer with the editor.
 7. [x] Test [Linux folder recovery](bench/results/WORKSPACE.md#recovering-one-linux-request)
    and [replacing the Linux peer](bench/results/WORKSPACE.md#replacing-the-linux-peer)
    after process loss. A claimed but missing file still needs a decision.

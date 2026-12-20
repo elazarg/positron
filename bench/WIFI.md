@@ -2038,6 +2038,14 @@ controller and echo endpoint with a simulated association, clock,
 queues, dashboard windows and device replies. Only the
 [physical runs](results/WIFI-INIT.md#usb-station-on-the-predator) measure the radio.
 
+For the experimental notebook, run `python3 -m bench.notebook_service`.
+The [generation 17 guests](results/WORKSPACE.md#sharing-the-notebook-with-a-background-service)
+run the resident and library programs alongside the editor with
+transmission disabled. The editor uses reports 11 and 12. The station
+keeps 24 and above. The older board and firmware cache releases cannot
+start on that generation. The physical commands still require the
+generation 13 receiver.
+
 ### Timing and local input
 
 For the [USB measurements](results/WIFI-INIT.md#usb-station-on-the-predator)

@@ -18,7 +18,7 @@ from bench.x86_ble import check, panel
 from bench.x86_note import rejected
 from harness import ble_art
 from harness import x86_touch as touch
-from harness.cockpit import mouse, render, revisions
+from harness.cockpit import mouse, render
 from harness.cockpit.revisions import Phase, RevisionPeer, Step
 from harness.x86_boot import GLYPHS
 from tools import live_x86, touch_startup, x86_ble_kit, x86_media
@@ -35,7 +35,7 @@ def guest_files():
     return files
 
 
-def offline_map(shot, profile):
+def offline_map(shot, profile, generation):
     read = reader(shot)
     label = "9560 FW ON USB /" if profile == boot.PREDATOR else "INTEL CNVI / OFFLINE"
     check(
@@ -43,7 +43,9 @@ def offline_map(shot, profile):
         "Wrong laptop map",
     )
     check(read(493, 179, len(label), DIM) == label, "Wrong Wi-Fi card")
-    check(read(660, 297, 13, WHITE, 2) == "GENERATION 16", "Missing generation")
+    check(
+        read(660, 297, 13, WHITE, 2) == f"GENERATION {generation}", "Missing generation"
+    )
     check(read(660, 178, 12, WHITE, 2) == "N FOR A NOTE", "Missing edit hint")
     return boot.map_pixels(shot)
 
@@ -76,7 +78,8 @@ async def partial(op, profile):
     return len(data)
 
 
-async def fallback(accel, profile, image, files, receiver):
+async def fallback(accel, profile, image, files, build):
+    receiver = build["receiver"]
     with boot.guest(accel, image, files, profile=profile) as (radio, _, _):
         radio.wait(lambda: radio.advertising, 50)
         await asyncio.sleep(1)
@@ -90,7 +93,9 @@ async def fallback(accel, profile, image, files, receiver):
             and not op.retries,
             "An unrelated public key should leave the local console available",
         )
-        await rejected(op, op.request(offset=24))
+        await rejected(
+            op, op.request(offset=note_image.reports(build["generation"]).request)
+        )
         return version["generation"]
 
 
@@ -106,7 +111,7 @@ async def exercise(accel, profile, image, files, build, *, after_claim, screens)
 
         radio.wait(lambda: radio.advertising, 50)
         await asyncio.sleep(1)
-        before = offline_map(view(), profile)
+        before = offline_map(view(), profile, build["generation"])
         check(
             radio.ddc == files[radio.firmware + ".DDC"] and radio.fragments,
             "Wrong radio",
@@ -149,16 +154,16 @@ async def exercise(accel, profile, image, files, build, *, after_claim, screens)
             "Unexpected USB controller",
         )
         await op.request(12, 13)
-        peer = RevisionPeer(folder)
+        peer = RevisionPeer(folder, pages=note_image.reports(build["generation"]))
         check((await peer.attach(op)).phase == Phase.IDLE, "Unexpected request")
-        await rejected(op, op.request(offset=25))
+        await rejected(op, op.request(offset=peer.pages.payload))
         press("n")
         press("tab")
         for key in DRAFT[len(SAMPLE) :]:
             press(key)
         press("grave_accent")
         await note_witness.observe(view, DRAFT, 1, "COPY REQUESTED", "AWAIT PEER CLAIM")
-        queued = await revisions.status(op)
+        queued = await peer.status(op)
         check(queued.step == Step.APPEND, "No selection before the interrupted upload")
         press("esc")
         committed = boot.map_pixels(view())
@@ -172,9 +177,12 @@ async def exercise(accel, profile, image, files, build, *, after_claim, screens)
         await rejected(op, op.request(12, 11))
         press("n")
         await note_witness.observe(view, DRAFT, 1, "COPY REQUESTED", "AWAIT PEER CLAIM")
-        request = await revisions.status(op)
+        request = await peer.status(op)
         check(request == queued and request.revision == 1, "Pending copy changed")
-        check((await op.request(offset=25)).data == SAMPLE.encode(), "Unselected bytes")
+        check(
+            (await op.request(offset=peer.pages.payload)).data == SAMPLE.encode(),
+            "Unselected bytes",
+        )
         if after_claim:
             folder.disconnect = radio.disconnect
             check(
@@ -194,7 +202,7 @@ async def exercise(accel, profile, image, files, build, *, after_claim, screens)
             resumed.key != op.key and await touch.revision(resumed) == version,
             "F2 failed",
         )
-        pending = await revisions.status(resumed)
+        pending = await peer.status(resumed)
         check(
             pending.folder == peer.folder
             and pending.step == Step.WAIT
@@ -203,7 +211,7 @@ async def exercise(accel, profile, image, files, build, *, after_claim, screens)
             "Rekey lost the request or reused an offer",
         )
         await rejected(resumed, resumed.request(12, 19, request.ticket))
-        await rejected(resumed, resumed.request(offset=25))
+        await rejected(resumed, resumed.request(offset=peer.pages.payload))
         press("2")
         press("n")
         message = (
@@ -218,9 +226,9 @@ async def exercise(accel, profile, image, files, build, *, after_claim, screens)
                 await peer.serve(resumed, action) == Step.APPEND,
                 "No append after recovery",
             )
-            action = await revisions.status(resumed)
+            action = await peer.status(resumed)
         check(await peer.serve(resumed, action) == Step.CHECK, "No read after recovery")
-        final = await revisions.status(resumed)
+        final = await peer.status(resumed)
         check(final.phase == Phase.VERIFIED and final.revision == 1, "Unverified copy")
         frame = await note_witness.observe(
             view, DRAFT, 1, "COPY VERIFIED", "EDITS UNSAVED"
@@ -280,15 +288,19 @@ async def exercise(accel, profile, image, files, build, *, after_claim, screens)
         }
 
 
-async def run(tmp, accelerators, screens=None):
+def prepare(tmp, generation):
     key, other = tmp / "guest.pem", tmp / "other.pem"
     live_x86.generate(key)
     live_x86.generate(other)
-    loader, build = note_image.assemble(tmp, key)
+    loader, build = note_image.assemble(tmp, key, generation)
     image = x86_media.build(loader)
     files = guest_files()
     correct = files | {"UPDATE.PUB": live_x86.public(key)}
     wrong = files | {"UPDATE.PUB": live_x86.public(other)}
+    return key, image, correct, wrong, build
+
+
+async def matrix(accelerators, screens, image, correct, wrong, build):
     results, controls = [], []
     for accel in accelerators:
         for profile in PROFILES:
@@ -304,7 +316,7 @@ async def run(tmp, accelerators, screens=None):
                         screens=screens,
                     )
                 )
-            generation = await fallback(accel, profile, image, wrong, build["receiver"])
+            generation = await fallback(accel, profile, image, wrong, build)
             controls.append(
                 {
                     "accel": accel,
@@ -313,6 +325,11 @@ async def run(tmp, accelerators, screens=None):
                 }
             )
     return {"build": build, "guests": results, "controls": controls}
+
+
+async def run(tmp, accelerators, screens=None):
+    _, image, correct, wrong, build = prepare(tmp, note_image.GENERATION)
+    return await matrix(accelerators, screens, image, correct, wrong, build)
 
 
 def main():

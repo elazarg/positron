@@ -207,7 +207,7 @@ stays outside these trials.
 ### Notebook protocol
 
 The [generation 15 trial](../x86_note.py) and the
-[generation 16 boot](note.c) share the same controls. On the
+[generation 16 and 17 boots](note_image.py) share the same controls. On the
 dashboard press **N** to start or resume a local note. Type ordinary
 ASCII, use Enter for a new line and Backspace to correct the end.
 There are five rows of 30 cells including the caret and a 112-byte
@@ -215,7 +215,7 @@ limit. **Tab** selects one copy for the attached peer. The **grave
 accent** key switches workers. **Esc** returns to the dashboard.
 Esc there still opens the receiver's private pad. Switching views keeps
 the note in RAM. Generation 15 can lose it on pairing again.
-Generation 16 preserves the draft and request through F2. Both lose
+Generations 16 and 17 preserve the draft and request through F2. All lose
 them on reboot and can lose them on a runtime change.
 
 The [owner](revision.h) uses the existing authenticated dashboard
@@ -228,11 +228,20 @@ confidentiality. Use no private text.
 | Message | Meaning |
 |---|---|
 | Action 18 | A 64-bit attachment ID and a 32-bit next revision. Zero revision offers reads only. A new [service instance](../../harness/cockpit/revisions.py) gets a different ID by default. |
-| Report 24 | `REV1`, a 16-byte ticket, a 32-bit step and a 32-bit phase. The ticket holds the attachment ID, revision and a 32-bit decision epoch. |
-| Report 25 | Only for a current append proposal, return the locally selected snapshot. Reading it authorizes no write. |
+| Report 24 on 15–16, 11 on 17 | `REV1`, a 16-byte ticket, a 32-bit step and a 32-bit phase. The ticket holds the attachment ID, revision and a 32-bit decision epoch. |
+| Report 25 on 15–16, 12 on 17 | Only for a current append proposal, return the locally selected snapshot. Reading it authorizes no write. |
 | Action 19 | Claim the 16-byte ticket. Wait for confirmation before creating that revision exactly once. A stale claim fails. |
 | Action 20 | Supply a current check ticket and the reopened bytes. The owner compares every byte before accepting the result. |
 | Reports 26–31 | Generation 15 only. Experiment counters, sampling windows and timings for up to 160 successful edits. No text. |
+
+For the confirmed generation 17 guest, use
+`RevisionPeer(folder, pages=ReportPages.FOREGROUND)` and
+`await peer.status(op)` throughout the connection. Pass the same
+`pages` argument to `for_folder` when replacing the service. The
+original pair remains the default for 15 and 16. Never try one pair
+and fall back to the other. A Wi-Fi service can act on a read of
+report 25. The direction of a message distinguishes a report from
+an action with the same number.
 
 The [workers](route.h) see facts and edges. For this one request the
 edges are draft to attempted revision and attempted revision to verified
@@ -268,6 +277,12 @@ dashboard and withdraws the peer's offer. Press N again to resume the
 same note. The peer must advertise the same folder before work continues.
 For the generation 15 timing experiment the builder reads the original
 editor with `git show 44ea5ac:bench/operator/note.c`.
+
+Run `python3 -m bench.notebook_service` to add a [background service](../results/WORKSPACE.md#sharing-the-notebook-with-a-background-service)
+in a separate generation 17 guest. The two Wi-Fi programs have no
+transmitting configuration and the guest has no Wi-Fi device. The
+copy still travels on the emulated dashboard connection. The guest
+does not qualify as a target of the physical operator.
 
 ### Try the notebook on the Predator
 

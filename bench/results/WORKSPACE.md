@@ -513,6 +513,98 @@ Individual CPU readings and disposable signatures vary and are omitted
 from the JSON. This tests replacement of a connection within one boot.
 A reboot still discards the note and the request.
 
+## Sharing the notebook with a background service
+
+On 20 December 2026 the [generation 17 trial](../notebook_service.py)
+kept the notebook active while signed programs took turns in the second
+bank. The [record](workspace/notebook-service.json) covers 24 QEMU boots.
+KVM and TCG each used the Predator and ThinkPad profiles. Each combination
+ran three service cases, two pairing interruptions and one unrelated
+public key control. Two complete runs of the final trial produced
+identical JSON. No transport retry was needed. An earlier repeat ended
+on signal 15 after 20 boots. It produced no record and is excluded.
+The cause of that interruption is unknown.
+
+The [receiver](../../gate/x86/touch/session.c) gives reports 24 and up to
+the active program. A Wi-Fi loader can start work in response to one of
+those reads. The [generation 17 build](../operator/note_image.py) moves
+the notebook's two reports to 11 and 12, both routed to the foreground.
+The [folder peer](../../harness/cockpit/revisions.py) chooses its pages
+before attaching. A separate guest image accepts a companion on exactly
+generation 17. The signatures, service role, version ordering, user input
+and report dispatch checks remain in place. The stock receiver is
+unchanged. Repeating the generation 16 experiment reproduced its
+published JSON byte for byte.
+
+| Program | Version | Signed bytes | Bytes uploaded | Lines with the notebook |
+|---|---:|---:|---:|---:|
+| [Turn counter](../companion.c) | 99 | 604 | 604 | 4,024 |
+| [Board and cache check](../operator/note_preflight.c) | 77 | 2,676 | 2,676 | 4,178 |
+| [Resident station](WIFI-INIT.md#usb-station-on-the-predator) | 72 | 29,496 | 352 | 6,520 |
+| [Library station](WIFI-INIT.md#several-guides-on-one-association) | 76 | 29,496 | 29,496 | 6,715 |
+
+The receiver and notebook still take 4,000 lines, including the wired
+mouse program. The table adds each trial and its headers separately.
+Every combination exceeds that boot target. The signed notebook body
+occupies 25,795 bytes. The USB catalog and firmware match the generation
+13 inputs. The resident program used the existing template. The library
+program used a full upload. Both stations used the non-transmitting guest
+configuration.
+
+In all 12 service sessions the notebook refused a draft read until
+**Tab** selected `sun`. The guest then typed `rise` and switched workers.
+It rejected the previous worker's claim. Linux created revision 1
+once and reopened it once. A separate file check found only `sun`.
+The guest showed `sunrise`, **COPY VERIFIED** and **EDITS UNSAVED**.
+It accepted another character and kept the draft through a second
+board and cache check.
+
+* In four counter runs the service advanced during typing and accepted
+  one action. The link dropped between publication and the directory
+  sync. Reconnecting verified the original revision. A new instance
+  observed exactly one stop in the fixture's retained counters.
+* In eight station runs the guest reported no device. The service
+  stayed idle while the notebook offered a copy and while its readback
+  was pending. An attempted dashboard edit was refused with the note
+  open. The [writer](../operator/note_companion.py) deferred the event
+  until **Esc** returned to the map. After switching views twice and
+  pinning Wi-Fi, the harness read the status, transport and return
+  instruction from the pixels. **N** restored the text and caret.
+
+![The guest shows no Wi-Fi device, a note on Bluetooth and N to resume](workspace/notebook-service.png)
+
+The old signed board and cache programs (14 and 15) staged successfully
+but were refused at activation. They are older than the running
+dashboard. A new read-only companion restricted to QEMU checked the
+board and hashed all 47 firmware blocks and the whole cache before
+and after each service session. The Predator profile matched all blocks
+and the complete image. The ThinkPad profile matched zero blocks.
+The checks do not establish that the firmware ran.
+
+### Repeat the service sessions
+
+Use the [cold boot prerequisites](#repeat-the-cold-boots) and a checkout
+with Git history. No physical receiver, pairing window, access point
+or administrator approval is needed.
+
+```sh
+python3 -m bench.notebook_service --output /tmp/notebook-service.json
+cmp /tmp/notebook-service.json bench/results/workspace/notebook-service.json
+python3 -m unittest tests.test_notebook_service tests.test_notebook_boot \
+  tests.test_x86_note tests.test_ganglion_progress
+```
+
+Use `--accel tcg` to run the emulated half or `--screens DIR` for
+verified guest frames. The displayed clock and disposable signing keys
+stay out of the JSON. The screenshot is from the KVM Predator profile
+with the library program active.
+
+The notebook used the modeled Bluetooth link throughout. No Wi-Fi
+device, association, traffic or physical keyboard was tested. An active
+radio may have different timing or stop behavior. The physical tools
+still require the measured generation 13 setup. A compatible hardware
+startup procedure and a live transfer alongside local editing remain open.
+
 ## The ThinkPad revision service
 
 On 20 December 2026 the [physical readiness check](workspace/peer-check.json)

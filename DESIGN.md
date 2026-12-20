@@ -1148,6 +1148,21 @@ power can still destroy this state. The boot selects the signed dashboard
 directly, with a local keyboard fallback and a single touchpad probe.
 The generation 13 USB image remains the physical default.
 
+The [generation 17 guest](bench/results/WORKSPACE.md#sharing-the-notebook-with-a-background-service)
+keeps the editor in the foreground while a signed service runs in the
+other bank. The receiver routes reports 24 and above to the active
+program. Two notebook reports formerly in that range move to pages
+11 and 12 on this build. The peer chooses the pair from the identified
+build before attaching. Reading the wrong page can advance a device
+operation, so it never probes both pairs. Claim and readback actions
+still go to the foreground.
+
+The service can keep reporting while the note has focus. A pending
+dashboard edit keeps its observation time and waits for the map or
+statistics view. Delivery checks the same connection, receiver and
+companion. An uncertain outcome ends the attempt. The service cannot
+take the keyboard or paint across an open note through this interface.
+
 The [ThinkPad service](bench/predator_note.py) serializes folder calls
 outside the Bluetooth loop. Cancelling the caller waits for the
 outstanding filesystem operation before closing the directory. The

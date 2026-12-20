@@ -30,9 +30,9 @@ def digest(content):
     return sha256(content).hexdigest()
 
 
-def input_test(work, flags=()):
+def input_test(work, flags=(), *, generation=note_image.GENERATION):
     start = (build_x86.SOURCE / "touch/startup.c").read_text()
-    (work / "startup.c").write_text(note_image.startup(start))
+    (work / "startup.c").write_text(note_image.startup(start, generation))
     shutil.copy(NATIVE / "touch_startup.c", work / "session.c")
     shutil.copy(NATIVE / "note_probe.h", work / "probe.h")
     exe = work / "start"
@@ -42,7 +42,7 @@ def input_test(work, flags=()):
             "-std=c11",
             "-O2",
             *flags,
-            "-DDASHBOARD=16",
+            f"-DDASHBOARD={generation}",
             "-I",
             work,
             "-I",
@@ -60,25 +60,28 @@ def input_test(work, flags=()):
 
 
 class NotebookBoot(unittest.TestCase):
+    archive = ARCHIVE
+    generation = note_image.GENERATION
+
     @unittest.skipUnless(
         platform.machine().lower() in ("x86_64", "amd64") and shutil.which("cc"),
         "x86 C compiler",
     )
     def test_touch_startup_and_keyboard_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
-            input_test(Path(tmp))
+            input_test(Path(tmp), generation=self.generation)
 
     def test_measured_sources_and_budget(self):
-        build = json.loads(ARCHIVE.read_bytes())["build"]
+        build = json.loads(self.archive.read_bytes())["build"]
         self.assertEqual(build["base"], touch_observer.PRELOAD_SOURCE)
         self.assertNotIn(build["receiver"], touch_observer.DASHBOARD_RECEIVERS)
         self.assertEqual(build["receiver"], build_x86.source_id(build["inputs"]))
-        self.assertEqual(build["generation"], note_image.GENERATION)
+        self.assertEqual(build["generation"], self.generation)
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             touch_receiver.source_tree(work)
             touch_startup.configure(work, preload=True)
-            boot, app = note_image.sources(work)
+            boot, app = note_image.sources(work, self.generation)
             for name in (
                 "touch/session.c",
                 "touch/transition.h",
@@ -86,7 +89,16 @@ class NotebookBoot(unittest.TestCase):
                 "touch/drive.c",
                 "touch/preload.h",
             ):
-                self.assertEqual(boot[name], (work / "source" / name).read_bytes())
+                expected = (work / "source" / name).read_bytes()
+                if (
+                    self.generation == note_image.SHARED
+                    and name == "touch/transition.h"
+                ):
+                    self.assertEqual(expected.count(b"live.generation == 13"), 1)
+                    expected = expected.replace(
+                        b"live.generation == 13", b"live.generation == 17"
+                    )
+                self.assertEqual(boot[name], expected)
         self.assertEqual(
             build["runtime_sources"], {name: digest(data) for name, data in app.items()}
         )
@@ -105,21 +117,21 @@ class NotebookBoot(unittest.TestCase):
         self.assertLessEqual(data["offset"] + data["bytes"], live_x86.BANK)
 
     def test_layouts_match_the_recording(self):
-        inputs = json.loads(ARCHIVE.read_bytes())["build"]["inputs"]
+        inputs = json.loads(self.archive.read_bytes())["build"]["inputs"]
         for which, pad, thinkpad in (
             ("layout", False, False),
             ("with_pad", True, False),
             ("thinkpad", False, True),
         ):
             raw = touch_startup.scene(
-                pad, preload=True, thinkpad=thinkpad, notebook=True
+                pad, preload=True, thinkpad=thinkpad, generation=self.generation
             )
-            self.assertIn(b"GENERATION 16", raw)
+            self.assertIn(f"GENERATION {self.generation}".encode(), raw)
             self.assertIn(b"N FOR A NOTE", raw)
             self.assertEqual(digest(raw), inputs[which])
 
     def test_rekey_before_and_after_publication(self):
-        record = json.loads(ARCHIVE.read_bytes())
+        record = json.loads(self.archive.read_bytes())
         cases = set(itertools.product(("kvm", "tcg"), ("Predator", "ThinkPad")))
         pending = {(*case, phase) for case in cases for phase in ("WAITING", "SENT")}
         maps = {}

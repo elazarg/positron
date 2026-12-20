@@ -6,11 +6,21 @@ from hashlib import sha256
 from pathlib import Path
 from textwrap import dedent, indent
 
+from harness.cockpit.revisions import ReportPages
 from tools import build_x86 as build
 from tools import kloc, live_x86, mouse_bytes, touch_observer, touch_startup
 
 ROOT = Path(__file__).parent
 GENERATION = 16
+SHARED = 17
+
+
+def reports(generation):
+    if generation == GENERATION:
+        return ReportPages.ORIGINAL
+    if generation == SHARED:
+        return ReportPages.FOREGROUND
+    raise ValueError("Unknown notebook generation")
 
 
 def once(text, old, new):
@@ -50,7 +60,7 @@ def focus(text):
     return once(text, '"INVENTORY ONLY"', 'shown ? "DASHBOARD KEYS" : "TYPING IN NOTE"')
 
 
-def startup(text):
+def startup(text, generation=GENERATION):
     """Drop the intermediate live release. Keep all normal activation checks."""
     start = text.index("static int prepare(")
     end = text.index("/* Use the measured boot_info", start)
@@ -62,11 +72,11 @@ def startup(text):
         "extern u8 descriptor[30];\nextern int prepare(struct service *);",
     )
     text = once(text, "prepare();", "prepare(&services);")
-    text = once(text, "WORKSPACE_SIZE,13", f"WORKSPACE_SIZE,{GENERATION}")
-    return once(text, "live.generation==13", f"live.generation=={GENERATION}")
+    text = once(text, "WORKSPACE_SIZE,13", f"WORKSPACE_SIZE,{generation}")
+    return once(text, "live.generation==13", f"live.generation=={generation}")
 
 
-def sources(tmp):
+def sources(tmp, generation=GENERATION):
     # assemble() first reproduced both the original receiver and the
     # measured USB preload. Take the exact configured inputs from that build.
     manifest = json.loads(touch_observer.MANIFEST.read_bytes())
@@ -77,7 +87,9 @@ def sources(tmp):
     boot["ble/console.c"] = once(
         console, "ESC PAD   F2 KEY", "ESC BACK  F2 KEY"
     ).encode()
-    boot["touch/startup.c"] = startup(boot["touch/startup.c"].decode()).encode()
+    boot["touch/startup.c"] = startup(
+        boot["touch/startup.c"].decode(), generation
+    ).encode()
     for name in ("initial.c", "input.S", "bundle.S"):
         boot["touch/" + name] = (ROOT / "boot" / name).read_bytes()
     driver = (build.SOURCE / "touch/control.c").read_bytes()
@@ -90,6 +102,19 @@ def sources(tmp):
     }
     for name in ("route.h", "revision.h", "note.c"):
         app[name] = (ROOT / name).read_bytes()
+    pages = reports(generation)
+    if generation == SHARED:
+        # A separate guest receiver admits a companion on exactly its own
+        # foreground generation. The measured USB receiver stays unchanged.
+        boot["touch/transition.h"] = once(
+            boot["touch/transition.h"].decode(),
+            "live.generation == 13",
+            f"live.generation == {generation}",
+        ).encode()
+        # session.c reserves reports 24 and up for the active service.
+        text = once(app["note.c"].decode(), "Generation 16", f"Generation {generation}")
+        text = once(text, "i==24 &&", f"i=={pages.request} &&")
+        app["note.c"] = once(text, "i==25 &&", f"i=={pages.payload} &&").encode()
     app["touch/focus.h"] = focus(app["touch/focus.h"].decode()).encode()
     app["touch/observer.c"] = display(app["touch/observer.c"].decode()).encode()
     return boot, app
@@ -124,23 +149,23 @@ def line_count(boot, app):
     }
 
 
-def assemble(tmp, key):
+def assemble(tmp, key, generation=GENERATION):
     _, base = touch_startup.assemble(tmp, key, preload=True)
-    boot, app = sources(tmp)
+    boot, app = sources(tmp, generation)
     lines = line_count(boot, app)
     mouse = mouse_bytes.mouse_bytes()
     layout = {}
     raw = touch_observer.link_dashboard(
-        app, "note.c", GENERATION, mouse, entry="note_entry", layout=layout
+        app, "note.c", generation, mouse, entry="note_entry", layout=layout
     )
     header = raw[: live_x86.HEADER.size]
     body = raw[len(header) :]
     parts = {
         "workspace": header + live_x86.sign(key, header) + body,
-        "layout": touch_startup.scene(False, preload=True, notebook=True),
-        "with_pad": touch_startup.scene(True, preload=True, notebook=True),
+        "layout": touch_startup.scene(False, preload=True, generation=generation),
+        "with_pad": touch_startup.scene(True, preload=True, generation=generation),
         "thinkpad": touch_startup.scene(
-            False, preload=True, thinkpad=True, notebook=True
+            False, preload=True, thinkpad=True, generation=generation
         ),
         "catalog": (tmp / "catalog").read_bytes(),
         "firmware": (tmp / "firmware").read_bytes(),
@@ -177,7 +202,7 @@ def assemble(tmp, key):
     return loader, {
         "base": base["receiver"],
         "receiver": receiver,
-        "generation": GENERATION,
+        "generation": generation,
         "lines": lines,
         "runtime_sha256": sha256(body).hexdigest(),
         "mouse_sha256": sha256(mouse).hexdigest(),

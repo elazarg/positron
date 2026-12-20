@@ -10,7 +10,7 @@ import secrets
 import struct
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-from enum import IntEnum
+from enum import Enum, IntEnum
 from hashlib import sha256
 from pathlib import Path
 
@@ -21,6 +21,21 @@ TICKET = struct.Struct("<QII")
 STATUS = struct.Struct("<4sQ4I")
 LIMIT = 112
 LAST = 99_999_999
+
+
+class ReportPages(Enum):
+    """Choose from the confirmed notebook build before requesting a page.
+
+    The companion already uses 24 and 25. Even a read can advance a
+    device operation, so never probe the other pair to guess the version.
+    """
+
+    ORIGINAL = (24, 25)
+    FOREGROUND = (11, 12)
+
+    def __init__(self, request, payload):
+        self.request = request
+        self.payload = payload
 
 
 class Step(IntEnum):
@@ -50,8 +65,8 @@ class Request:
         return TICKET.pack(self.folder, self.revision, self.epoch)
 
 
-async def status(op) -> Request:
-    data = (await op.request(offset=24)).data
+async def status(op, *, pages=ReportPages.ORIGINAL) -> Request:
+    data = (await op.request(offset=pages.request)).data
     if len(data) != STATUS.size:
         raise ValueError("Expected a notebook report")
     tag, folder, revision, epoch, step, phase = STATUS.unpack(data)
@@ -84,13 +99,14 @@ class RevisionPeer:
     must be usable from a worker thread, like the Linux folder.
     """
 
-    def __init__(self, store: Store):
+    def __init__(self, store: Store, *, pages=ReportPages.ORIGINAL):
         self._store = store
+        self.pages = pages
         self.folder = secrets.randbelow(2**64 - 1) + 1
 
     @classmethod
     @contextmanager
-    def for_folder(cls, path: Path, *, create=False):
+    def for_folder(cls, path: Path, *, create=False, pages=ReportPages.ORIGINAL):
         """Opt in to restart with the same marked Linux folder.
 
         Only the first attachment should pass create=True. The public ID
@@ -99,7 +115,7 @@ class RevisionPeer:
         from harness.worlds.native.folders import Destination
 
         with closing(Destination(path, create=create)) as store:
-            peer = cls(store)
+            peer = cls(store, pages=pages)
             digest = sha256(b"REV1\0" + store.expected.encode("ascii")).digest()
             peer.folder = int.from_bytes(digest[:8], "little") or 1
             yield peer
@@ -110,18 +126,21 @@ class RevisionPeer:
             return 0  # Checks can continue with a read-only offer.
         return offer.head + 1
 
+    async def status(self, op) -> Request:
+        return await status(op, pages=self.pages)
+
     async def attach(self, op) -> Request:
         await op.request(12, 18, OFFER.pack(self.folder, await self._next()))
-        return await status(op)
+        return await self.status(op)
 
     async def resume(self, op) -> Request:
         """Rejoin a surviving owner. A claimed copy only needs a read."""
-        pending = await status(op)
+        pending = await self.status(op)
         if pending.folder != self.folder:
             raise ValueError("The folder attachment changed")
         if pending.phase == Phase.SENT:
             await op.request(12, 18, OFFER.pack(self.folder, 0))
-            return await status(op)
+            return await self.status(op)
         return await self.attach(op)
 
     async def serve(self, op, request: Request) -> Step:
@@ -131,7 +150,7 @@ class RevisionPeer:
         if request.step == Step.APPEND:
             if not request.revision or await self._next() != request.revision:
                 return Step.WAIT
-            payload = (await op.request(offset=25)).data
+            payload = (await op.request(offset=self.pages.payload)).data
             if not 0 < len(payload) <= LIMIT:
                 raise ValueError("Invalid frozen revision")
             # The owner checks the attachment, slot and decision epoch again.

@@ -26,11 +26,13 @@ STARTUP = (
 DRIVER_SHA = "4f253b0303dc4710706c92fc796af4162c02a6bc9afd8ff967297ddaae9ad801"
 
 
-def scene(pad, *, preload=False, thinkpad=False, notebook=False):
+def scene(pad, *, preload=False, thinkpad=False, generation=13):
     """No saved snapshot, connection claim or invented clock on a new boot."""
     if thinkpad and pad:
         raise ValueError("No Predator touchpad on the ThinkPad profile")
-    generation = 16 if notebook else 13
+    if generation not in (13, 16, 17):
+        raise ValueError("Unknown boot dashboard")
+    notebook = generation != 13
     display = "1080-row viewport" if thinkpad else "1920 x 1080 / UEFI"
     wifi = "Awaiting report"
     if preload:

@@ -93,6 +93,18 @@ local typing has focus. On the first visible card it takes 12 calls,
 then 11 for each subsequent card. The standalone progress command
 continues to take full snapshots.
 
+### Notebook guest
+
+The [generation 17 experiment](../bench/results/WORKSPACE.md#sharing-the-notebook-with-a-background-service)
+uses the same Wi-Fi edit and receipt check. Its [guest writer](../bench/operator/note_companion.py)
+retains one observation at its original UTC time. It checks keyboard
+focus first. If a note or the private pad is open, it waits without
+sending a text action. When the dashboard returns, the writer checks
+the connection and the exact signed service, issues the edit once and
+checks the card, sequence, receipt and edit count. A changed connection
+or an uncertain result ends the attempt. The normal progress command's
+supported physical builds are unchanged.
+
 ## Contract
 
 Each input is a UTF-8 JSON object on one line of at most 1,024 bytes

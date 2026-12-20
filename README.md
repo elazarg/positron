@@ -112,8 +112,15 @@ The physical keyboard trial remains open. A separate
 [cold boot in QEMU](bench/results/WORKSPACE.md#booting-straight-into-the-notebook-dashboard)
 starts generation 16 with **N** for notes before pairing. It fits the
 4,000-line budget with the wired mouse driver included. Run
-`python3 -m bench.notebook_boot` to exercise it. The stick still boots
-generation 13.
+`python3 -m bench.notebook_boot` to exercise it.
+
+In [generation 17 guests](bench/results/WORKSPACE.md#sharing-the-notebook-with-a-background-service)
+the notebook and a background Wi-Fi program use separate reports. A
+copy finished over the simulated Bluetooth link while the radio program
+was idle. The dashboard waited until typing ended to show its update.
+Run `python3 -m bench.notebook_service` to repeat this in QEMU. The stick
+still boots generation 13. A physical transfer with the new editor
+remains untested.
 
 The workspaces and the machine inspector share the Predator dashboard’s
 [monitoring language](harness/monitor/README.md). **Now** shows the

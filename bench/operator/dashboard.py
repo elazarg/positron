@@ -112,6 +112,18 @@ async def sample(
         or runtime["staged"]
     ):
         raise ValueError(f"Expected the confirmed generation {release} dashboard")
+    return await view(
+        op,
+        release,
+        initial,
+        automatic=automatic,
+        compact=compact,
+        receiver_check=receiver_check,
+    )
+
+
+async def view(op, release, initial, *, automatic, compact, receiver_check=None):
+    """Read one stable frame after the caller has identified the active program."""
     if release >= 12 and await render.keyboard(op) != "dashboard":
         raise ValueError("Dashboard paused for local typing")
     details = None if compact else await render.details(op)

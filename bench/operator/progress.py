@@ -67,8 +67,19 @@ async def deliver(
         if not full_sample:
             context["receiver_check"] = receiver_check
     before = await dashboard.sample(op, None, **context)
+
+    async def observe():
+        return await dashboard.sample(op, before["generation"], **context)
+
+    if before["generation"] != 13:
+        wifi = None
+    return await edit(op, data, before, observe, retries, wifi)
+
+
+async def edit(op, data, before, observe, retries, wifi):
+    """Apply one edit between two checked observations from the same writer."""
     generation = before["generation"]
-    card = generation == 13 and wifi is not None
+    card = wifi is not None
     seq = before["next"]
     if max(seq, before["edits"]) >= 0xFFFFFFFF:
         raise ValueError("Counter exhausted")
@@ -82,7 +93,7 @@ async def deliver(
     ack = await render.text(op, data, wifi=card)
     if card and await render.wifi_report(op) != wifi:
         raise ValueError("Wi-Fi card readback disagrees with the observation")
-    after = await dashboard.sample(op, generation, **context)
+    after = await observe()
     if dashboard.classify(intent, after) != "applied":
         raise ValueError("Dashboard edit unverified. Stop and inspect before resuming.")
     return {
