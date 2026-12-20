@@ -251,6 +251,29 @@ def decode(summary, records):
     }
 
 
+COUNTERS = ("frames", "edits")
+FOREGROUND = ("performance", "pin", "held", "mouse_phase")
+
+
+def dashboard_report(before, after, *, applied_edits=0):
+    """Compare two public samples. Frames and edits are separate from focus."""
+    names = COUNTERS + FOREGROUND
+    first = dict(zip(names, before, strict=True))
+    last = dict(zip(names, after, strict=True))
+    expected = first | {"edits": first["edits"] + applied_edits}
+    changes = [name for name in names if last[name] != expected[name]]
+    return {
+        "dashboard_samples": {
+            "before": first,
+            "after": last,
+            "applied_edits": applied_edits,
+        },
+        "dashboard_changes": changes,
+        "dashboard_counters_match": not any(k in changes for k in COUNTERS),
+        "view_selection_and_mouse_preserved": not any(k in changes for k in FOREGROUND),
+    }
+
+
 async def state(op):
     metrics = await render.status(op)
     focus = await render.focus(op)
@@ -309,7 +332,7 @@ async def observe(op, release):
         "inventory": inventory,
         "trial_s": elapsed,
         "restored": True,
-        "view_selection_and_mouse_preserved": before == await state(op),
+        **dashboard_report(before, await state(op)),
         "retries": op.retries,
     }
 

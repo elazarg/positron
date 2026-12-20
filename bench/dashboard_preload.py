@@ -122,9 +122,12 @@ async def verify_profile(tmp, op, key, profile, accel):
         result["initial_matches"] == (cache.PARTS if seeded else 0)
         and not result["sent"]
         and result["whole_verified"] == seeded
-        and result["upload_bytes"] == usb_programs.HEADER
-        and result["view_selection_and_mouse_preserved"],
+        and result["upload_bytes"] == usb_programs.HEADER,
         "Wrong cold firmware cache",
+    )
+    check(
+        result["restored"] and result["view_selection_and_mouse_preserved"],
+        f"Dashboard did not return intact ({result['dashboard_changes']})",
     )
     tests = await controls(tmp, op, key, prior)
     service = await station(tmp, op, key, prior)

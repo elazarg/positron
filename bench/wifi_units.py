@@ -225,7 +225,7 @@ async def observe(tmp, op, key, platform):
         "all_placed": not survey["unplaced"] and not survey["conflicting"],
         **times,
         "restored": True,
-        "view_selection_and_mouse_preserved": before == await board.state(op),
+        **board.dashboard_report(before, await board.state(op)),
         "retries": op.retries,
     }
 

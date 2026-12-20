@@ -926,8 +926,9 @@ and length must match the request and the status must be zero.
 The 69 µs interval starts just before advancing the local queue and
 ends when the polling loop observes the new buffer. No Wi-Fi traffic
 was involved. The first control with the writable command page reported
-a change in the dashboard's view, pin or mouse state. The cause is
-unknown. The other three cycles preserved it.
+a mismatch in the [combined dashboard check](#reading-dashboard-comparisons).
+The record cannot distinguish a counter increment from a view, selection
+or mouse change. The other three cycles matched.
 
 #### A refused write to the command page
 
@@ -1289,6 +1290,37 @@ preceding ones. Both modes require 15 so silence cannot pass the control.
 Only the digest comparison checks which router sent the beacon.
 Card 6 shows `ROUTER BEACON` and `CH 36 RX. OFFLINE` for a match.
 See [the measurements and earlier failures](results/WIFI-INIT.md#passive-reception).
+
+### Reading dashboard comparisons
+
+The inventory, USB port and Wi-Fi trials record two public samples in
+`dashboard_samples`. The samples come from several consecutive reads.
+Changes between the endpoints can go unseen. A difference alone does
+not identify its cause.
+
+- `restored` checks the receiver revision after rollback.
+- `view_selection_and_mouse_preserved` compares the performance view,
+  pinned card, held state and mouse driver phase. It does not describe
+  pointer motion.
+- `dashboard_counters_match` compares frame and edit counts, allowing
+  only the reported `applied_edits` verified by the controller.
+- `dashboard_changes` names every unexpected difference across these six
+  fields. An empty list means the samples matched. An absent comparison
+  on a new trial means the readback was incomplete.
+
+Older archives used a single flag for all six fields. Of the 484 such
+flags at `de1bd9c`, five were false. The
+[boot run](results/x86-touch/wifi-boot-physical.json) and
+[command control](results/x86-touch/wifi-command-physical.json)
+did not identify a field. The [station runs](results/x86-touch/wifi-station-usb-physical.json)
+named the performance view twice and pin once. An earlier
+[service calibration](results/x86-touch/wifi-service-attempts.json)
+named the pin. The archives retain their original meanings.
+
+Run `python3 -m unittest tests.test_dashboard_comparison` for independent
+changes to each field. A new frame alone leaves the selection check true
+and no longer fails the boot firmware cache check. The edit timing trial
+still requires the exact number of confirmed edits.
 
 ### Repeat the trials
 

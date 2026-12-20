@@ -55,8 +55,7 @@ async def observe(tmp, op, key, platform):
         "connected": connected(data),
         "mouse": await mouse.inspect(op),
         "restored": True,
-        "view_selection_and_mouse_preserved": before
-        == await predator_inventory.state(op),
+        **predator_inventory.dashboard_report(before, await predator_inventory.state(op)),
         "retries": op.retries,
         **times,
     }

@@ -82,7 +82,7 @@ async def observe(tmp, op, key, platform, firmware=Path("/lib/firmware")):
         "synthetic_completions": True,
         "nic_writes": False,
         "restored": True,
-        "view_selection_and_mouse_preserved": before == await board.state(op),
+        **board.dashboard_report(before, await board.state(op)),
         "retries": op.retries,
     }
 

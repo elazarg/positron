@@ -324,16 +324,18 @@ async def observe(
     return result | {"calibration": calibration}
 
 
-def dashboard_changes(before, after, station):
+def dashboard_report(before, after, station):
     """Discount only edits the controller verified on the live dashboard."""
     edits = [station.get("live_edit")]
     edits.extend(d.get("live_edit") for d in station.get("deliveries", ()))
     for window in station.get("input_checks", ()):
         edits.extend((window.get("start"), window.get("end")))
-    expected = list(before)
-    expected[1] += sum(e.get("effect") == "applied" for e in edits if e)
-    names = ("frames", "edits", "performance", "pin", "held", "mouse_phase")
-    return [name for name, a, b in zip(names, expected, after, strict=True) if a != b]
+    applied = sum(e.get("effect") == "applied" for e in edits if e)
+    return board.dashboard_report(before, after, applied_edits=applied)
+
+
+def dashboard_changes(before, after, station):
+    return dashboard_report(before, after, station)["dashboard_changes"]
 
 
 async def cycle(
@@ -491,10 +493,7 @@ async def cycle(
             row["passed"] = beacon.passed(row, mode)
         after = await board.state(op)
         station = result["load"].get("join", {}) if mode in join.SERVICES else {}
-        changes = dashboard_changes(before, after, station)
-        result["view_selection_and_mouse_preserved"] = not changes
-        if changes:
-            result["dashboard_changes"] = changes
+        result.update(dashboard_report(before, after, station))
     except (ValueError, OSError, EOFError, struct.error) as error:
         # Whatever stopped the cycle, keep what the radio had already said.
         raise Unfinished(str(error), result) from error

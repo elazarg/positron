@@ -97,7 +97,7 @@ async def observe(tmp, op, key, platform):
         "steps": steps,
         **times,
         "restored": True,
-        "view_selection_and_mouse_preserved": before == await board.state(op),
+        **board.dashboard_report(before, await board.state(op)),
         "retries": op.retries,
     }
 

@@ -143,7 +143,11 @@ async def observe(tmp, op, key, platform):
     check(read(guard) == VALUE ^ MASK, "Guard changed after rollback")
     await op.transport.reconnect()
     check(await board.ready(op) == prior, "Lost dashboard after reconnect")
-    check(await board.state(op) == before, "Changed foreground state")
+    first = board.dashboard_report(before, await board.state(op))
+    check(
+        first["view_selection_and_mouse_preserved"],
+        f"Changed foreground state ({first['dashboard_changes']})",
+    )
 
     # A second bank now takes over the page the first one left mapped.
     raw, successor = board.template(
@@ -163,13 +167,18 @@ async def observe(tmp, op, key, platform):
     )
     await op.transport.reconnect()
     check(await board.ready(op) == prior, "Lost dashboard after retirement")
-    check(await board.state(op) == before, "Changed foreground state")
+    final = board.dashboard_report(before, await board.state(op))
+    check(
+        final["view_selection_and_mouse_preserved"],
+        f"Changed foreground state ({final['dashboard_changes']})",
+    )
     check(read(0xFED9001C, "w") >> 31 == 1, "Translation off after reconnect")
     return {
         "platform": platform,
         "build": meta,
         "edu": data,
         **times,
+        **first,
         "restored": True,
         "usb_reconnected": True,
         "write_after_rollback": True,
@@ -177,6 +186,7 @@ async def observe(tmp, op, key, platform):
             "build": successor,
             "steps": steps,
             **retire_times,
+            **final,
             "write_into_reserved_page": True,
             "new_owner_data_kept": True,
             "usb_reconnected": True,

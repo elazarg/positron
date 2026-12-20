@@ -207,10 +207,13 @@ async def measure(tmp, op, key, platform):
     if platform == "physical":
         await verify_off()
     after = await board.state(op)
-    expected = list(before)
-    expected[1] += len(rows)
-    check(list(after) == expected, "Foreground changed during edits")
     summary = summarize(rows)
+    comparison = board.dashboard_report(before, after, applied_edits=len(rows))
+    check(comparison["dashboard_counters_match"], "Unexpected frame or edit count")
+    check(
+        comparison["view_selection_and_mouse_preserved"],
+        f"Foreground changed during edits ({comparison['dashboard_changes']})",
+    )
     card = await progress.Progress(op).report(
         "Wi-Fi",
         "passed",
@@ -225,6 +228,7 @@ async def measure(tmp, op, key, platform):
         "radio_stage_before_after": stages,
         "rows": rows,
         "summary": summary,
+        **comparison,
         "restored": True,
         "final_card": card["wifi_card"],
         "retries": op.retries,

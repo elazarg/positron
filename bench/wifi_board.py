@@ -11,7 +11,7 @@ from pathlib import Path
 
 from bench import touch_startup
 from bench.cockpit_focus import inspect
-from bench.predator_inventory import compile_trial, state
+from bench.predator_inventory import compile_trial, dashboard_report, state
 from bench.touch_observer import dashboard
 from bench.x86_ble import check
 from harness import x86_ble as ble
@@ -185,7 +185,7 @@ async def observe(tmp, op, key, platform):
         "survey": survey,
         **times,
         "restored": True,
-        "view_selection_and_mouse_preserved": before == await state(op),
+        **dashboard_report(before, await state(op)),
         "retries": op.retries,
         "stream": getattr(op.transport, "stream", False),
     }

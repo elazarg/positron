@@ -141,7 +141,7 @@ async def transfer(
         "elapsed_s": round(time.monotonic() - start, 3),
         "longest_trial_s": max(t["trial_s"] for t in times),
         "restored": True,
-        "view_selection_and_mouse_preserved": before == after,
+        **board.dashboard_report(before, after),
         "retries": op.retries - baseline,
         "stream": getattr(op.transport, "stream", False),
         "nic_access": False,
