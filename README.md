@@ -30,11 +30,13 @@ raised completions from 37 to 44 across 64 schedules. A simple rule
 that counts at the first opportunity matched all 44. Both computed
 12 unused reports.
 
-**Next, [test autonomy](bench/operator/GANGLION.md#autonomy-with-optional-model-advice).**
-With a draft and a report on screen, can Ganglion interpret “save it”,
-ask when necessary and verify the right revision after a disconnect?
-The [roadmap](PLAN.md#immediate-work) compares a local rule with model
-advice on the ThinkPad. The current editors still use explicit requests.
+**Next, [one Ganglion across changes of worker](bench/operator/GANGLION.md#where-ganglion-lives).**
+Can it remember a request, notice when the store returns and tell the
+user which work would survive a restart? The [plan](PLAN.md#immediate-work)
+tests a worker reached through the ThinkPad, direct online reasoning
+with the ThinkPad off and local decisions with no network. The current
+editors use explicit requests. The Predator's Wi-Fi link still depends
+on the ThinkPad.
 
 ## Run the Rust gate
 

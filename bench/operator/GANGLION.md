@@ -1,55 +1,148 @@
 # How much should Ganglion decide locally?
 
-**Direction, 20 December 2026.** Start with a small CPU controller
-that can handle a new combination of familiar problems while disconnected.
-Give it one active goal, a short history and the ability to test one change
-at a time. Let it learn which setting works here. Keep the ThinkPad for
-interpreting new requests, developing new actions and testing candidate rules.
-The [first CPU prototype](../results/GANGLION.md) runs inside the x86
-dashboard in QEMU. It makes the redraw decision below. The wider
-[resident experiment](RESIDENT.md) remains open.
+**Direction, 20 December 2026.** Give the operator one point of view
+wherever it reasons. Prove that it can pursue a goal through a change
+of worker, the loss of the ThinkPad and a period with no network.
+
+## Where Ganglion lives
+
+**“I” is the continuing operator. “Here” is the workspace it operates.**
+On the Predator, “my display” is the built-in panel and “what can I
+save to?” is answered by the Predator's current storage offers. A model
+running on the ThinkPad might see a folder offered by a service. Its
+own working directory has no special meaning. The same rule applies in
+a [native process](../../worlds/native/README.md), a [tab](../../worlds/tab/README.md)
+and a guest. Show where each decision ran separately.
+
+For example, give Ganglion a standing instruction.
+
+> Keep a copy of this draft when the store returns. Tell me when I
+> can restart without losing work.
+
+Suppose the user selected `sun`, closed the conversation and typed
+`sunrise`. The returning store should wake Ganglion. After readback the
+right answer is **“I verified the earlier revision. Your latest edits
+are still in RAM.”** The copy request covers one snapshot. Keep watching
+for the user to save or discard the later edits. Until then the restart
+question stays open. The monitor can show this without exposing the text.
+
+### The operating loop
+
+1. **Wake** on a user request, a change the current goal depends on, a
+   due check or an operation result. Stay idle between events. Input,
+   drawing and device deadlines keep running independently.
+2. **Observe** the current workspace. Supply the user's words, standing
+   goals, relevant conversation, selected revisions, available operations,
+   pending attempts, last verified results and the age of observations.
+   Give the worker a way to ask for more evidence. Start with names,
+   roles and IDs when document contents are unnecessary.
+3. **Decide** which observation or action to request, what result to
+   expect, which event to await or what to ask the user. Let a model
+   take several turns with real tool results. A simple worker can make
+   the same choices for familiar cases. Finish on verification or
+   cancellation. When blocked, out of time or over budget, pause and
+   show what would let the task resume.
+4. **Act and check** at the workspace. One owner checks the proposal
+   against the current request, boot, worker and service. It rechecks
+   the selection while resolving a reference, then uses the bound
+   snapshot. Record the attempt before dispatch. If the reply is lost,
+   check the destination for the expected revision before deciding
+   whether to retry. Return the observation to step 2.
+
+Keep the **operator and its history**, **current workspace and boot**,
+and **worker instance** distinct. The workspace holds the authoritative
+record for the first experiment. Keep the conversation and unresolved
+questions with it, including what to wake on next. A replacement worker
+gets a summary plus the original request, pending effects and fresh
+observations. Drop superseded proposals and keep any dispatched effects.
+A new boot must rediscover services and reconcile outstanding work before
+acting. A new model should need no saved chat session to continue.
+
+Initially this continuity lasts only while the workspace is running. Test
+restart with a private journal in the hosted workspace, then on dedicated
+removable storage. Preserve a single owner during any later handoff to
+another machine. A separate, authorized running copy would be needed
+to keep thinking while the Predator is off. It could plan with dated
+evidence and await reconnection. It could not observe the powered-off
+laptop or declare a pending local write successful.
+
+**Test the point of view in both directions.** Give the worker's host a
+different note with the same title. Move the worker and keep the workspace
+fixed. Its answer must still describe the workspace's note. Then keep
+the worker fixed and switch its workspace from the Predator to a tab.
+Ask “what can I save to here?” Require the answer and available tools to
+change with the store offers. Never carry a pending write across that
+switch. It still belongs to the original workspace.
+
+### Three ways to run the same task
+
+| Stage | Where the decision runs | Decisive test |
+|---|---|---|
+| External worker through the ThinkPad | A process or online model reached by the ThinkPad. The Predator presents the task and checks operations. | Replace the worker with a fresh one while a write reply is missing. Deliver the old answer late. Finish without another user request. |
+| Direct Internet | The Predator sends an outbound request to an inference service over the owner's network. | Boot with the ThinkPad off. From the Predator ask a new question requiring a live observation, complete a round trip and verify a local result. Interrupt the connection and resume the same task. |
+| Local | The Predator CPU runs the decision loop. Compare the small planner and an optional language model separately. | Boot offline with the ThinkPad off. Introduce a new event after boot. Choose an action, check its result and report what remains unknown. Measure fresh language requests separately. |
+
+Keep the local planner in the **first** build. Direct Internet and
+on-device language inference can then progress independently. Use a
+store independent of the ThinkPad for both untethered tests. Before one
+exists, count a selected draft locally and check the report in RAM. That
+can prove a tool round trip and continued editing. It cannot prove a
+save. Repeat the full task with restart and readback once storage exists.
+
+### What we can reuse
+
+- [Keep](../../harness/keep.py) binds a selected snapshot. The workspace
+  retains the outstanding attempt. The [worker](../../harness/ganglion.py)
+  chooses a next action.
+  The [mission journal](../../harness/contract.py) and [Linux recovery
+  tests](../results/WORKSPACE.md#recovering-one-linux-request) give us
+  examples of recording intent separately from evidence.
+- The [x86 experiment](../results/WORKSPACE.md#a-disconnected-minute-on-x86)
+  kept editing and changed workers offline in QEMU. The current
+  [v0.13.4 receiver](../BOOT-CYCLE.md) still needs a compatible notebook
+  and local task owner. The [CPU prototype](../results/GANGLION.md)
+  made redraw decisions in a guest. Neither result demonstrates
+  physical, conversational autonomy.
+- The [Unix worker](README.md#live-unix-worker) already alternates
+  observations and decisions. Give the workspace worker its own tools
+  for inspecting a selection, counting, requesting a copy and checking
+  a revision. The [progress protocol](../../protocols/progress.md)
+  can carry what happened and what comes next. A phone connected to
+  the ThinkPad's Codex session controls that session. Independent phone
+  messaging would need its own service and a delivery check.
+
+Exercise the existing pieces with no model account or hardware. The
+last command previews **synthetic** dashboard records in the terminal.
+
+```sh
+python3 -m unittest tests.test_ganglion_workspace tests.test_ganglion_composition tests.test_keep_restart tests.test_ganglion_progress
+python3 -m bench.operator.progress <<'EOF_PROGRESS'
+{"v":1,"seq":1,"source":"Copy","state":"blocked","now":"Copy queued","evidence":"Store offline","next":"Wait for store"}
+{"v":1,"seq":2,"source":"Copy","state":"unknown","now":"Reply lost","evidence":"Write sent","next":"Check revision"}
+{"v":1,"seq":3,"source":"Copy","state":"passed","now":"Copy verified","evidence":"Revision 1 read back","next":"Check for edits"}
+{"v":1,"seq":4,"source":"Restart","state":"blocked","now":"Edits unsaved","evidence":"New edits in RAM","next":"Save or discard"}
+EOF_PROGRESS
+```
 
 ## Autonomy with optional model advice
 
-**Next experiment, 20 December 2026.** Give the user one place to make
-a request. Let Ganglion carry it through a change in services. The first
-test is interpreting **save it** while both a draft and a report exist.
-We already have [verified copies](../results/WORKSPACE.md) and a
-[decision worker](#one-request-across-a-change-of-provider). We still
-need evidence that an adviser can resolve the user's intent reliably.
+The first language comparison uses **save it** while a draft and its
+counts report are visible. This tests what the user meant. The operating
+loop must also handle the next event with no new instruction.
 
-### Where decisions happen
+### What to compare
 
-1. **On the Predator**, keep the editor, selected object, pending request,
-   current service offers and evidence of completion. Use known operations
-   with declared inputs and effects. Continue already understood work
-   when the adviser disappears. Never wait for inference on an input turn.
-2. **On the ThinkPad**, offer a replaceable adviser. Compare a small rule
-   using explicit selection, a warm CPU model and one online provider on
-   the same examples. Bluetooth is enough to test small structured
-   requests. A local [llama.cpp](https://github.com/ggml-org/llama.cpp)
-   process would use the ThinkPad CPU and work without Internet. The
-   [earlier model result](#when-learning-or-a-gpu-would-help) makes
-   accuracy and time to a useful answer separate questions.
-3. **On the phone**, let the user review work and resolve ambiguity.
-   The ThinkPad stays powered and online near the Predator. Phone access
-   to a coding conversation and an adviser available to POSITRON are
-   independent capabilities. Losing either one must leave the editor
-   usable. Keep account sign-in on the provider's client.
+In the hosted editor, run the same cases with explicit controls, a
+selection rule, a warm CPU model and an online worker. Start with
+synthetic data and score proposals before enabling writes. Keep the
+operator's offered actions the same for each worker. Include unfamiliar
+phrasing. Count correct completions, unnecessary questions, wrong
+writes, stale decisions, response times and usage. A wrong write fails
+the run even when average accuracy improves.
 
-A request should identify the user's words, the selected item, candidate
-objects and their revisions, the destination the user chose and available
-operations. Start with synthetic examples. Omit document text when object
-IDs and role labels suffice. Ask for a choice among offered objects
-or a clarification. The executor checks the reply against the request
-and available operations. A proposal cannot introduce a new destination
-or manufacture evidence that a write completed.
-
-Resolve the request against the revision visible when the user asked.
-Later edits do not change what was requested. A late reply about a
-withdrawn offer, cancelled request or replaced selection needs a fresh
-decision. For an already issued write, check the destination for the
-expected revision before considering a retry.
+Resolve references against the revisions visible when the user asked.
+The worker may choose an offered object or ask a question. The
+workspace supplies allowed destinations and verifies each effect.
 
 | Test | Required outcome |
 |---|---|
@@ -60,29 +153,60 @@ expected revision before considering a retry.
 | The folder accepted the write but its reply was lost | Reopen the same revision and verify its contents. A second copy is a failure. |
 | The adviser is unavailable | Explicit actions and verified progress continue. An unresolved phrase stays unresolved. |
 
-Test in the hosted editor first. Run advisers without applying their
-answers. Count correct completions, unnecessary questions, wrong writes,
-late advice, response times and provider usage. A wrong write is a
-failure even if aggregate accuracy improves. Include examples with
-unfamiliar phrasing and compare against the simple rule. Only promote
-an adviser for decisions where it helps. See [escalation](#when-to-call-another-decision-maker).
-
 ### Personal account options
 
-For a personal experiment on the ThinkPad, [Codex sign-in](https://learn.chatgpt.com/docs/auth)
-supports eligible ChatGPT accounts. [Non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)
-supports a structured final response and the CLI's own authentication.
-Plan limits apply. For an independent application using the OpenAI API,
-[API billing is separate](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform).
+**Checked 20 December 2026.** Try [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source)
+in the hosted POSITRON app first. OpenAI describes this route for
+[open-source and personal local apps](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt)
+and eligible Plus and Pro accounts. The user grants plan usage to
+POSITRON separately. This grants no access to existing ChatGPT chats.
+The documented [registration](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
+uses a system browser, a callback on the same host and protected local
+storage. The Predator dashboard lacks that browser flow. The
+[self-hosted VM guide](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)
+does not establish support for a bare-metal client.
 
+The [existing API worker](decision.py) uses a separately billed API
+key and expects one JSON response. The [ChatGPT plan preview](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
+needs a different adapter. It streams results, requires `store: false`
+and needs the relevant history supplied with each HTTP turn. Use the
+[account's available models](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)
+and wait for a complete response before accepting an action. A partial
+stream is a failed decision. Never put account credentials in the
+model context, public evidence or boot image.
+
+For a direct integration also consider a separately authorized
+[OpenAI API project](https://developers.openai.com/api/docs/quickstart)
+or the [Claude API](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan).
+[Codex](https://learn.chatgpt.com/docs/auth) and
 [Claude Code](https://code.claude.com/docs/en/legal-and-compliance)
-also offers personal sign-in through its unmodified client. For a product
-integration use the supported API or cloud provider.
-[Claude API billing](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan)
-is separate and some plans include credits. No provider credentials
-belong on the boot stick or in a request. The adviser comparison has
-not run yet. No Internet connection from bare-metal POSITRON is required
-for these ThinkPad routes.
+have their own sign-ins. POSITRON needs its own authorization. The
+workspace experiment has yet to make a live model request.
+
+### Removing the ThinkPad
+
+The [current link](../WIFI.md#what-crosses-the-link) carries a private
+EtherType to the ThinkPad. For direct inference the Predator must
+start a network service without Bluetooth commands, join an ordinary
+access point and reach a model endpoint. The [RV64 HTTP exercise](../results/M2-http.md)
+used [smoltcp](../../workloads/http/Cargo.toml) with a static address
+on one subnet. Reuse that work where practical. Test addressing, a
+default route, DNS, outbound TCP, verified TLS and streamed replies
+under emulation, then on the [Predator](../../gate/x86/ROADMAP.md#untethered-operation).
+Choose an endpoint with a supported way to authorize this device. A
+private inference server can test the transport independently of a
+commercial account. Report which path actually ran.
+
+For offline language work, benchmark a small quantized model with
+[llama.cpp](https://github.com/ggml-org/llama.cpp) on a hosted CPU
+first. Include cold load, sustained memory use, time to a useful tool
+decision and worst input delay. On bare metal we still have to load
+weights, allocate working memory and run inference while the user types.
+Start with CPU inference as an optional service
+outside the gate. Consider a GPU only if a useful model misses a measured
+target. The [previous Qwen result](#when-learning-or-a-gpu-would-help)
+shows why we need to score both speed and judgment. See
+[when to escalate](#when-to-call-another-decision-maker).
 
 ## One request across a change of provider
 

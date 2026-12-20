@@ -40,37 +40,47 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 ## Immediate work
 
-**Next milestone, 20 December 2026.** [Autonomy with optional model advice](bench/operator/GANGLION.md#autonomy-with-optional-model-advice).
-The test starts with a request such as **save it** and ends when a
-specific revision is verified, the user cancels or Ganglion identifies
-what it must ask. The [USB update and restart](bench/BOOT-CYCLE.md)
-loop is available for the physical trials.
+**Next milestone, 20 December 2026.** [One Ganglion, three ways to
+reason](bench/operator/GANGLION.md#where-ganglion-lives). The workspace
+keeps the request, conversation, wake conditions and evidence. Change
+where the next decision runs without changing what “here” means.
 
-1. In the hosted editor, test a draft and a counts report with clear,
-   ambiguous and changing selections. Compare the existing explicit
-   controls, a simple selection rule and optional advice on the
-   ThinkPad. Test a local CPU model and an online model against the
-   same cases. Measure wrong writes, useful completions, questions,
-   latency and usage. Start by scoring suggestions with writes disabled.
-2. Adapt the notebook to the current receiver. Rehearse both laptop
-   profiles and check the local keyboard, touchpad and wired mouse on the
-   Predator. Keep the confirmed v0.13.4 dashboard available for recovery.
-3. Type `sun`, request a copy, then continue to `sunrise` during a minute
-   offline. Replace the decision worker and lose a write reply. Reconnect
-   to the same ThinkPad folder and verify exactly one revision containing
-   `sun`. Keep `sunrise` visible and marked unsaved.
-4. Share the notebook with a Wi-Fi transfer. Keep input responsive and
-   show the link, pending request, destination and last verified copy.
-   Test recovery of the selected revision after a real restart. A draft
-   still held only in RAM must be clearly identified before any reset.
-5. Add power status and user-controlled shutdown with a chance to cancel.
-   Then address external displays and other peripherals as described in
-   the [hardware roadmap](gate/x86/ROADMAP.md). Keep the internal screen
-   usable throughout.
+1. **Prove continuity in the hosted editor.** Give a fresh worker the
+   workspace's observations and operations. Put a different draft on
+   the worker's own host. Only the selected workspace draft may be
+   visible through its tools. Replace the worker between requesting a
+   copy and verifying it. A returning store must wake the task while
+   the conversation is closed. Deliver a late answer from the old worker.
+   Check that the successor can explain what is still unsaved.
+2. **Compare decisions.** Test [“save it”](bench/operator/GANGLION.md#autonomy-with-optional-model-advice)
+   with a draft and a report. Compare explicit actions, a selection
+   rule, a warm CPU model and an online worker on identical cases with
+   writes disabled. Include changing selections and missing evidence.
+   Measure wrong choices, useful completions, questions, latency and
+   usage. Test accepted actions on disposable stores.
+3. **Operate the Predator through the ThinkPad.** Port the notebook
+   to the current receiver with the small local worker. Rehearse both
+   laptop profiles. Keep [v0.13.4](bench/BOOT-CYCLE.md) for recovery.
+   Type `sun`, request a copy and continue to `sunrise` during a minute
+   offline. Replace the external worker, lose a write reply and verify
+   exactly one copy of `sun` in the chosen ThinkPad folder. Keep the
+   later edits visible and marked unsaved. Repeat during Wi-Fi traffic
+   with the keyboard, touchpad and mouse.
+4. **Remove the ThinkPad.** Boot without Bluetooth setup or a remote
+   folder. Test [direct Internet access](gate/x86/ROADMAP.md#untethered-operation)
+   to an inference service and an offline CPU worker independently.
+   Give both a new task requiring a live observation and a checked local
+   result. Repeat the save test using a dedicated removable store.
+   Recover the verified revision and outstanding work after restart.
+5. **Test local language understanding.** With all networking off, try
+   unfamiliar requests on the Predator. Compare a task-specific rule
+   and an optional CPU model against the hosted results. Measure memory,
+   load time and interference with input. Consider a GPU only after a
+   useful CPU model misses a measured target.
 
-Start with the existing Ganglion worker and explicit service offers.
-Compare a more capable adviser against the simple policy only on tasks
-where the simple policy falls short.
+Keep power status, cancellable shutdown and the external display on the
+[hardware roadmap](gate/x86/ROADMAP.md). Always identify RAM-only work
+before a reset and keep the internal screen usable.
 
 The [Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
 starts with known operations and an explicit request. The [first trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
@@ -117,9 +127,9 @@ the link dropped inside the store.
    Verify its bytes, distinguish it from a saved draft and preserve
    later edits. Open an earlier revision from either editor.
 
-Pause Wi-Fi tuning until a workspace task exposes a bottleneck. The
-existing transfer results establish a usable experimental link. The
-first revision service uses the dashboard's existing control transport.
+Pause Wi-Fi throughput tuning until a workspace task exposes a bottleneck.
+The first revision service uses the existing control link. Reaching an
+Internet service independently is a separate networking milestone.
 
 ## Hardware status and backlog
 

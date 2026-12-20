@@ -21,7 +21,7 @@ without moving the stick. Firmware selected the stick for one boot.
 This covers operator-triggered maintenance. A local shutdown that
 handles unsaved work is still open, as is full-image delivery over Wi-Fi.
 
-Prioritize **1C** for the [next operator experiment](../../bench/operator/GANGLION.md#one-request-across-a-change-of-provider).
+Prioritize **1C** for the [next operator experiment](../../bench/operator/GANGLION.md#where-ganglion-lives).
 The [QEMU notebook](../../bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
 kept a local draft through a minute offline and a change of decision
 worker. It used a Linux folder for one requested revision. First port
@@ -231,6 +231,40 @@ which operations require the ThinkPad. Keep the editor, undo history
 and input response on the Predator. Replace one proxy operation at a
 time with local code as hardware support arrives. Test the same document
 before and after each move.
+
+## Untethered operation
+
+Start the [same task](../../bench/operator/GANGLION.md#three-ways-to-run-the-same-task)
+with the ThinkPad powered off. Leave the internal drive alone. Test one
+dependency at a time, first on disposable guest media. A hosted program
+using its host's network or filesystem proves only the hosted case.
+
+1. **Start locally.** Boot the workspace, operator and local tools from
+   the SanDisk without a Bluetooth command. Enter a new draft. Have the
+   CPU worker choose a counter, check the resulting report and show it.
+   Remain usable with both radios unavailable. This test needs no model.
+2. **Reach a service directly.** Start the Wi-Fi station from local
+   configuration. Join an ordinary access point and obtain a working
+   address, route and DNS. The current [private link](../../bench/WIFI.md#what-crosses-the-link)
+   ends at the ThinkPad. Test outbound TCP, time and certificate
+   validation, TLS and an HTTPS response with a known test service.
+   Test a failed certificate and an interrupted response. Keep the
+   editor working. Then use a supported account flow and an inference
+   endpoint. Require a new request about this boot and a completed
+   answer followed by a checked local action. Report link, service
+   and model availability separately.
+3. **Keep work across boot.** Add a private workspace journal and a
+   revision store on removable media, separate from the boot files
+   and update slots. Interrupt a write and a readback. Recover the
+   task under a new boot identity, recheck the destination, and
+   distinguish a verified revision from a missing or partial one.
+   Test the wired mouse during access. The [existing updater](../../bench/BOOT-CYCLE.md)
+   provides no document store.
+4. **Run inference locally.** With both radios off, load a measured
+   CPU model as a replaceable service. Keep the weights and working
+   memory outside the receiver. Compare new requests against the small
+   worker and the direct service. Remove inference mid-request and
+   check that input, pending work and the local controls survive.
 
 ## Display and other drivers
 

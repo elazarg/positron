@@ -1109,6 +1109,26 @@ are observations that can change or be missing. Discovery initially
 matches offers to understood contracts. Inferring an unfamiliar API and
 interpreting free text are separate research questions.
 
+**Where is the operator?** In the proposed [Ganglion design](bench/operator/GANGLION.md#where-ganglion-lives),
+the operator has a continuing identity and a current workspace. A
+worker's point of view comes from that workspace. On the Predator,
+“here” means the Predator even if the next decision runs elsewhere.
+The worker sees the workspace's tools, observations and pending duties.
+Where the worker runs is a separate observable fact relevant to
+latency, privacy, cost and survival of a disconnect. A change of
+worker confers no access to its host's files or devices.
+
+The workspace owner retains the user's words, relevant history, active
+goals, events to wait for and attempts awaiting verification. A user
+turn, a matching event or a due check can resume the same goal. A worker
+can request further observations, act through offered operations, ask
+the user or wait. The owner supplies each observed result to the next
+decision. Only one owner dispatches effects. On replacement, discard
+the old worker's outstanding proposals and reconcile issued actions.
+Distinguish a new worker from a new boot. A new boot needs fresh service
+observations and a surviving record to recover a mission (§5.5).
+Model conversation history is optional. The gate gains no new role.
+
 The proposed [language experiment](bench/operator/GANGLION.md#autonomy-with-optional-model-advice)
 uses the visible selection and a fixed set of candidate objects.
 An adviser can propose an existing object or ask the user to clarify.
