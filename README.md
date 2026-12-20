@@ -693,8 +693,12 @@ names a single platform exception. On a Linux runner the [workflow](.github/work
 exempts the Windows rename case and the exact previously signed USB
 image. CI has no personal signing key. The native stager and simulated
 USB selector still run. The runner reports the exact skip names.
-The guest tests also catch incomplete host timing evidence. Inspect
-the original measurements if the host is too slow for a trial.
+CI independently checks the timing verdicts for M4, E0, E1 and E3
+against live samples. See the `timing evidence` lines in the run summary.
+A green functional test can include a missed deadline or an invalid
+timing trial. These remain failures or invalid trials in the benchmark.
+Missing observations, a wrong score or an unaccounted action fail the
+functional test.
 
 `python3 -m tools.ci_images` builds each of the four x86 targets twice
 in separate directories. It compares manifests and disk bytes and
@@ -703,7 +707,8 @@ repeatability on one compiler. RV64 has committed image sidecars.
 The CI runner uses a [dated package snapshot](https://snapshot.ubuntu.com/),
 a checked elan archive and the LLVM tools bundled with the pinned Rust
 toolchain. Its full suite needs Ubuntu 26.04 with clang 21 and QEMU
-10.2 for the archived trial headers and device inventory. The other
+10.2 for the archived trial headers and device inventory. On this
+distribution install `qemu-system-riscv` for both RISC-V emulators. The other
 jobs still exercise Ubuntu 24.04. The audio decoder tests use synthetic
 samples and a [pinned NumPy wheel](tools/ci-audio.txt). The hosted
 runner image itself can still change.
