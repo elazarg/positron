@@ -32,13 +32,14 @@ def render(state, *, exit_line=None, prompt=True, status=True, entry=""):
                         offset = 3 * ((y+size*r+32)*640 + x+size*(6*i+c)+16)
                         pixels[offset:offset+3] = bytes.fromhex(color)
 
-    parked = state["state"] == "parked"
+    parked = state["state"] == "parked" or state["next"] == 10000
     text(0, 72, 4, "eff7ff", state["session"].upper())
     number = str(state["next"])
     text(608 - len(number)*24 + 4, 72, 4, "60e6ad", number)
     text(0, 158, 3, "eff7ff", f"{state['value']:016X}")
     if status:
-        text(394, 132, 2, "ff836e" if state["state"] == "rejected" else "60e6ad", STATUS[state["state"]])
+        red = state["state"] in ("rejected", "divide-error", "invalid-opcode")
+        text(394, 132, 2, "ff836e" if red else "60e6ad", STATUS[state["state"]])
         text(502, 158, 3, "61ddeb", state["last"].upper())
     if parked if exit_line is None else exit_line:
         text(0, 226, 3, "60e6ad", "POWER OFF TO EXIT")
@@ -326,7 +327,11 @@ class ScreenReader(unittest.TestCase):
                                             (10, 0, "add", "returned"), (999, 7, "xor", "rejected"),
                                             (9999, 51, "fault", "fault"), (4, 51, "spin", "preempted"),
                                             (5, 51, "load", "loaded"), (6, 2601, "run", "returned"),
+                                            (7, 2601, "run", "divide-error"), (8, 2601, "run", "invalid-opcode"),
+                                            (10000, 2601, "run", "invalid-opcode"),
                                             (10000, 2601, "park", "parked"))]
+        self.assertEqual({s["state"] for s in states}, set(op.STATES))
+        self.assertEqual({s["last"] for s in states}, set(op.OPS))
         for state in states:
             with self.subTest(state=state):
                 screen = x86_link.read_screen(render(state))

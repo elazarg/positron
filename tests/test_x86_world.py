@@ -24,7 +24,8 @@ SESSION = "5eed1234"
 LOCAL = "127.0.0.1"
 FONT = {char: rows for rows, char in x86_boot.GLYPHS.items()}
 COLORS = dict(white="eff7ff", green="60e6ad", red="ff836e", cyan="61ddeb", dim="91aabf")
-STATUS = ["READY", "RETURNED", "FAULT RECOVERED", "TIMER PREEMPTED", "PARKED", "CODE REJECTED", "LOADED"]
+STATUS = ["READY", "RETURNED", "FAULT RECOVERED", "TIMER PREEMPTED", "PARKED", "CODE REJECTED", "LOADED",
+          "DIVIDE ERROR", "INVALID OPCODE"]
 
 
 class Machine:
@@ -106,9 +107,10 @@ class Machine:
         text(0, 158, 3, "white", f"{state['value']:016X}")
         right = panel - 214
         status = STATUS[op.STATES.index(state["state"])]
-        text(right, 132, 2, "red" if state["state"] == "rejected" else "green", status)
+        red = state["state"] in ("rejected", "divide-error", "invalid-opcode")
+        text(right, 132, 2, "red" if red else "green", status)
         text(right + 108, 158, 3, "cyan", state["last"].upper())
-        if state["state"] == "parked":
+        if state["state"] == "parked" or state["next"] == 10000:
             text(0, 226, 3, "green", "POWER OFF TO EXIT")
         elif len(digits) > 8:
             for i, digit in enumerate(digits):
@@ -187,6 +189,15 @@ class Law(unittest.TestCase):
 
 
 class Screen(unittest.TestCase):
+    def test_user_error_keeps_the_operator_prompt_until_the_last_sequence(self):
+        machine = Machine()
+        for n, outcome in ((3, "divide-error"), (10000, "invalid-opcode")):
+            machine.state.update(next=n, last="run", state=outcome)
+            screen = world.read_console(machine.ppm())
+            self.assertEqual(world.core(screen), machine.state)
+            self.assertEqual(screen["exit"], n == 10000)
+            self.assertEqual(screen["prompt"], None if n == 10000 else "OPERATOR CODE")
+
     def test_entry_field_is_read_in_both_layouts(self):
         machine = Machine()
         self.assertEqual(world.read_console(machine.ppm())["entry"], "")

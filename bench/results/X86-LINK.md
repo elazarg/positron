@@ -4,8 +4,8 @@ On 16 December 2026 the [operator image](x86-link/manifest.json) ran
 with and without a virtual UART on both TCG and KVM. The same 64,512-byte
 EFI file and both local radio inputs were read back from the removable
 drive and booted in fresh VMs. The build counted 1,298 lines against the
-2,000-line experiment limit. The original self-test build still produces
-the [previous EFI hash](x86-boot/manifest.json).
+2,000-line experiment limit. The [earlier self-test manifest](x86-boot/manifest.json)
+records the EFI hash for that historical build.
 
 ![KVM after keyboard commands with the files read back from USB](x86-link/usb-kvm.png)
 
@@ -37,6 +37,50 @@ used Backspace, submitted an addition, repeated its old code, then
 requested a spin and a further addition. The observed pairs were
 `(1,43) (2,51) (2,51) (3,51) (4,52)`. These checks cover emulated
 keyboard input and framebuffer output. QEMU provides no matching radio.
+
+## User execution errors
+
+On 20 December 2026 the operator continued after an integer divide error
+and an invalid opcode in each of four disposable fixture guests.
+[KVM](x86-link/user-errors-v1/kvm.json) and
+[TCG](x86-link/user-errors-v1/tcg.json) each ran the ordinary image and a
+test image, once over the UART and once using only the virtual keyboard
+and display. All eight boots processed the same eleven commands.
+
+| Observation | Ordinary build | Test build |
+|---|---|---|
+| First `run` after `set 18` and `load 1` | Returned 1 | Divide error, VALUE 18 |
+| Next `add 5` | 6 | 23 |
+| Second `run` after `load 2` | Returned 2 | Invalid opcode, VALUE 23 |
+| Replacement `load x 2 mul` and `run` | 4 | 46 |
+| Final `fault`, `spin`, `park` | Page fault recovered, timer preempted, parked | Same |
+
+The ordinary image counted 1,592 lines of the 2,000 allowed. The only
+input changed for the 1,607-line fixture was a temporary copy of
+`program.c`. After normal validation, the [test compiler extension](../x86_recovery_fixture.c)
+substitutes two fixed user routines for the two single-literal programs.
+One divides by zero with a stack operand outstanding. The other executes
+UD2. Both images use the same IDT, frame checks, operator and renderer.
+The fixture never replaces the ordinary image under `build/x86`.
+
+The gate accepts only vectors 0 and 6 during active ring 3 arithmetic.
+It checks selectors, flags, instruction extent, stack alignment and range,
+and the normalized error word. It never resumes the failed instruction or
+reads operands from that stack. The receipt consumes NEXT once and keeps
+the previous value. The checks compare the screen with every UART result
+and use the screen alone in keyboard mode. Both observations come from
+the same gate. They do not independently measure CPU exception delivery.
+The native tests check rejection of invalid frame fields in ordinary host
+memory. No supervisor exception, NMI, double fault or machine check was
+induced. No physical machine was booted.
+
+Use fresh output paths for the two recordings.
+
+```sh
+python3 -m bench.x86_recovery --accel tcg --record build/recovery-tcg.json
+python3 -m bench.x86_recovery --accel kvm --record build/recovery-kvm.json
+python3 -m unittest tests.test_x86_recovery
+```
 
 ## Radio inputs
 

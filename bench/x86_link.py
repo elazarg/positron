@@ -13,7 +13,7 @@ import time
 from bench.x86_peer import exercise
 from harness import x86_boot, x86_lan as lan, x86_program as program
 from harness.rig.qmp import QmpClient
-from harness.x86_operator import OPS, code
+from harness.x86_operator import OPS, code, parked
 from harness.x86_relay import machine, serve
 from tools import build_x86, x86_media
 
@@ -45,7 +45,8 @@ def trial(image, accel, *, bundle=None, bind="127.0.0.1"):
 
 
 STATUS = {"READY": "ready", "RETURNED": "returned", "FAULT RECOVERED": "fault", "TIMER PREEMPTED": "preempted",
-          "PARKED": "parked", "CODE REJECTED": "rejected", "LOADED": "loaded"}
+          "PARKED": "parked", "CODE REJECTED": "rejected", "LOADED": "loaded",
+          "DIVIDE ERROR": "divide-error", "INVALID OPCODE": "invalid-opcode"}
 
 
 def read_screen(ppm, *, pending_program=False):
@@ -93,7 +94,8 @@ def read_screen(ppm, *, pending_program=False):
     right = width-214
     status = text(right, 132, 2, green, 15) or text(right, 132, 2, red, 15)
     operation = text(right+108, 158, 3, cyan, 5)
-    if status not in STATUS or operation.lower() not in OPS or (status == "CODE REJECTED") != bool(
+    red_status = status in ("CODE REJECTED", "DIVIDE ERROR", "INVALID OPCODE")
+    if status not in STATUS or operation.lower() not in OPS or red_status != bool(
             text(right, 132, 2, red, 15)):
         raise ValueError(f"Unreadable status {status!r} or operation {operation!r}")
     result = dict(session=session.lower(), next=int(index), value=int(value,16),
@@ -112,8 +114,8 @@ def read_screen(ppm, *, pending_program=False):
 def shown(state):
     """What the screen must say for a controller state. The program text is not displayed."""
     return dict(session=state["session"], next=state["next"], value=state["value"], last=state["last"],
-                state=state["state"], exit=state["state"] == "parked",
-                prompt=None if state["state"] == "parked" else
+                state=state["state"], exit=parked(state),
+                prompt=None if parked(state) else
                 "RETRY CODE" if state["state"] == "rejected" else "OPERATOR CODE")
 
 

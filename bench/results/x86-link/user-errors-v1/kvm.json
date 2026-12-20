@@ -1,0 +1,1074 @@
+{
+  "format": "x86-link-user-errors-v1",
+  "accelerator": "kvm",
+  "control": {
+    "build": {
+      "sources": {
+        "efi.c": "2abd5ab73b8ecf39140bfa230a46bd06f3234b69733d6f640dd489972e640f8c",
+        "platform.c": "c4e08b8da9db3050cbbebe041cde44c1d5935f69b2ffadb6f691a81f675d9065",
+        "link_display.c": "e29388217c39c331cd100b2ebb9378a753c1afaca00d7d1f3dc7fcda149899f5",
+        "probe.c": "1acea1e92085ded6eea558f6b58d13b4cb78860e785287f153ce9437321ce741",
+        "traps.S": "df36a081a8e39fca594062a8f577dc7b40f86ebbcb96dad40e304d0fce988f0e",
+        "keyboard.c": "dee55ace680853027deeb1e0b3cb85a8ee688cca3e6c99888b0853df4caeb055",
+        "link.c": "6b7f241e1ceb96d3be489e5992453d1d798050ac6dc09b4747bc59c52d9898db",
+        "radio.c": "20830386ac86df9e96f5842dd8343151d957aaf8f31e8129704c35a6a3470349",
+        "program.c": "0591a8c5924fe628f45d46742a0326ea59fb8e9050632a85c3061ac043a0e58c",
+        "display.c": "5784d5a41c505932c5d05dfb31cc5b39288ea01c66c168090ce2c823455152ad",
+        "program.h": "2cebf55102bfeb9b18530abf13af73687d6bcc923f165c31ed93688a6ba52929",
+        "link_efi.h": "26daee8bd90eaca715f1ac407c0f492708028fa711f85aa71a0515c97f4f7a85",
+        "link_keys.h": "bf38659ae0926497ea70e688f1d162717c061e9bc01005f244fe2528a0922bc2",
+        "link_fault.h": "b2ff724d2daeb0c9c6d24ed9488991eac706ea1711c44d92d6685cbeb15929df",
+        "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+        "platform.h": "a48182dcc89a6d2e4d280c5f70b0b6a5c2de3b423633995f5725d382bdca7770",
+        "draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c"
+      },
+      "lines": 1592,
+      "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+      "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+      "media": {
+        "image_bytes": 41943040,
+        "image_sha256": "74f078e34769f63d8f02c7e7615f20023c3bd30f0da460af520a890cf29bd91c",
+        "efi_bytes": 64512,
+        "efi_sha256": "fe8267c48cfe7beee9bbe0f528fa0036ca72bf8b2b72d4fcd7c60e29bf880e4f",
+        "path": "EFI/BOOT/BOOTX64.EFI",
+        "disk_guid": "1af1ba14-f639-56d8-83cd-91ece1c27097",
+        "partition_guid": "8a774e6e-16c5-5d9a-987d-8caeb97fc0d5",
+        "esp_first_lba": 2048,
+        "esp_sectors": 77824
+      }
+    },
+    "uart": [
+      {
+        "screen": {
+          "session": "b522c56d",
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "ready",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 1,
+        "command": "set 18",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 2,
+          "last": "set",
+          "state": "returned",
+          "value": 18
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 2,
+          "value": 18,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 2,
+        "command": "load 1",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 3,
+          "last": "load",
+          "state": "loaded",
+          "value": 18,
+          "program": "1"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 3,
+          "value": 18,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 3,
+        "command": "run",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 4,
+          "last": "run",
+          "state": "returned",
+          "value": 1,
+          "program": "1"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 4,
+          "value": 1,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 4,
+        "command": "add 5",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 5,
+          "last": "add",
+          "state": "returned",
+          "value": 6,
+          "program": "1"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 5,
+          "value": 6,
+          "last": "add",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 5,
+        "command": "load 2",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 6,
+          "last": "load",
+          "state": "loaded",
+          "value": 6,
+          "program": "2"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 6,
+          "value": 6,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 6,
+        "command": "run",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 7,
+          "last": "run",
+          "state": "returned",
+          "value": 2,
+          "program": "2"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 7,
+          "value": 2,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 7,
+        "command": "load x 2 mul",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 8,
+          "last": "load",
+          "state": "loaded",
+          "value": 2,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 8,
+          "value": 2,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 8,
+        "command": "run",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 9,
+          "last": "run",
+          "state": "returned",
+          "value": 4,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 9,
+          "value": 4,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 9,
+        "command": "fault",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 10,
+          "last": "fault",
+          "state": "fault",
+          "value": 4,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 10,
+          "value": 4,
+          "last": "fault",
+          "state": "fault",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 10,
+        "command": "spin",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 11,
+          "last": "spin",
+          "state": "preempted",
+          "value": 4,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 11,
+          "value": 4,
+          "last": "spin",
+          "state": "preempted",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 11,
+        "command": "park",
+        "outcome": "committed",
+        "reply": {
+          "session": "b522c56d",
+          "next": 12,
+          "last": "park",
+          "state": "parked",
+          "value": 4,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "b522c56d",
+          "next": 12,
+          "value": 4,
+          "last": "park",
+          "state": "parked",
+          "prompt": null,
+          "exit": true
+        }
+      }
+    ],
+    "keyboard": [
+      {
+        "screen": {
+          "session": "c7473d4d",
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "ready",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 1,
+        "command": "set 18",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 2,
+          "value": 18,
+          "last": "set",
+          "state": "returned"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 2,
+          "value": 18,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 2,
+        "command": "load 1",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 3,
+          "value": 18,
+          "last": "load",
+          "state": "loaded"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 3,
+          "value": 18,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 3,
+        "command": "run",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 4,
+          "value": 1,
+          "last": "run",
+          "state": "returned"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 4,
+          "value": 1,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 4,
+        "command": "add 5",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 5,
+          "value": 6,
+          "last": "add",
+          "state": "returned"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 5,
+          "value": 6,
+          "last": "add",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 5,
+        "command": "load 2",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 6,
+          "value": 6,
+          "last": "load",
+          "state": "loaded"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 6,
+          "value": 6,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 6,
+        "command": "run",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 7,
+          "value": 2,
+          "last": "run",
+          "state": "returned"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 7,
+          "value": 2,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 7,
+        "command": "load x 2 mul",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 8,
+          "value": 2,
+          "last": "load",
+          "state": "loaded"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 8,
+          "value": 2,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 8,
+        "command": "run",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 9,
+          "value": 4,
+          "last": "run",
+          "state": "returned"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 9,
+          "value": 4,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 9,
+        "command": "fault",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 10,
+          "value": 4,
+          "last": "fault",
+          "state": "fault"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 10,
+          "value": 4,
+          "last": "fault",
+          "state": "fault",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 10,
+        "command": "spin",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 11,
+          "value": 4,
+          "last": "spin",
+          "state": "preempted"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 11,
+          "value": 4,
+          "last": "spin",
+          "state": "preempted",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 11,
+        "command": "park",
+        "outcome": "committed",
+        "reply": {
+          "session": "c7473d4d",
+          "next": 12,
+          "value": 4,
+          "last": "park",
+          "state": "parked"
+        },
+        "screen": {
+          "session": "c7473d4d",
+          "next": 12,
+          "value": 4,
+          "last": "park",
+          "state": "parked",
+          "prompt": null,
+          "exit": true
+        }
+      }
+    ]
+  },
+  "fixture": {
+    "build": {
+      "sources": {
+        "efi.c": "2abd5ab73b8ecf39140bfa230a46bd06f3234b69733d6f640dd489972e640f8c",
+        "platform.c": "c4e08b8da9db3050cbbebe041cde44c1d5935f69b2ffadb6f691a81f675d9065",
+        "link_display.c": "e29388217c39c331cd100b2ebb9378a753c1afaca00d7d1f3dc7fcda149899f5",
+        "probe.c": "1acea1e92085ded6eea558f6b58d13b4cb78860e785287f153ce9437321ce741",
+        "traps.S": "df36a081a8e39fca594062a8f577dc7b40f86ebbcb96dad40e304d0fce988f0e",
+        "keyboard.c": "dee55ace680853027deeb1e0b3cb85a8ee688cca3e6c99888b0853df4caeb055",
+        "link.c": "6b7f241e1ceb96d3be489e5992453d1d798050ac6dc09b4747bc59c52d9898db",
+        "radio.c": "20830386ac86df9e96f5842dd8343151d957aaf8f31e8129704c35a6a3470349",
+        "program.c": "7c1c2aff5368f80f0dab6c9bf7acf93bf567b91b35449426d217542e5a55f83b",
+        "display.c": "5784d5a41c505932c5d05dfb31cc5b39288ea01c66c168090ce2c823455152ad",
+        "program.h": "2cebf55102bfeb9b18530abf13af73687d6bcc923f165c31ed93688a6ba52929",
+        "link_efi.h": "26daee8bd90eaca715f1ac407c0f492708028fa711f85aa71a0515c97f4f7a85",
+        "link_keys.h": "bf38659ae0926497ea70e688f1d162717c061e9bc01005f244fe2528a0922bc2",
+        "link_fault.h": "b2ff724d2daeb0c9c6d24ed9488991eac706ea1711c44d92d6685cbeb15929df",
+        "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+        "platform.h": "a48182dcc89a6d2e4d280c5f70b0b6a5c2de3b423633995f5725d382bdca7770",
+        "draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c"
+      },
+      "lines": 1607,
+      "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+      "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+      "media": {
+        "image_bytes": 41943040,
+        "image_sha256": "06b36759d5532fd8872bbb4a85c2c2882ca086a845f5caaa9f6726873971796b",
+        "efi_bytes": 64512,
+        "efi_sha256": "beb718bde0125ff859bb400901f6284daaf8be31ac432a6924cd61fbeb2a979e",
+        "path": "EFI/BOOT/BOOTX64.EFI",
+        "disk_guid": "690f23f8-8326-5122-a57f-fc2c6cb40434",
+        "partition_guid": "6b5ce63e-cde0-5092-ad62-235eb6aa14c2",
+        "esp_first_lba": 2048,
+        "esp_sectors": 77824
+      }
+    },
+    "uart": [
+      {
+        "screen": {
+          "session": "ebedfa82",
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "ready",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 1,
+        "command": "set 18",
+        "outcome": "committed",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 2,
+          "last": "set",
+          "state": "returned",
+          "value": 18
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 2,
+          "value": 18,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 2,
+        "command": "load 1",
+        "outcome": "committed",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 3,
+          "last": "load",
+          "state": "loaded",
+          "value": 18,
+          "program": "1"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 3,
+          "value": 18,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 3,
+        "command": "run",
+        "outcome": "faulted",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 4,
+          "last": "run",
+          "state": "divide-error",
+          "value": 18,
+          "program": "1"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 4,
+          "value": 18,
+          "last": "run",
+          "state": "divide-error",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 4,
+        "command": "add 5",
+        "outcome": "committed",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 5,
+          "last": "add",
+          "state": "returned",
+          "value": 23,
+          "program": "1"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 5,
+          "value": 23,
+          "last": "add",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 5,
+        "command": "load 2",
+        "outcome": "committed",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 6,
+          "last": "load",
+          "state": "loaded",
+          "value": 23,
+          "program": "2"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 6,
+          "value": 23,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 6,
+        "command": "run",
+        "outcome": "faulted",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 7,
+          "last": "run",
+          "state": "invalid-opcode",
+          "value": 23,
+          "program": "2"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 7,
+          "value": 23,
+          "last": "run",
+          "state": "invalid-opcode",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 7,
+        "command": "load x 2 mul",
+        "outcome": "committed",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 8,
+          "last": "load",
+          "state": "loaded",
+          "value": 23,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 8,
+          "value": 23,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 8,
+        "command": "run",
+        "outcome": "committed",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 9,
+          "last": "run",
+          "state": "returned",
+          "value": 46,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 9,
+          "value": 46,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 9,
+        "command": "fault",
+        "outcome": "committed",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 10,
+          "last": "fault",
+          "state": "fault",
+          "value": 46,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 10,
+          "value": 46,
+          "last": "fault",
+          "state": "fault",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 10,
+        "command": "spin",
+        "outcome": "committed",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 11,
+          "last": "spin",
+          "state": "preempted",
+          "value": 46,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 11,
+          "value": 46,
+          "last": "spin",
+          "state": "preempted",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 11,
+        "command": "park",
+        "outcome": "committed",
+        "reply": {
+          "session": "ebedfa82",
+          "next": 12,
+          "last": "park",
+          "state": "parked",
+          "value": 46,
+          "program": "x 2 mul"
+        },
+        "screen": {
+          "session": "ebedfa82",
+          "next": 12,
+          "value": 46,
+          "last": "park",
+          "state": "parked",
+          "prompt": null,
+          "exit": true
+        }
+      }
+    ],
+    "keyboard": [
+      {
+        "screen": {
+          "session": "11236315",
+          "next": 1,
+          "value": 43,
+          "last": "boot",
+          "state": "ready",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 1,
+        "command": "set 18",
+        "outcome": "committed",
+        "reply": {
+          "session": "11236315",
+          "next": 2,
+          "value": 18,
+          "last": "set",
+          "state": "returned"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 2,
+          "value": 18,
+          "last": "set",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 2,
+        "command": "load 1",
+        "outcome": "committed",
+        "reply": {
+          "session": "11236315",
+          "next": 3,
+          "value": 18,
+          "last": "load",
+          "state": "loaded"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 3,
+          "value": 18,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 3,
+        "command": "run",
+        "outcome": "faulted",
+        "reply": {
+          "session": "11236315",
+          "next": 4,
+          "value": 18,
+          "last": "run",
+          "state": "divide-error"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 4,
+          "value": 18,
+          "last": "run",
+          "state": "divide-error",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 4,
+        "command": "add 5",
+        "outcome": "committed",
+        "reply": {
+          "session": "11236315",
+          "next": 5,
+          "value": 23,
+          "last": "add",
+          "state": "returned"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 5,
+          "value": 23,
+          "last": "add",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 5,
+        "command": "load 2",
+        "outcome": "committed",
+        "reply": {
+          "session": "11236315",
+          "next": 6,
+          "value": 23,
+          "last": "load",
+          "state": "loaded"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 6,
+          "value": 23,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 6,
+        "command": "run",
+        "outcome": "faulted",
+        "reply": {
+          "session": "11236315",
+          "next": 7,
+          "value": 23,
+          "last": "run",
+          "state": "invalid-opcode"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 7,
+          "value": 23,
+          "last": "run",
+          "state": "invalid-opcode",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 7,
+        "command": "load x 2 mul",
+        "outcome": "committed",
+        "reply": {
+          "session": "11236315",
+          "next": 8,
+          "value": 23,
+          "last": "load",
+          "state": "loaded"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 8,
+          "value": 23,
+          "last": "load",
+          "state": "loaded",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 8,
+        "command": "run",
+        "outcome": "committed",
+        "reply": {
+          "session": "11236315",
+          "next": 9,
+          "value": 46,
+          "last": "run",
+          "state": "returned"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 9,
+          "value": 46,
+          "last": "run",
+          "state": "returned",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 9,
+        "command": "fault",
+        "outcome": "committed",
+        "reply": {
+          "session": "11236315",
+          "next": 10,
+          "value": 46,
+          "last": "fault",
+          "state": "fault"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 10,
+          "value": 46,
+          "last": "fault",
+          "state": "fault",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 10,
+        "command": "spin",
+        "outcome": "committed",
+        "reply": {
+          "session": "11236315",
+          "next": 11,
+          "value": 46,
+          "last": "spin",
+          "state": "preempted"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 11,
+          "value": 46,
+          "last": "spin",
+          "state": "preempted",
+          "prompt": "OPERATOR CODE",
+          "exit": false
+        }
+      },
+      {
+        "sequence": 11,
+        "command": "park",
+        "outcome": "committed",
+        "reply": {
+          "session": "11236315",
+          "next": 12,
+          "value": 46,
+          "last": "park",
+          "state": "parked"
+        },
+        "screen": {
+          "session": "11236315",
+          "next": 12,
+          "value": 46,
+          "last": "park",
+          "state": "parked",
+          "prompt": null,
+          "exit": true
+        }
+      }
+    ]
+  }
+}

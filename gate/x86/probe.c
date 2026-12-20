@@ -9,6 +9,7 @@ static u64 nonce;
 
 #ifdef OPERATOR_LINK
 _Noreturn void link_start(const struct boot_info *, int, u64);
+_Noreturn void link_error(const struct trap *);
 _Noreturn void link_result(const struct trap *, u64, u64);
 #endif
 
@@ -101,6 +102,10 @@ static _Noreturn void pass(u64 value) {
 }
 
 _Noreturn void caught(const struct trap *trap, u64 result, u64 address) {
+#ifdef OPERATOR_LINK
+    if (phase == 5 && (trap->vector == 0 || trap->vector == 6))
+        link_error(trap);
+#endif
     if (trap->cs != 0x1b || trap->ss != 0x23 || trap->sp != USER_TOP ||
         trap->ip < USER_CODE || trap->ip >= USER_CODE+PAGE)
         failure(0x203);

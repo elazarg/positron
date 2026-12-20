@@ -53,6 +53,17 @@ enter_user:
     iretq
 
 # Normalize the CPU exception frame. Only #PF has an error word here.
+#ifdef OPERATOR_LINK
+.globl divide_error, invalid_opcode
+divide_error:
+    pushq $0
+    pushq $0
+    jmp report
+invalid_opcode:
+    pushq $0
+    pushq $6
+    jmp report
+#endif
 .globl returned, blocked, expired, stray, spurious
 returned:
     pushq $0
@@ -65,6 +76,10 @@ expired:
     pushq $0
     pushq $238
 report:
+#ifdef OPERATOR_LINK
+    cmpq $0x1b, 24(%rsp)  # vector, error, IP, CS. Supervisor faults stay fatal.
+    jne stray
+#endif
     cld
     movq %rsp, %rcx
     movq %rax, %rdx

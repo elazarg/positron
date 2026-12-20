@@ -60,6 +60,11 @@ static void descriptors(void) {
     gdt[6] = base >> 32;
     for (unsigned i = 0; i < 256; i++)
         vector(i, stray, 0x8e, 1);
+#ifdef OPERATOR_LINK
+    extern void divide_error(void), invalid_opcode(void);
+    vector(0, divide_error, 0x8e, 0);
+    vector(6, invalid_opcode, 0x8e, 0);
+#endif
     vector(14, blocked, 0x8e, 0);
     vector(128, returned, 0xee, 0); /* Only this gate permits user INT. */
     vector(TIMER, expired, 0x8e, 0);

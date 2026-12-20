@@ -42,7 +42,7 @@ import time
 
 from harness import x86_host, x86_lan as lan, x86_world as world
 from harness.rig.qmp import QmpError
-from harness.x86_operator import code, expected
+from harness.x86_operator import COMPLETED, code, expected, parked
 from harness.x86_relay import Journal, Ledger
 
 QCODE = {"\n": "ret", "\b": "backspace"}
@@ -203,7 +203,7 @@ class ScreenGate:
         known, text = True, None
         for sequence in range(1, min(self.state["next"], 10000)):
             record = self.ledger.records.get(sequence)
-            if record is None or record["outcome"] != "committed":
+            if record is None or record["outcome"] not in COMPLETED:
                 known = False       # a load may have happened here unrecorded
             elif record["command"].startswith("load "):
                 known, text = True, record["command"][5:]
@@ -240,7 +240,7 @@ class ScreenGate:
 
         With a key held in the entry the code must begin with that key, and
         only the rest is typed. `origin` is `input` then, and `worker` for a
-        command no key asked for. The receipt says `committed`, `diverged`,
+        command no key asked for. The receipt says `committed`, `faulted`, `diverged`,
         `rejected` (the gate refused the code: nothing was applied and the
         held key is gone) or `withdrawn` (the code never reached the gate
         whole). A display that shows no result leaves it `unknown` and raises.
@@ -255,7 +255,8 @@ class ScreenGate:
         digits = code(self.state["session"], sequence, text)
         if held and digits[0] != held:
             raise ValueError("The command does not complete the held key")
-        record = self.ledger.dispatch(sequence, text, predicted, origin=origin, key=held or None)
+        record = self.ledger.dispatch(sequence, text, predicted, origin=origin, key=held or None,
+                                      previous_value=self.state["value"])
         try:
             for _ in range(self.attempts):
                 self.console.press(digits[len(held):])
@@ -291,10 +292,8 @@ class ScreenGate:
             record["outcome"] = "rejected"
             if held:
                 self.dropped.append((held, f"the gate rejected the code that completed it at NEXT {sequence}"))
-        elif observed == predicted:
-            record["outcome"] = "committed"
         else:
-            record["outcome"] = "diverged"
+            record["outcome"] = self.ledger.outcome(sequence, observed)
         self.ledger.finish(record)
         if record["outcome"] == "diverged":
             raise RuntimeError("Gate diverged from prediction")
@@ -402,7 +401,7 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
             return refuse("Stale decision: it does not answer what the machine shows now", message)
         if ledger.open():
             return refuse("An earlier command is unresolved. Not sending more work", message)
-        if obs["state"] == "parked":
+        if parked(obs):
             return refuse("Gate parked", message)
         if void:
             try:
@@ -499,7 +498,7 @@ def serve(listener, key, gate, journal, stop=None, *, name=None, tick=.04, beat=
             if channel and (obs != pushed or dropped):
                 if send(dict(observation=obs, dropped=dropped)):
                     pushed = obs
-            if gate.state["state"] == "parked":
+            if parked(gate.state):
                 parked_at = parked_at or now
                 if now - parked_at >= linger:
                     break

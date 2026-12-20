@@ -12,7 +12,9 @@ import sys
 from harness import x86_lan as lan, x86_program as program
 
 OPS = ("boot", "set", "add", "xor", "fault", "spin", "park", "load", "run")
-STATES = ("ready", "returned", "fault", "preempted", "parked", "rejected", "loaded")
+USER_ERRORS = ("divide-error", "invalid-opcode")
+ARITHMETIC = ("set", "add", "xor", "run")
+STATES = ("ready", "returned", "fault", "preempted", "parked", "rejected", "loaded", *USER_ERRORS)
 PORT = 42861
 
 
@@ -39,16 +41,29 @@ def code(session, sequence, text):
     return f"{word:04d}{body}{check_digits:04d}"
 
 
+def parked(state):
+    """The final NEXT can retain a diagnostic instead of the normal PARKED label."""
+    return state["state"] == "parked" or state["next"] == 10000
+
+
+def user_error(predicted, previous_value, observed):
+    """The only alternate result consumes NEXT without publishing a new VALUE."""
+    return (type(previous_value) is int and 0 <= previous_value < 2**64
+            and predicted.get("last") in ARITHMETIC and observed.get("state") in USER_ERRORS
+            and observed == dict(predicted, value=previous_value, state=observed["state"]))
+
+
 def check(state):
     if (not isinstance(state, dict) or set(state) - {"program"} != {"session", "next", "value", "last", "state"}
             or type(state["value"]) is not int or not 0 <= state["value"] < 2**64
-            or state["last"] not in OPS or state["state"] not in STATES):
+            or state["last"] not in OPS or state["state"] not in STATES
+            or (state["state"] in USER_ERRORS and (state["last"] not in ARITHMETIC or state["next"] == 1))):
         raise ValueError("Invalid gate state")
     if "program" in state:
         program.evaluate(state["program"], 0)
     elif state["last"] in ("load", "run") or state["state"] == "loaded":
         raise ValueError("Missing resident program")
-    if state["next"] == 10000 and type(state["next"]) is int and state["state"] == "parked":
+    if state["next"] == 10000 and type(state["next"]) is int and state["state"] in ("parked", *USER_ERRORS):
         code(state["session"], 9999, "park")
     else:
         code(state["session"], state["next"], "park")
@@ -57,7 +72,7 @@ def check(state):
 
 def expected(before, text):
     check(before)
-    if before["state"] == "parked":
+    if parked(before):
         raise ValueError("Gate parked")
     op, arg = action(text)
     value = before["value"]
@@ -83,7 +98,8 @@ def request(before, text):
 
 # `rejected` and `withdrawn` are commands known not to have been applied: the gate refused the
 # code, or it never received all of it. `unknown` alone means the effect is not established.
-OUTCOMES = ("committed", "diverged", "unknown", "rejected", "withdrawn")
+COMPLETED = ("committed", "faulted")
+OUTCOMES = (*COMPLETED, "diverged", "unknown", "rejected", "withdrawn")
 DELIVERY = ("not sent", "sent", "confirmed")
 
 
@@ -119,11 +135,17 @@ def check_receipt(reply, session, sequence):
             or not isinstance(receipt["missing"], list)
             or not all(isinstance(item, str) for item in receipt["missing"])
             or (receipt["outcome"] == "unknown" and receipt["reply"] is not None)
-            or (receipt["outcome"] in ("committed", "diverged") and receipt["reply"] is None)):
+            or (receipt["outcome"] in (*COMPLETED, "diverged") and receipt["reply"] is None)):
         raise ValueError("Invalid receipt")
     action(receipt["command"])
     if receipt["reply"] is not None:
-        check(receipt["reply"])
+        state = check(receipt["reply"])
+        if receipt["outcome"] == "faulted" and (
+                state["state"] not in USER_ERRORS or state["last"] != receipt["command"].split()[0]
+                or state["session"] != session or state["next"] != sequence + 1):
+            raise ValueError("Invalid user fault receipt")
+        if receipt["outcome"] == "committed" and state["state"] in USER_ERRORS:
+            raise ValueError("User fault reported as success")
     return reply
 
 
@@ -145,9 +167,10 @@ def transact(channel, before, text):
     result = channel.recv()
     if isinstance(result, dict) and "record" in result:
         raise Unresolved(check_receipt(result, before["session"], before["next"]).get("receipt"))
-    if check(result) != expected(before, text):
+    prediction = expected(before, text)
+    if check(result) != prediction and not user_error(prediction, before["value"], result):
         raise ValueError("Unexpected result. Read current state before deciding what to do next")
-    if result["state"] == "parked":
+    if parked(result):
         # A parked gate accepts nothing more. The relay keeps answering receipt
         # queries until some controller says it holds the final result.
         try:
@@ -207,7 +230,7 @@ def main(argv=None):
                 return
             if not args.json:
                 print("set N | add N | xor N | load PROGRAM | run | fault | spin | park | quit", file=sys.stderr)
-            while state["state"] != "parked":
+            while not parked(state):
                 try:
                     raw = input("" if args.json else "operator > ")
                 except EOFError:

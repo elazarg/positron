@@ -157,6 +157,23 @@ boots. Anyone with local access can issue them.
 | `load PROGRAM` | Validate and replace the resident function. Preserve VALUE. |
 | `run` | Apply the installed function to VALUE. Reject if none is installed. |
 
+### User execution errors
+
+During `set`, `add`, `xor` or `run`, **DIVIDE ERROR** and **INVALID OPCODE**
+mean that the CPU stopped this user call. The operator image discards the
+call, preserves VALUE and the resident program, and advances NEXT once.
+Use a new command at that sequence. A replacement `load` can supersede
+the failed program. At NEXT 10000 the image retains the reason and parks.
+
+The UART status digit is 7 for a divide error and 8 for an invalid opcode.
+The controller reports `divide-error` or `invalid-opcode` and the receipt
+outcome is `faulted`. Use the controller from the same revision. Earlier
+readers reject the new statuses. The existing `fault` command still tests
+one particular page fault. Its expected result remains `fault`.
+The [guest checks](../../bench/results/X86-LINK.md#user-execution-errors)
+use a private fixture to reach the two new outcomes. The normal program
+language has no division or invalid-instruction token.
+
 ## Prepare a second machine
 
 Status on 16 December 2026: booted once. The stick that booted the
@@ -385,6 +402,7 @@ types the first digit, and the receipt after it reads the result.
 |---|---|
 | NEXT unchanged, digits of the unfinished code in the entry | It erases them with Backspace, keeps the held key and reports `withdrawn`. Seeing the Backspaces take effect shows that no earlier Enter is still on its way. |
 | NEXT one higher and the display equal to the journaled prediction | `committed`, with a note that the state was read back and the original reply was lost |
+| NEXT one higher, matching command and session, user execution error and the exact prior VALUE from the intent | `faulted`, with the same lost-reply note. UART readback must also match the resident program. |
 | NEXT one higher and a different display | `diverged`. It sends nothing more. |
 | Any other NEXT, an unreadable display, or no journaled intent | `unknown`. It sends nothing more. |
 

@@ -3,7 +3,7 @@
 #define display diagnostic
 #include "display.c"
 #undef display
-#include "program.h"
+#include "link_fault.h"
 
 static int link_visible;
 
@@ -62,20 +62,21 @@ static void link_guide(const struct screen *s, u32 y) {
     }
 }
 
-static void link_status(const struct screen *s, u32 op, u64 value, u32 state) {
+static void link_status(const struct screen *s, u32 op, u64 value, u32 state, int parked) {
     static const char operation[9][6] = {"BOOT", "SET", "ADD", "XOR", "FAULT", "SPIN", "PARK", "LOAD", "RUN"};
-    static const char status[7][16] = {
-        "READY", "RETURNED", "FAULT RECOVERED", "TIMER PREEMPTED", "PARKED", "CODE REJECTED", "LOADED"
+    static const char status[LINK_STATES][16] = {
+        "READY", "RETURNED", "FAULT RECOVERED", "TIMER PREEMPTED", "PARKED", "CODE REJECTED", "LOADED",
+        [LINK_DIVIDE] = "DIVIDE ERROR", [LINK_INVALID] = "INVALID OPCODE"
     };
     box(s, 0, 132, s->width, 47, BG);
     text(s, 0, 132, 2, DIM, "VALUE / HEX");
     link_hex(s, 0, 158, 3, value, 16);
     u32 right = s->width-214;
-    text(s, right, 132, 2, state == 5 ? RED : GREEN, status[state]);
+    text(s, right, 132, 2, state == 5 || state >= LINK_DIVIDE ? RED : GREEN, status[state]);
     text(s, right + 108, 158, 3, CYAN, operation[op]);
     box(s, 0, 196, s->width, 1, LINE);
     box(s, 0, 210, s->width, 62, BG);
-    if (state == 4) {
+    if (parked) {
         text(s, 0, 226, 3, GREEN, "POWER OFF TO EXIT");
         return;
     }
@@ -109,7 +110,7 @@ void link_screen(const struct boot_info *boot, u32 session, u32 sequence,
     static u64 previous_fb, previous_value;
     static u32 previous_session, previous_sequence, previous_op, previous_state;
     if (!boot->framebuffer || boot->format > 1 || boot->stride < boot->width ||
-        boot->width < 640 || boot->height < 480 || op > 8 || state > 6 || digits > MAX_DIGITS)
+        boot->width < 640 || boot->height < 480 || op > 8 || state >= LINK_STATES || digits > MAX_DIGITS)
         return;
     u32 k = lesser(boot->width/512, boot->height/360);
     u32 width = lesser(boot->width/k - 32, 656);
@@ -143,12 +144,13 @@ void link_screen(const struct boot_info *boot, u32 session, u32 sequence,
         link_number(&s, sequence);
         previous_sequence = sequence;
     }
-    if (fresh || previous_op != op || previous_state != state || previous_value != value) {
-        link_status(&s, op, value, state);
+    int parked = state == 4 || sequence > 9999;
+    if (fresh || parked || previous_op != op || previous_state != state || previous_value != value) {
+        link_status(&s, op, value, state, parked);
         previous_op = op;
         previous_state = state;
         previous_value = value;
     }
-    if (state != 4)
+    if (!parked)
         link_entry(&s, entry, digits, state);
 }

@@ -31,7 +31,7 @@ from __future__ import annotations
 import re
 
 from harness import x86_boot, x86_program as program
-from harness.x86_operator import OPS, STATES, action, code
+from harness.x86_operator import ARITHMETIC, OPS, STATES, USER_ERRORS, action, code
 
 BOOST = "x x 3 and 1 add 40 mul add"   # distance grows by 10 * (gear + 1)
 MOVES = {"1": "reset", "2": "drive", "3": "shift", "4": "bump", "5": "wait", "6": "park",
@@ -157,6 +157,7 @@ def check_observation(obs):
             or not isinstance(obs["session"], str) or type(obs["next"]) is not int
             or type(obs["value"]) is not int or not 0 <= obs["value"] <= program.MASK
             or obs["last"] not in OPS or obs["state"] not in STATES or obs["resident"] not in RESIDENT
+            or (obs["state"] in USER_ERRORS and (obs["last"] not in ARITHMETIC or not 2 <= obs["next"] <= 10000))
             or (obs["input"] is not None and (not isinstance(obs["input"], str) or len(obs["input"]) != 1
                                               or obs["input"] not in KEYS))
             or ("program" in obs) != (obs["resident"] == "known")):

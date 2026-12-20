@@ -15,12 +15,14 @@ import tempfile
 import time
 
 from harness import x86_boot, x86_lan as lan, x86_program as program
-from harness.x86_operator import OPS, STATES, PORT, check, code, expected, pairing_key, request
+from harness.x86_operator import (
+    COMPLETED, OPS, PORT, STATES, check, code, expected, pairing_key, parked, request, user_error,
+)
 from tools import build_x86, x86_media
 
 
 def parse(data):
-    if not re.fullmatch(rb"@[0-9a-f]{12}[0-8][0-6][0-9a-f]{16}(?::[0-9]+)?\n", data):
+    if not re.fullmatch(rb"@[0-9a-f]{12}[0-8][0-8][0-9a-f]{16}(?::[0-9]+)?\n", data):
         raise ValueError("Invalid UART record")
     state = dict(session=data[1:9].decode(), next=int(data[9:13],16),
                  last=OPS[int(data[13:14])], state=STATES[int(data[14:15])],
@@ -183,6 +185,15 @@ class Ledger:
                 ledger.records[sequence] = record
         return ledger
 
+    def outcome(self, sequence, state, fields=None):
+        predicted = self.predicted[sequence]
+        if state == predicted or (fields and all(k in state and k in predicted and state[k] == predicted[k]
+                                                for k in fields)):
+            return "committed"
+        if user_error(predicted, self.extra[sequence].get("previous_value"), state):
+            return "faulted"
+        return "diverged"
+
     def reconcile(self, state, fields=None):
         """Settle receipts a dead relay left open, against a state just read from the gate.
 
@@ -194,7 +205,8 @@ class Ledger:
         * NEXT is one more and the state equals the journaled prediction.
           The command was applied: `committed`, with the successor's own
           reading as the reply and a note that the original reply was lost.
-        * NEXT is one more and the state differs: `diverged`.
+        * A user execution error with matching identity and the journaled
+          prior value is `faulted`. Another changed result is `diverged`.
         * Anything else, or no journaled prediction: the receipt stays
           `unknown` and blocks further commands, with the reason added.
 
@@ -210,11 +222,14 @@ class Ledger:
                 record["outcome"] = "withdrawn"
                 how = "NEXT did not advance"
             elif state["next"] == sequence + 1 and predicted:
-                same = all(state.get(name) == predicted.get(name) for name in fields or set(state) | set(predicted))
-                record["outcome"] = "committed" if same else "diverged"
+                record["outcome"] = self.outcome(sequence, state, fields)
                 record["reply"] = dict(state)
                 record["missing"].append("gate reply: lost with the earlier relay. This state was read back by its successor")
-                how = "NEXT advanced by one and the state " + ("matches" if same else "differs from") + " the prediction"
+                how = "NEXT advanced by one and " + {
+                    "committed": "the state matches the prediction",
+                    "faulted": "execution stopped with a user error and the old value",
+                    "diverged": "the state differs from the prediction",
+                }[record["outcome"]]
             else:
                 why = f"NEXT is {state['next']}" + ("" if predicted else " and no prediction was journaled")
                 record["missing"].append(f"successor: cannot settle sequence {sequence}. {why}")
@@ -225,17 +240,17 @@ class Ledger:
         return resolved
 
     def gaps_before(self, upto):
-        """Sequences below `upto` that this ledger holds no committed receipt for."""
-        return [n for n in range(1, upto) if self.records.get(n, {}).get("outcome") != "committed"]
+        """Sequences below `upto` without a known gate result."""
+        return [n for n in range(1, upto) if self.records.get(n, {}).get("outcome") not in COMPLETED]
 
     def open(self):
         """Commands whose effect on the gate is not established."""
-        return [record for record in self.records.values() if record["outcome"] != "committed"]
+        return [record for record in self.records.values() if record["outcome"] not in COMPLETED]
 
     def gaps(self):
         """Receipts with any missing evidence, including an unsent acknowledgement."""
         return [record for record in self.records.values()
-                if record["outcome"] != "committed" or record["missing"] or record["acknowledgement"] == "not sent"]
+                if record["outcome"] not in COMPLETED or record["missing"] or record["acknowledgement"] == "not sent"]
 
     def settled(self):
         """True when a controller confirmed the newest command, or there is none."""
@@ -267,7 +282,7 @@ class Ledger:
 
     def confirm(self, message):
         _, _, record = self._query(message, "confirm")
-        if record and record["outcome"] == "committed":
+        if record and record["outcome"] in COMPLETED:
             record["acknowledgement"] = "confirmed"
             if self.durable:
                 self.finish(record)
@@ -346,7 +361,7 @@ class Gate:
         """Send one command once. Whatever happens next is in its receipt."""
         after = expected(self.state, text)
         digits = code(self.state["session"], self.state["next"], text)
-        record = self.ledger.dispatch(self.state["next"], text, after)
+        record = self.ledger.dispatch(self.state["next"], text, after, previous_value=self.state["value"])
         try:
             self.port.sendall(b"!" + digits.encode() + b"\n")
             observed = self.read()
@@ -355,12 +370,10 @@ class Gate:
             self.ledger.note(record, "gate reply", exc)
             raise
         record["reply"] = observed
-        if observed != after:
-            record["outcome"] = "diverged"
-            self.ledger.finish(record)
-            raise RuntimeError("Gate diverged from prediction")
-        record["outcome"] = "committed"
+        record["outcome"] = self.ledger.outcome(record["sequence"], observed)
         self.ledger.finish(record)
+        if record["outcome"] == "diverged":
+            raise RuntimeError("Gate diverged from prediction")
         self.state = observed
         return record
 
@@ -429,7 +442,7 @@ def machine(image, accel="tcg", *, keyboard=False, bundle=None, radio=None):
 def _converse(channel, gate, observe, deadline):
     """Serve one authenticated controller until it leaves or the relay is done."""
     ledger = gate.ledger
-    if gate.state["state"] != "parked":
+    if not parked(gate.state):
         # A parked gate has halted and answers nothing. Its last record is final.
         try:
             gate.confirm()
@@ -438,7 +451,7 @@ def _converse(channel, gate, observe, deadline):
     channel.send(gate.state)
     while True:
         patience = 120
-        if gate.state["state"] == "parked":
+        if parked(gate.state):
             if ledger.settled():
                 return
             patience = min(patience, deadline() - time.monotonic())
@@ -460,7 +473,7 @@ def _converse(channel, gate, observe, deadline):
             record = gate.submit(text)
         except (OSError, ValueError, RuntimeError) as exc:
             record = ledger.records.get(sequence)
-            if record and record["outcome"] != "committed":
+            if record and record["outcome"] not in COMPLETED:
                 ledger.publish(record)
                 try:
                     channel.send(dict(record="found", receipt=record))
@@ -469,7 +482,7 @@ def _converse(channel, gate, observe, deadline):
             if isinstance(exc, RuntimeError):
                 raise
             raise RuntimeError("Lost gate response. Stopping without retry") from exc
-        # The command is committed. Nothing below may hide that or undo it.
+        # The gate consumed this sequence. Preserve its result even if delivery fails.
         if observe:
             try:
                 observe(gate.state)
@@ -516,7 +529,7 @@ def serve(listener, key, gate, observe=None, stop=None, *, linger=LINGER):
 
     with lan.Acceptor(listener, key, 3) as door:
         while not (stop and stop.is_set()):
-            if gate.state["state"] == "parked" and (gate.ledger.settled() or time.monotonic() >= deadline()):
+            if parked(gate.state) and (gate.ledger.settled() or time.monotonic() >= deadline()):
                 break
             try:
                 with door.get(.25) as channel:
@@ -536,7 +549,7 @@ def report(ledger):
             what.append("result not sent to the controller")
         lines.append(f"NEXT {record['sequence']} {record['command']}: " + "; ".join(what + record["missing"]))
     newest = ledger.records.get(max(ledger.records, default=0))
-    if newest and newest["reply"] and newest["reply"]["state"] == "parked" and newest["acknowledgement"] == "sent":
+    if newest and newest["reply"] and parked(newest["reply"]) and newest["acknowledgement"] == "sent":
         lines.append(f"NEXT {newest['sequence']} {newest['command']}: final result sent, not confirmed by a controller")
     return lines
 
@@ -579,7 +592,7 @@ def main(argv=None):
 
         def observe(state):
             print(json.dumps(state), flush=True)
-            if state["state"] == "parked":
+            if parked(state):
                 print(f"Parked. Answering receipt queries until a controller confirms, at most {LINGER} s.",
                       file=sys.stderr)
 

@@ -201,7 +201,7 @@ completed row. A missing timer interrupt can leave the test loop spinning.
 
 | Fault detail | Check |
 |---|---|
-| `FF` | Unexpected interrupt or exception |
+| `FF` | Unhandled interrupt, supervisor fault or fatal exception |
 | `101`–`107` | Mapping alignment, table capacity, collisions, PE headers or permissions |
 | `108` | Embedded program extent |
 | `110`–`112` | Local APIC, NX or enabled APIC base |
@@ -209,6 +209,12 @@ completed row. A missing timer interrupt can leave the test loop spinning.
 | `202`–`203` | Active page table root or privilege transition frame |
 | `211`–`216` | Return, fault, timer, successor, challenge or phase order |
 | `301` | Operator image observed an unexpected user result, fault or timer return |
+
+The [operator image](OPERATOR.md#user-execution-errors) can also display
+**DIVIDE ERROR** or **INVALID OPCODE** during a user arithmetic call.
+These messages leave VALUE unchanged. Check NEXT before continuing.
+Supervisor faults, NMI, double fault, machine check, unexpected interrupts,
+startup failures and inconsistent return frames remain fatal.
 
 The code uses the local APIC mode already selected by firmware. It
 assumes normal x86 memory types, an available interrupt vector and

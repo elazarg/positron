@@ -1,6 +1,5 @@
 /* Local keyboard and virtual UART share a finite operator vocabulary. */
-#include "platform.h"
-#include "program.h"
+#include "link_fault.h"
 extern const u8 forbidden[], spin[], successor[];
 extern void key_init(void);
 extern int key_poll(void);
@@ -10,6 +9,7 @@ static const struct boot_info *screen;
 static u32 session, next = 1, op, arg, state;
 static u64 value;
 static struct program resident;
+static u32 installed;
 static int uart, radio;
 
 static u8 in(u16 port) {
@@ -76,11 +76,15 @@ static int accept(const u8 *data, u32 size) {
     return 1;
 }
 
+static _Noreturn void arithmetic(const u8 *code, u32 size, u64 input) {
+    install(code, code + size);
+    installed = size;
+    enter_user(USER_CODE, USER_TOP, 2, input);
+}
+
 static _Noreturn void execute(void) {
-    if (op == 8) {
-        install(resident.code, resident.code + resident.size);
-        enter_user(USER_CODE, USER_TOP, 2, value);
-    }
+    if (op == 8)
+        arithmetic(resident.code, resident.size, value);
     if (op == 4) {
         install(forbidden, spin);
         enter_user(USER_CODE, USER_TOP, 2, root_page());
@@ -94,15 +98,15 @@ static _Noreturn void execute(void) {
      * SET is ADD with a zero starting value. */
     const u8 program[] = {0x48,0x89,0xc8, 0x48,op == 3 ? 0x35 : 0x05,
                           arg & 255, arg >> 8, 0,0, 0xcd,0x80};
-    install(program, program+sizeof(program));
-    enter_user(USER_CODE, USER_TOP, 2, op == 1 ? 0 : value);
+    arithmetic(program, sizeof(program), op == 1 ? 0 : value);
 }
 
 static _Noreturn void wait_for_operator(void) {
+    installed = 0;
     for (;;) {
         link_screen(screen, session, next, op, value, state, 0, 0, radio);
         report();
-        if (state == 4)
+        if (state == 4 || next > 9999)
             for (;;) __asm__ volatile("cli; hlt");
         u8 data[MAX_DIGITS];
         u32 digits = 0;
@@ -135,6 +139,13 @@ static _Noreturn void wait_for_operator(void) {
         if (op != 6 && op != 7) execute();
         state = ++next > 9999 || op == 6 ? 4 : 6;
     }
+}
+
+_Noreturn void link_error(const struct trap *trap) {
+    state = user_error(trap, op, installed);
+    if (!state) failure(0x203);
+    ++next;
+    wait_for_operator();
 }
 
 _Noreturn void link_result(const struct trap *trap, u64 result, u64 address) {

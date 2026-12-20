@@ -48,7 +48,7 @@ def linker():
 def sources(link=False, *, ble=False, touch=False, display=False):
     if sum((ble, link, touch, display)) > 1:
         raise ValueError("Select one x86 image")
-    units = LINK_UNITS + ("display.c", "program.h", "link_efi.h", "link_keys.h") if link else UNITS
+    units = LINK_UNITS + ("display.c", "program.h", "link_efi.h", "link_keys.h", "link_fault.h") if link else UNITS
     files = (*BLE_UNITS, "ble/seed.h", "ble/surface.h", "boot.h") if ble else (*units, "boot.h", "platform.h")
     if touch:
         files = (*TOUCH_UNITS, "ble/usb.c", "ble/seed.h", "boot.h", "touch/pad.h", "touch/transition.h", "touch/release.h", "touch/verify.h")

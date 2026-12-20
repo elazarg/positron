@@ -39,7 +39,7 @@ import time
 
 from harness import x86_lan as lan, x86_program as program, x86_world as world
 from harness.adviser import AdviserError, exchange
-from harness.x86_operator import action
+from harness.x86_operator import action, parked
 from harness.x86_relay import Journal
 
 RULES = {
@@ -222,7 +222,7 @@ class Worker:
                 done, waiting, self.owed = waiting, None, None
                 if (self.fault and self.successor and not self.faulted and done and "command" in done
                         and frame["result"]["outcome"] == "committed" and obs["input"] is None
-                        and obs["state"] != "parked"):
+                        and not parked(obs)):
                     # Injected fault. `repeat` acts as if the result had been lost and sends the
                     # command again. `meddle` sends a command nobody asked for that leaves VALUE alone.
                     self.faulted = True
@@ -241,7 +241,7 @@ class Worker:
                 waiting, self.owed = None, None
             if obs is None:
                 continue
-            if obs["state"] == "parked":
+            if parked(obs):
                 self.write("parked", next=obs["next"])
                 return
             if obs["input"] is None or waiting or self.owed:
