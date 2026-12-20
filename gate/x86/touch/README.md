@@ -203,6 +203,11 @@ kit, obsolete Wi-Fi inputs and spare EFI copies.** It checks both existing
 provisioning files in place. The pairing root is excluded from the public
 checksums and copied guest inputs.
 
+Both Linux installers request direct reads of the mounted files with
+O_DIRECT, including the synchronized temporary copy before rename. A
+failed request or a short read stops installation. The filesystem and
+drive can still cache data. Keep the separate read-only remount check.
+
 ```sh
 lsblk -o NAME,MODEL,SIZE,TRAN,RM,FSTYPE,LABEL,MOUNTPOINTS
 python3 -m tools.touch_media --install "$USB"

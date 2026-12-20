@@ -198,6 +198,23 @@ class Installer(unittest.TestCase):
         self.assertEqual((self.root / touch_media.BOOT).read_bytes(), b"original")
         self.assertTrue(release.install(self.root, self.seal)["markers_match"])
 
+    def test_arena_readback_error_prevents_switching_entry(self):
+        readback = touch_media.readback
+
+        def mismatch(path):
+            data = readback(path)
+            if path == self.root / build.UPDATE:
+                return data[:4096] + b"x" + data[4097:]
+            return data
+
+        with (
+            patch.object(touch_media, "readback", side_effect=mismatch),
+            self.assertRaisesRegex(ValueError, "Staging readback differs"),
+        ):
+            release.install(self.root, self.seal)
+        self.assertEqual((self.root / touch_media.BOOT).read_bytes(), b"original")
+        self.assertTrue(release.install(self.root, self.seal)["markers_match"])
+
     def test_existing_data_or_different_medium_refused(self):
         path = self.root / build.UPDATE
         path.write_bytes(b"unrelated")

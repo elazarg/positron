@@ -83,6 +83,49 @@ class Media(unittest.TestCase):
                 self.assertEqual(self.snapshot(), before)
                 path.write_bytes(old)
 
+    def test_direct_readback_handles_empty_and_unaligned_file_lengths(self):
+        path = self.root / "sample"
+        for size in (0, 1, 511, 512, 1 << 20, (2 << 20) + 37):
+            with self.subTest(size=size):
+                data = bytes(range(251)) * (size // 251) + bytes(range(size % 251))
+                path.write_bytes(data)
+                with patch.object(os, "open", wraps=os.open) as opened:
+                    self.assertEqual(media.readback(path), data)
+                self.assertEqual(opened.call_count, 1)
+                self.assertTrue(opened.call_args.args[1] & os.O_DIRECT)
+
+    def test_no_buffered_fallback_if_direct_io_unavailable(self):
+        before = self.snapshot()
+        with (
+            patch.object(os, "open", side_effect=OSError("unsupported")),
+            self.assertRaisesRegex(OSError, "Direct readback failed"),
+        ):
+            media.install(self.root, self.files)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_direct_staging_failure_preserves_original_and_retires_temp(self):
+        path = self.root / media.BOOT
+        before = self.snapshot()
+        for fault in ("short", "corrupt"):
+            read = os.readv
+
+            def readback(fd, blocks):
+                count = read(fd, blocks)
+                if count == len(b"old"):
+                    return count
+                if fault == "short":
+                    return count - 1
+                blocks[0][0] ^= 1
+                return count
+
+            with (
+                self.subTest(fault=fault),
+                patch.object(os, "readv", side_effect=readback),
+                self.assertRaisesRegex(ValueError, "Short|Staged copy"),
+            ):
+                media.replace(path, self.files[media.BOOT])
+            self.assertEqual(self.snapshot(), before)
+
     def test_interruption_keeps_previous_default_and_cleans_temporary(self):
         replace = os.replace
 

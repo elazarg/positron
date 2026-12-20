@@ -82,6 +82,13 @@ identifiers.
 
 ## What changes on disk
 
+For first installation on Linux the controller requests direct file
+reads with O_DIRECT. It compares the synchronized staging files and
+checks the installed arena and rescue bytes before switching the boot
+entry. If direct I/O fails, the installer stops. These reads do not
+prove power-loss durability or rule out caching by the drive. Keep the
+read-only remount and separate verification in the setup procedure.
+
 The [UEFI selector](../tools/boot_cycle/manager.c) opens files through
 the device that loaded it. Both the selector and its pinned recovery
 image stay fixed during remote updates. The selector gives firmware

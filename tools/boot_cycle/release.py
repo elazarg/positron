@@ -1,7 +1,6 @@
 """Provision existing, already paired POSITRON removable media once."""
 
 import json
-import os
 import secrets
 
 from harness import x86_touch
@@ -107,11 +106,10 @@ def current_seal(root):
         path.is_file() and path.stat().st_size == build.FILE_SIZE,
         "Wrong update file size",
     )
-    with path.open("rb") as f:
-        first = f.read(512)
-        f.seek(-512, os.SEEK_END)
-        check(first == f.read(512), "Update volume markers differ")
-    return first
+    arena = touch_media.readback(path)
+    check(len(arena) == build.FILE_SIZE, "Wrong update file size")
+    check(arena[:512] == arena[-512:], "Update volume markers differ")
+    return arena[:512]
 
 
 def prepare():
@@ -144,12 +142,12 @@ def verify(root, files):
 def install(root, seal):
     files = contents(seal)
     arena = root / build.UPDATE
-    if (root / touch_media.BOOT).read_bytes() == files[touch_media.BOOT]:
+    if touch_media.readback(root / touch_media.BOOT) == files[touch_media.BOOT]:
         return verify(root, files)  # Never reset pending or confirmed slots.
     original = touch_media.public_files()
     # A stopped first installation can be resumed only with the same files.
     for name in ("START-HERE.txt", "SHA256SUMS"):
-        if (root / name).read_bytes() == files[name]:
+        if touch_media.readback(root / name) == files[name]:
             original[name] = files[name]
     touch_media.verify(root, original)
     # Only create ordinary files. Read back every byte before switching the
@@ -159,14 +157,15 @@ def install(root, seal):
         path = root / name
         if path.exists():
             check(
-                path.stat().st_size == len(expected) and path.read_bytes() == expected,
+                path.stat().st_size == len(expected)
+                and touch_media.readback(path) == expected,
                 "Existing update files, inspect first",
             )
     touch_media.replace(arena, empty)
     touch_media.replace(root / build.RESCUE, files[build.RESCUE])
     check(
-        arena.read_bytes() == empty
-        and (root / build.RESCUE).read_bytes() == files[build.RESCUE],
+        touch_media.readback(arena) == empty
+        and touch_media.readback(root / build.RESCUE) == files[build.RESCUE],
         "Staging readback differs",
     )
     for name in ("START-HERE.txt", "SHA256SUMS", touch_media.BOOT):

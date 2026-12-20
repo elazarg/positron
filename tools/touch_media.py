@@ -2,8 +2,10 @@
 
 import argparse
 import json
+import mmap
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
 from hashlib import sha256
@@ -138,11 +140,37 @@ def obsolete(root):
                 yield path
 
 
+def readback(path):
+    """Request direct file I/O on Linux. Never retry a failed read buffered."""
+    check(hasattr(os, "O_DIRECT"), "Direct readback requires Linux")
+    flags = os.O_RDONLY | os.O_DIRECT | os.O_NOFOLLOW | os.O_NONBLOCK
+    try:
+        fd = os.open(path, flags)
+        try:
+            info = os.fstat(fd)
+            check(stat.S_ISREG(info.st_mode), "Expected a regular USB file")
+            data = bytearray()
+            # O_DIRECT needs aligned addresses, lengths and offsets. Request a
+            # full buffer even for an EFI or guide ending partway into a block.
+            with mmap.mmap(-1, 1 << 20) as block:
+                while len(data) < info.st_size:
+                    expected = min(len(block), info.st_size - len(data))
+                    count = os.readv(fd, [block])
+                    check(count == expected, "Short or changing USB file")
+                    data.extend(block[:count])
+            check(os.fstat(fd).st_size == len(data), "USB file size changed")
+            return bytes(data)
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        raise OSError(f"Direct readback failed for {path.name}: {exc}") from exc
+
+
 def provisioned(root, files):
-    check((root / PUBLIC).read_bytes() == files[PUBLIC], "Unexpected update public key")
+    check(readback(root / PUBLIC) == files[PUBLIC], "Unexpected update public key")
     check(
         compare_digest(
-            (root / PRIVATE).read_bytes(), x86_ble.private_key(x86_ble.audio_path())
+            readback(root / PRIVATE), x86_ble.private_key(x86_ble.audio_path())
         ),
         "Pairing file differs from the controller",
     )
@@ -163,7 +191,7 @@ def previous_receivers():
 
 def preflight(root, files):
     provisioned(root, files)
-    installed = (root / BOOT).read_bytes()
+    installed = readback(root / BOOT)
     check(
         installed == files[BOOT]
         or sha256(installed).hexdigest() in previous_receivers(),
@@ -172,7 +200,7 @@ def preflight(root, files):
 
 
 def replace(path, data):
-    if path.is_file() and path.read_bytes() == data:
+    if path.is_file() and readback(path) == data:
         return
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
         staged = Path(f.name)
@@ -180,7 +208,7 @@ def replace(path, data):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-            check(staged.read_bytes() == data, "Staged copy differs")
+            check(readback(staged) == data, "Staged copy differs")
             os.replace(staged, path)
         finally:
             staged.unlink(missing_ok=True)
@@ -189,7 +217,7 @@ def replace(path, data):
 def verify(root, files):
     provisioned(root, files)
     for name, data in files.items():
-        check((root / name).read_bytes() == data, f"Unexpected contents of {name}")
+        check(readback(root / name) == data, f"Unexpected contents of {name}")
     check(not list(obsolete(root)), "Obsolete operator files remain")
     loaders = [p for p in (root / "EFI").rglob("*") if p.suffix.lower() == ".efi"]
     check(
@@ -213,7 +241,7 @@ def install(root, files):
             replace(root / name, data)
     # Keep the old default in place until the new file has been read back.
     replace(root / BOOT, files[BOOT])
-    check((root / BOOT).read_bytes() == files[BOOT], "Installed EFI differs")
+    check(readback(root / BOOT) == files[BOOT], "Installed EFI differs")
     for old in obsolete(root):
         if old.is_dir():
             shutil.rmtree(old)
