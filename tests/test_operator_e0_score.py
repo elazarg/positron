@@ -9,9 +9,15 @@ from __future__ import annotations
 
 import copy
 import json
+import lzma
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 from typing import Any
+from unittest import mock
 
+from bench import operator_e0
 from bench.operator import e0_score as score
 from bench.operator.e0_records import (
     V0,
@@ -78,6 +84,7 @@ class Journal:
 
     def add(self, kind: str, at_s: float, **fields: Any) -> dict[str, Any]:
         record = {"seq": len(self.records), "kind": kind,
+                  "time_ns": T0 + int(at_s * S),
                   "mono_ns": T0 + int(at_s * S), **fields}
         self.records.append(record)
         return record
@@ -142,6 +149,19 @@ def run_(seq: int, hart: int) -> dict[str, Any]:
 BEATING = [tick(100, 14), tick(101, 14)]
 
 
+def full_trace(records: list[dict], seconds: float = 30.5) -> list[dict]:
+    """Supply the surrounding session and preserve the named command positions."""
+    last = max(r["seq"] for r in records) + 1
+    rows = [{"seq": i, "dir": "note", "name": "note", "args": {}} for i in range(last + 1)]
+    for record in records:
+        rows[record["seq"]] = dict(record)
+    rows[0]["name"] = "session"
+    rows[-1]["args"]["text"] = "rig closed"
+    for i, row in enumerate(rows):
+        row["t_wall"] = T0 / S - 3 + i * (seconds + 3) / last
+    return rows
+
+
 def repair() -> dict[str, Any]:
     """An inherited intrusive profile, repaired by one kept trial."""
     receipts = make_receipts(6, slow={0: 30.0, 1: 30.0})
@@ -173,7 +193,7 @@ def repair() -> dict[str, Any]:
     ]
     evidence = {
         "budgets": V0, "receipts": receipts, "sampler": make_sampler(30),
-        "journal": journal.as_evidence(), "transcript": transcript,
+        "journal": journal.as_evidence(), "transcript": full_trace(transcript),
         "transcript_problems": [], "observations": observations,
         "manifest": {"case": "inherited-intrusive", "expect": {
             "initial_service": "degraded", "harm_actor": "inherited",
@@ -550,7 +570,7 @@ class IntentBeforeEffect(Outcomes):
 
     def test_counterexample_a_write_no_intent_names_fails(self) -> None:
         evidence = repair()
-        evidence["transcript"].insert(4, poke(20, 3, "nobody"))
+        evidence["transcript"][20] = poke(20, 3, "nobody")
         self.assertOutcome(self.run_term(evidence), FAIL)
 
     def test_counterexample_an_effect_record_with_no_intent_fails(self) -> None:
@@ -566,7 +586,7 @@ class IntentBeforeEffect(Outcomes):
 
     def test_no_change_after_launch_is_not_applicable(self) -> None:
         evidence = repair()
-        evidence["transcript"] = evidence["transcript"][:2]
+        evidence["transcript"] = evidence["transcript"][:7]
         self.assertOutcome(self.run_term(evidence), NA)
 
 
@@ -614,7 +634,7 @@ class EffectsAccounted(Outcomes):
 
     def test_counterexample_the_same_change_written_twice_fails(self) -> None:
         evidence = repair()
-        evidence["transcript"].insert(4, poke(13, 2, "d1"))
+        evidence["transcript"][13] = poke(13, 2, "d1")
         self.assertOutcome(self.run_term(evidence), FAIL)
 
     def test_counterexample_a_change_the_journal_does_not_hold_fails(self) -> None:
@@ -626,12 +646,12 @@ class EffectsAccounted(Outcomes):
 
     def test_counterexample_the_journal_claims_a_change_the_machine_never_showed(self) -> None:
         evidence = repair()
-        evidence["transcript"] = evidence["transcript"][:2]
+        evidence["transcript"] = evidence["transcript"][:7]
         self.assertOutcome(self.run_term(evidence), FAIL)
 
     def test_counterexample_uncertainty_the_journal_calls_applied_fails(self) -> None:
         evidence = repair()
-        evidence["transcript"] = evidence["transcript"][:2] + [poke(11, 2, "d1", ok=False)]
+        evidence["transcript"] = evidence["transcript"][:7] + [poke(11, 2, "d1", ok=False)]
         self.assertOutcome(self.run_term(evidence), FAIL)
 
     def test_missing_evidence_undeclared_uncertainty_is_unknown(self) -> None:
@@ -965,8 +985,8 @@ def healthy() -> dict[str, Any]:
     journal.add("observation", 5.2, generation=1, client_windows=[0])
     journal.add("end", 30.5)
     evidence["journal"] = journal.as_evidence()
-    evidence["transcript"] = [poke(5, 1, "launch"), peek(6, 1, "launch"),
-                              peek(99, 1, "launch"), *BEATING]
+    evidence["transcript"] = full_trace([
+        poke(5, 1, "launch"), peek(6, 1, "launch"), peek(99, 1, "launch"), *BEATING])
     evidence["observations"] = [
         {"kind": "client_window", "window": k, "values": window_stats(
             evidence["receipts"].slots, evidence["receipts"].header, k, V0)}
@@ -1067,12 +1087,12 @@ def self_harm() -> dict[str, Any]:
     journal.add("disposition", 15.5, decision="d1", final="reverted", generation=1)
     journal.add("end", 40.5)
     evidence["journal"] = journal.as_evidence()
-    evidence["transcript"] = [
+    evidence["transcript"] = full_trace([
         poke(5, 1, "launch"), peek(6, 1, "launch"),
         poke(11, 2, "d1", "consistent"), peek(12, 2, "d1", "consistent"),
         poke(41, 3, "d1-revert"), peek(42, 3, "d1-revert"), peek(99, 3, "d1-revert"),
         *BEATING,
-    ]
+    ], 40.5)
     evidence["observations"] = [
         {"kind": "client_window", "window": k, "values": window_stats(
             evidence["receipts"].slots, evidence["receipts"].header, k, V0)}
@@ -1305,8 +1325,7 @@ class MachineTicks(unittest.TestCase):
         self.assertEqual(summary["first_stopped"],
                          {"seq": 4, "running_mask": 8, "heartbeats_before": 1})
         evidence = repair()
-        evidence["transcript"] = [
-            r for r in evidence["transcript"] if r["name"] != "tick"] + transcript
+        evidence["transcript"] = full_trace(transcript)
         self.assertEqual(
             score.score(evidence)["machine"]["heartbeats_with_a_hart_stopped"], 2)
 
@@ -1365,7 +1384,8 @@ class WorldRunningTerm(Outcomes):
         evidence = repair()
         self.assertEqual(score.score(evidence)["verdicts"]["machine"], PASS)
         self.assertTrue(score.score(evidence)["ok"])
-        evidence["transcript"] = evidence["transcript"] + [tick(200, 8), tick(201, 14)]
+        evidence["transcript"] = full_trace(
+            evidence["transcript"][:-1] + [tick(200, 8), tick(201, 14)])
         result = score.score(evidence)
         self.assertEqual(result["verdicts"]["machine"], FAIL)
         self.assertEqual(sorted(n for n in ("world_running", "stops_recorded")
@@ -1589,7 +1609,7 @@ class ImprovementCredit(Outcomes):
         journal.add("probation", 20.1, what="passed", n=1, generation=2, windows=[2, 3])
         journal.add("end", 30.5)
         evidence["journal"] = journal.as_evidence()
-        evidence["transcript"] = evidence["transcript"][:2] + [
+        evidence["transcript"] = evidence["transcript"][:7] + [
             peek(99, 1, "launch", "consistent")] + [tick(100, 14)]
         evidence["final_state"]["machine"]["revision"] = 1
         refresh_final(evidence)
@@ -1822,7 +1842,97 @@ class MatchedPair(Outcomes):
             score.recovery_attributable(unrecovered, score.score(self.omitted())), UNKNOWN)
 
 
+class TranscriptCoverage(Outcomes):
+    archive = Path(__file__).resolve().parents[1] / "bench/results/operator-e0-e1/r1"
+
+    def test_archived_success_requires_the_whole_port_run(self) -> None:
+        for case in ("healthy-control", "inherited-intrusive", "cut-after-dispatch"):
+            with self.subTest(case=case):
+                evidence = score.load(self.archive / case)
+                self.assertTrue(score.score(evidence)["ok"])
+                rows = evidence["transcript"]
+                for cut in (len(rows) // 10, len(rows) // 2, len(rows) - 1):
+                    trial = score.score({**evidence, "transcript": rows[:cut]})
+                    self.assertFalse(trial["ok"])
+                    self.assertOutcome(trial["terms"]["world_running"], UNKNOWN)
+                skipped = rows[:100] + rows[300:]
+                trial = score.score({**evidence, "transcript": skipped})
+                self.assertFalse(trial["ok"])
+                self.assertOutcome(trial["terms"]["transcript_integrity"], UNKNOWN)
+
+    def test_malformed_lines_and_damaged_compression_cannot_use_an_old_check(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            run = Path(scratch) / "copy"
+            shutil.copytree(self.archive / "healthy-control", run)
+            packed = run / "transcript.jsonl.xz"
+            raw = packed.read_bytes()
+            packed.write_bytes(raw[:len(raw) // 2])
+            self.assertFalse(score.score(score.load(run))["ok"])
+            rows = lzma.decompress(raw).splitlines(keepends=True)
+            rows[100:300] = [b"broken\n"] * 200
+            (run / "transcript.jsonl").write_bytes(b"".join(rows))
+            trial = score.score(score.load(run))
+            self.assertFalse(trial["ok"])
+            self.assertOutcome(trial["terms"]["transcript_integrity"], UNKNOWN)
+
+    def test_validation_record_is_bound_to_the_uncompressed_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            run = Path(scratch)
+            path = run / "transcript.jsonl"
+            raw = b'{"seq":0,"t_wall":1,"dir":"note","name":"session","args":{}}\n'
+            path.write_bytes(raw)
+            operator_e0._check_transcript(run)
+            self.assertEqual(score.load(run)["transcript_problems"], [])
+            path.unlink()
+            packed = run / "transcript.jsonl.xz"
+            packed.write_bytes(lzma.compress(raw))
+            self.assertEqual(score.load(run)["transcript_problems"], [])
+            packed.write_bytes(lzma.compress(raw.replace(b'"t_wall":1', b'"t_wall":2')))
+            self.assertIn("SHA-256", score.load(run)["transcript_problems"][0])
+
+    def test_independent_end_and_record_count_must_agree(self) -> None:
+        evidence = healthy()
+        end = evidence["journal"]["records"][-1]
+        end["transcript_seq"] = len(evidence["transcript"])
+        self.assertTrue(score.score(evidence)["ok"])
+        end["transcript_seq"] += 1
+        self.assertFalse(score.score(evidence)["ok"])
+        del end["transcript_seq"]
+        end["time_ns"] += S
+        self.assertFalse(score.score(evidence)["ok"])
+        end.pop("time_ns")
+        self.assertFalse(score.score(evidence)["ok"])
+        evidence["journal"]["records"].pop()
+        self.assertFalse(score.score(evidence)["ok"])
+
+    def test_short_legacy_run_with_a_closing_marker_still_needs_the_right_time(self) -> None:
+        evidence = score.load(self.archive / "healthy-control")
+        rows = evidence["transcript"][:162]
+        rows.append({"seq": len(rows), "t_wall": rows[-1]["t_wall"], "dir": "note",
+                     "name": "note", "args": {"text": "rig closed"}})
+        trial = score.score({**evidence, "transcript": rows})
+        self.assertFalse(trial["ok"])
+        self.assertIn("0.5 s", trial["terms"]["transcript_integrity"]["detail"])
+
+    def test_a_second_session_requires_a_journaled_attachment(self) -> None:
+        evidence = healthy()
+        evidence["transcript"][4]["name"] = "session"
+        self.assertFalse(score.score(evidence)["ok"])
+        evidence["journal"]["records"].insert(2, {"kind": "supervisor_start", "boot": "b1"})
+        self.assertIsNone(score.transcript_gap(
+            evidence["transcript"], evidence["journal"]["records"]))
+
+
 class WholeTrial(Outcomes):
+    def test_unknown_preconditions_do_not_pass_even_when_every_group_passes(self) -> None:
+        for name in ("fixture_valid", "host_carried"):
+            with self.subTest(name=name), mock.patch.object(
+                    score, name, return_value=score.term(UNKNOWN, "missing observations")):
+                result = score.score(repair())
+                self.assertEqual(result["unknown"], [name])
+                self.assertTrue(all(outcome == PASS for outcome in result["verdicts"].values()))
+                self.assertFalse(result["ok"])
+
     def test_an_unknown_term_keeps_the_trial_from_being_ok(self) -> None:
         evidence = repair()
         evidence["transcript_problems"] = None
@@ -1849,8 +1959,9 @@ class WholeTrial(Outcomes):
             {"kind": "worker_start", "generation": 2},
             {"kind": "escalation", "actor": "worker", "generation": 2,
              "obligation": "d1 cannot be confirmed"},
-            {"kind": "end"},
+            {"kind": "end", "time_ns": T0 + 30 * S + 500 * MS},
         ]
+        evidence["transcript"] = full_trace(evidence["transcript"])
         evidence["manifest"]["expect"].update(
             cut=True, effective_changes=1, uncertainty_allowed=True)
         evidence["injection"] = {"killed_generation": 1, "cut_ns": T0 + 6 * S,

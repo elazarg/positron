@@ -437,6 +437,19 @@ A run directory holds:
 | `workers/shadow-N/recorded.jsonl`, `result.json` | supervisor and the shadow process of nomination N | no |
 | `client-summary.jsonl`, `attach.json`, `supervisor-loss.json` | supervisor-loss runs: the client's summaries as a file, what the second supervisor found, and the outside view | summaries, as usual |
 
+The scorer requires consecutive port records, ordered timestamps, a session
+per supervisor and a journal end within 0.5 s of the transcript end. The
+largest observed difference across the 87 normally ended archived E0/E1
+runs was 0.377 s. A supervisor that detaches leaves the rig open. Ordinary
+shutdown requires its closing note. New journals also record the closing
+port count. The validation saved before removing the blob store now binds
+the uncompressed transcript by SHA-256. Earlier archives lack this digest,
+so they cannot independently establish that the same bytes were validated.
+Unknown host or initial conditions preclude success.
+
+`python3 -m unittest tests.test_operator_e0_score.TranscriptCoverage`
+repeats the intact, shortened, gapped and damaged evidence checks.
+
 To attach a different decision maker, give the worker a command. It receives
 the projection as JSON on standard input and must print one decision object
 as the last line of standard output. [e0_standin.py](e0_standin.py) is the

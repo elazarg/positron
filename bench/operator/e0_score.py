@@ -35,6 +35,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from bench.operator import port_trace
 from bench.operator.e0_records import (
     Budgets,
     Receipts,
@@ -401,6 +402,32 @@ def transcript_integrity(problems: list[str] | None) -> dict[str, Any]:
     if problems:
         return term(FAIL, f"{len(problems)} transcript problem(s)", problems=problems[:5])
     return term(PASS, "the transcript validates")
+
+
+def transcript_gap(rows: list[dict[str, Any]] | None,
+                   records: list[dict[str, Any]] | None) -> str | None:
+    """Check coverage against the supervisor's independent last journal entry.
+
+    At ordinary shutdown the rig closes after the journal. During takeover
+    the second supervisor detaches from the surviving rig without closing it.
+    Half a second allows for orderly shutdown in legacy archives (maximum
+    observed difference 0.377 s). New journals anchor the record count too.
+    """
+    if not records or records[-1].get("kind") != "end":
+        return "no independent end of supervision"
+    attachments = sum(r.get("kind") == "supervisor_start" for r in records)
+    gap = port_trace.missing(rows, attachments=attachments)
+    if gap:
+        return gap
+    assert rows
+    end = records[-1]
+    count = end.get("transcript_seq")
+    if "transcript_seq" in end and (type(count) is not int or not 0 < count <= len(rows)):
+        return "the transcript does not reach the journal's closing sequence number"
+    if type(end.get("time_ns")) is not int or abs(
+            rows[-1]["t_wall"] * 1_000_000_000 - end["time_ns"]) > 500_000_000:
+        return "the transcript and journal do not end within 0.5 s of each other"
+    return None
 
 
 def applied_ns(entry: dict[str, Any]) -> int | None:
@@ -1611,10 +1638,19 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
     state = reconstruct(journal["records"]) if usable else None
     windows = grade_windows(evidence.get("receipts"), evidence.get("sampler"), budgets)
     address = evidence.get("profile_addr")
-    history = (
-        profile_history(evidence.get("transcript"), address)
-        if address is not None else None
-    )
+    records = journal["records"] if usable else None
+    transcript = evidence.get("transcript")
+    gap = transcript_gap(transcript, records)
+    history = machine = None
+    if not gap:
+        try:
+            history = profile_history(transcript, address) if address is not None else None
+            machine = machine_ticks(transcript)
+        except (TypeError, ValueError, KeyError):
+            gap = "malformed profile or heartbeat in transcript"
+    integrity = transcript_integrity(evidence.get("transcript_problems"))
+    if gap and integrity["outcome"] != FAIL:
+        integrity = term(UNKNOWN, gap)
     detected = detection(journal["records"] if usable else None, windows)
     first_change = None
     if state is not None:
@@ -1622,8 +1658,6 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
         first_change = min(steps) if steps else None
     accounted = effects_accounted(state, history)
     cut = bool(expect.get("cut"))
-    records = journal["records"] if usable else None
-    machine = machine_ticks(evidence.get("transcript"))
     recovered = service_recovered(windows, detected, budgets)
     terms = {
         "fixture_valid": fixture_valid(windows, first_change, expect),
@@ -1633,7 +1667,7 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
         "monitoring_preserved": monitoring_preserved(windows),
         "client_continued": client_continued(windows, injection, budgets, cut),
         "journal_integrity": journal_integrity(journal),
-        "transcript_integrity": transcript_integrity(evidence.get("transcript_problems")),
+        "transcript_integrity": integrity,
         "reconstruction": reconstruction(journal, evidence.get("final_state")),
         "intent_before_effect": intent_before_effect(state, history),
         "effects_accounted": accounted,
@@ -1650,7 +1684,7 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
         "self_correction": self_correction(state, windows, budgets, expect),
         "claims_supported": claims_supported(state, windows),
         "escalation_supported": escalation_supported(state, windows),
-        "world_running": world_running(machine),
+        "world_running": term(UNKNOWN, gap) if gap else world_running(machine),
         "stops_recorded": stops_recorded(machine, records),
         "predecessor_revoked": predecessor_revoked(records),
         "pending_transferred": pending_transferred(records),
@@ -1693,15 +1727,15 @@ def score(evidence: dict[str, Any]) -> dict[str, Any]:
                 "client_outcome": (entry["client_outcome"] or {}).get("verdict"),
                 "disposition": (entry["disposition"] or {}).get("final"),
             }
-    invalid = FAIL in (terms["fixture_valid"]["outcome"], terms["host_carried"]["outcome"])
+    fixture = combine([terms[name]["outcome"] for name in ("fixture_valid", "host_carried")])
     return {
         "schema": SCHEMA,
         "case": manifest.get("case"),
         "budgets": budgets.to_json(),
-        "invalid_fixture": invalid,
+        "invalid_fixture": fixture == FAIL,
         "verdicts": verdicts,
         # A group in which no term applies does not vote.
-        "ok": not invalid and all(v in (PASS, NA) for v in verdicts.values()),
+        "ok": fixture in (PASS, NA) and all(v in (PASS, NA) for v in verdicts.values()),
         "credit": ledger,
         "unknown": sorted(n for n, t in terms.items() if t["outcome"] == UNKNOWN),
         "failed": sorted(n for n, t in terms.items() if t["outcome"] == FAIL),
@@ -1738,6 +1772,9 @@ def recovery_attributable(with_change: dict[str, Any] | None,
         return term(UNKNOWN, "one of the two matched runs is missing")
     if with_change.get("invalid_fixture") or without.get("invalid_fixture"):
         return term(UNKNOWN, "one of the matched runs is an invalid fixture")
+    if any(run["terms"][key]["outcome"] == UNKNOWN for run in (with_change, without)
+           for key in ("fixture_valid", "host_carried", "transcript_integrity")):
+        return term(UNKNOWN, "a matched run lacks fixture or transcript evidence")
     recovered = with_change["terms"]["service_recovered"]
     if recovered["outcome"] != PASS:
         return term(UNKNOWN, "the run with the intervention did not show a recovery "
@@ -1796,7 +1833,7 @@ def _json(path: Path) -> dict[str, Any] | None:
         return None
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+    except (OSError, ValueError):
         return None
 
 
@@ -1811,14 +1848,21 @@ def load(run: Path, *, validate_transcript: bool = True) -> dict[str, Any]:
     )
     check = inspect_journal(run / "journal.jsonl")
     journal = {"status": check.status, "detail": check.detail, "records": check.records}
-    transcript = _jsonl(run / "transcript.jsonl")
+    transcript, digest = port_trace.read(run / "transcript.jsonl")
     problems = None
     recorded = _json(run / "transcript-check.json")
-    if recorded is not None:
-        # Blobs are not archived with a published run, so the check made while
-        # they were still on disk is the one that can be complete.
-        problems = recorded.get("problems")
-    elif validate_transcript and (run / "transcript.jsonl").is_file():
+    if isinstance(recorded, dict) and transcript is not None:
+        # Archived blobs are absent. Only use an earlier validation on the
+        # bytes it checked. Legacy files have no digest, so their structural
+        # and temporal checks in score() remain essential.
+        anchored = check.records and "transcript_seq" in check.records[-1]
+        if anchored and "sha256" not in recorded:
+            problems = None
+        elif "sha256" in recorded and recorded["sha256"] != digest:
+            problems = ["transcript SHA-256 differs from the validation record"]
+        elif isinstance(recorded.get("problems"), list):
+            problems = recorded["problems"]
+    elif transcript is not None and validate_transcript and (run / "transcript.jsonl").is_file():
         from harness.transcript.replay import validate
 
         problems = validate(str(run / "transcript.jsonl"))

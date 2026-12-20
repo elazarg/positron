@@ -184,6 +184,18 @@ def _write_json(path: Path, value: Any) -> None:
     os.replace(tmp, path)
 
 
+def _check_transcript(workdir: Path) -> None:
+    """Bind the last full validation, including blobs, to the retained bytes."""
+    from harness.transcript.replay import validate
+
+    path = workdir / "transcript.jsonl"
+    _write_json(workdir / "transcript-check.json", {
+        "problems": validate(str(path)),
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "note": "validated with the blob store present, before it was removed",
+    })
+
+
 def _alive(pid: int | None) -> bool | None:
     """Whether a process is running. A zombie is not running. None: no pid."""
     if pid is None:
@@ -509,7 +521,6 @@ def run_case(
     (E4); it returns the object the supervisor calls, or None.
     """
     from bench.operator.local_agent import Journal
-    from harness.transcript.replay import validate
     from harness.worlds import interactive
 
     spec = CASES.get(case, {})
@@ -666,10 +677,7 @@ def run_case(
     # commands while a person uses the shell) and is kept under another name.
     if (workdir / "verdict.json").exists():
         os.replace(workdir / "verdict.json", workdir / "interactive-world-verdict.json")
-    _write_json(workdir / "transcript-check.json", {
-        "problems": validate(str(workdir / "transcript.jsonl")),
-        "note": "validated with the blob store present, before it was removed",
-    })
+    _check_transcript(workdir)
     shutil.rmtree(workdir / "transcript.jsonl.blobs", ignore_errors=True)
     for name in ("port.bin",):
         (workdir / name).unlink(missing_ok=True)
@@ -938,7 +946,6 @@ def supervisor_loss(workdir: Path, hold: str = "intent",
     finds the world stopped and has to resume it.
     """
     from bench.operator.local_agent import Journal, inspect_journal
-    from harness.transcript.replay import validate
 
     child = subprocess.Popen(
         [sys.executable, "-m", "bench.operator_e0", "run", "--case",
@@ -1086,10 +1093,7 @@ def supervisor_loss(workdir: Path, hold: str = "intent",
             "attach_after_s": attach_after_s,
             "second_supervisor_pid": second.pid, "error": None,
         })
-        _write_json(workdir / "transcript-check.json", {
-            "problems": validate(str(workdir / "transcript.jsonl")),
-            "note": "validated with the blob store present, before it was removed",
-        })
+        _check_transcript(workdir)
     shutil.rmtree(workdir / "transcript.jsonl.blobs", ignore_errors=True)
     for name in ("port.bin", "port-attached.bin"):
         (workdir / name).unlink(missing_ok=True)

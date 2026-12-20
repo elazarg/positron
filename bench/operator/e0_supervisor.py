@@ -2124,6 +2124,7 @@ class Supervisor(DecisionSupervisor):
         finally:
             self.abort()
         self._journal("end", revision=self.revision, generation=self.generation,
+                      transcript_seq=self.transcript_seq(),
                       fenced=self.fenced, escalated=self.escalated,
                       samples=self.sample_n, stuck_parked=self.stuck is not None,
                       heartbeats=self.heartbeats, machine_stops=self.machine_stops,
