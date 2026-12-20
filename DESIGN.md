@@ -1109,6 +1109,15 @@ are observations that can change or be missing. Discovery initially
 matches offers to understood contracts. Inferring an unfamiliar API and
 interpreting free text are separate research questions.
 
+The proposed [language experiment](bench/operator/GANGLION.md#autonomy-with-optional-model-advice)
+uses the visible selection and a fixed set of candidate objects.
+An adviser can propose an existing object or ask the user to clarify.
+The caller checks that the proposal still belongs to this request and
+binds it to the original revision. The destination and allowed operations
+come from the user's workspace. Local and online advisers share this
+interface. The editor and any already issued operation continue if the
+adviser goes away.
+
 The caller supplies a desired result, its subject and the allowed scope.
 The operator chooses a next step using current evidence. The owner of an
 effect retains any unresolved attempt across a change of decision worker.

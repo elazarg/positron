@@ -30,6 +30,12 @@ raised completions from 37 to 44 across 64 schedules. A simple rule
 that counts at the first opportunity matched all 44. Both computed
 12 unused reports.
 
+**Next, [test autonomy](bench/operator/GANGLION.md#autonomy-with-optional-model-advice).**
+With a draft and a report on screen, can Ganglion interpret “save it”,
+ask when necessary and verify the right revision after a disconnect?
+The [roadmap](PLAN.md#immediate-work) compares a local rule with model
+advice on the ThinkPad. The current editors still use explicit requests.
+
 ## Run the Rust gate
 
 Run `cargo xtask run` from this checkout on Windows or Linux. The Rust

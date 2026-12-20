@@ -1,6 +1,6 @@
 # How much should Ganglion decide locally?
 
-**Recommendation, 17 December 2026.** Start with a small CPU controller
+**Direction, 20 December 2026.** Start with a small CPU controller
 that can handle a new combination of familiar problems while disconnected.
 Give it one active goal, a short history and the ability to test one change
 at a time. Let it learn which setting works here. Keep the ThinkPad for
@@ -8,6 +8,81 @@ interpreting new requests, developing new actions and testing candidate rules.
 The [first CPU prototype](../results/GANGLION.md) runs inside the x86
 dashboard in QEMU. It makes the redraw decision below. The wider
 [resident experiment](RESIDENT.md) remains open.
+
+## Autonomy with optional model advice
+
+**Next experiment, 20 December 2026.** Give the user one place to make
+a request. Let Ganglion carry it through a change in services. The first
+test is interpreting **save it** while both a draft and a report exist.
+We already have [verified copies](../results/WORKSPACE.md) and a
+[decision worker](#one-request-across-a-change-of-provider). We still
+need evidence that an adviser can resolve the user's intent reliably.
+
+### Where decisions happen
+
+1. **On the Predator**, keep the editor, selected object, pending request,
+   current service offers and evidence of completion. Use known operations
+   with declared inputs and effects. Continue already understood work
+   when the adviser disappears. Never wait for inference on an input turn.
+2. **On the ThinkPad**, offer a replaceable adviser. Compare a small rule
+   using explicit selection, a warm CPU model and one online provider on
+   the same examples. Bluetooth is enough to test small structured
+   requests. A local [llama.cpp](https://github.com/ggml-org/llama.cpp)
+   process would use the ThinkPad CPU and work without Internet. The
+   [earlier model result](#when-learning-or-a-gpu-would-help) makes
+   accuracy and time to a useful answer separate questions.
+3. **On the phone**, let the user review work and resolve ambiguity.
+   The ThinkPad stays powered and online near the Predator. Phone access
+   to a coding conversation and an adviser available to POSITRON are
+   independent capabilities. Losing either one must leave the editor
+   usable. Keep account sign-in on the provider's client.
+
+A request should identify the user's words, the selected item, candidate
+objects and their revisions, the destination the user chose and available
+operations. Start with synthetic examples. Omit document text when object
+IDs and role labels suffice. Ask for a choice among offered objects
+or a clarification. The executor checks the reply against the request
+and available operations. A proposal cannot introduce a new destination
+or manufacture evidence that a write completed.
+
+Resolve the request against the revision visible when the user asked.
+Later edits do not change what was requested. A late reply about a
+withdrawn offer, cancelled request or replaced selection needs a fresh
+decision. For an already issued write, check the destination for the
+expected revision before considering a retry.
+
+| Test | Required outcome |
+|---|---|
+| One selected draft and a visible report | Keep the selected draft. Identify the destination and revision on screen. |
+| Two plausible targets and no selection | Ask which item. Issue no write until the user answers. |
+| The user selects a different document during inference | Discard the stale interpretation. Leave both documents unchanged. |
+| A folder disappears after selection | Keep the request pending. Wait for the matching offer while the user continues editing. |
+| The folder accepted the write but its reply was lost | Reopen the same revision and verify its contents. A second copy is a failure. |
+| The adviser is unavailable | Explicit actions and verified progress continue. An unresolved phrase stays unresolved. |
+
+Test in the hosted editor first. Run advisers without applying their
+answers. Count correct completions, unnecessary questions, wrong writes,
+late advice, response times and provider usage. A wrong write is a
+failure even if aggregate accuracy improves. Include examples with
+unfamiliar phrasing and compare against the simple rule. Only promote
+an adviser for decisions where it helps. See [escalation](#when-to-call-another-decision-maker).
+
+### Personal account options
+
+For a personal experiment on the ThinkPad, [Codex sign-in](https://learn.chatgpt.com/docs/auth)
+supports eligible ChatGPT accounts. [Non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)
+supports a structured final response and the CLI's own authentication.
+Plan limits apply. For an independent application using the OpenAI API,
+[API billing is separate](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform).
+
+[Claude Code](https://code.claude.com/docs/en/legal-and-compliance)
+also offers personal sign-in through its unmodified client. For a product
+integration use the supported API or cloud provider.
+[Claude API billing](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan)
+is separate and some plans include credits. No provider credentials
+belong on the boot stick or in a request. The adviser comparison has
+not run yet. No Internet connection from bare-metal POSITRON is required
+for these ThinkPad routes.
 
 ## One request across a change of provider
 

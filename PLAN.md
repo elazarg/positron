@@ -40,21 +40,30 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 ## Immediate work
 
-**Next on the Predator, 20 December 2026.** The [USB update and restart](bench/BOOT-CYCLE.md)
-loop works. Use it to get a real document through a disconnect.
+**Next milestone, 20 December 2026.** [Autonomy with optional model advice](bench/operator/GANGLION.md#autonomy-with-optional-model-advice).
+The test starts with a request such as **save it** and ends when a
+specific revision is verified, the user cancels or Ganglion identifies
+what it must ask. The [USB update and restart](bench/BOOT-CYCLE.md)
+loop is available for the physical trials.
 
-1. Adapt the notebook to the current receiver. Rehearse both laptop
+1. In the hosted editor, test a draft and a counts report with clear,
+   ambiguous and changing selections. Compare the existing explicit
+   controls, a simple selection rule and optional advice on the
+   ThinkPad. Test a local CPU model and an online model against the
+   same cases. Measure wrong writes, useful completions, questions,
+   latency and usage. Start by scoring suggestions with writes disabled.
+2. Adapt the notebook to the current receiver. Rehearse both laptop
    profiles and check the local keyboard, touchpad and wired mouse on the
    Predator. Keep the confirmed v0.13.4 dashboard available for recovery.
-2. Type `sun`, request a copy, then continue to `sunrise` during a minute
+3. Type `sun`, request a copy, then continue to `sunrise` during a minute
    offline. Replace the decision worker and lose a write reply. Reconnect
    to the same ThinkPad folder and verify exactly one revision containing
    `sun`. Keep `sunrise` visible and marked unsaved.
-3. Share the notebook with a Wi-Fi transfer. Keep input responsive and
+4. Share the notebook with a Wi-Fi transfer. Keep input responsive and
    show the link, pending request, destination and last verified copy.
    Test recovery of the selected revision after a real restart. A draft
    still held only in RAM must be clearly identified before any reset.
-4. Add power status and user-controlled shutdown with a chance to cancel.
+5. Add power status and user-controlled shutdown with a chance to cancel.
    Then address external displays and other peripherals as described in
    the [hardware roadmap](gate/x86/ROADMAP.md). Keep the internal screen
    usable throughout.
