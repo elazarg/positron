@@ -673,6 +673,7 @@ class PublishedRun(unittest.TestCase):
                 for n in (1, 2):
                     (folder / f"boot-{n}").mkdir()
                     (folder / f"boot-{n}/transcript.jsonl").write_text(f"{slot} {n}\n")
+                    (folder / f"boot-{n}/transcript.jsonl.seal").write_text(f"test seal {slot} {n}\n")
             with patch.object(e3, "summarise", return_value={"trials": []}):
                 e3.archive(root, output)
                 with self.assertRaises(FileExistsError):
@@ -684,6 +685,7 @@ class PublishedRun(unittest.TestCase):
                 for n in (1, 2):
                     path = output / slot / f"boot-{n}/transcript.jsonl.xz"
                     self.assertEqual(lzma.decompress(path.read_bytes()).decode(), f"{slot} {n}\n")
+                    self.assertEqual(path.with_suffix(".seal").read_text(), f"test seal {slot} {n}\n")
                 self.assertTrue((output / slot / "private/slots.jsonl.xz").is_file())
 
     def test_every_frozen_incident_ran_in_both_arms_twice(self) -> None:

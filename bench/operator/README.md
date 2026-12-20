@@ -465,6 +465,14 @@ the uncompressed transcript by SHA-256. Earlier archives lack this digest,
 so they cannot independently establish that the same bytes were validated.
 Unknown host or initial conditions preclude success.
 
+New transcripts also link each record to its predecessor. An E0, E3 or
+E4 archive keeps `transcript.jsonl.seal` next to `transcript.jsonl.xz`.
+The port reader checks the original uncompressed lines against the seal.
+A linked transcript without its seal cannot substantiate a passing score.
+Neither the seal nor the saved validation authenticates the author.
+Run `python3 -m unittest tests.test_port_trace` to exercise the archive
+copy, a missing seal and changed record bytes.
+
 `python3 -m unittest tests.test_operator_e0_score.TranscriptCoverage`
 repeats the intact, shortened, gapped and damaged evidence checks.
 
@@ -671,10 +679,9 @@ over. The runner, not the operator, starts the new emulator.
 ```
 
 A work directory must not exist yet. `run` refuses an incident of the
-held-out half unless `--held-out` is given. `archive` keeps one repetition
-of each incident and arm with the records it is scored from and the others
-as summaries, and `summary` rescores what it can and says which trials it
-could not.
+held-out half unless `--held-out` is given. `archive` keeps all repetitions
+with the records they are scored from. `summary` reports the historical
+outcomes separately when the original files do not support rescoring.
 
 **Incidents.** [e3_incidents.json](e3_incidents.json) lists 22, generated
 from one seed and committed before any run. Each names an initial inspection

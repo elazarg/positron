@@ -1121,7 +1121,7 @@ def supervisor_loss(workdir: Path, hold: str = "intent",
 
 # -- archive ---------------------------------------------------------------------------------
 
-ARCHIVE_PLAIN = ("journal.jsonl", "journal.jsonl.head", "final-state.json", "score.json",
+ARCHIVE_PLAIN = ("journal.jsonl", "journal.jsonl.head", "final-state.json", "score.json", "transcript.jsonl.seal",
                  "world.json", "transcript-check.json", "interactive-world-verdict.json",
                  "supervisor-loss.json", "attach.json", "attach.log", "qemu.log")
 ARCHIVE_PACKED = ("transcript.jsonl", "sampler.jsonl", "observations.jsonl",
@@ -1139,7 +1139,8 @@ def archive(run: Path, to: Path) -> None:
     """
     import tarfile
 
-    (to / "private").mkdir(parents=True, exist_ok=True)
+    to.mkdir(parents=True)
+    (to / "private").mkdir()
     for name in ARCHIVE_PLAIN:
         if (run / name).is_file():
             shutil.copyfile(run / name, to / name)

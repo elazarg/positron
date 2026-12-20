@@ -851,11 +851,11 @@ def publish(run: Path, to: Path, reduced: bool = False) -> None:
     """
     from bench import operator_e0
 
-    to.mkdir(parents=True, exist_ok=True)
+    to.mkdir(parents=True)
     if (run / "replay").is_dir():
         target = to / "replay"
         target.mkdir(exist_ok=True)
-        for name in ("summary.json", "transcript-check.json"):
+        for name in ("summary.json", "transcript-check.json", "transcript.jsonl.seal"):
             if (run / "replay" / name).is_file():
                 shutil.copyfile(run / "replay" / name, target / name)
         for name in ("replay.jsonl", "transcript.jsonl"):

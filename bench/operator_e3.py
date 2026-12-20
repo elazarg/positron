@@ -1366,6 +1366,9 @@ def archive(runs: Path, to: Path) -> None:
             if str(REPO).encode() in raw:
                 raise ValueError("port records contain a private path")
             (boot / "transcript.jsonl.xz").write_bytes(lzma.compress(raw, preset=9))
+            seal = path.with_name("transcript.jsonl.seal")
+            if seal.is_file():
+                shutil.copyfile(seal, boot / seal.name)
         workers = folder / "workers"
         if workers.is_dir():
             bundle = []

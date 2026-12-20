@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from harness.transcript.integrity import seal_path, verify_lines
 from harness.transcript.record import Record
 from harness.transcript.writer import is_gap
 
@@ -23,6 +24,10 @@ def read(path: Path) -> tuple[list[dict[str, Any]] | None, str | None]:
         rows = [json.loads(line) for line in raw.splitlines()]
         if not all(isinstance(row, dict) for row in rows):
             return None, None
+        seal = seal_path(path)
+        if Path(seal).exists() or any("prev_sha256" in row for row in rows):
+            if verify_lines(raw.splitlines(keepends=True), seal):
+                return None, None
     except (OSError, lzma.LZMAError, EOFError, ValueError):
         return None, None
     return rows, hashlib.sha256(raw).hexdigest()
