@@ -19,8 +19,32 @@ const SUM: [u32; 7] = [
     0x513, 0x00058863, 0x00b50533, 0xfff58593, 0xff5ff06f, 0x00a63023, 0x00100073,
 ];
 
+// Own the child as soon as spawn succeeds. Socket setup and HELLO can
+// both fail before there is a connected operator to clean up after them.
+struct Target(Child);
+impl Drop for Target {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn failed_setup_reaps_the_child_before_returning() {
+    let mut id = None;
+    let failed = (|| -> io::Result<()> {
+        let mut target = Target(Command::new("sleep").arg("30").spawn()?);
+        id = Some(target.0.id());
+        assert!(target.0.try_wait()?.is_none());
+        Err(io::Error::other("simulated socket setup failure"))
+    })();
+    assert!(failed.is_err());
+    assert!(!std::path::Path::new(&format!("/proc/{}", id.unwrap())).exists());
+}
+
 struct Operator {
-    child: Child,
+    _target: Target,
     input: Receiver<Packet>,
     out: Box<dyn Write>,
     tag: u32,
@@ -29,18 +53,11 @@ struct Operator {
     harts: u32,
     console: bool,
 }
-impl Drop for Operator {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
 impl Operator {
     fn connect(mut target: Command, listener: Option<std::net::TcpListener>) -> Result<Self> {
-        let (child, input, out): (Child, _, Box<dyn Write>) = if let Some(socket) = listener {
+        let (child, input, out): (Target, _, Box<dyn Write>) = if let Some(socket) = listener {
             socket.set_nonblocking(true)?;
-            let mut child = target.spawn()?;
+            let mut child = Target(target.spawn()?);
             let start = Instant::now();
             let stream = loop {
                 match socket.accept() {
@@ -49,32 +66,30 @@ impl Operator {
                         if e.kind() == io::ErrorKind::WouldBlock
                             && start.elapsed() < Duration::from_secs(8) =>
                     {
-                        if let Some(status) = child.try_wait()? {
+                        if let Some(status) = child.0.try_wait()? {
                             return Err(format!("QEMU exited {status}").into());
                         }
                         std::thread::sleep(Duration::from_millis(10));
                     }
-                    Err(e) => {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        return Err(e.into());
-                    }
+                    Err(e) => return Err(e.into()),
                 }
             };
             stream.set_nonblocking(false)?;
             stream.set_nodelay(true)?;
             (child, frames(stream.try_clone()?, true), Box::new(stream))
         } else {
-            let mut child = target
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .spawn()?;
-            let input = frames(child.stdout.take().unwrap(), true);
-            let out = child.stdin.take().unwrap();
+            let mut child = Target(
+                target
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .spawn()?,
+            );
+            let input = frames(child.0.stdout.take().unwrap(), true);
+            let out = child.0.stdin.take().unwrap();
             (child, input, Box::new(out))
         };
         let mut op = Self {
-            child,
+            _target: child,
             input,
             out,
             tag: 0,

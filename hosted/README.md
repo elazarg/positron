@@ -59,7 +59,11 @@ Windows and UEFI. The Windows program uses the installed graphics driver.
   PXPT v2 frames on stdin and stdout. A separate client can launch it
   directly. Use `shell` for scripted console input or `verify` for a
   noninteractive check. The RV64 modes connect to QEMU's serial port
-  over loopback.
+  over loopback. The operator owns its child immediately after spawning
+  it, including while setting up a socket or waiting for HELLO. If setup
+  fails it stops and reaps the child. On Linux,
+  `cargo test --manifest-path hosted/Cargo.toml failed_setup` checks
+  cleanup after a simulated error with a disposable child process.
 * Both builds compile [the wire codec](../gate/src/wire.rs) and
   [the command dispatcher](../gate/src/shared.rs) from the same Rust
   source. PEEK, POKE, RUN, PARK and REGS use a platform implementation
