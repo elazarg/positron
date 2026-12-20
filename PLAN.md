@@ -49,7 +49,8 @@ An [experiment in sensing and control](bench/results/GANGLION.md#learning-the-ef
 reached 48 of 48 display goals in each guest. A visible cue also
 predicted an input effect across a release change. A [learner given
 RGB samples](bench/results/GANGLION.md#finding-a-cue-from-the-consequences-of-an-action)
-found a cue on its own. Its predictions failed on stale selections.
+found a cue on its own. The [offline replay](bench/results/GANGLION.md#replay-or-collect-new-grids)
+shows which predictions failed on stale selections.
 Test a layout change before depending on a fixed location.
 The [two pointer paths](bench/results/GANGLION.md#two-routes-to-one-pointer)
 preserved selection through simulated input loss. A [feedback test](bench/results/GANGLION.md#choosing-between-two-movements)

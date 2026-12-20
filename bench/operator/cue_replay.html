@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Ganglion · Reading the dashboard · POSITRON</title>
+<style>{{style}}</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="px-brand">POSITRON</div>
+  <div class="mode">GANGLION <span> / </span> OFFLINE REPLAY</div>
+</div></header>
+<main>
+  <noscript>Enable JavaScript to replay the recordings. The current picture yielded 96 correct predictions. A picture from the previous card gave 32 wrong answers in 44 trials.</noscript>
+  <div class="intro">
+    <div>
+      <h1>What will <kbd>P</kbd> do?</h1>
+      <p>Can Ganglion tell when a key will pause a chart? Change the picture it sees while keeping the key press and machine state fixed.</p>
+    </div>
+    <label>Recorded guest<select id="boot"></select></label>
+  </div>
+  <section class="lab" aria-label="Replay an observation">
+    <div class="left">
+      <div class="controls">
+        <label>Selected card<select id="card"></select></label>
+        <fieldset><legend>Key press</legend>
+          <div class="toggle">
+            <button data-step="0">First</button>
+            <button data-step="1">Second</button>
+          </div>
+        </fieldset>
+      </div>
+      <div id="picture">
+        <canvas id="grid" role="img"></canvas>
+        <div id="locator" aria-hidden="true"></div>
+      </div>
+      <div class="caption">
+        <strong id="origin"></strong>
+        <span id="sample"></span>
+      </div>
+      <fieldset><legend>Picture used for prediction</legend>
+        <div class="toggle">
+          <button data-mode="current">Current card</button>
+          <button data-mode="previous">Previous card</button>
+          <button data-mode="masked">Hide cue</button>
+        </div>
+      </fieldset>
+      <label class="check" id="guard" hidden><input type="checkbox" id="confirm"> Check that the picture shows the selected card</label>
+      <p id="scope" class="small"></p>
+    </div>
+    <div class="right" aria-live="polite">
+      <section class="px-monitor" id="verdict">
+        <div class="px-label" id="judgment"></div>
+        <h2 class="px-title" id="result"></h2>
+        <p class="px-detail" id="reason"></p>
+      </section>
+      <dl>
+        <div><dt>Before P</dt><dd id="initial"></dd></div>
+        <div><dt>Predicted</dt><dd id="forecast"></dd></div>
+        <div><dt>Observed</dt><dd id="actual"></dd></div>
+      </dl>
+      <div class="summary">
+        <div class="px-label">Across four test boots</div>
+        <div id="count"></div>
+        <div id="scale" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="small" id="counts"></p>
+      </div>
+    </div>
+  </section>
+  <details>
+    <summary>How four demonstrations selected one pixel</summary>
+    <div class="lesson">
+      <div>
+        <p>A status bit records whether the chart is held (1) or clear (0). The learner compared 30,000 screen locations with that bit. Only one sample distinguished all three outcomes and returned to its original color after the second press.</p>
+        <p id="position"></p>
+        <p>Both training boots found the same cue. These are the KVM examples. The learner received the sampled colors and status bits. We added the card names for this replay.</p>
+      </div>
+      <table>
+        <thead><tr><th>Card</th><th>RGB</th><th>Before</th><th>After</th></tr></thead>
+        <tbody id="examples"></tbody>
+      </table>
+    </div>
+  </details>
+  <footer>20 December 2026 · QEMU · v0.13.5-dev · The keyboard events were supplied by the test. This page only reads the embedded recording.</footer>
+</main>
+<script id="data" type="application/json">{{record}}</script>
+<script>{{script}}</script>
+</body>
+</html>

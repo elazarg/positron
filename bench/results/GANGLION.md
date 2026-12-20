@@ -493,6 +493,24 @@ the effect or that the model understands pictures generally.
 
 ### Replay or collect new grids
 
+To [export a single web page](../operator/cue_replay.py), choose a new
+filename and run the command below. Open the printed file URL in a recent
+Chrome with JavaScript enabled. The page needs no server, network or
+connected machine. The exporter checks the first recording, replays its
+predictions and embeds the sampled images. It leaves existing files alone.
+
+```sh
+python3 -m bench.operator.cue_replay build/ganglion-replay.html
+```
+
+Start on **Map · Display** with **First** selected. **Previous card**
+substitutes the last picture of the wired mouse card. The controller
+predicts no change, yet the report shows that the chart paused. Check
+the selection to see why the operator should wait here. **Hide cue**
+removes just the learned sample. Expand the four demonstrations to see
+which transitions it distinguished. The labels help the reader interpret
+the recording. Only the sampled colors and the bit reached the learner.
+
 The [first recording](ganglion/visual-cue-v1/guests.json.xz) and
 [repeat](ganglion/visual-cue-v1/repeat.json.xz) contain the sampled RGB
 grids as hex strings, selections, reference labels, report sequences
@@ -506,7 +524,7 @@ every step. It recounts misses and abstentions.
 d=bench/results/ganglion/visual-cue-v1
 python3 -m bench.operator.visual_cue --replay "$d/guests.json.xz"
 python3 -m bench.operator.visual_cue --replay "$d/repeat.json.xz"
-python3 -m unittest tests.test_visual_cue tests.test_report_age tests.test_sensorimotor
+python3 -m unittest tests.test_visual_cue tests.test_cue_replay tests.test_report_age tests.test_sensorimotor
 ```
 
 For new boots use the same guest prerequisites as the

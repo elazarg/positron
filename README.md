@@ -58,6 +58,8 @@ A [follow-up](bench/results/GANGLION.md#finding-a-cue-from-the-consequences-of-a
 found a predictive pixel from four demonstrations. It predicted all 96
 events on four guest boots. Pictures from the preceding selection gave
 32 wrong answers in 44 substitutions even with the current state bit.
+Try the [offline replay](bench/results/GANGLION.md#replay-or-collect-new-grids)
+to switch pictures and see when the controller withholds a prediction.
 
 A [second test](bench/results/GANGLION.md#choosing-between-two-movements)
 let the controller choose simulated input on a running dashboard. It
