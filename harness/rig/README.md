@@ -44,6 +44,25 @@ Run `python3 -m unittest tests.test_protocol tests.test_serial` to check the
 golden frames, fragmented data containing nested frames, and delivery after
 a torn 4,080-byte reply on a quiet link and one carrying regular ticks.
 
+### Waiting for the next event
+
+A trap snapshot can fill the guest's serial socket before the next
+heartbeat. While a QEMU session waits for user input or a worker, the
+operator now pauses for at most 10 ms between reads. This leaves room
+inside the gate's 50 ms stall limit. Renewal periods, command deadlines
+and physical serial polling are unchanged. A longer host scheduling
+pause can still lose a frame. Check `portdrops` on the gate.
+
+Run `python3 -m unittest tests.test_local_agent.TestLiveExperiment tests.test_gate_boot.TestGateTransition`
+with the current gate built. Check the first worker wake for the fault
+PC and register snapshot. In the busy handoff, the first three harts
+get long initial timer periods so the last hart handles PARK. Confirm
+the running masks before testing rollback on a hash mismatch. A BUSY
+reply fails the test. The provisional tests allow two guest seconds
+to inspect the successor, then check the actual restored phase, authority
+and cell. These are functional checks with scheduling margin. They
+establish no upper bound on a physical machine's response time.
+
 ## Multi-frame writes
 
 The gate splits pokes at 4,080 bytes. Each chunk gets its own record,
