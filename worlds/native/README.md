@@ -94,11 +94,16 @@ the original revision under **Check save**. Read it back before saving
 again. A conflicting or missing revision ends the request without success.
 Closing the process loses any outstanding request. Detaching and replacing
 a store is different from recovering access to the same attachment.
+For a queued copy, the folder or guest image must still be reachable by
+its original path. If the path changes while the store is attached,
+restore the original binding or cancel the unstarted request.
 
 The [repeatable Linux exercise](../../bench/results/WORKSPACE.md#one-request-through-a-disconnect)
 uses a temporary folder. It simulates an outage and a lost reply. The
 Windows window, real device removal and restart recovery remain untested
-for this action. The terminal and browser still use immediate Save.
+for this action. The terminal still uses immediate Save. The
+[browser action](../tab/README.md#keep-when-ready) also distinguishes
+a tab's lifetime from a browser profile's lifetime.
 
 ## Count text
 

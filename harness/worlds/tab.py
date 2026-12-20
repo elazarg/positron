@@ -61,9 +61,10 @@ def runtime(cache):
 
 def assets():
     files = runtime(ROOT / "build/cache")
-    for name in ("index.html", "app.css", "app.js", "storage.py"):
+    for name in ("index.html", "app.css", "app.js", "storage.py", "runtime.js"):
         files[name] = (SITE / name).read_bytes()
-    files["workspace.py"] = (ROOT / "harness/workspace.py").read_bytes()
+    for name in ("workspace.py", "ganglion.py", "keep.py", "counts.py"):
+        files[name] = (ROOT / "harness" / name).read_bytes()
     files["report.py"] = (ROOT / "harness/monitor/workspace.py").read_bytes()
     files.update({name: data for name, (_, data) in web_assets().items()})
     return files

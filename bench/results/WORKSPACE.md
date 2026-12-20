@@ -269,3 +269,69 @@ experimenter. The worker learned no new rules. This is a test of reuse,
 with no measured advantage over a dedicated count-and-store handler.
 The availability changes and missing replies were injected in software.
 No browser, Predator or reboot trial ran for this combination.
+
+## One worker across three stores
+
+On 20 December 2026 the [same request](../keep_replay.py) produced the
+same five decisions with a Linux folder, a record store in RV64 QEMU
+and Chrome 159.0.8154.58. The [comparison](../portable_workspace.py)
+checked the worker source digest captured at `ce9ae35` and compared
+the decision records field by field. Two runs gave identical
+[results](workspace/portable.json).
+
+The goal was a verified copy of a synthetic note's character and line
+counts that a fresh workspace could reopen. Each provider had the same
+role name in the trace. The adapter hid the target, then lost its
+reply after a real write. The request and the outstanding attempt
+remained in memory while the test replaced the decision worker twice.
+
+| Worker | Decision | Observation |
+|---|---|---|
+| 1 | Wait | No eligible destination |
+| 2 | Compute locally | Checked count report |
+| 2 | Append | Unknown outcome |
+| 3 | Check the original revision | Still unavailable |
+| 3 | Check again on return | Exact report verified |
+
+Each target received one publication and one successful read during
+the request. The owner rejected a proposal from the retired worker.
+The following checks took place separately after closing the original
+store or document.
+
+| Store | Where decisions ran | Evidence of retention |
+|---|---|---|
+| Linux folder | CPython on Linux | A new attachment saw one numbered revision with the expected bytes. |
+| RV64 record store | CPython on Linux | A different guest boot reported the same store ID and reopened revision 1. The 1,024-byte limit covered this report. |
+| Browser storage | Pyodide in Chrome | The normal editor in a fresh tab opened the report from the original origin and profile. The new tab's session area was empty. |
+
+The Chrome trial also offered a matching copy in tab storage first.
+It could satisfy a request limited to the current session. The fresh
+workspace requirement excluded it even while browser storage was
+unavailable. Chrome loaded the [shared modules](../../worlds/tab/runtime.js)
+from a temporary loopback server. During the replay and editor actions
+the server was stopped, the context was offline and no page requests
+were observed.
+
+In the fresh editor the test filled tab storage to its actual quota,
+selected **Keep when ready**, typed a different draft and selected text.
+After the test freed space the timer saved the requested snapshot without
+a second command. The new draft remained unsaved, the selection survived
+and the browser copy was unchanged.
+
+Repeat on Linux with the built record service, QEMU and Chrome. The
+[offline tests](../../tests/test_portable_workspace.py) use a stand-in
+for Web Storage and check provider replacement. With QEMU available
+they also move a disposable image while the guest is running.
+
+```sh
+./positron build
+uv run --isolated --no-project --with playwright==1.55.0 python -m bench.portable_workspace
+python3 -m unittest tests.test_portable_workspace tests.test_tab_world
+```
+
+This covers an in-memory request and later reopening its completed
+result. The lost reply and outage were injected. There was no recovery
+of unfinished work after process loss, physical disk removal, Predator
+trial or live Windows run. Reopening depends on continued access to the
+original store. A path check cannot guarantee that a directory or disk
+will remain in place.

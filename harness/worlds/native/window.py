@@ -500,7 +500,7 @@ class Editor:
             )
             self.render()
             return
-        Keep(w, self.draft(), (name,))
+        Keep(w, self.draft(), (name,), reopen=True)
         self.delay = 1000
         self.check_copy()
 

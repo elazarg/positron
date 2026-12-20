@@ -92,8 +92,9 @@ aside > .row { margin-bottom: 14px; }
 section:last-child { padding-bottom: 0; }
 section { border-top: 1px solid var(--edge); padding: 21px 0; }
 h3 { font-size: 18px; }
-.details { margin-top: 10px; font-size: 14px; color: var(--dim); }
-.details button { flex-shrink: 0; }
+.details { margin-top: 10px; font-size: 14px; color: var(--dim); flex-wrap: wrap; }
+.actions { display: flex; width: 100%; justify-content: space-between; flex-wrap: wrap; }
+.actions button { padding-left: 0; }
 @media (max-width: 800px) {
   .section, kbd { display: none; }
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; }

@@ -97,6 +97,51 @@ class Tab(unittest.TestCase):
         self.local.rows[PREFIX + "00000002"] = "second"
         self.assertEqual(self.dispatch("check")["snapshot"]["text"], "first")
 
+    def test_queued_copy_stays_with_chosen_area_and_frozen_text(self):
+        self.dispatch("attach", BROWSER)
+        self.dispatch("attach", SESSION)
+        self.local.limit = 0
+        reply = self.dispatch("keep", BROWSER, "first")
+        self.assertEqual(reply["queued"], BROWSER)
+        self.assertFalse(reply["pending"])
+        self.assertTrue(self.dispatch("detach", BROWSER)["error"])
+        self.assertFalse(self.dispatch("detach", SESSION)["error"])
+        self.assertFalse(self.dispatch("attach", SESSION)["error"])
+        for action in ("keep", "save", "open"):
+            self.assertTrue(self.dispatch(action, SESSION, "newer")["error"])
+        self.local.limit = None
+        result = self.dispatch("resume", text="newer")
+        self.assertEqual(result["snapshot"]["text"], "first")
+        self.assertIsNone(result["queued"])
+        self.assertEqual(self.session.rows, {})
+        self.assertTrue(self.dispatch("resume")["error"])
+
+    def test_cancel_before_and_after_dispatch(self):
+        self.dispatch("attach", SESSION)
+        self.session.limit = 0
+        self.dispatch("keep", SESSION, "first")
+        self.assertIsNone(self.dispatch("cancel")["queued"])
+        self.assertEqual(self.session.rows, {})
+        self.session.limit = None
+        self.session.lost = True
+        self.assertTrue(self.dispatch("keep", SESSION, "second")["pending"])
+        stopped = self.dispatch("cancel")
+        self.assertIsNone(stopped["queued"])
+        self.assertTrue(stopped["pending"])
+        self.assertEqual(self.dispatch("check")["snapshot"]["text"], "second")
+        self.assertEqual(self.session.rows, {PREFIX + "00000001": "second"})
+
+    def test_quota_refusal_after_probe_ends_without_writing_another_copy(self):
+        self.dispatch("attach", SESSION)
+        self.session.limit = 4
+        queued = self.dispatch("keep", SESSION, "too large")
+        self.assertTrue(queued["pending"])
+        done = self.dispatch("resume")
+        self.assertIn("No revision", done["message"])
+        self.assertIsNone(done["queued"])
+        self.assertFalse(done["pending"])
+        self.assertEqual(self.session.rows, {})
+
     def test_host_serves_only_named_files(self):
         with tab.server({"index.html": b"site", "file.wasm": b"wasm"}, 0) as http:
             thread = Thread(target=http.serve_forever, args=(0.01,))

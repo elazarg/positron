@@ -10,8 +10,9 @@
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
 
-**[Keep when ready](worlds/native/README.md#keep-when-ready)** lets the
-native editor hold one request while an attached store is unavailable.
+**Keep when ready** lets the [native editor](worlds/native/README.md#keep-when-ready)
+and the [browser tab](worlds/tab/README.md#keep-when-ready) hold one
+request while an attached store is unavailable.
 In a [Linux trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
 the decision worker changed twice. The workspace recovered a lost reply,
 verified one copy and kept later edits unsaved. The test simulated the
@@ -19,6 +20,10 @@ disconnect. A small retry handler tied the planner on both storage cases.
 The [same decision worker](bench/results/WORKSPACE.md#keeping-a-derived-result)
 also selected a counter, recovered a lost count locally and kept a
 verified copy of the report. This second exercise runs outside the editor.
+In a [portability trial](bench/results/WORKSPACE.md#one-worker-across-three-stores),
+the worker took the same five steps with a Linux folder, an RV64 guest
+store and Chrome. A fresh guest boot and a new tab reopened the result.
+Chrome ran the worker in WebAssembly. Linux ran it for both native stores.
 
 ## Run the Rust gate
 

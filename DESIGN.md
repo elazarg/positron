@@ -1406,6 +1406,16 @@ document ends that operator, including its unverified intent. A new
 document can recover only the revisions visible to it.
 
 A provider's scope includes the namespace and lifetime of its effects.
+The [portable request](harness/keep.py) can require an offer that
+supports reopening from a fresh workspace on the same backing store.
+An offer without this declaration is ineligible even if it already
+holds matching bytes. The browser profile and a single tab have
+different lifetimes. A native path must still identify the attached
+folder or guest image. Check again before writing and keep the
+requirement with the pending attempt through manual reconciliation.
+This check concerns the current binding. A [later independent read](bench/results/WORKSPACE.md#one-worker-across-three-stores)
+tests actual retention over a specific interval.
+
 A successful write to tab storage establishes no claim about a future
 tab. Two operators sharing a browser origin serialize publication under
 a common lock and probe again inside it. Each preserves the text that

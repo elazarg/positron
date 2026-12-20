@@ -43,6 +43,8 @@ class Records:
 
     def __init__(self, path: Path):
         self.store_id = prepare(path)
+        self.image = path.absolute()
+        self.identity = self.image.lstat()
         self.tag = 0
         self.reader = rf.FrameReader(max_body=rf.RECEIPT_BYTES + rf.MAX_PAYLOAD)
         self.boot_id = int.from_bytes(os.urandom(8), "little")
@@ -106,11 +108,16 @@ class Records:
             or stat["tail"] != stat["committed"]
         ):
             raise OSError("Record service cannot confirm a clean, flushable store")
+        try:
+            reopen = os.path.samestat(self.identity, self.image.lstat())
+        except OSError:
+            reopen = False
         return Offer(
             stat["committed"],
             stat["max_payload"],
             stat["slot_count"] - stat["committed"],
             "RV64 record service replied with flush enabled",
+            reopen=reopen,
         )
 
     def verify(self, revision, receipt, data):

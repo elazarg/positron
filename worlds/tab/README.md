@@ -40,10 +40,32 @@ the [native process providers](../native/README.md#count-text).
    uncertain, use **Check save**. The operator reads the exact slot
    before allowing a retry. The draft stays in the editor.
 
+## Keep when ready
+
+Attach a store and select **Keep when ready** on its row. The tab captures
+the current text once. **Browser storage** can supply a copy to a fresh
+tab at the same address in the same profile. **Tab storage** keeps a copy
+for this tab's session. A pending request stays with the selected store.
+
+If the initial check finds storage unavailable, **Next** shows what the
+tab is waiting for. The first automatic check runs after one second.
+Each wait doubles up to 15 seconds. **Check queued copy** checks sooner.
+Keep typing while you wait. Later edits need their own save.
+
+**Cancel copy** drops an unstarted request. If a write has an uncertain
+outcome, **Stop checks** returns control to **Check save**. A small probe
+can succeed even when a larger write exceeds quota. If the exact revision
+is missing, the request ends without success. Free space and request a
+copy again. Reloading or closing loses the in-memory request.
+
+The [Chrome test](../../bench/results/WORKSPACE.md#one-worker-across-three-stores)
+checks the distinction between the two storage lifetimes and verifies
+automatic recovery after freeing space.
+
 ## Where things run
 
 The [launcher](../../harness/worlds/tab.py) serves a fixed set of files
-on loopback. The [page](app.js) loads CPython via Pyodide in WebAssembly
+on loopback. The [runtime loader](runtime.js) loads CPython via Pyodide in WebAssembly
 and imports the [same operator file](../../harness/workspace.py) as the
 [Linux workspace](../native/README.md). On edits the operator receives
 the byte count. On save or an explicit count it receives a snapshot.

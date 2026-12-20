@@ -5,6 +5,7 @@ import sys
 from dataclasses import asdict
 from uuid import uuid4
 
+from harness.keep import Keep
 from harness.monitor.workspace import report
 from harness.workspace import Offer, Workspace
 
@@ -21,6 +22,7 @@ PREFIX = "positron.note.v1."
 class WebStorage:
     def __init__(self, window, name):
         self.area = getattr(window, AREAS[name])
+        self.reopen = AREAS[name] == "localStorage"
 
     def probe(self):
         area = self.area
@@ -37,7 +39,11 @@ class WebStorage:
                 area.setItem(probe, "test")
             except JsException:
                 return Offer(
-                    head, None, 0, "Read only. Check space and site permissions."
+                    head,
+                    None,
+                    0,
+                    "Read only. Check space and site permissions.",
+                    reopen=self.reopen,
                 )
             try:
                 if area.getItem(probe) != "test":
@@ -48,11 +54,18 @@ class WebStorage:
             raise OSError("Browser storage probe failed") from exc
         # The successful probe establishes no lower bound on remaining quota.
         return Offer(
-            head, None, None if head < 99999999 else 0, "Read and write checked"
+            head,
+            None,
+            None if head < 99999999 else 0,
+            "Read and write checked",
+            reopen=self.reopen,
         )
 
     def read(self, revision):
-        value = self.area.getItem(f"{PREFIX}{revision:08d}")
+        try:
+            value = self.area.getItem(f"{PREFIX}{revision:08d}")
+        except JsException as exc:
+            raise OSError("Storage read failed") from exc
         if not isinstance(value, str):
             raise FileNotFoundError("Revision missing")
         return value.encode()
@@ -60,9 +73,12 @@ class WebStorage:
     def put(self, revision, data):
         # The browser holds the same Web Lock across probe, put and readback.
         key = f"{PREFIX}{revision:08d}"
-        if isinstance(self.area.getItem(key), str):
-            raise FileExistsError("Revision already exists")
-        self.area.setItem(key, data.decode())
+        try:
+            if isinstance(self.area.getItem(key), str):
+                raise FileExistsError("Revision already exists")
+            self.area.setItem(key, data.decode())
+        except JsException as exc:
+            raise OSError(str(exc)) from exc
 
     def close(self):
         self.area = None
@@ -96,6 +112,8 @@ class BrowserWorkspace:
                 ),
                 "plan": asdict(w.plan(size)),
                 "pending": w.pending is not None,
+                "queued": next(iter(w.deferred.stores)) if w.deferred else None,
+                "reason": w.deferred.reason if w.deferred else "",
                 "stores": {
                     name: asdict(w.offers[name])
                     if name in w.offers
@@ -107,8 +125,16 @@ class BrowserWorkspace:
 
     def dispatch(self, action, name, text):
         w = self.workspace
-        item, error = None, ""
+        item, error, message = None, "", ""
         try:
+            if (
+                w.deferred
+                and action not in ("resume", "cancel")
+                and not (
+                    action in ("attach", "detach") and name not in w.deferred.stores
+                )
+            ):
+                raise ValueError("Finish or cancel the queued copy first")
             if action == "attach":
                 w.attach(name, WebStorage(self.window, name))
             elif action == "detach":
@@ -119,6 +145,26 @@ class BrowserWorkspace:
                 item = w.save(text.encode(), expected=name)
             elif action == "check":
                 item = w.reconcile()
+            elif action in ("keep", "resume"):
+                if action == "keep":
+                    if name not in w.stores:
+                        raise ValueError("Attach storage first")
+                    Keep(
+                        w, text.encode(), (name,), reopen=AREAS[name] == "localStorage"
+                    )
+                job = w.deferred
+                if job is None:
+                    raise ValueError("No queued copy")
+                item = job.advance()
+                if not item:
+                    message = job.reason
+            elif action == "cancel" and w.deferred:
+                w.deferred.cancel()
+                message = (
+                    "Check the original save."
+                    if w.pending
+                    else "Queued copy cancelled."
+                )
             elif action == "open":
                 item = w.load(name)
             else:
@@ -126,7 +172,7 @@ class BrowserWorkspace:
         except (JsException, OSError, RuntimeError, ValueError) as exc:
             # Includes DOM exceptions from permission checks or an exhausted quota.
             error = str(exc)
-        result = {"error": error, "snapshot": None}
+        result = {"error": error, "snapshot": None, "message": message}
         if item:
             result["snapshot"] = {
                 "source": item.source,

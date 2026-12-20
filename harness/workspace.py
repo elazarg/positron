@@ -13,6 +13,8 @@ class Offer:
     max_bytes: int | None
     remaining: int | None
     evidence: str
+    # A fresh workspace can attach this same store and address its revisions.
+    reopen: bool = False
 
     def objection(self, size: int) -> str:
         if self.remaining == 0:
@@ -135,6 +137,7 @@ class Workspace:
         self.offers: dict[str, Offer] = {}
         self.failures: dict[str, str] = {}
         self.pending: Snapshot | None = None
+        self._pending_reopen = False
         self.deferred = None
 
     def attach(self, name: str, store: Store) -> Offer:
@@ -219,6 +222,8 @@ class Workspace:
         current = self.stores[item.source].probe()
         self.offers[item.source] = current
         self.failures.pop(item.source, None)
+        if self._pending_reopen and not current.reopen:
+            raise ValueError("Cannot confirm access from a fresh workspace")
         if current.head < item.revision:
             self.pending = None
             return None
@@ -228,11 +233,12 @@ class Workspace:
         self.pending = None
         return item
 
-    def dispatch(self, item: Snapshot, *, owner=None) -> None:
+    def dispatch(self, item: Snapshot, *, owner=None, reopen=False) -> None:
         """Keep the exact attempted slot even when the provider never replies."""
         if self.pending or self.deferred is not owner:
             raise ValueError("Another save is in progress")
         self.pending = item
+        self._pending_reopen = reopen
         self.stores[item.source].put(item.revision, item.data)
 
     def save(self, data: bytes, *, expected: str | None = None) -> Snapshot:

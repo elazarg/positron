@@ -23,7 +23,9 @@ class Folder:
         self.identity = None
 
     def directory(self):
-        if self.identity is None or not os.path.samestat(self.identity, self.path.stat()):
+        if self.identity is None or not os.path.samestat(
+            self.identity, self.path.stat()
+        ):
             raise OSError("Revision folder closed or replaced")
         return self.path
 
@@ -33,22 +35,28 @@ class Folder:
     def read(self, revision):
         path = self.revision_path(revision)
         info = path.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+        ):
             raise OSError("Expected a regular revision file")
         return path.read_bytes()
 
     def put(self, revision, data):
-        f = NamedTemporaryFile(dir=self.directory(), prefix=".px-", delete=False)
-        tmp = Path(f.name)
+        tmp = None
         try:
-            with f:
+            with NamedTemporaryFile(
+                dir=self.directory(), prefix=".px-", delete=False
+            ) as f:
+                tmp = Path(f.name)
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
             # On Windows rename refuses an existing destination.
             tmp.rename(self.revision_path(revision))
         except BaseException:
-            tmp.unlink(missing_ok=True)
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
             raise
 
     def probe(self):
@@ -64,5 +72,13 @@ class Folder:
                 f.flush()
                 os.fsync(f.fileno())
         except OSError as exc:
-            return Offer(head, None, 0, f"Write probe failed ({exc.strerror})")
-        return Offer(head, None, 99999999 - head, "Wrote and synced a temporary file")
+            return Offer(
+                head, None, 0, f"Write probe failed ({exc.strerror})", reopen=True
+            )
+        return Offer(
+            head,
+            None,
+            99999999 - head,
+            "Wrote and synced a temporary file",
+            reopen=True,
+        )

@@ -6,6 +6,7 @@ const save = byId("save");
 const resources = [byId("browser"), byId("session")];
 const browser = "Browser storage";
 let operator, status, last, busy = "";
+let timer, delay = 1000;
 
 function feedback(message, error = false) {
   byId("feedback").textContent = message;
@@ -26,7 +27,7 @@ function render() {
   const verified = last && last.text === draft.value
     ? (last.source === browser ? "Browser" : "Tab only") + " · r" + last.revision : "";
   status = JSON.parse(operator.preview(bytes, verified, busy));
-  const {plan, stores, pending, report} = status;
+  const {plan, stores, pending, report, queued} = status;
   document.querySelector(".px-monitor").dataset.tone = report.tone;
   byId("state").textContent = report.now;
   byId("ram").textContent = report.evidence;
@@ -34,25 +35,34 @@ function render() {
   byId("route").textContent = report.next;
   byId("reason").textContent = report.detail;
   if (busy) return;
+  if (queued) {
+    document.querySelector(".px-next .px-label").textContent = "Next";
+    byId("route").textContent = "Recheck " + queued.toLowerCase();
+    byId("reason").textContent = status.reason + ". Later edits need a separate save.";
+  }
   for (const section of resources) {
     const name = section.querySelector("h3").textContent;
     const offer = stores[name];
     const toggle = section.querySelector(".toggle");
     toggle.textContent = offer ? "Detach" : "+ Attach";
     toggle.setAttribute("aria-label", (offer ? "Detach " : "Attach ") + name.toLowerCase());
-    toggle.disabled = false;
+    toggle.disabled = name === queued;
     section.querySelector(".details").hidden = !offer;
     if (offer) {
       const count = offer.head === 1 ? "1 revision" : offer.head + " revisions";
       section.querySelector(".details span").textContent =
         offer.error || (offer.remaining === 0 ? offer.evidence : count);
-      section.querySelector(".load").disabled = !offer.head;
+      section.querySelector(".load").disabled = Boolean(queued) || !offer.head;
+      const keep = section.querySelector(".keep");
+      keep.disabled = queued ? name !== queued : pending;
+      keep.textContent = name === queued ? (pending ? "Stop checks" : "Cancel copy") : "Keep when ready";
+      keep.setAttribute("aria-label", keep.textContent + " · " + name);
     }
   }
   byId("refresh").disabled = byId("stats").disabled = save.disabled = false;
-  save.textContent = pending ? "Check save" : plan.target ? "Save revision" :
+  save.textContent = queued ? "Check queued copy" : pending ? "Check save" : plan.target ? "Save revision" :
     !stores[browser] ? "Attach browser storage" : "Check storage";
-  if (plan.target) {
+  if (!queued && plan.target) {
     const shortcut = document.createElement("kbd");
     shortcut.textContent = "Ctrl+S";
     save.append(shortcut);
@@ -61,8 +71,11 @@ function render() {
 
 async function run(action, name = "") {
   if (busy || !operator) return;
-  const frozen = action === "save" ? draft.value : "";
+  clearTimeout(timer);
+  const frozen = action === "save" || action === "keep" ? draft.value : "";
+  if (action === "keep") delay = 1000;
   busy = {
+    keep: "Queuing copy…", resume: "Checking queued copy…", cancel: "Stopping checks…",
     save: "Saving revision…", check: "Checking save…", open: "Reading revision…",
     refresh: "Checking storage…", attach: "Attaching storage…", detach: "Detaching storage…",
   }[action];
@@ -91,6 +104,8 @@ async function run(action, name = "") {
       last = item;
       const message = item.text === draft.value ? "Verified" : "Verified an earlier draft on";
       feedback(message + " " + item.source.toLowerCase() + " · revision " + item.revision);
+    } else if (result.message) {
+      feedback(result.message);
     } else if (action === "attach") {
       feedback(name + " attached. Your draft is unchanged.");
     } else if (action === "detach") {
@@ -105,11 +120,16 @@ async function run(action, name = "") {
   } finally {
     busy = "";
     render();
+    if (status.queued) {
+      timer = setTimeout(() => run("resume"), delay);
+      delay = Math.min(15000, delay * 2);
+    }
   }
 }
 
 function publish() {
   if (!status || busy) return;
+  if (status.queued) return run("resume");
   if (status.pending) return run("check");
   if (status.plan.target) return run("save", status.plan.target);
   if (!status.stores[browser]) return run("attach", browser);
@@ -127,13 +147,15 @@ byId("stats").onclick = () => {
     source === "local" ? "Local" : source, amount(characters, "character"), amount(lines, "line"),
   ].join(" · ");
 };
-byId("refresh").onclick = () => run("refresh");
+byId("refresh").onclick = () => run(status.queued ? "resume" : "refresh");
 save.onclick = publish;
 for (const section of resources) {
   const name = section.querySelector("h3").textContent;
   section.querySelector(".toggle").onclick = () =>
     run(status.stores[name] ? "detach" : "attach", name);
   section.querySelector(".load").onclick = () => run("open", name);
+  section.querySelector(".keep").onclick = () =>
+    run(status.queued === name ? "cancel" : "keep", name);
 }
 window.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
@@ -142,7 +164,7 @@ window.addEventListener("keydown", event => {
   }
 });
 window.addEventListener("beforeunload", event => {
-  if (busy || status?.pending || draft.value !== (last?.text ?? "")) {
+  if (busy || status?.pending || status?.queued || draft.value !== (last?.text ?? "")) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -150,20 +172,7 @@ window.addEventListener("beforeunload", event => {
 
 async function start() {
   if (!navigator.locks) throw new Error("Storage requires Web Locks on a local or secure origin.");
-  const source = async name => {
-    const response = await fetch(name);
-    if (!response.ok) throw new Error("Could not load " + name);
-    return response.text();
-  };
-  const [runtime, core, view, bindings] = await Promise.all([
-    loadPyodide({indexURL: new URL("./", location.href).href}),
-    source("workspace.py"), source("report.py"), source("storage.py"),
-  ]);
-  runtime.FS.mkdir("harness");
-  runtime.FS.writeFile("harness/workspace.py", core);
-  runtime.FS.mkdir("harness/monitor");
-  runtime.FS.writeFile("harness/monitor/workspace.py", view);
-  runtime.runPython(bindings);
+  const runtime = await loadWorkspace();
   operator = runtime.globals.get("BrowserWorkspace")(window);
   byId("runtime").textContent = "Browser tab · Python in WebAssembly";
   render();

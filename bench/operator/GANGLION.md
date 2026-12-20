@@ -143,6 +143,11 @@ choose a further task only after freezing the available behavior.
 
 ### Move the work onto the machine
 
+The [first comparison](../results/WORKSPACE.md#one-worker-across-three-stores)
+passed on 20 December 2026. Chrome ran the worker locally. For the RV64
+case the guest handled the record operations and Linux ran the worker.
+Only a completed result crossed the restart. Step 2 is next.
+
 1. Replay the same decisions in the tab and with an RV64 guest provider.
    Advertise the actual storage lifetime. A tab-only copy cannot meet a
    request to reopen in a new tab. Compare decisions under equivalent

@@ -13,6 +13,7 @@ class Folder:
 
     def __init__(self, path: Path):
         path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.path = path.absolute()
         self.fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
 
     def close(self):
@@ -52,6 +53,10 @@ class Folder:
 
     def probe(self):
         head = 0
+        try:
+            reopen = os.path.samestat(os.fstat(self.fd), self.path.stat())
+        except OSError:
+            reopen = False
         for name in os.listdir(self.fd):
             if name.startswith("positron-") and name.endswith(".txt"):
                 number = name[9:-4]
@@ -61,10 +66,16 @@ class Folder:
         try:
             self._publish(probe, b"check")
         except OSError as exc:
-            return Offer(head, None, 0, f"Write probe failed ({exc.strerror})")
+            return Offer(
+                head, None, 0, f"Write probe failed ({exc.strerror})", reopen=reopen
+            )
         os.unlink(probe, dir_fd=self.fd)
         return Offer(
-            head, None, 99999999 - head, "Created, synced and linked a temporary file"
+            head,
+            None,
+            99999999 - head,
+            "Created, synced and linked a temporary file",
+            reopen=reopen,
         )
 
 

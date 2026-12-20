@@ -1,0 +1,148 @@
+{
+  "worker_sha256": "4dc4252eaf3307aad5cb178b64e742a30bcef06bfd53c9c16ac491b3620ab919",
+  "folder": {
+    "decisions": [
+      {
+        "worker": 1,
+        "operation": "wait",
+        "source": null,
+        "expected": null,
+        "observed": "waiting"
+      },
+      {
+        "worker": 2,
+        "operation": "compute",
+        "source": "local",
+        "expected": "text-statistics",
+        "observed": "text-statistics"
+      },
+      {
+        "worker": 2,
+        "operation": "append",
+        "source": "target",
+        "expected": "attempt/target",
+        "observed": "unknown"
+      },
+      {
+        "worker": 3,
+        "operation": "check",
+        "source": "target",
+        "expected": "copy",
+        "observed": "unknown"
+      },
+      {
+        "worker": 3,
+        "operation": "check",
+        "source": "target",
+        "expected": "copy",
+        "observed": "verified"
+      }
+    ],
+    "writes": 1,
+    "reads": 1,
+    "stale_proposal_rejected": true,
+    "max_bytes": null,
+    "matching_temporary_copy_excluded": false,
+    "reopened": true
+  },
+  "rv64": {
+    "decisions": [
+      {
+        "worker": 1,
+        "operation": "wait",
+        "source": null,
+        "expected": null,
+        "observed": "waiting"
+      },
+      {
+        "worker": 2,
+        "operation": "compute",
+        "source": "local",
+        "expected": "text-statistics",
+        "observed": "text-statistics"
+      },
+      {
+        "worker": 2,
+        "operation": "append",
+        "source": "target",
+        "expected": "attempt/target",
+        "observed": "unknown"
+      },
+      {
+        "worker": 3,
+        "operation": "check",
+        "source": "target",
+        "expected": "copy",
+        "observed": "unknown"
+      },
+      {
+        "worker": 3,
+        "operation": "check",
+        "source": "target",
+        "expected": "copy",
+        "observed": "verified"
+      }
+    ],
+    "writes": 1,
+    "reads": 1,
+    "stale_proposal_rejected": true,
+    "max_bytes": 1024,
+    "matching_temporary_copy_excluded": false,
+    "guest_boots": 2,
+    "reopened": true
+  },
+  "browser": {
+    "decisions": [
+      {
+        "worker": 1,
+        "operation": "wait",
+        "source": null,
+        "expected": null,
+        "observed": "waiting"
+      },
+      {
+        "worker": 2,
+        "operation": "compute",
+        "source": "local",
+        "expected": "text-statistics",
+        "observed": "text-statistics"
+      },
+      {
+        "worker": 2,
+        "operation": "append",
+        "source": "target",
+        "expected": "attempt/target",
+        "observed": "unknown"
+      },
+      {
+        "worker": 3,
+        "operation": "check",
+        "source": "target",
+        "expected": "copy",
+        "observed": "unknown"
+      },
+      {
+        "worker": 3,
+        "operation": "check",
+        "source": "target",
+        "expected": "copy",
+        "observed": "verified"
+      }
+    ],
+    "writes": 1,
+    "reads": 1,
+    "stale_proposal_rejected": true,
+    "max_bytes": null,
+    "matching_temporary_copy_excluded": true,
+    "reopened": true,
+    "editor": {
+      "quota_wait": true,
+      "automatic_recheck": true,
+      "selection_preserved": true,
+      "newer_edit_unsaved": true
+    },
+    "chrome": "159.0.8154.58",
+    "offline_requests": 0,
+    "fresh_tab_empty": true
+  }
+}

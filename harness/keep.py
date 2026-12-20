@@ -50,6 +50,7 @@ class Keep:
         record=None,
         product="draft",
         computations=(),
+        reopen=False,
     ):
         """Use allowed=None for a computation with no publication effect."""
         if workspace.pending or workspace.deferred:
@@ -66,6 +67,7 @@ class Keep:
             self.computations[item.action] = item
         self._failed = set()
         self.product = product
+        self.reopen = reopen
         self.workspace = workspace
         self.data = bytes(data)
         self.outputs = {"draft": self.data}
@@ -137,6 +139,11 @@ class Keep:
                 if offer is None:
                     reasons.append(f"{name} unavailable")
                     continue
+                if self.reopen and not offer.reopen:
+                    reasons.append(
+                        f"{name} cannot promise access from a fresh workspace"
+                    )
+                    continue
                 heads[name] = offer.head
                 if offer.head and self._different.get(name) != offer.head:
                     offers.append(Action("read", name, self.product, "copy"))
@@ -206,6 +213,11 @@ class Keep:
                 return False
             self._verified(verified)
         elif step.operation == "read":
+            if self.reopen:
+                current = w.observe(name)
+                if not current or not current.reopen:
+                    self._unreadable.add(name)
+                    return True
             try:
                 latest = store.read(head)
             except (OSError, ValueError, RuntimeError):
@@ -217,12 +229,19 @@ class Keep:
                 self._different[name] = head
         else:
             offer = w.observe(name)
-            if not offer or offer.head != head or offer.objection(len(payload)):
+            if (
+                not offer
+                or offer.head != head
+                or offer.objection(len(payload))
+                or (self.reopen and not offer.reopen)
+            ):
                 self.reason = f"{name} offer changed"
                 return False
             self.status, self.reason = "unknown", "Awaiting readback"
             try:
-                w.dispatch(Snapshot(name, head + 1, payload), owner=self)
+                w.dispatch(
+                    Snapshot(name, head + 1, payload), owner=self, reopen=self.reopen
+                )
             except (OSError, ValueError, RuntimeError):
                 return False
         return True

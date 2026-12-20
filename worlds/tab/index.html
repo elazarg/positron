@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="monitor.css">
   <link rel="stylesheet" href="app.css">
   <script src="pyodide.js" defer></script>
+  <script src="runtime.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -52,7 +53,10 @@
         <p>Keep revisions in this browser profile.</p>
         <div class="details" hidden>
           <span></span>
-          <button class="load">Open latest</button>
+          <div class="actions">
+            <button class="load">Open latest</button>
+            <button class="keep">Keep when ready</button>
+          </div>
         </div>
       </section>
       <section id="session">
@@ -63,7 +67,10 @@
         <p>Keep revisions for this tab’s session.</p>
         <div class="details" hidden>
           <span></span>
-          <button class="load">Open latest</button>
+          <div class="actions">
+            <button class="load">Open latest</button>
+            <button class="keep">Keep when ready</button>
+          </div>
         </div>
       </section>
     </aside>

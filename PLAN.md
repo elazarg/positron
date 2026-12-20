@@ -42,8 +42,9 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 The [Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
 starts with known operations and an explicit request. The [first trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
 tied a small retry handler. The [next trial](bench/results/WORKSPACE.md#keeping-a-derived-result)
-reused the same worker for a computed result. The next question is
-whether these decisions transfer between environments.
+reused the same worker for a computed result. The [portability run](bench/results/WORKSPACE.md#one-worker-across-three-stores)
+matched the decisions across three stores. The next question is how
+much of the interaction can continue locally while a peer is away.
 
 1. [x] Record what happens today when a requested store is offline and
    when a write succeeds but its reply is lost. Add a test that requires
@@ -53,10 +54,13 @@ whether these decisions transfer between environments.
    Check the real Linux editor with a temporary folder.
 3. [x] Freeze the worker. Exercise a count and a new combination of
    counting and storage. Publish where the worker needed special cases.
-4. [ ] Replay the decisions in a browser and a guest. On the Predator
-   keep local input alive through a peer disconnect and check a retrieved
-   revision. Test restart recovery separately with persistent state.
-5. [ ] Use the remaining failures to choose a [teaching and escalation
+4. [x] Replay the decisions in a browser and with a guest provider.
+   Check the storage lifetime against a fresh tab and a new RV64 boot.
+5. [ ] In x86 QEMU, keep a draft editable for a minute without a peer
+   and replace the controller while disconnected. On the Predator keep
+   local input alive through a peer disconnect and check a retrieved
+   revision. Test recovery of unfinished requests separately.
+6. [ ] Use the remaining failures to choose a [teaching and escalation
    experiment](bench/operator/GANGLION.md#when-to-call-another-decision-maker).
 
 Pause Wi-Fi tuning until a workspace task exposes a bottleneck. The
