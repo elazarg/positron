@@ -75,7 +75,36 @@ duplicated; the benefit is that every workload can be read, rebuilt, diffed and
 handed to someone in isolation, with no mandatory layer in the middle. Live
 tests guard shared contracts such as `virtio-net/RING.md` against drift.
 
-## Why the sidecar is cargo, not a kernel format
+## What the operator checks at load time
+
+`ElfImage.from_file` checks project ELFs in `build/gate/`,
+`build/workloads/` and `build/recipes/` against the JSON beside their
+source. The check covers target identity, both ELF and flat SHA-256
+digests, flat size, load address and linked entry. QEMU launch also
+checks a project kernel, including a flat binary's size and digest. A
+missing or stale manifest stops the load. Rebuild the named target
+before retrying. These checks detect stale artifacts in a trusted
+checkout. They do not authenticate files or lock a path while QEMU opens it.
+
+Several workloads intentionally link to the same addresses for use in
+different worlds. For one deployment, use the complete set of images.
+
+```python
+from harness.elf import ElfImage
+
+driver = ElfImage.from_file("build/recipes/virtio-net.elf")
+service = ElfImage.from_file("build/workloads/http.elf")
+for address, data in ElfImage.combined_load_plan(driver, service):
+    rig.poke_chunked(address, data)
+```
+
+The combined plan checks all physical `PT_LOAD` spans, including zeroed
+`.bss`, before emitting a single write. The caller still places relocation
+destinations, stacks and shared buffers. Subsequent replacements are
+separate deployments. Run `python3 -m unittest tests.test_elf` for the
+stale-image, overlap and adjacency cases.
+
+## The sidecar belongs to the operator
 
 `hello.json` looks like a program header, and it is important that it is not
 one.
@@ -94,9 +123,9 @@ The sidecar is the opposite of all four:
 * **It is descriptive, not prescriptive.** It says "this image was linked to
   load at 0x8000_0000 and its entry is `_start`". The operator is free to
   disagree: `hostile-spin` is normally started at `_s_start` in S-mode, which is
-  neither the `entry` nor the `priv` its sidecar records. Nothing rejects that,
-  because nothing checks.
-* **It is optional.** A workload may arrive naked — a binary and a sentence of
+  neither the `entry` nor the `priv` its sidecar records. The operator chooses
+  the launch state after checking that the build matches the manifest.
+* **External workloads can omit it.** A workload may arrive as a binary and a sentence of
   intent (DESIGN.md §5.3). What assurance to demand is the operator's judgment,
   priced per obligation. The sidecar is the operator's own note about something
   it decided to carry, of the same kind as a ledger in `notes/`.

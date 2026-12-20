@@ -80,15 +80,13 @@ def _expand(plan, ctx) -> list[dict]:
     for op in plan:
         if op.get("op") == "poke" and "elf" in op:
             path = op["elf"] if os.path.isabs(op["elf"]) else getattr(ctx, "elf_path", op["elf"])
-            with open(path, "rb") as f:
-                img = ElfImage.parse(f.read())
+            img = ElfImage.from_file(path)
             for paddr, data in img.load_plan():
                 out.append({"op": "poke", "addr": paddr, "hex": data.hex()})
             continue
         if op.get("op") == "run" and op.get("pc") == "elf-entry":
             path = getattr(ctx, "elf_path", None)
-            with open(path, "rb") as f:
-                img = ElfImage.parse(f.read())
+            img = ElfImage.from_file(path)
             out.append({**op, "pc": img.entry})
             continue
         out.append(op)

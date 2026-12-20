@@ -186,7 +186,7 @@ T2_EXPECT = "aaaaaaaaaaaaaaaa"
 def task_t2(arm: Arm, rig: Rig) -> TaskResult:
     """Given `crash`'s fault snapshot, patch and resume."""
     elf_path = os.path.join(REPO, "build", "workloads", "crash.elf")
-    img = ElfImage.parse(open(elf_path, "rb").read())
+    img = ElfImage.from_file(elf_path)
     counter = _Counter(rig)
 
     for paddr, data in img.load_plan():

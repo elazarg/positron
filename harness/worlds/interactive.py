@@ -107,11 +107,6 @@ STREAM_BYTES = 64 + STREAM_CAPACITY
 PROMPT = b"positron> "
 
 
-def _load(rig, image: ElfImage) -> None:
-    for address, data in image.load_plan():
-        rig.poke_chunked(address, data)
-
-
 def _stats(rig, symbols: dict[str, int], count: int) -> tuple[int, ...]:
     return struct.unpack(f"<{count}Q", rig.peek(symbols["STATS"], count * 8))
 
@@ -226,6 +221,13 @@ class InteractiveWorld:
                         f"    python3 tools/build_doom.py {DOOM_IWAD or '<iwad>'}"
                     )
                 raise FileNotFoundError(f"missing {path}; run ./positron build first")
+        driver_image = ElfImage.from_file(DRIVER)
+        terminal_image = ElfImage.from_file(TERMINAL)
+        application_image = ElfImage.from_file(APPLICATION)
+        images = (driver_image, terminal_image)
+        if not DOOM_MODE:
+            images += (application_image,)
+        load_plan = ElfImage.combined_load_plan(*images)
         workdir.mkdir(parents=True, exist_ok=True)
         occupied = [
             workdir / "transcript.jsonl",
@@ -330,14 +332,8 @@ class InteractiveWorld:
             mtime = clint + 0xBFF8
             clock_hz = summary["timebase_hz"]
 
-            driver_image = ElfImage.from_file(str(DRIVER))
-            terminal_image = ElfImage.from_file(str(TERMINAL))
-            application_image = ElfImage.from_file(str(APPLICATION))
-            images = (driver_image, terminal_image)
-            if not DOOM_MODE:
-                images = (driver_image, terminal_image, application_image)
-            for image in images:
-                _load(rig, image)
+            for address, data in load_plan:
+                rig.poke_chunked(address, data)
             driver_symbols = driver_image.symbols
             terminal_symbols = terminal_image.symbols
             application_symbols = application_image.symbols

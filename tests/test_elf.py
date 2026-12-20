@@ -24,6 +24,8 @@ import subprocess
 import tempfile
 import time
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from harness.elf import (
     EHDR,
@@ -45,6 +47,8 @@ from harness.elf import (
     SYM,
     ElfError,
     ElfImage,
+    read_image,
+    verify_built_image,
 )
 from tools import blobpack
 
@@ -208,8 +212,102 @@ class TestValidation(unittest.TestCase):
             ElfImage.parse(blob)
 
 
+class TestBuiltImages(unittest.TestCase):
+    """A disposable project with production-shaped ELF, flat and manifest paths."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        project = mock.patch("harness.elf.PROJECT", self.root)
+        project.start()
+        self.addCleanup(project.stop)
+
+    def package(self, kind="workloads", name="sample"):
+        origin = kind if kind == "gate" else f"{kind}/{name}"
+        image = self.root / "build" / kind / f"{name}.elf"
+        sidecar = self.root / origin / f"{name}.json"
+        image.parent.mkdir(parents=True, exist_ok=True)
+        sidecar.parent.mkdir(parents=True, exist_ok=True)
+        image.write_bytes(make_elf([{"paddr": FIXTURE_LOAD, "data": b"ab", "memsz": 8}]))
+        blobpack.pack(str(image), bin_path=str(image.with_suffix(".bin")),
+                      sidecar_path=str(sidecar), name=name, built_from=origin)
+        return image, sidecar
+
+    def test_a_valid_but_stale_elf_is_refused_even_through_a_link(self):
+        for kind, name in (("gate", "gate"), ("gate", "gate-beaglev-fire"),
+                           ("recipes", "driver"), ("workloads", "app")):
+            with self.subTest(target=name):
+                image, _ = self.package(kind, name)
+                self.assertEqual(ElfImage.from_file(image).entry, FIXTURE_LOAD)
+                image.write_bytes(image.read_bytes() + b"unpacked metadata")
+                alias = self.root / f"link-{name}.elf"
+                alias.symlink_to(image)
+                for path in (image, alias):
+                    with self.assertRaisesRegex(ElfError, "elf_sha256"):
+                        ElfImage.from_file(path)
+                copy = self.root / f"external-{name}.elf"
+                copy.write_bytes(image.read_bytes())
+                self.assertEqual(ElfImage.from_file(copy).entry, FIXTURE_LOAD)
+
+    def test_wrong_load_address_or_hash_and_missing_manifest_stop_loading(self):
+        image, sidecar = self.package()
+        manifest = json.loads(sidecar.read_text())
+        for key, wrong in (("load_addr", 0), ("entry", 7), ("sha256", "wrong"),
+                           ("name", "other"), ("sidecar_version", True)):
+            with self.subTest(field=key):
+                sidecar.write_text(json.dumps({**manifest, key: wrong}))
+                with self.assertRaisesRegex(ElfError, key):
+                    ElfImage.from_file(image)
+        sidecar.write_text("{")
+        with self.assertRaisesRegex(ElfError, "cannot read"):
+            ElfImage.from_file(image)
+        sidecar.unlink()
+        with self.assertRaisesRegex(ElfError, "cannot read"):
+            ElfImage.from_file(image)
+
+    def test_flat_load_checks_the_flat_hash(self):
+        image, _ = self.package()
+        flat = image.with_suffix(".bin")
+        self.assertEqual(read_image(flat), b"ab" + bytes(6))
+        flat.write_bytes(b"ac" + bytes(6))
+        with self.assertRaisesRegex(ElfError, "sha256"):
+            verify_built_image(flat)
+
+    def test_wrong_kernel_is_refused_before_qemu_or_its_workdir(self):
+        from harness.rig.machine import Machine, MachineConfig, MachineError
+
+        gate, _ = self.package("gate", "gate")
+        gate.write_bytes(gate.read_bytes() + b"old")
+        work = self.root / "qemu"
+        machine = Machine(MachineConfig(kernel=str(gate)), str(work))
+        with mock.patch.object(machine, "_spawn") as spawn:
+            with self.assertRaisesRegex(MachineError, "elf_sha256"):
+                machine.start()
+            spawn.assert_not_called()
+        self.assertFalse(work.exists())
+
+
 class TestLoadPlan(unittest.TestCase):
     """The part that decides whether a workload boots."""
+
+    def test_composition_rejects_overlap_before_the_first_poke_including_bss(self):
+        from bench import m2_service
+
+        app = ElfImage.parse(make_elf([{"paddr": FIXTURE_LOAD, "data": b"x", "memsz": 64}]))
+        for offset in (0, 63):
+            with self.subTest(offset=offset):
+                other = ElfImage.parse(make_elf([{"paddr": FIXTURE_LOAD + offset, "data": b"y"}]))
+                rig = mock.Mock()
+                with self.assertRaisesRegex(ElfError, "overlap"):
+                    m2_service._load(rig, app, other)
+                rig.poke_chunked.assert_not_called()
+
+    def test_composition_preserves_adjacent_segments_and_command_order(self):
+        first = ElfImage.parse(make_elf([{"paddr": FIXTURE_LOAD, "data": b"x", "memsz": 4}]))
+        second = ElfImage.parse(make_elf([{"paddr": FIXTURE_LOAD + 4, "data": b"yz"}]))
+        self.assertEqual(ElfImage.combined_load_plan(second, first, max_chunk=2),
+                         second.load_plan(2) + first.load_plan(2))
 
     def test_bss_becomes_explicit_zero_bytes(self):
         img = ElfImage.parse(make_elf([

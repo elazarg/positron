@@ -116,7 +116,7 @@ def demo(workdir: str, keep: bool = False) -> dict:
         # -- 4/5. load and run --------------------------------------------
         say("4. parse hello.elf in the mind's head and poke it. There is no loader.")
         elf_path = os.path.join(REPO, "build", "workloads", "hello.elf")
-        img = ElfImage.parse(open(elf_path, "rb").read())
+        img = ElfImage.from_file(elf_path)
         for paddr, data in img.load_plan():
             rig.poke_chunked(paddr, data)
             print(f"   poke 0x{paddr:x} + {len(data)}")
@@ -147,7 +147,7 @@ def demo(workdir: str, keep: bool = False) -> dict:
         say("7. break it on purpose. A fault is a conversation (DESIGN.md §7).")
         rig.park(0)
         crash_path = os.path.join(REPO, "build", "workloads", "crash.elf")
-        crash = ElfImage.parse(open(crash_path, "rb").read())
+        crash = ElfImage.from_file(crash_path)
         for paddr, data in crash.load_plan():
             rig.poke_chunked(paddr, data)
         rig.run(0, crash.entry, {}, Priv.M)

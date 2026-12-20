@@ -169,7 +169,7 @@ def summary(row):
 
 
 def planner_image(path):
-    image = ElfImage.parse(Path(path).read_bytes())
+    image = ElfImage.from_file(path)
     if (image.relocated or not all(PLANNER <= s.paddr < s.end <= PLANNER + 0xc000
                                    for s in image.segments)
             or image.entry % 2 or not any(s.paddr <= image.entry < s.paddr + s.filesz

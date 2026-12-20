@@ -286,8 +286,7 @@ def run(arm, workdir: Path) -> dict:
         driver = ElfImage.from_file(str(DRIVER))
         http = ElfImage.from_file(str(HTTP))
         batch = ElfImage.from_file(str(BATCH))
-        for image in (driver, http, batch):
-            m2._load(rig, image)
+        m2._load(rig, driver, http, batch)
 
         ring_header = struct.pack(
             "<8Q", m2.RING_MAGIC, m2.RING_CAPACITY, m2.RING_STRIDE, 0, 0, 0, 0, 0

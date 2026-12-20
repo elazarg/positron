@@ -27,6 +27,10 @@ def run(directory):
     directory.mkdir(parents=True, exist_ok=False)
     planner = ElfImage.from_file(str(PLANNER))
     _, controller = ElfImage.from_file(str(CARGO)).flat()
+    planner_plan = planner.load_plan()
+    if not all(CONFIG + 0x1000 <= addr <= addr + len(data) <= MAIL + CELL - 0x1000
+               for addr, data in planner_plan):
+        raise ValueError("planner exceeds mailbox cell code region")
     with machine(directory / "machine") as (rig, transcript):
         hello = rig.hello()
         size = int.from_bytes(rig.peek(hello.dtb_addr, 8)[4:], "big")
@@ -44,9 +48,7 @@ def run(directory):
         for destination in destinations:
             stage(rig, destination, controller, b"")
 
-        for addr, data in planner.load_plan():
-            if not CONFIG + 0x1000 <= addr <= addr + len(data) <= MAIL + CELL - 0x1000:
-                raise ValueError("planner exceeds mailbox cell code region")
+        for addr, data in planner_plan:
             rig.poke_chunked(addr, data)
         rig.poke(MAIL, bytes(48))
         rig.poke(JOURNAL, bytes(32))

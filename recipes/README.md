@@ -27,6 +27,10 @@ recipes/<name>/
 sidecar is the operator's *cargo manifest*, not a kernel format: the mind reads it to know where to
 poke and what to enter, and the machine never sees it.
 
+The [operator's load checks](../workloads/README.md#what-the-operator-checks-at-load-time)
+compare a built recipe with its manifest and check co-resident physical
+segments for overlap before staging them.
+
 Every recipe's README must state its **assurance level** in the vocabulary of §5.3 — `proved`,
 `isolated`, `guarded`, `tested`, or `judgment` — because `Ledger.audit()` goes red on a `proved`
 with no evidence, and that is DESIGN.md §13.7 ("assurance dishonesty") made into a test that can

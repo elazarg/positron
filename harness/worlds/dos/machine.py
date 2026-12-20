@@ -214,6 +214,10 @@ def install_workshop(ram, rig):
 @contextmanager
 def machine(directory, protected=False, evolve=False, optimize=False):
     image = ElfImage.from_file(str(IMAGE))
+    # The drive's cell includes its stack. The optional supervisor is
+    # relocated into a separate cell at 0x80420000 by install_workshop.
+    if not 0x80400000 <= image.load_addr < image.end_addr <= 0x80410000:
+        raise ValueError("Drive image is outside the assigned 64 KiB cell")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "ram"
         args = SharedRam.qemu_args(path, MachineConfig.memory_mb)

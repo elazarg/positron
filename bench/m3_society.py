@@ -462,8 +462,7 @@ def run(
         checksum_image = ElfImage.from_file(str(CHECKSUM))
         driver_symbols = driver_image.symbols
         http_symbols = http_image.symbols
-        for image in (driver_image, http_image, batch_image, checksum_image):
-            m2._load(rig, image)
+        m2._load(rig, driver_image, http_image, batch_image, checksum_image)
 
         ring_header = struct.pack(
             "<8Q", m2.RING_MAGIC, m2.RING_CAPACITY, m2.RING_STRIDE, 0, 0, 0, 0, 0

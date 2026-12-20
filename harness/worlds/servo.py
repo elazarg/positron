@@ -11,7 +11,7 @@ import time
 
 from bench.control_loop import GATE, ROOT, read, words
 from harness.dtb import Dtb
-from harness.elf import ElfError, ElfImage
+from harness.elf import ElfError, ElfImage, read_image
 from harness.protocol.schema import Priv, vec_exc
 from harness.rig.gateport import GatePortConfig, GatePortRig
 from harness.transcript.writer import Transcript
@@ -108,7 +108,7 @@ class Servo:
 
     def install_external(self, path):
         """Validate the complete image before withdrawing the running learner."""
-        raw = Path(path).read_bytes()
+        raw = read_image(path)
         image = ElfImage.parse(raw)
         base = WORKERS[1]
         if image.relocated or not all(base <= s.paddr < s.end <= base + 0xf000 for s in image.segments):

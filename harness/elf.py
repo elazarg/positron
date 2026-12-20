@@ -7,6 +7,11 @@ the kind of resident ontology §9.7 forbids. This module is a transparent
 operator composition: `load_plan()` is literally the ordered list of
 `poke(addr, data)` calls issued through the ordinary port.
 
+Loading a project build checks the exact bytes against its source-side
+manifest. `ElfImage.combined_load_plan` checks an entire set of co-resident
+images before the first poke. Separate machines and deliberate later
+replacements can use the same address.
+
 Two details decide whether a workload boots or sits silently in a trap loop,
 and both are easy to get wrong in a way that only shows up as a dead machine:
 
@@ -33,8 +38,12 @@ twice before running it on the bare machine.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import os
 import struct
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterable
 
 ELF_MAGIC = b"\x7fELF"
@@ -78,6 +87,7 @@ SYM = struct.Struct("<IBBHQQ")
 #: `p_paddr` in an otherwise plausible ELF would otherwise ask the mind's own
 #: process for gigabytes; the loader should say "this ELF is wrong" instead.
 MAX_FLAT_SPAN = 64 * 1024 * 1024
+PROJECT = Path(__file__).resolve().parents[1]
 
 
 class ElfError(Exception):
@@ -87,6 +97,57 @@ class ElfError(Exception):
     magic" from "truncated section table" programmatically, it needs a sentence
     it can put in a note.
     """
+
+
+def verify_built_image(path: str | Path, data: bytes | None = None,
+                       image: ElfImage | None = None) -> None:
+    """Match the bytes being loaded to the named RV64 build's sidecar.
+
+    External files have no project manifest. The packer uses `parse` on
+    the new link output before writing its sidecar, so a stale build can
+    always be repaired by rebuilding the target.
+    """
+    artifact = Path(os.path.abspath(path))
+    build = PROJECT / "build"
+    if artifact.parent.parent != build:
+        artifact = artifact.resolve()
+    if artifact.parent.parent != build or artifact.suffix not in (".elf", ".bin"):
+        return
+    kind, name = artifact.parent.name, artifact.stem
+    if kind not in ("gate", "workloads", "recipes") or name.endswith((".objcopy", ".hss")):
+        return  # e.g. an objcopy comparison file or a board wrapper
+    source = PROJECT / kind if kind == "gate" else PROJECT / kind / name
+    sidecar = source / f"{name}.json"
+    target = "gate --platform beaglev-fire" if name == "gate-beaglev-fire" else name
+    repair = f"rebuild with ./positron build {target}"
+    try:
+        metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ElfError(f"cannot read {sidecar} for {artifact.name}: {exc}. {repair}") from exc
+    if data is None:
+        data = artifact.read_bytes()
+    expected = {
+        "sidecar_version": 1, "machine": "riscv64", "name": name,
+        "built_from": source.relative_to(PROJECT).as_posix(),
+    }
+    flat = data
+    if artifact.suffix == ".elf":
+        expected["elf_sha256"] = "sha256:" + hashlib.sha256(data).hexdigest()
+        image = image or ElfImage.parse(data)
+        address, flat = image.flat()
+        expected.update(entry=image.entry, load_addr=address)
+    expected.update(size=len(flat), sha256="sha256:" + hashlib.sha256(flat).hexdigest())
+    for key, value in expected.items():
+        actual = metadata.get(key) if isinstance(metadata, dict) else None
+        if type(actual) is not type(value) or actual != value:
+            raise ElfError(f"{artifact.name} does not match {sidecar} ({key}). {repair}")
+
+
+def read_image(path: str | Path) -> bytes:
+    """Read and check once, including when the caller also needs the bytes."""
+    data = Path(path).read_bytes()
+    verify_built_image(path, data)
+    return data
 
 
 @dataclass(frozen=True)
@@ -196,9 +257,11 @@ class ElfImage:
                    segments=tuple(segments), symbols=symbols)
 
     @classmethod
-    def from_file(cls, path: str, *, expect_machine: int | None = EM_RISCV) -> "ElfImage":
-        with open(path, "rb") as f:
-            return cls.parse(f.read(), expect_machine=expect_machine)
+    def from_file(cls, path: str | Path, *, expect_machine: int | None = EM_RISCV) -> "ElfImage":
+        data = Path(path).read_bytes()
+        image = cls.parse(data, expect_machine=expect_machine)
+        verify_built_image(path, data, image)
+        return image
 
     # -- loading -----------------------------------------------------------
 
@@ -211,6 +274,19 @@ class ElfImage:
         pieces a single frame can carry; the split is the mind's business, not
         the gate's (schema.py: "Large transfers are chunked by the mind").
         """
+        return self.combined_load_plan(self, max_chunk=max_chunk)
+
+    @staticmethod
+    def combined_load_plan(*images: "ElfImage", max_chunk: int | None = None
+                           ) -> list[tuple[int, bytes]]:
+        """Validate all co-resident physical ranges, including zero-fill tails.
+
+        Materialize every segment before returning any pokes. Only PT_LOAD
+        ranges are covered. A separately allocated stack, a relocated copy,
+        or shared memory still requires a placement check at the call site.
+        """
+        segments = [segment for image in images for segment in image.segments]
+        ElfImage._check_disjoint(segments)
         # Bound the total *before* materialising anything.  `flat()` has always
         # been bounded by MAX_FLAT_SPAN, but `load_plan()` is the path every
         # caller actually uses, and it was not: a single PT_LOAD declaring
@@ -220,13 +296,13 @@ class ElfImage:
         # (§5.3), so a hostile header must be a typed refusal, not an OOM — and
         # MemoryError would also escape this module's error contract and reach the
         # operator as a raw traceback.
-        total = sum(max(seg.memsz, seg.filesz) for seg in self.segments)
+        total = sum(max(seg.memsz, seg.filesz) for seg in segments)
         if total > MAX_FLAT_SPAN:
             raise ElfError(
-                f"load plan spans {total} bytes across {len(self.segments)} segments, "
+                f"load plan spans {total} bytes across {len(segments)} segments, "
                 f"over the {MAX_FLAT_SPAN}-byte limit; refusing to materialise it"
             )
-        plan = [(seg.paddr, seg.image()) for seg in self.segments]
+        plan = [(seg.paddr, seg.image()) for seg in segments]
         if max_chunk is None:
             return plan
         if max_chunk <= 0:

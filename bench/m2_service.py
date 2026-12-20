@@ -81,8 +81,8 @@ OK_RESPONSE = (
 )
 
 
-def _load(rig, image: ElfImage) -> None:
-    for address, data in image.load_plan():
+def _load(rig, *images: ElfImage) -> None:
+    for address, data in ElfImage.combined_load_plan(*images):
         rig.poke_chunked(address, data)
 
 
@@ -427,8 +427,7 @@ def run(
         http_image = ElfImage.from_file(str(HTTP))
         driver_symbols = driver_image.symbols
         http_symbols = http_image.symbols
-        _load(rig, driver_image)
-        _load(rig, http_image)
+        _load(rig, driver_image, http_image)
 
         ring_header = struct.pack(
             "<8Q",

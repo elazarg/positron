@@ -1216,9 +1216,8 @@ class TestGateRoute(unittest.TestCase):
     """Its own machine: binding `stvec` changes the machine for everyone."""
 
     def setUp(self) -> None:
+        img = ElfImage.from_file(REFLEX)
         self.rig = GatePortRig.launch(GatePortConfig(kernel=GATE))
-        with open(REFLEX, "rb") as f:
-            img = ElfImage.parse(f.read())
         self.sym = img.symbols
         for paddr, data in img.load_plan():
             self.rig.poke_chunked(paddr, data)
@@ -1380,8 +1379,7 @@ class TestGateDeviceInterrupt(unittest.TestCase):
         plic = next(d for d in devices if "riscv,plic0" in d["compatible"])
         self.rtc, self.irq = rtc["reg"][0][0], rtc["interrupts"][0]
         self.plic = plic["reg"][0][0]
-        with open(os.path.join(REPO, "build", "recipes", "rtc-tick.elf"), "rb") as f:
-            img = ElfImage.parse(f.read())
+        img = ElfImage.from_file(os.path.join(REPO, "build", "recipes", "rtc-tick.elf"))
         self.sym = img.symbols
         for paddr, data in img.load_plan():
             self.rig.poke_chunked(paddr, data)

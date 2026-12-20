@@ -143,8 +143,7 @@ def demo(workdir: str) -> dict:
         # -- 4. a reflex on the metal -------------------------------------
         say("4. install a reflex and step out of the path.",
             "route(exception 9 -> DIRECT) is medeleg + stvec, and then hardware.")
-        img = ElfImage.parse(open(os.path.join(REPO, "build", "recipes",
-                                               "ecall-reflex.elf"), "rb").read())
+        img = ElfImage.from_file(os.path.join(REPO, "build", "recipes", "ecall-reflex.elf"))
         sym = img.symbols
         for paddr, data in img.load_plan():
             rig.poke_chunked(paddr, data)

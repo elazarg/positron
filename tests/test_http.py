@@ -82,6 +82,9 @@ class _NetworkServiceCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        driver_image = ElfImage.from_file(DRIVER)
+        service_image = ElfImage.from_file(cls.SERVICE)
+        load_plan = ElfImage.combined_load_plan(driver_image, service_image)
         cls.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         cls.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         cls.listener.bind(("127.0.0.1", 0))
@@ -132,16 +135,9 @@ class _NetworkServiceCase(unittest.TestCase):
         cls.mtime = clint["reg"][0][0] + 0xBFF8
         cls.timebase_hz = summary["timebase_hz"]
 
-        with open(DRIVER, "rb") as handle:
-            driver_image = ElfImage.parse(handle.read())
         cls.driver_symbols = driver_image.symbols
-        for address, data in driver_image.load_plan():
-            cls.rig.poke_chunked(address, data)
-
-        with open(cls.SERVICE, "rb") as handle:
-            service_image = ElfImage.parse(handle.read())
         cls.service_symbols = service_image.symbols
-        for address, data in service_image.load_plan():
+        for address, data in load_plan:
             cls.rig.poke_chunked(address, data)
 
         ring_header = struct.pack(

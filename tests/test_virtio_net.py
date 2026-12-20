@@ -205,6 +205,9 @@ class TestVirtioNetReflex(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        driver_image = ElfImage.from_file(REFLEX)
+        consumer_image = ElfImage.from_file(CONSUMER)
+        load_plan = ElfImage.combined_load_plan(driver_image, consumer_image)
         cls.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         cls.listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         cls.listener.bind(("127.0.0.1", 0))
@@ -247,16 +250,9 @@ class TestVirtioNetReflex(unittest.TestCase):
         )
         cls.plic = plic["reg"][0][0]
 
-        with open(REFLEX, "rb") as handle:
-            driver_image = ElfImage.parse(handle.read())
         cls.driver_symbols = driver_image.symbols
-        for address, data in driver_image.load_plan():
-            cls.rig.poke_chunked(address, data)
-
-        with open(CONSUMER, "rb") as handle:
-            consumer_image = ElfImage.parse(handle.read())
         cls.consumer_symbols = consumer_image.symbols
-        for address, data in consumer_image.load_plan():
+        for address, data in load_plan:
             cls.rig.poke_chunked(address, data)
 
         ring_header = struct.pack(

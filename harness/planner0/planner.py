@@ -82,8 +82,7 @@ class Planner0:
         No judgment is required and none is applied. The only thing resembling a
         decision is which hart to use, and the answer is 'the first one'.
         """
-        with open(ctx.elf_path, "rb") as f:
-            img = ElfImage.parse(f.read())
+        img = ElfImage.from_file(ctx.elf_path)
         plan: list[dict] = [
             {"op": "poke", "addr": paddr, "hex": data.hex()}
             for paddr, data in img.load_plan()
@@ -267,8 +266,7 @@ def _load_base_reg(word: int) -> int | None:
 def _image_extent(elf_path: str) -> tuple[int, int]:
     """Where the operator put this program. A pointer outside it is not a fix."""
     try:
-        with open(elf_path, "rb") as f:
-            img = ElfImage.parse(f.read())
+        img = ElfImage.from_file(elf_path)
     except Exception:  # noqa: BLE001
         return (0, 0)
     lo = min(s.paddr for s in img.segments)

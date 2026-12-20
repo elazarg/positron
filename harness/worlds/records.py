@@ -119,6 +119,9 @@ class RecordsWorld:
         for path in images.values():
             if not path.is_file():
                 raise FileNotFoundError(f"missing {path}; run ./positron build first")
+        loaded = {name: ElfImage.from_file(images[name])
+                  for name in ("virtio-net", "terminal-stream", "application")}
+        load_plan = ElfImage.combined_load_plan(*loaded.values())
         workdir = Path(workdir)
         workdir.mkdir(parents=True, exist_ok=True)
         if (workdir / "transcript.jsonl").exists():
@@ -162,11 +165,8 @@ class RecordsWorld:
             if len(slots) > 8:
                 raise RuntimeError(f"{len(slots)} virtio-mmio slots; the application takes 8")
 
-            loaded = {name: ElfImage.from_file(str(images[name]))
-                      for name in ("virtio-net", "terminal-stream", "application")}
-            for image in loaded.values():
-                for address, data in image.load_plan():
-                    rig.poke_chunked(address, data)
+            for address, data in load_plan:
+                rig.poke_chunked(address, data)
             symbols = {name: image.symbols for name, image in loaded.items()}
 
             ethernet = struct.pack("<8Q", ETHERNET_MAGIC, 8, 2048, 0, 0, 0, 0, 0)

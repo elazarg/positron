@@ -34,6 +34,7 @@ import sys
 import time
 from dataclasses import dataclass, field, replace
 
+from ..elf import ElfError, verify_built_image
 from .qmp import QmpClient, QmpError
 from .rsp import RspClient
 
@@ -143,6 +144,11 @@ class Machine:
         """
         if self._proc is not None:
             raise MachineError("machine is already running")
+        if self.cfg.kernel:
+            try:
+                verify_built_image(self.cfg.kernel)
+            except (ElfError, OSError) as exc:
+                raise MachineError(f"cannot boot {self.cfg.kernel}: {exc}") from exc
         os.makedirs(self.workdir, exist_ok=True)
         for path in (self.serial_path, self.qmp_path, self.log_path,
                      self.serial_sock_path):
