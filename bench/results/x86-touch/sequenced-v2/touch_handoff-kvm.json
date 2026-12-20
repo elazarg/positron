@@ -1,0 +1,45 @@
+{
+  "accel": "kvm",
+  "source": "0b8ee5d58d514edd",
+  "initial": {
+    "media": 0,
+    "generation": 1,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "trial": {
+    "media": 0,
+    "generation": 2,
+    "trial": 1,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "3c3258a961dfd3544727141ccb1d3586508371bc90b9d6aae1e4645c838d0e72"
+  },
+  "restored": {
+    "media": 0,
+    "generation": 1,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "updated": {
+    "media": 0,
+    "generation": 2,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "3c3258a961dfd3544727141ccb1d3586508371bc90b9d6aae1e4645c838d0e72"
+  },
+  "rejected": [
+    "short",
+    "wrong signer",
+    "bad signature",
+    "bad body",
+    "stale version"
+  ],
+  "timeout_rollback": true,
+  "ps2": true
+}

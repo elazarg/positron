@@ -262,6 +262,34 @@ and the receiver version. F2 opens recovery if the receiver is running.
 A failed boot can be rebuilt from the matching Git revision on the
 controller. The old experimental loaders are available in Git.
 
+## Receiver reports
+
+The original dashboard through v0.13.4 uses **PAD1**. Its program
+reports run with sequence zero. Some Wi-Fi reports advance the device,
+so delivering the same read again can run code again. The version
+printed by the dashboard identifies the runtime. Only replacing the
+receiver can change the report protocol.
+
+The current `x86-touch` instrument uses **PAD2**. The operator reads
+the signed version on page 0 or 1 and selects the protocol. Existing
+callers can continue to request pages by number.
+
+| Request | Execution and receipt |
+|---|---|
+| SYNC, sequence zero | Pages 0 and 512 identify the receiver, 1 returns diagnostics, 13 gives release state and 15 gives media status. These copy resident data. Other pages are refused. |
+| REPORT, opcode 15 | Use the current NEXT, page number and a fresh 16-byte challenge. Page 14 and pages 24 and above go to the active program. Other program pages go to the foreground. Resident pages are excluded. |
+| Lost reply | Send the exact same packet. The receiver retains the most recent command reply across passive reads. The next accepted command replaces it. Read status if the outcome remains unknown. |
+
+Every report dispatch advances NEXT, even when a callback returns an
+error. The receipt identifies the request. It cannot certify which
+effects the program produced or whether later rollback preserved them.
+The cache lasts only within this receiver session. A program can still
+stall in its callback.
+
+[Rehearsals](../../../bench/results/X86-BLE.md#sequenced-touch-reports)
+used disposable guest releases. Run `python3 -m unittest tests.test_touch_reports`
+to exercise the compiled receiver with a counting runtime.
+
 ## Run the checks
 
 Use the [EFI toolchain](../README.md#build), OpenSSL 3, QEMU and OVMF.

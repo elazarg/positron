@@ -310,6 +310,16 @@ It returns one operation at a time.
   for ALIVE are the deadlines. Unrelated RX packets cannot postpone them.
   An error stops the sequencer. A timeout alone cannot stop hardware DMA.
 
+## Reading a device report
+
+A report can advance initialization or finish a pending shutdown.
+Treat it as a driver operation even when the public command says
+`status`. The [PAD2 touch instrument](../gate/x86/touch/README.md#receiver-reports)
+sequences driver reports and caches the last receipt. A receipt alone
+cannot establish the final translation or radio state. Check both.
+The physical trials here used earlier PAD1 receivers, which can call
+the program again on a repeated status request.
+
 ## Recovering observations from an interrupted job
 
 On the POSIX controller, `bench.wifi_load --session` opens a private,

@@ -26,7 +26,10 @@ STATES = ("empty", "ready", "yielded", "halted", "fault", "waiting")
 SYNC, BEGIN, APPEND, INSTALL, WRITE, READ, RUN, RESTART, TRY, CONFIRM, ABORT, WRITE_RUN = range(12)
 PAD_UPDATE = 13
 ATTEST = 14
+PAD_REPORT = 15
 UPLOAD = 512
+PAD_VERSIONS = (b"PAD1", b"PAD2")
+PAD_STATUS = (0, 1, 13, 15, UPLOAD)
 DIAGNOSTICS = struct.Struct("<I16s16s13I")
 LEGACY_TRIAL = struct.pack("<I", 2)
 TRIAL_VERSION = struct.pack("<I", 3)
@@ -186,9 +189,17 @@ class Operator:
         self.state = None
         self.retries = 0
         self._proof = None
+        self._pad_version = None
         self.fast = self._probed = False
 
     async def request(self, op=SYNC, offset=0, data=b""):
+        # A driver report may advance the device. On PAD2 it needs a
+        # sequenced dispatch even when the caller only observes a page.
+        if op == SYNC and offset not in PAD_STATUS:
+            if self._pad_version is None:
+                await self.request()
+            if self._pad_version == b"PAD2":
+                op, data = PAD_REPORT, secrets.token_bytes(16)
         # BlueZ can cache properties. Require a signed response to a fresh
         # challenge at the new offset before changing any write semantics.
         probe = (op == SYNC and offset == 0 and not self._probed
@@ -223,12 +234,20 @@ class Operator:
             return await self.request()  # Older loader with stale discovery metadata.
         state = decode(self.key, packet, raw)
         if state.rejected:
+            if op == PAD_REPORT and state.next == seq + 1 and state.receipt == packet[-16:]:
+                self.state = state
+                raise ValueError(f"Driver rejected report after dispatch. {state}")
             if state.next == seq:
                 self.state = state
             raise ValueError(f"Gate rejected command. {state}")
         if op != SYNC and (state.next != seq + 1 or state.receipt != packet[-16:]):
             raise ValueError("Receipt does not identify the request")
         self.state = state
+        if op == SYNC and offset in (0, 1, UPLOAD) and state.data[:4] in PAD_VERSIONS:
+            if self._pad_version and self._pad_version != state.data[:4]:
+                self.state = None
+                raise ValueError("Receiver protocol changed")
+            self._pad_version = state.data[:4]
         if probe and state.data in TRIAL_VERSIONS:
             self.fast = self.transport.stream = True
         if op == ATTEST or (op == SYNC and offset == 1 and state.data[:4] == LEGACY_TRIAL):

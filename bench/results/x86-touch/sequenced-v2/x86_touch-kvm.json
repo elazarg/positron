@@ -1,0 +1,77 @@
+{
+  "accel": "kvm",
+  "source": "0b8ee5d58d514edd",
+  "reports": {
+    "protocol": "PAD2",
+    "passive_refusals": [
+      2,
+      14,
+      25
+    ],
+    "passive_pages": [
+      0,
+      1,
+      13,
+      15,
+      512
+    ],
+    "report_bytes": 128,
+    "lost_replies": 2,
+    "next_after": 3
+  },
+  "before": {
+    "controllers": [
+      "FFFF:FFFF",
+      "FFFF:FFFF",
+      "FFFF:FFFF",
+      "FFFF:FFFF"
+    ],
+    "tpd0": false,
+    "tables": 1,
+    "names": [],
+    "mode": 0,
+    "error": 0,
+    "bytes": 0,
+    "packets": 0,
+    "x": 128,
+    "y": 64,
+    "buttons": 0,
+    "polls": 0,
+    "bus": 0,
+    "device": 0,
+    "status": 0,
+    "resets": 0,
+    "ready": 0,
+    "last_size": 0
+  },
+  "moved": {
+    "controllers": [
+      "FFFF:FFFF",
+      "FFFF:FFFF",
+      "FFFF:FFFF",
+      "FFFF:FFFF"
+    ],
+    "tpd0": false,
+    "tables": 1,
+    "names": [],
+    "mode": 3,
+    "error": 0,
+    "bytes": 5,
+    "packets": 1,
+    "x": 151,
+    "y": 55,
+    "buttons": 1,
+    "polls": 0,
+    "bus": 0,
+    "device": 21,
+    "status": 0,
+    "resets": 0,
+    "ready": 0,
+    "last_size": 0
+  },
+  "absent_pci_error": 3,
+  "retries": 3,
+  "typing": true,
+  "escape_stopped": true,
+  "local_takeover": true
+}

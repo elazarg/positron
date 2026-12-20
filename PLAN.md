@@ -944,6 +944,11 @@ program, measure the result, recover from a bad experiment and repeat.
 Count the physical interventions each run needs, including USB moves,
 reboots, pairing and manual recovery.
 
+**Report dispatch.** [PAD2](bench/results/X86-BLE.md#sequenced-touch-reports)
+passed the KVM and TCG touch trials. Keep the v0.13.4 receiver pinned
+for recovery. Rehearse a separate signed desktop build and interrupted
+Wi-Fi reports before any change to physical media.
+
 **Boot maintenance.** [v0.13.4](bench/BOOT-CYCLE.md) arrived over
 Bluetooth with the SanDisk in the Predator. The operator wrote and
 verified the inactive slot, selected the same stick for one firmware

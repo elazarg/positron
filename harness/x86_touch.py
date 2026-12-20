@@ -1,4 +1,4 @@
-"""Operate the dedicated PAD1 instrument through an existing verified BLE session."""
+"""Operate the touch instrument through an existing verified BLE session."""
 
 import argparse
 import asyncio
@@ -43,16 +43,16 @@ def unpack(data):
 
 
 async def identify(operator):
-    if (await operator.request()).data != b"PAD1":
+    if (await operator.request()).data not in ble.PAD_VERSIONS:
         raise ValueError("Expected the dedicated touch image")
-    return (await operator.request(offset=1)).data[4:20].decode("ascii")
+    return await receiver_report(operator)
 
 
 async def receiver_report(operator):
-    """Service receivers repeat PAD1 and the build ID together on page 1."""
+    """Service receivers repeat the protocol and build ID together on page 1."""
     data = (await operator.request(offset=1)).data
-    if len(data) != 128 or data[:4] != b"PAD1":
-        raise ValueError("Expected a complete PAD1 diagnostics page")
+    if len(data) != 128 or data[:4] not in ble.PAD_VERSIONS:
+        raise ValueError("Expected a complete touch diagnostics page")
     return data[4:20].decode("ascii")
 
 

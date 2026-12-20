@@ -2421,3 +2421,23 @@ These are virtual boots. The guest has one link and two operator objects.
 The host tests also check a superseded proof and the timeout. Existing
 version 2 images still have a stateful extended read during a trial.
 The Predator touch dashboard runs a separate receiver.
+
+## Sequenced touch reports
+
+On 20 December 2026 the [PAD2 image](x86-touch/sequenced-v2/manifest.json)
+ran three tests on each accelerator. The two runs of each test agree
+apart from the accelerator name.
+
+| Trial | KVM | TCG | Observed |
+|---|---|---|---|
+| Reports and input | [run](x86-touch/sequenced-v2/x86_touch-kvm.json) | [run](x86-touch/sequenced-v2/x86_touch-tcg.json) | Three passive calls to program pages refused. A dropped full report and a dropped refusal advanced NEXT from 1 to 3. All five resident reads preserved the last receipt. The third dropped reply covered starting PS/2. |
+| Live replacement | [run](x86-touch/sequenced-v2/touch_handoff-kvm.json) | [run](x86-touch/sequenced-v2/touch_handoff-tcg.json) | Disconnect and timeout each restored generation 1. A confirmed update reached generation 2 and could start input. |
+| Removable medium | [run](x86-touch/sequenced-v2/touch_usb-kvm.json) | [run](x86-touch/sequenced-v2/touch_usb-tcg.json) | The damaged file left generation 1 running. A valid file started generation 2. |
+
+Follow the [receiver checks](../../gate/x86/touch/README.md#run-the-checks)
+under both accelerators. The [native test](../../tests/test_touch_reports.py)
+counts actual calls in a test runtime, including an empty result,
+two errors, an interrupted read and the last usable command number.
+Only that test counts calls directly. QEMU used modeled input, temporary
+signing keys and disposable media. This does not update the installed
+dashboard or establish behavior on a physical radio.

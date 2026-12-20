@@ -1,0 +1,43 @@
+{
+  "sources": {
+    "efi.c": "2abd5ab73b8ecf39140bfa230a46bd06f3234b69733d6f640dd489972e640f8c",
+    "keyboard.c": "dee55ace680853027deeb1e0b3cb85a8ee688cca3e6c99888b0853df4caeb055",
+    "ble/start.S": "8380e728a11a861259d838492124a49f8490c5fd1aa3cc08a4ac9f0412013ed5",
+    "ble/console.c": "a66a5de4099a2fafdd94402249aa1b2e9a72cb70fe2de92a4d8e9ff918385286",
+    "ble/auth.c": "9d0a12789c71dea49a95eac9ea0b15ce80bb83e97a1ffe32b566b2888defe27d",
+    "ble/intel.c": "07b8c32e505cc8e39257eb6b7216f12aa6e2ae9efb288968d3ed960afe5d98e8",
+    "ble/hci.c": "d7d643ae909d15202ff7a9c83d3f602035f3287650a967c83c2b3f04d54731c4",
+    "ble/att.c": "f381209e07f4025e2463a96aed146c7f4d660d288772861a24f61d021b431d39",
+    "ble/tones.c": "4dbd4d17149f0ae2d5631864008338e33854ba2c26696b3256e9d8587986dd3e",
+    "touch/control.c": "8eda789f9c1f45029f333ae6dfb08c41719976931952d0d818eacc335dc88113",
+    "touch/ports.S": "fbb3c31d64011a66cc233be92d477a1cfdaa90206dee43720da145fc7459acf0",
+    "touch/inventory.c": "0a6c67f3dc24c2e81ef6c510cc046c25c48b1400faccfee355c2b864c26ea1b1",
+    "touch/session.c": "a5826b3b0913840f85a92656c949714f6f93a99ec3e57acbfdd93fd0f92bd979",
+    "touch/drive.c": "1dbb1cf01fbe8e6f6c431697447cc12f55d8e44987fe628432ae1ff345408c1f",
+    "ble/usb.c": "cc25fde11b68bf02abc22ed0e3d37ccde7f62da72b1e0e3a5a53322f3bba5c0b",
+    "ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+    "boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+    "touch/pad.h": "3a5730b67f71b6e276c0aa23ea629023600c5fa6ef6b977701171e6751fe99fb",
+    "touch/transition.h": "95227a7e5c37dd5b73b1d02d03a0e1563c5a32dffad75453d14029423783b806",
+    "touch/release.h": "65700eca82b60ab875ea5e0f700197b22ed989a8d41f7e7c7a51835508c25e88",
+    "touch/verify.h": "c6cd755c3769323c9530d32626db28b096bb3d60c5f54afdbf6e752b448c6ad3",
+    "draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c"
+  },
+  "lines": 2368,
+  "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+  "media": {
+    "image_bytes": 41943040,
+    "image_sha256": "0b8d8da2ee4a83c003721600ea76252acd7b445652ec1385a0065ae5107cc699",
+    "efi_bytes": 69120,
+    "efi_sha256": "72231d6b2d4d872002594eaeacb8c4bde205ce490341f7e3afcf681c2aea8d64",
+    "path": "EFI/BOOT/BOOTX64.EFI",
+    "disk_guid": "14c95767-59e3-59c7-bdde-03b46c82cfc0",
+    "partition_guid": "da888b77-81cf-53af-814f-03e4cc44714a",
+    "esp_first_lba": 2048,
+    "esp_sectors": 77824
+  },
+  "generation": 1,
+  "runtime_sha256": "96f15c739a6247665bba882798266e691f57d7bf17250b7f4579da97363cfa93",
+  "transition_lines": 368
+}

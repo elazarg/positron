@@ -85,7 +85,7 @@ def desktop(pad, *, version, thinkpad=False):
 def view(header, revision, pad, descriptor=None):
     """Project approved public fields only. Never return raw diagnostics or typed input."""
     version, source, _, *words = ble.DIAGNOSTICS.unpack_from(header)
-    if version != int.from_bytes(b"PAD1", "little"):
+    if version.to_bytes(4, "little") not in ble.PAD_VERSIONS:
         raise ValueError("Wrong diagnostic page")
     usb, wifi = pci(words[0]), pci(words[3])
     radios = f"8087:{words[6]:04X}"
@@ -228,7 +228,7 @@ async def bind_pad(op, descriptor, generation):
 
 
 async def snapshot(op):
-    if (await op.request()).data != b"PAD1":
+    if (await op.request()).data not in ble.PAD_VERSIONS:
         raise ValueError("Expected a live receiver")
     header = (await op.request(offset=1)).data
     revision = await touch.revision(op)

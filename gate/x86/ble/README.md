@@ -894,7 +894,9 @@ Authentication is experimental and has had no external audit. A nearby
 peer can still disrupt the link, reconnect repeatedly or replay a recorded
 valid message to occupy the connection. Version 2 has the additional
 trial limitation above. This wire description covers the interpreter.
-The [touch receiver](../touch/README.md) has a separate page protocol.
+The [touch receivers](../touch/README.md#receiver-reports) use a
+separate protocol. PAD1 can repeat a device operation on a repeated
+status read. PAD2 sequences calls into the running program.
 Rekey locally to remove authority.
 USB, Bluetooth and keyboard timing depend on a stable time stamp counter
 measured before firmware handoff. The keyboard and interpreter share a

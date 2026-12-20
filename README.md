@@ -105,6 +105,11 @@ needs a physical boot.
 The [physical Wi-Fi transfers](bench/results/WIFI-INIT.md#eight-objects-on-one-association)
 used the earlier dashboard.
 
+The current [touch instrument](gate/x86/touch/README.md#receiver-reports)
+separates passive status from driver calls. KVM and TCG recovered lost
+reports with one sequence step per call. The installed v0.13.4 receiver
+retains its original protocol.
+
 ## Start with a note
 
 Run `./positron world native` on Linux for an editable workspace in an

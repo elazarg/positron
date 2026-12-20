@@ -1,4 +1,4 @@
-"""Boot the PAD1 image and exercise its real i8042 path on QEMU."""
+"""Boot the PAD2 image and exercise its report protocol and i8042 path on QEMU."""
 
 import argparse
 import asyncio
@@ -10,6 +10,43 @@ from harness import x86_touch as touch
 from tools import build_x86
 
 
+async def reports(op, peer, key):
+    check(op.state.data[:4] == b"PAD2" and op.state.next == 1, "report protocol")
+    # A passive reader must stay inside the receiver, even for the inventory.
+    for page in (2, 14, 25):
+        packet = ble.encode(key, 0, ble.SYNC, page, bytes(16))
+        state = ble.decode(key, packet, await peer.transfer(packet))
+        check(state.rejected and state.next == 1 and not state.data, "passive dispatch")
+    peer.drop = True
+    before = await touch.sample(op)
+    check(op.state.next == 2 and op.retries == 1, "lost full report")
+    size = len(op.state.data)
+    check(size == 128, "incomplete inventory")
+    peer.drop = True
+    try:
+        await op.request(offset=4)  # No input has arrived.
+    except ValueError as exc:
+        check("after dispatch" in str(exc), "missing refusal receipt")
+    else:
+        raise ValueError("input before startup")
+    check(op.state.next == 3 and op.retries == 2, "lost refusal")
+    receipt = op.state.receipt
+    for page in ble.PAD_STATUS:
+        state = await op.request(offset=page)
+        check(
+            state.next == 3 and state.receipt == receipt,
+            "passive status changed receipt",
+        )
+    return before, {
+        "protocol": "PAD2",
+        "passive_refusals": [2, 14, 25],
+        "passive_pages": list(ble.PAD_STATUS),
+        "report_bytes": size,
+        "lost_replies": op.retries,
+        "next_after": op.state.next,
+    }
+
+
 async def exercise(accel, image):
     with boot(accel, image=image) as (radio, capture, press):
         peer = Peer(radio)
@@ -17,7 +54,8 @@ async def exercise(accel, image):
         key = bytes.fromhex(panel(capture())[0](0, 134, 32))
         op = ble.Operator(peer, key)
         source = await touch.identify(op)
-        before = await touch.sample(op)
+        check(source == build_x86.source_id(build_x86.sources(touch=True)), "source")
+        before, report = await reports(op, peer, key)
         check(before["mode"] == 0 and before["tables"], f"inventory {before}")
         check(
             not await peer.transfer(ble.encode(bytes(16), 1, 12, 1)), "unsigned action"
@@ -26,7 +64,10 @@ async def exercise(accel, image):
             try:
                 await op.request(12, action, data)
             except ValueError as exc:
-                check("rejected" in str(exc) and op.state.next == 1, "invalid action")
+                check(
+                    "rejected" in str(exc) and op.state.next == report["next_after"],
+                    "invalid action",
+                )
             else:
                 raise ValueError("accepted invalid device command")
         failed = await touch.operate(op, "probe", [0, 0])
@@ -34,7 +75,10 @@ async def exercise(accel, image):
         peer.drop = True
         started = await touch.operate(op, "ps2", [])
         check(started["mode"] == 3, f"no PS/2 acknowledgements {started}")
-        check(op.retries == 1 and started["bytes"] == 2, "duplicate action")
+        check(
+            op.retries == report["lost_replies"] + 1 and started["bytes"] == 2,
+            "duplicate action",
+        )
         radio.monitor.execute(
             "input-send-event",
             events=[
@@ -69,6 +113,7 @@ async def exercise(accel, image):
         return {
             "accel": accel,
             "source": source,
+            "reports": report,
             "before": before,
             "moved": moved,
             "absent_pci_error": failed["error"],

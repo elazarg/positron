@@ -916,6 +916,14 @@ is implied. Local takeover blocks the public request as well as ordinary
 commands. F2 changes the boot key and opens the manual and audio recovery
 panel. It does not change the provisioning key or the release signing key.
 
+**Observing a device can be an action.** The [PAD2 receiver](gate/x86/touch/README.md#receiver-reports)
+answers passive status from resident fields. Reading a driver report
+consumes one command number. If a reply is lost, the receiver can
+return the last result without dispatching the driver again, including
+on a refused report. Passive status leaves this evidence intact.
+This scopes deduplication to the current session. PAD1, including the
+installed v0.13.4 dashboard, still calls drivers from status reads.
+
 The signed dashboard runs cooperatively in the runtime slot. Since
 generation 11 it stages one 5,504-byte command list. The displayed scene
 survives in the pixel cache and field table. The operator fills the buffer

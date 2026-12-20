@@ -1,0 +1,29 @@
+{
+  "accel": "tcg",
+  "source": "0b8ee5d58d514edd",
+  "initial": {
+    "media": 0,
+    "generation": 1,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "corrupt": {
+    "media": 11,
+    "generation": 1,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "installed": {
+    "media": 12,
+    "generation": 2,
+    "trial": 0,
+    "staged": 0,
+    "enabled": 1,
+    "digest": "3c3258a961dfd3544727141ccb1d3586508371bc90b9d6aae1e4645c838d0e72"
+  },
+  "ps2": true
+}

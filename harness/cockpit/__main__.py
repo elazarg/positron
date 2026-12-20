@@ -65,7 +65,7 @@ async def redraw_desktop(op, receiver, next_step, events, note, sleep):
         (await op.request(offset=1)).data
     )
     if (
-        ident != int.from_bytes(b"PAD1", "little")
+        ident.to_bytes(4, "little") not in ble.PAD_VERSIONS
         or source.decode("ascii") != receiver
         or words[6] not in (0x33, 0xAAA)
     ):
