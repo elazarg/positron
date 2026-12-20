@@ -1,9 +1,15 @@
+import json
 import unittest
+from dataclasses import replace
+from unittest import mock
 
 from harness.elf import EM_RISCV, PF_R, PF_W, PF_X, ElfImage, Segment
-from harness.heal import HealRefused, _different_runs, heal_executable_corruption
+from harness.heal import (
+    HealInterrupted, HealRefused, RepairProgress, _different_runs, heal_executable_corruption,
+)
 from harness.protocol.codec import Snapshot
-from harness.verbs.api import Event
+from harness.protocol.schema import Nak
+from harness.verbs.api import Event, RigClosed, VerbError
 
 
 class MemoryRig:
@@ -12,6 +18,12 @@ class MemoryRig:
         self.memory = bytearray(data)
         self.pokes = []
         self.runs = []
+        self.snapshot = trap().fields["snapshot"]
+
+    def regs(self, hart):
+        if self.runs:
+            raise VerbError(Nak.HART_RUNNING)
+        return self.snapshot
 
     def peek_chunked(self, address, length):
         start = address - self.address
@@ -58,6 +70,120 @@ def trap(cause=2, epc=0x8020_0008):
 
 
 class CodeHealTests(unittest.TestCase):
+    def damaged(self):
+        segment = image().segments[0]
+        rig = MemoryRig(segment.paddr, segment.image())
+        rig.memory[8:12] = bytes(4)
+        rig.memory[20:24] = bytes(4)
+        return rig
+
+    def test_replacement_reconciles_each_interrupted_write_from_actual_bytes(self):
+        for target in (1, 2):
+            for landed in (0, 2, 4):
+                with self.subTest(target=target, landed=landed):
+                    rig = self.damaged()
+                    save = []
+                    original = rig.poke_chunked
+
+                    def fail(address, data):
+                        if len(rig.pokes) + 1 == target:
+                            if landed:
+                                original(address, data[:landed])
+                            raise RigClosed("connection lost")
+                        original(address, data)
+
+                    with mock.patch.object(rig, "poke_chunked", fail):
+                        with self.assertRaises(HealInterrupted) as stopped:
+                            heal_executable_corruption(rig, trap(), image(), checkpoint=save.append)
+                    self.assertIsInstance(stopped.exception.__cause__, RigClosed)
+                    self.assertFalse(rig.runs)
+                    state = RepairProgress.from_json(json.loads(json.dumps(save[-1].to_json())))
+                    self.assertEqual(stopped.exception.progress, state)
+                    self.assertEqual((state.phase, state.confirmed, state.offered),
+                                     ("write", 4 * (target - 1), 4 * target))
+                    repair = heal_executable_corruption(
+                        rig, trap(), image(), pending=state, checkpoint=save.append)
+                    self.assertEqual(repair.changed_bytes, 8)
+                    self.assertEqual(save[-1].phase, "complete")
+                    self.assertEqual(bytes(rig.memory), image().segments[0].image())
+                    self.assertEqual(sum(len(d) for _, d in rig.pokes), 8, "no repeated writes")
+                    self.assertEqual(len(rig.runs), 1)
+
+    def test_a_lost_run_is_retried_only_for_the_original_frozen_context(self):
+        for delivered in (True, False):
+            with self.subTest(delivered=delivered):
+                rig = self.damaged()
+                original = rig.run
+
+                def lose_reply(*args):
+                    if delivered:
+                        original(*args)
+                    raise RigClosed("no reply")
+
+                with mock.patch.object(rig, "run", lose_reply):
+                    with self.assertRaises(HealInterrupted) as stopped:
+                        heal_executable_corruption(rig, trap(), image())
+                state = stopped.exception.progress
+                self.assertEqual((state.phase, state.confirmed), ("run", 8))
+                if delivered:
+                    with self.assertRaisesRegex(HealRefused, "running"):
+                        heal_executable_corruption(rig, trap(), image(), pending=state)
+                else:
+                    with self.assertRaisesRegex(HealRefused, "matches"):
+                        heal_executable_corruption(rig, trap(), image())
+                    heal_executable_corruption(rig, trap(), image(), pending=state)
+                self.assertEqual(len(rig.pokes), 2)
+                self.assertEqual(len(rig.runs), 1)
+
+    def test_another_worker_cannot_continue_changed_or_unoffered_effects(self):
+        rig = self.damaged()
+        with mock.patch.object(rig, "poke_chunked", side_effect=RigClosed("lost")):
+            with self.assertRaises(HealInterrupted) as stopped:
+                heal_executable_corruption(rig, trap(), image())
+        state = stopped.exception.progress
+        # An unrelated change, the second repair arriving first, and an
+        # out-of-order subset of the first patch all invalidate the plan.
+        for offset in (1, 20, 10):
+            with self.subTest(offset=offset):
+                rig = self.damaged()
+                rig.memory[offset] ^= 1 if offset == 1 else offset
+                with self.assertRaises(HealRefused):
+                    heal_executable_corruption(rig, trap(), image(), pending=state)
+                self.assertFalse(rig.pokes or rig.runs)
+        rig = self.damaged()
+        with self.assertRaisesRegex(HealRefused, "bound"):
+            heal_executable_corruption(rig, trap(), image(), pending=state, max_changed_bytes=4)
+        with self.assertRaisesRegex(HealRefused, "different trap or image"):
+            heal_executable_corruption(rig, trap(epc=rig.address + 12), image(), pending=state)
+        rig.snapshot = replace(rig.snapshot, csrs={"mstatus": 0x11})
+        with self.assertRaisesRegex(HealRefused, "frozen context"):
+            heal_executable_corruption(rig, trap(), image(), pending=state)
+        self.assertFalse(rig.pokes or rig.runs)
+
+    def test_verification_must_complete_even_if_all_pokes_were_acknowledged(self):
+        rig = self.damaged()
+        with mock.patch.object(rig, "peek_chunked", side_effect=[bytes(rig.memory), RigClosed()]):
+            with self.assertRaises(HealInterrupted) as stopped:
+                heal_executable_corruption(rig, trap(), image())
+        state = stopped.exception.progress
+        self.assertEqual((state.phase, state.confirmed), ("verify", 8))
+        self.assertFalse(rig.runs)
+        rig.memory[8] = 0
+        with self.assertRaises(HealRefused):
+            heal_executable_corruption(rig, trap(), image(), pending=state)
+        self.assertFalse(rig.runs)
+
+    def test_failed_checkpoint_precedes_dispatch(self):
+        rig = self.damaged()
+        failed = mock.Mock(side_effect=OSError("could not record intent"))
+        with self.assertRaises(HealInterrupted) as stopped:
+            heal_executable_corruption(rig, trap(), image(), checkpoint=failed)
+        state = stopped.exception.progress
+        self.assertEqual((state.confirmed, state.offered), (0, 0))
+        self.assertFalse(rig.pokes or rig.runs)
+        heal_executable_corruption(rig, trap(), image(), pending=state)
+        self.assertEqual(len(rig.runs), 1)
+
     def test_different_runs_are_maximal(self):
         self.assertEqual(
             _different_runs(b"abcdefgh", b"abXXeYYh"),

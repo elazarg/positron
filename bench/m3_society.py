@@ -595,7 +595,10 @@ def run(
 
         trap = _wait_trap(rig, DRIVER_HART)
         trap_seen = time.perf_counter_ns()
-        repair = heal_executable_corruption(rig, trap, driver_image)
+        repair = heal_executable_corruption(
+            rig, trap, driver_image,
+            checkpoint=lambda state: transcript.note("Executable repair", state=state.to_json()),
+        )
         healed_sample = client.get()
         service_restored = time.perf_counter_ns()
         post_heal_sample = client.get()

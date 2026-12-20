@@ -35,6 +35,12 @@ class TestM3Society(unittest.TestCase):
                 requests=1,
                 warmups=0,
             )
+            log = root / "run" / "transcript.jsonl"
+            self.assertEqual(validate(str(log)), [])
+            phases = [r.args["state"]["phase"] for r in read_jsonl(str(log))
+                      if r.args.get("text") == "Executable repair"]
+            self.assertEqual(phases[-3:], ["verify", "run", "complete"])
+            self.assertIn("write", phases)
 
         self.assertTrue(result["ok"], result["verdict"])
         self.assertEqual(result["human_interventions"], 0)

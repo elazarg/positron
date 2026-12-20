@@ -54,3 +54,40 @@ uncertain. Check the destination before retrying.
 `python3 -m unittest tests.test_serial.TestPartialPoke` exercises a
 12,240-byte write. In both cases 8,160 bytes are acknowledged. The third
 chunk is refused in one case and applied without a reply in the other.
+
+## Interrupted executable repair
+
+`harness.heal.heal_executable_corruption` checks the frozen snapshot,
+records the original damaged bytes and verifies the entire repaired
+segment before resuming. The M3 controller records the plan before each
+write, verification and resume, then marks completion. If an operation
+fails, `HealInterrupted.progress` names the last phase, how many bytes
+were confirmed and how many may have been applied. A failure before any
+diagnosis leaves no plan.
+
+With exclusive control of the same boot and the original trap, a replacement
+can use the latest **Executable repair** note's state.
+
+```python
+from harness.heal import RepairProgress, heal_executable_corruption
+
+pending = RepairProgress.from_json(note.args["state"])
+repair = heal_executable_corruption(
+    rig, trap, image, pending=pending,
+    checkpoint=lambda p: transcript.note("Executable repair", state=p.to_json()),
+)
+```
+
+The controller checks the original trap and image and reads the actual
+context and segment. Only an ordered prefix of the offered corrections can
+have landed. It writes only what is missing. A lost resume reply can be
+retried if the exact original context is still stopped. A running hart,
+different registers, unexpected bytes or a completed plan prevent a
+second resume. Discard the plan on reset or a new trap. The port cannot
+distinguish two separate traps with identical snapshots by itself.
+
+Run `python3 -m unittest tests.test_heal` for before, partial and lost
+write replies and lost resumes. Build `gate virtio-net http batch checksum`
+with `python3 -m tools.build` and run `python3 -m unittest tests.test_m3_society`
+for the normal repair and checkpoint order in QEMU. The interruption
+tests use a deterministic memory rig.
