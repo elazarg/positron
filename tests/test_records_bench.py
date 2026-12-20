@@ -161,6 +161,7 @@ class OfflineTests(unittest.TestCase):
         boot = folder / "boot-1"
         (boot / "transcript.jsonl.blobs").mkdir(parents=True)
         (boot / "transcript.jsonl").write_text('{"seq": 0}\n')
+        (boot / "transcript.jsonl.seal").write_bytes(b"seal")
         (boot / "transcript.jsonl.blobs" / "abc").write_bytes(b"blob")
         (self.root / "run" / "summary.json").write_text("{}\n")
         archive = self.root / "archive"
@@ -169,6 +170,8 @@ class OfflineTests(unittest.TestCase):
         with gzip.open(archive / "good" / "boot-1" / "transcript.jsonl.gz", "rt") as handle:
             self.assertEqual(handle.read(), '{"seq": 0}\n')
         self.assertEqual((archive / "blobs" / "abc").read_bytes(), b"blob")
+        self.assertEqual((archive / "good" / "boot-1" / "transcript.jsonl.seal").read_bytes(),
+                         b"seal")
         self.assertTrue((archive / "summary.json").is_file())
         self.assertTrue((archive / "good" / "client.jsonl.gz").is_file())
         self.assertFalse((archive / "good" / "client.jsonl").exists())

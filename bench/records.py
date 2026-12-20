@@ -441,6 +441,9 @@ def archive(source: Path, destination: Path) -> None:
                 continue
             (target / boot.name).mkdir(exist_ok=True)
             _gzip(boot / "transcript.jsonl", target / boot.name / "transcript.jsonl.gz")
+            seal = boot / "transcript.jsonl.seal"
+            if seal.is_file():
+                shutil.copyfile(seal, target / boot.name / seal.name)
             if (boot / "qemu.log").is_file():
                 shutil.copyfile(boot / "qemu.log", target / boot.name / "qemu.log")
             for blob in (boot / "transcript.jsonl.blobs").glob("*"):

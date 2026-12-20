@@ -147,6 +147,7 @@ class Record:
     error: str | None = None
     t_wall: float = field(default_factory=time.time)
     meta: dict = field(default_factory=dict)
+    prev_sha256: str | None = None
 
     @property
     def outcome(self) -> str:
@@ -169,6 +170,8 @@ class Record:
             out["error"] = self.error
         if self.meta:
             out["meta"] = self.meta
+        if self.prev_sha256 is not None:
+            out["prev_sha256"] = self.prev_sha256
         return out
 
     def line(self) -> str:
@@ -194,6 +197,7 @@ class Record:
             error=d.get("error"),
             t_wall=d.get("t_wall", 0.0),
             meta=d.get("meta", {}),
+            prev_sha256=d.get("prev_sha256"),
         )
 
 

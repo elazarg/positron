@@ -18,6 +18,9 @@ written defensively:
 * **One writer per file.**  The writer holds an exclusive advisory lock on the
   transcript for its lifetime, so a second opener fails with
   `TranscriptLocked` instead of interleaving sequence numbers.
+* **Each new record names its predecessor.** On close a sibling seal records
+  the count and digest of the last record. A line-boundary cut of a closed
+  file is detectable, even if all the surviving links are valid.
 * **Byte payloads are content-addressed out of the log** via `record.BlobStore`,
   so a 4 MiB `poke` costs one hash in the JSONL and the file stays readable.
 * **The digest is taken of the value the rig actually returned**, before any
@@ -64,6 +67,7 @@ from dataclasses import dataclass, field
 from typing import Any, Iterator, Mapping
 
 from ..protocol import schema
+from . import integrity
 from .record import (
     DIR_CMD,
     DIR_EVT,
@@ -246,6 +250,9 @@ class Scan:
     problems: list[str] = field(default_factory=list)
     #: Damaged regions that a later writer found, preserved and marked.
     gaps: list[Gap] = field(default_factory=list)
+    #: A legacy log has neither links nor a published end. An open or short
+    #: log can have a perfectly useful prefix without a verified ending.
+    seal_state: str = "legacy"
 
 
 def iter_records(path: str, *, tolerant: bool = True) -> Iterator[Record]:
@@ -290,6 +297,7 @@ def scan(path: str) -> Scan:
     records: list[Record] = []
     problems: list[str] = []
     gaps: list[Gap] = []
+    chain = integrity.Chain()
     truncated = False
     corrupt = 0
     #: The open run of damaged lines: (lineno, error) each, and their raw bytes.
@@ -346,10 +354,18 @@ def scan(path: str) -> Scan:
                         f"({rec.args.get('damaged_sha256')}) that are not the bytes above it")
             elif run:
                 unaccounted()
+            chain.observe(rec, line)
             records.append(rec)
     if run:
         unaccounted()
-    return Scan(records, truncated, corrupt, problems, gaps)
+    state, issue = chain.check(integrity.seal_path(path))
+    if issue:
+        problems.append(issue)
+    if state == "short":
+        truncated = True
+    if state == "broken":
+        corrupt = max(corrupt, 1)
+    return Scan(records, truncated, corrupt, problems, gaps, state)
 
 
 def read_transcript(path: str, *, tolerant: bool = True) -> list[Record]:
@@ -389,16 +405,16 @@ def _lines_reversed(source) -> Iterator[tuple[int, bytes]]:
         yield 0, head
 
 
-def _tail(path: str) -> tuple[int, int]:
-    """The last record that parses: (its seq, the offset just past its line).
+def _tail(path: str) -> tuple[int, int, str]:
+    """The last parseable record's seq, byte end and physical line digest.
 
-    (-1, 0) when the file is missing or holds no record at all.  Everything
+    (-1, 0, ROOT) when the file is missing or holds no record at all. Everything
     from the returned offset to the end of the file is blank or damaged.
     """
     try:
         source = open(path, "rb")
     except FileNotFoundError:
-        return -1, 0
+        return -1, 0, integrity.ROOT
     with source:
         for offset, line in _lines_reversed(source):
             text = line.strip()
@@ -408,8 +424,8 @@ def _tail(path: str) -> tuple[int, int]:
                 rec = Record.from_json(json.loads(text))
             except (ValueError, KeyError, TypeError):
                 continue
-            return rec.seq, offset + len(line)
-    return -1, 0
+            return rec.seq, offset + len(line), sha256(line.removesuffix(b"\n"))
+    return -1, 0, integrity.ROOT
 
 
 def _last_seq(path: str) -> int:
@@ -492,8 +508,21 @@ class Transcript:
             # Lock before reading the tail: two openers that both read "last seq
             # is 7" and both write seq 8 are the failure this exists to prevent.
             self._acquire()
-            last, end = _tail(self.path)
+            last, end, self._prev = _tail(self.path)
             self._seq = last + 1
+            self._seal = integrity.seal_path(self.path)
+            try:
+                sealed = integrity.read_seal(self._seal)
+            except (OSError, ValueError) as exc:
+                raise TranscriptError(f"cannot read {self._seal}: {exc}") from exc
+            if sealed is not None:
+                count, head = sealed
+                if count == self._seq and head != self._prev:
+                    raise TranscriptError("the last record differs from the transcript seal")
+                if count > self._seq and not _damaged_tail(self.path, end)[1]:
+                    # A torn line will be marked explicitly below. There is
+                    # no such evidence to retain for a whole missing record.
+                    raise TranscriptError("missing records before the sealed end of the transcript")
             gap = self._recover_tail(last, end)
             self._header(meta or {}, resumed=last >= 0 or gap)
         except BaseException:
@@ -543,8 +572,7 @@ class Transcript:
         # One write, so the terminator and the marker reach the file together.
         # A crash between them would leave a complete damaged line with nothing
         # after it, which the next reopen treats the same way.
-        self._f.write(("\n" if torn else "") + marker.line() + "\n")
-        self._seq += 1
+        self._write(marker, prefix="\n" if torn else "")
         return True
 
     # -- records -----------------------------------------------------------
@@ -594,16 +622,19 @@ class Transcript:
         args["text"] = text
         return self._write(Record(seq=0, dir=DIR_NOTE, name="note", args=args))
 
-    def _write(self, rec: Record) -> Record:
+    def _write(self, rec: Record, *, prefix: str = "") -> Record:
         with self._lock:
             if self._closed:
                 raise TranscriptError(f"transcript {self.path} is closed")
             rec.seq = self._seq
+            rec.prev_sha256 = self._prev
             # Serialise before committing the sequence number: a record that
             # cannot be encoded must not silently eat a seq and leave a hole
             # that looks like a lost record.
-            line = rec.line() + "\n"
-            self._f.write(line)
+            line = rec.line()
+            link = sha256(line.encode("utf-8"))
+            self._f.write(prefix + line + "\n")
+            self._prev = link
             self._seq += 1
         return rec
 
@@ -623,6 +654,7 @@ class Transcript:
             try:
                 self._f.flush()
                 os.fsync(self._f.fileno())
+                integrity.publish(self._seal, self._seq, self._prev)
             finally:
                 if self.locked:
                     # Explicitly, not by closing: a forked child may still hold

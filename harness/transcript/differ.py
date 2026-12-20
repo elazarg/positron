@@ -168,10 +168,13 @@ def compare(a_path: str, b_path: str) -> Comparison:
         if unknown:
             doubts.append(f"{label} has {len(unknown)} command(s) with unknown outcome, "
                           f"first at seq {unknown[0].seq}")
-        if sc.truncated:
-            doubts.append(f"{label} is truncated: that session crashed mid-record")
-        if sc.corrupt:
-            doubts.append(f"{label} has {sc.corrupt} unparseable records")
+        if sc.seal_state in ("open", "short", "broken"):
+            doubts.extend(f"{label} {problem}" for problem in sc.problems)
+        else:
+            if sc.truncated:
+                doubts.append(f"{label} is truncated: that session crashed mid-record")
+            if sc.corrupt:
+                doubts.append(f"{label} has {sc.corrupt} unparseable records")
         for gap in sc.gaps:
             doubts.append(f"{label} has an explicit gap: {gap.describe()}")
     out.extend(f"!!! {doubt}" for doubt in doubts)

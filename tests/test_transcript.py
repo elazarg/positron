@@ -25,7 +25,7 @@ from unittest import mock
 
 from harness.protocol.codec import Snapshot
 from harness.protocol.schema import Nak, Priv, SNAPSHOT_CSRS, TICK_DEFAULT_US, XREGS
-from harness.transcript import differ, replay as replay_mod
+from harness.transcript import differ, integrity, replay as replay_mod
 from harness.transcript.record import BlobStore, digest, sha256
 from harness.transcript.replay import OBSERVE_WINDOW_S, load_rig, replay, validate
 from harness.transcript.writer import (
@@ -1328,7 +1328,104 @@ class TestOneWriter(TranscriptCase):
         with Transcript(path) as t:
             t.note("visible while open")
             self.assertEqual(len(read_transcript(path)), 2)
-            self.assertEqual(validate(path), [])
+            self.assertEqual(scan(path).seal_state, "open")
+            self.assertEqual(validate(path), ["missing transcript seal, ending unverified"])
+        self.assertEqual(validate(path), [])
+
+
+class TestRecordChain(TranscriptCase):
+    def test_links_span_sessions_and_end_outside_the_log(self):
+        path = self.path()
+        with Transcript(path) as t:
+            t.note("one")
+        with Transcript(path) as t:
+            t.note("two")
+        with open(path, "rb") as f:
+            lines = f.readlines()
+        self.assertEqual(len(lines), 4)
+        head = sha256(b"")
+        for line in lines:
+            self.assertEqual(json.loads(line)["prev_sha256"], head)
+            head = sha256(line[:-1])
+        seal = integrity.seal_path(path)
+        self.assertEqual(integrity.read_seal(seal), (4, head))
+        self.assertEqual(integrity.verify_lines(lines, seal), [])
+        self.assertEqual(scan(path).seal_state, "sealed")
+
+    def test_line_boundary_cut_cannot_be_hidden_by_reopening(self):
+        path = self.path()
+        with Transcript(path) as t:
+            t.cmd("poke", {"addr": 7, "data": b"removed"})
+        with open(path, "rb") as f:
+            first = f.readline()
+        with open(path, "wb") as f:
+            f.write(first)
+        self.assertEqual(scan(path).seal_state, "short")
+        self.assertTrue(scan(path).truncated)
+        self.assertTrue(any("seal names 2 records" in p for p in validate(path)))
+        self.assertEqual(differ.compare(path, path).status, 2)
+        with self.assertRaisesRegex(TranscriptError, "missing records"):
+            Transcript(path)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), first)
+        self.assertTrue(integrity.verify_lines([first], integrity.seal_path(path)))
+
+    def test_edited_middle_and_last_lines_stop_before_a_replay(self):
+        path = self.path()
+        with Transcript(path) as t:
+            t.cmd("poke", {"addr": 1, "data": b"value"})
+            t.note("ending")
+        with open(path, "rb") as f:
+            original = f.read()
+        for old, new in ((b'"addr":1', b'"addr":2'), (b"ending", b"edited")):
+            with self.subTest(old=old):
+                with open(path, "wb") as f:
+                    f.write(original.replace(old, new))
+                self.assertEqual(scan(path).seal_state, "broken")
+                rig = FakeRig()
+                self.assertFalse(replay(path, rig, observe_window=0).ok)
+                self.assertFalse(rig.calls)
+
+    def test_an_unsealed_prefix_can_be_continued(self):
+        path = self.path()
+        with Transcript(path) as t:
+            t.note("one")
+        os.unlink(integrity.seal_path(path))
+        self.assertEqual(differ.compare(path, path).status, 2)
+        with Transcript(path) as t:
+            t.note("continued")
+        self.assertEqual(validate(path), [])
+        self.assertEqual(scan(path).seal_state, "sealed")
+
+    def test_failed_publication_does_not_lose_previous_checkpoint_or_lock(self):
+        path = self.path()
+        with Transcript(path):
+            pass
+        seal = integrity.seal_path(path)
+        before = integrity.read_seal(seal)
+        with mock.patch.object(integrity.os, "replace", side_effect=OSError("interrupted")):
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                with Transcript(path) as t:
+                    t.note("unsynced end")
+        self.assertEqual(integrity.read_seal(seal), before)
+        self.assertFalse(any(name.startswith(".seal-") for name in os.listdir(self.dir)))
+        self.assertEqual(scan(path).seal_state, "open")
+        with Transcript(path):
+            pass
+        self.assertEqual(validate(path), [])
+
+    def test_pre_chain_histories_are_explicitly_legacy(self):
+        path = self.path()
+        line = b'{"seq":0,"dir":"note","name":"session","args":{}}\n'
+        with open(path, "wb") as f:
+            f.write(line)
+        self.assertEqual(scan(path).seal_state, "legacy")
+        self.assertEqual(validate(path), [])
+        self.assertEqual(integrity.verify_lines([line], integrity.seal_path(path)), [])
+        with Transcript(path) as t:
+            t.note("continued")
+        self.assertEqual(scan(path).records[1].prev_sha256, sha256(line[:-1]))
+        self.assertEqual(validate(path), [])
 
 
 class TestTornReopen(TranscriptCase):
