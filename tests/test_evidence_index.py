@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,10 +61,10 @@ class Tree:
             "# Index\n\nSome prose.\n\n" + table, encoding="utf-8"
         )
 
-    def run(self) -> tuple[int, str, str]:
+    def run(self, *args: str) -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            status = evidence_index.main(["--root", str(self.root)])
+            status = evidence_index.main(["--root", str(self.root), *args])
         return status, out.getvalue(), err.getvalue()
 
 
@@ -204,6 +205,69 @@ class EvidenceIndexDefects(unittest.TestCase):
         self.assertIn("not a directory", err.getvalue())
 
 
+class ImmutableResults(unittest.TestCase):
+    def git(self, *args):
+        return subprocess.run(
+            ["git", "-c", "user.name=Index test", "-c", "user.email=test@example.invalid",
+             "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgSign=false", *args],
+            cwd=self.repo, check=True, capture_output=True, text=True).stdout.strip()
+
+    def setUp(self):
+        self.repo = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.git("init", "-q")
+        root = self.repo / "results"
+        root.mkdir()
+        self.tree = Tree(root)
+        self.run_dir = root / "alpha"
+        self.log = self.run_dir / "transcript.jsonl"
+        (self.run_dir / "ledger.md").write_text("# Ledger\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "First run")
+        self.base = self.git("rev-parse", "HEAD")
+
+    def test_new_run_and_corrected_report_are_allowed(self):
+        (self.tree.root / "ALPHA.md").write_text("# Alpha\n\nSee `alpha/` for two runs.\n")
+        (self.run_dir / "repeat-1234").mkdir()
+        (self.run_dir / "repeat-1234" / self.log.name).write_text("[]\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "New run")
+        status, out, err = self.tree.run("--check-immutable", self.base)
+        self.assertEqual((status, err), (0, ""), out)
+
+    def test_renamed_data_and_edited_ledger_fail(self):
+        self.log.rename(self.run_dir / "moved.jsonl")
+        self.git("add", ".")
+        (self.run_dir / "ledger.md").write_text("# New ledger\n")
+        status, _, err = self.tree.run("--check-immutable", self.base)
+        self.assertEqual(status, 1, err)
+        self.assertIn("raw data 'alpha/transcript.jsonl'", err)
+        self.assertIn("raw data 'alpha/ledger.md'", err)
+
+    def test_edit_reverted_in_history_still_fails(self):
+        original = self.log.read_bytes()
+        self.log.write_text("[]\n")
+        self.git("commit", "-qam", "Edit")
+        self.log.write_bytes(original)
+        self.git("commit", "-qam", "Revert")
+        status, _, err = self.tree.run("--check-immutable", self.base)
+        self.assertEqual(status, 1, err)
+        self.assertIn("raw data 'alpha/transcript.jsonl'", err)
+
+    def test_staged_edit_is_checked_even_if_working_file_is_restored(self):
+        original = self.log.read_bytes()
+        self.log.write_text("[]\n")
+        self.git("add", ".")
+        self.log.write_bytes(original)
+        status, _, err = self.tree.run("--check-immutable", self.base)
+        self.assertEqual(status, 1, err)
+        self.assertIn("raw data 'alpha/transcript.jsonl'", err)
+
+    def test_missing_base_fails_explicitly(self):
+        status, _, err = self.tree.run("--check-immutable", "missing")
+        self.assertEqual(status, 1, err)
+        self.assertIn("cannot verify raw data against local ancestor 'missing'", err)
+
+
 class PublishedIndex(unittest.TestCase):
     """The checked-in index against the checked-in results."""
 
@@ -235,7 +299,10 @@ class PublishedIndex(unittest.TestCase):
         body = section[1].split("\n## ", 1)[0]
         for needle in ("m0-exit/transcript.jsonl", "m1-exit/port.bin",
                        "m5-transition/verdict.json", "m2-exit/verdict.json",
-                       "cf06ce1", "584e8bc", "608cfa9", "0169276"):
+                       "cf06ce1", "584e8bc", "608cfa9", "0169276",
+                       "wifi-boot-guests.json", "wifi-command-physical.json", "wifi-direct-physical.json",
+                       "wifi-dma-kvm.json", "wifi-dma-tcg.json", "workspace/linux.json", "workspace/chrome.json",
+                       "x86-ble/console.png", "0ddf8b3", "6201ada", "23d99d5"):
             self.assertTrue(needle in body, f"{needle} is not in the rewrite list")
 
     def test_command_line_exit_status_is_zero(self):

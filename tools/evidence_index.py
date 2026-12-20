@@ -13,7 +13,9 @@ This tool fails (exit status 1, one line per problem on stderr) when
 * a row names a report, or links raw data, that does not exist;
 * a raw-data directory is referenced by no report;
 * a raw-data directory or file appears in no row;
-* a row leaves a cell empty or uses a status outside `STATUSES`.
+* a row leaves a cell empty or uses a status outside `STATUSES`;
+* with --check-immutable BASE, a raw path was edited, removed or renamed
+  in the local history since BASE or in the working tree.
 
 It reads names and Markdown only.  It does not open a recording, judge a claim
 or check that a status is deserved: that is the reviewer's job.  What it stops
@@ -22,12 +24,15 @@ what it supports.
 
     python3 tools/evidence_index.py            # check bench/results
     python3 tools/evidence_index.py --list     # also print the inventory
+    python3 tools/evidence_index.py --check-immutable HEAD~1
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -223,6 +228,36 @@ def inventory(root: Path) -> Inventory:
     return Inventory(reports, raw_dirs, raw_files, rows, problems)
 
 
+def immutable_problems(root: Path, base: str) -> list[str]:
+    """Check tracked raw paths using a local ancestor of HEAD as the baseline.
+
+    Include intervening commits, even when a later commit undid the edit.
+    A rename removes the original recording. Nested Markdown files belong
+    to their runs, while top-level reports may receive corrections.
+    """
+    def git(*args: str) -> bytes:
+        return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True).stdout
+
+    names = ("--name-only", "-z", "--relative", "--no-renames", "--diff-filter=a",
+             "--no-ext-diff", "--no-textconv")
+    try:
+        commit = git("rev-parse", "--verify", "--end-of-options", base + "^{commit}").decode().strip()
+        git("merge-base", "--is-ancestor", commit, "HEAD")
+        changes = [
+            git("log", "--pretty=format:", "--full-history", "--diff-merges=first-parent",
+                *names, f"{commit}..HEAD", "--", "."),
+            git("diff", *names, commit, "--", "."),
+            git("diff", *names, "HEAD", "--", "."),
+            git("diff", "--cached", *names, "HEAD", "--", "."),
+        ]
+    except (OSError, subprocess.CalledProcessError) as exc:
+        return [f"cannot verify raw data against local ancestor {base!r} ({exc})"]
+
+    paths = {os.fsdecode(name) for output in changes for name in output.split(b"\0") if name}
+    return [f"raw data {path!r} changed since {base!r}. Keep the original and use a new run directory"
+            for path in sorted(paths) if "/" in path or Path(path).suffix != ".md"]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__.splitlines()[0],
@@ -232,12 +267,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="results directory (default: bench/results)")
     parser.add_argument("--list", action="store_true",
                         help="print every report and raw-data entry")
+    parser.add_argument("--check-immutable", metavar="BASE",
+                        help="also reject changes to tracked raw data since this local Git ancestor")
     args = parser.parse_args(argv)
     if not args.root.is_dir():
         print(f"{args.root}: not a directory", file=sys.stderr)
         return 2
 
     found = inventory(args.root)
+    if args.check_immutable is not None:
+        found.problems.extend(immutable_problems(args.root, args.check_immutable))
     if args.list:
         for name in found.reports:
             print(f"report  {name}")
