@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import unittest
+from pathlib import Path
 
-from bench.m6_preflight import EXPECTED_HARTS, inspect
+from bench.m6_preflight import EXPECTED_GATE_LEN, EXPECTED_HARTS, inspect
 from harness.platforms.polarfire_mpu import MODE_SHIFT, Master, region_address
 from harness.protocol import schema
 from harness.verbs.api import Hello
@@ -24,11 +26,11 @@ class FirstBootRig:
     def __init__(self):
         self.hello_value = Hello(
             proto_ver=schema.PROTO_VERSION,
-            gate_ver=3,
+            gate_ver=5,
             nharts=4,
             boot_hart=1,
             gate_start=0x8000_0000,
-            gate_len=0xF000,
+            gate_len=0x1B000,
             dtb_addr=0,
             dtb_len=0,
             tick_us=100_000,
@@ -49,8 +51,13 @@ class FirstBootRig:
         if csr == "time":
             self.time += 1
             return self.time
-        if csr == "pmpcfg0" or str(csr).startswith("pmpaddr"):
-            return 0
+        if csr == "pmpcfg0":
+            return int.from_bytes(bytes([8, 9, 8, 11, 8, 15, 8, 15]), "little")
+        if str(csr).startswith("pmpaddr"):
+            claim = 0x0C20_0004 + 0x2000 * hart
+            limits = [0x0200_BFF8, 0x0201_0000, claim, claim + 4, 0x2000_8000,
+                      0x8000_0000, 0x8001_B000, (1 << 56) - 4]
+            return limits[int(csr[7:])] >> 2
         raise AssertionError(f"unexpected CSR {csr}")
 
     def peek(self, address: int, length: int) -> bytes:
@@ -61,6 +68,23 @@ class FirstBootRig:
 
 
 class TestM6Preflight(unittest.TestCase):
+    def test_current_elf_matches_the_expected_protected_range(self):
+        sidecar = Path(__file__).resolve().parents[1] / "gate/gate-beaglev-fire.json"
+        symbols = json.loads(sidecar.read_text())["symbols"]
+        self.assertEqual(symbols["__gate_end"] - symbols["__gate_start"], EXPECTED_GATE_LEN)
+
+    def test_a_rounded_claim_boundary_is_rejected(self):
+        rig = FirstBootRig()
+        original = rig.sysreg
+
+        def rounded(csr, rw="r", value=None, hart=0):
+            value = original(csr, rw, value, hart)
+            return value & ~1023 if csr == "pmpaddr2" else value
+
+        rig.sysreg = rounded  # type: ignore[method-assign]
+        self.assertFalse(inspect(rig)["ok"])  # type: ignore[arg-type]
+        self.assertEqual(rig.writes, [])
+
     def test_expected_first_boot_passes_without_any_write(self):
         rig = FirstBootRig()
         result = inspect(rig)  # type: ignore[arg-type]

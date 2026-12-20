@@ -5,15 +5,17 @@
 //!
 //! Top-of-range entries do the whole job.  The ordinary, trusted layout opens
 //! everything except the gate image and the devices the gate lives through
-//! (`platform::RESERVED`).  On QEMU `virt` that is nine entries:
+//! (`platform::RESERVED`).  On QEMU `virt` that is eleven entries:
 //!
 //! ```text
 //!   [0, 0x10_1000)               DENIED     reset ROM and power-off finisher
 //!   [0x10_1000, CLINT)           allowed
 //!   [CLINT, CLINT + 0xBFF8)      DENIED     msip and mtimecmp: the comeback
 //!   [CLINT + 0xBFF8, + 64K)      read-only  mtime: anyone may tell the time
-//!   [.., UART0)                  allowed
-//!   [UART0, UART0 + 4K)          DENIED     the port
+//!   [.., PLIC)                   allowed
+//!   [PLIC, claim)                DENIED
+//!   [claim, claim + 4)           read/write this hart's S claim/complete
+//!   [claim + 4, UART0 + 4K)      DENIED     remaining PLIC and port
 //!   [.., gate_start)             allowed
 //!   [gate_start, gate_end)       DENIED
 //!   [gate_end, top)              allowed
@@ -53,7 +55,7 @@
 //! accepts only an exact recovery/successor RAM partition, transfers the same
 //! auxiliary cells, and rejects every overlapping live hart authority.
 
-use crate::platform::{gate_range, RESERVED};
+use crate::platform::{gate_range, supervisor_claim, PMP_ENTRIES, RAM, RESERVED};
 
 /// `pmpcfg` permission bits.
 const R: u8 = 1 << 0;
@@ -104,6 +106,10 @@ pub fn cell_range(setting: u64) -> Option<(u64, u64)> {
     Some((start, end))
 }
 
+pub fn ram_range(setting: u64) -> Option<(u64, u64)> {
+    cell_range(setting).filter(|&(start, end)| RAM.start <= start && end <= RAM.end)
+}
+
 /// The base of the reserved device range `[start, end)` touches, if any.
 pub fn device(start: u64, end: u64) -> Option<u64> {
     RESERVED
@@ -151,23 +157,31 @@ fn write_layout(addrs: &[u64], cfgs: &[u8]) -> bool {
         exact &= crate::csr::write_raw(0x3b0 + i as u16, addr) == Some(addr);
         words[i / 8] |= (cfg as u64) << (8 * (i % 8));
     }
-    exact
+    let accepted = exact
         && crate::csr::write_raw(0x3a0, words[0]) == Some(words[0])
-        && crate::csr::write_raw(0x3a2, words[1]) == Some(words[1])
+        && (PMP_ENTRIES <= 8 || crate::csr::write_raw(0x3a2, words[1]) == Some(words[1]));
+    crate::csr::translation_fence();
+    accepted
 }
 
 /// Install the gate's own protection.  Called once per hart at boot, because PMP
 /// is per-hart state and a hart with no PMP entries grants S/U mode nothing at
 /// all — which would be safe but useless.
 pub fn lock() -> bool {
-    let mut addrs = [0u64; 9];
-    let mut cfgs = [0u8; 9];
+    let mut addrs = [0u64; PMP_ENTRIES];
+    let mut cfgs = [0u8; PMP_ENTRIES];
     let (mut n, mut open_from) = (0, 0);
     let (gate_start, gate_end) = gate_range();
     for &(start, end, perm) in RESERVED.iter().chain(&[(gate_start, gate_end, 0)]) {
         if start != open_from {
             (addrs[n], cfgs[n]) = (start >> 2, TOR | R | W | X);
             n += 1;
+        }
+        let claim = supervisor_claim();
+        if start <= claim && claim + 4 <= end {
+            (addrs[n], cfgs[n]) = (claim >> 2, TOR);
+            (addrs[n + 1], cfgs[n + 1]) = ((claim + 4) >> 2, TOR | R | W);
+            n += 2;
         }
         (addrs[n], cfgs[n]) = (end >> 2, TOR | perm);
         n += 1;
@@ -191,15 +205,24 @@ pub fn install(setting: u64, io_setting: u64, shared_setting: u64) -> bool {
     // followed by a final denied remainder.
     let mut ranges = [(0u64, 0u64, 0u8); 3];
     let mut count = 0;
-    for (cell, perm) in [
-        (setting, R | W | X),
-        (io_setting, R | W),
-        (shared_setting, R | W),
+    // Ordinary direct reflexes can explicitly name their S claim page.
+    // Expose only the claim word. A transition's shared cell always has to
+    // pass ram_range independently before reaching this install path.
+    let claim = supervisor_claim();
+    let shared = if shared_setting == ((claim & !4095) | 12) {
+        Some((claim, claim + 4))
+    } else {
+        ram_range(shared_setting)
+    };
+    for (cell, span, perm) in [
+        (setting, ram_range(setting), R | W | X),
+        (io_setting, cell_range(io_setting), R | W),
+        (shared_setting, shared, R | W),
     ] {
         if cell == 0 {
             continue;
         }
-        let Some((start, end)) = cell_range(cell) else {
+        let Some((start, end)) = span else {
             return false;
         };
         ranges[count] = (start, end, perm);

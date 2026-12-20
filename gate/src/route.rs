@@ -267,17 +267,26 @@ pub fn sync() {
     }
     crate::csr::set_mideleg(WANT_MIDELEG.load(Ordering::Acquire));
     crate::csr::set_medeleg(WANT_MEDELEG.load(Ordering::Acquire));
-    crate::csr::set_stvec(PENDING_STVEC.load(Ordering::Acquire));
+    // Clear a released route exactly once per hart. Subsequent supervisor
+    // context restores and sysreg writes own stvec until the next binding.
+    let bit = 1 << crate::csr::hartid();
+    let pending = STVEC_CHANGE.fetch_and(!bit, Ordering::AcqRel);
+    let pc = PENDING_STVEC.load(Ordering::Acquire);
+    if pending & bit != 0 || pc != 0 {
+        crate::csr::set_stvec(pc);
+    }
 }
 
 /// `stvec` is per-hart state, so every hart must install it.  The hart doing the
 /// routing does so immediately; the others pick it up from `PENDING_STVEC` the
 /// next time they are in the gate, which is at most one watchdog tick away.
 fn apply_stvec(pc: u64) {
-    crate::csr::set_stvec(pc);
     PENDING_STVEC.store(pc, Ordering::Release);
+    STVEC_CHANGE.store(u32::MAX, Ordering::Release);
+    sync();
 }
 
+static STVEC_CHANGE: AtomicU32 = AtomicU32::new(0);
 pub static PENDING_STVEC: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 fn record(vec: u16, kind: u8, pc: u64) -> Result<(), Refusal> {
@@ -324,16 +333,11 @@ fn record(vec: u16, kind: u8, pc: u64) -> Result<(), Refusal> {
 /// Note what is *not* here: no handler table, no device knowledge, no attempt to
 /// do anything about it. The gate's entire contribution is "source `n` fired".
 pub fn service_external(hart: usize) {
-    let pending = PENDING_IRQ[hart].load(Ordering::Acquire);
-    if pending != 0 {
-        if !port::send_irq(pending, hart as u32) {
-            return;
+    let mut source = PENDING_IRQ[hart].load(Ordering::Acquire);
+    for _ in 0..4 {
+        if source == 0 {
+            source = platform::plic_claim(hart, false);
         }
-        platform::plic_complete(hart, false, pending);
-        PENDING_IRQ[hart].store(0, Ordering::Release);
-    }
-    loop {
-        let source = platform::plic_claim(hart, false);
         if source == 0 {
             return;
         }
@@ -342,8 +346,23 @@ pub fn service_external(hart: usize) {
             // that ownership and retry on the next actuator/watchdog turn instead
             // of completing an event the mind never saw.
             PENDING_IRQ[hart].store(source, Ordering::Release);
-            return;
+            break;
         }
         platform::plic_complete(hart, false, source);
+        source = 0;
+        PENDING_IRQ[hart].store(0, Ordering::Release);
+    }
+    // A level gateway may reassert immediately on completion. Leave the
+    // timer and software interrupts live and retry at the next timer tick.
+    use crate::csr;
+    csr::set_mie(csr::read(0x304).unwrap() & !csr::MIE_MEIE);
+}
+
+pub fn retry_external(hart: usize) {
+    use crate::csr;
+    let mie = csr::read(0x304).unwrap();
+    if mie & csr::MIE_MEIE == 0 || PENDING_IRQ[hart].load(Ordering::Acquire) != 0 {
+        csr::set_mie(mie | csr::MIE_MEIE);
+        service_external(hart);
     }
 }

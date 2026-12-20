@@ -29,7 +29,14 @@ from harness.verbs.transcribe import TranscribingRig  # noqa: E402
 PLATFORM_REVISION = "6b77f42f2fef5b6044f6ca1ce6e03c90ec07cdab"
 EXPECTED_HARTS = (1, 2, 3, 4)
 EXPECTED_GATE_START = 0x8000_0000
-EXPECTED_GATE_LEN = 0xF000
+EXPECTED_GATE_LEN = 0x1B000
+
+
+def _expected_pmp(hart: int) -> dict:
+    claim = 0x0C20_0004 + 0x1000 * (2 * hart)
+    limits = (0x0200_BFF8, 0x0201_0000, claim, claim + 4, 0x2000_8000,
+              EXPECTED_GATE_START, EXPECTED_GATE_START + EXPECTED_GATE_LEN, (1 << 56) - 4)
+    return {"pmpcfg0": 0x0F08_0F08_0B08_0908, "pmpaddr": [limit >> 2 for limit in limits]}
 
 
 def _has_extension(misa: int, letter: str) -> bool:
@@ -64,6 +71,7 @@ def inspect(rig: Rig) -> dict:
     expected_ids = {str(hart): hart for hart in EXPECTED_HARTS}
     checks = {
         "gate protocol is current": hello.proto_ver == schema.PROTO_VERSION,
+        "expected gate revision": hello.gate_ver == 5,
         "four U54 harts reported": hello.nharts == len(EXPECTED_HARTS),
         "U54_1 is the boot hart": hello.boot_hart == EXPECTED_HARTS[0],
         "gate occupies the audited physical range": (
@@ -78,8 +86,8 @@ def inspect(rig: Rig) -> dict:
             for value in misa.values()
         ),
         "physical time advances": time_after > time_before,
-        "eight CPU PMP entries are addressable on every U54": all(
-            len(values["pmpaddr"]) == 8 for values in pmp.values()
+        "eight CPU PMP entries match the expected U54 layout": all(
+            pmp[str(hart)] == _expected_pmp(hart) for hart in EXPECTED_HARTS
         ),
         "GEM0 exposes eight known-format IOPMP regions": (
             len(gem0) == 8

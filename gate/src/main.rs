@@ -63,10 +63,6 @@ impl<T> Shared<T> {
     }
 }
 
-/// log2 of the per-hart stack size.  Must match `STACK_SIZE` in link.ld, which is
-/// what actually reserves the space; this side only divides it up.
-const STACK_SHIFT: u32 = 12;
-
 /// Set by the boot hart once `.bss` is zeroed.  In `.data.boot` so it is part of
 /// the loaded image: see the module docstring and link.ld.
 #[used]
@@ -89,15 +85,12 @@ global_asm!(
     "    csrr  a0, mhartid",
     "    li    t0, {maxharts}",
     "    bgeu  a0, t0, 9f",
-    // Stack first: hart n gets [__stack_top - (n+1)*4096, __stack_top - n*4096),
-    // so its initial `sp` is the *top* of its own slot, not the bottom.  Shifting
-    // by n+1 here would hand every hart the slot below its own and leave the last
-    // hart starting at __stack_bottom, where its first prologue writes into the
-    // tail of `.bss`.  The same number is `HartCtl.stack`, which the trap stub
-    // reloads into `sp` on every trap from S/U mode — one off-by-one, corruption
-    // in two places.
+    // Hart n starts at __stack_top - n*STACK_SIZE. Read the absolute size
+    // symbol from the same script that reserves the slots.
     "    la    sp, __stack_top",
-    "    slli  t1, a0, {stackshift}",
+    "    lui   t1, %hi(STACK_SIZE)",
+    "    addi  t1, t1, %lo(STACK_SIZE)",
+    "    mul   t1, a0, t1",
     "    sub   sp, sp, t1",
     "    li    t0, {boothart}",
     "    bne   a0, t0, 2f",
@@ -127,7 +120,6 @@ global_asm!(
     "    j     9b",
     maxharts = const platform::MAX_HARTS,
     boothart = const platform::BOOT_HART,
-    stackshift = const STACK_SHIFT,
     ready = sym BSS_READY,
     dtb = sym DTB_PTR,
 );
@@ -233,8 +225,8 @@ pub(crate) fn actuator_loop() -> ! {
         // Probe without the lock.  Spinning *inside* the lock would starve the
         // heartbeat and the frozen-hart reports, which both need a turn on the
         // wire.
-        if uart::has_byte() && port::service(usize::MAX) {
-            harts::LAST_HEARD.store(clint::mtime(), Ordering::Relaxed);
+        if uart::has_byte() {
+            port::service(4);
         }
         harts::drain_reports();
         transition::poll_timeout();
@@ -243,8 +235,7 @@ pub(crate) fn actuator_loop() -> ! {
         harts::service_sysreg(c);
         // A `run` naming this hart cannot resume from inside the verb — the reply
         // had not been sent yet — so it was left in the mailbox for here.
-        if c.cmd.load(Ordering::Acquire) == harts::CMD_RUN {
-            c.cmd.store(harts::CMD_NONE, Ordering::Release);
+        if harts::take_run(c) {
             harts::resume_self();
         }
     }

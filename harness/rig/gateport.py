@@ -1265,7 +1265,7 @@ CSR_NUMBERS: dict[str, int] = {
     "pmpcfg0": 0x3A0, "pmpcfg2": 0x3A2,
     "pmpaddr0": 0x3B0, "pmpaddr1": 0x3B1, "pmpaddr2": 0x3B2, "pmpaddr3": 0x3B3,
     "pmpaddr4": 0x3B4, "pmpaddr5": 0x3B5, "pmpaddr6": 0x3B6, "pmpaddr7": 0x3B7,
-    "pmpaddr8": 0x3B8,
+    "pmpaddr8": 0x3B8, "pmpaddr9": 0x3B9, "pmpaddr10": 0x3BA,
     # Structurally checked gate control, not a raw hardware CSR.  The value is
     # `base | log2(size)`; zero restores the ordinary trusted layout.
     "pmpcell": 0x7C0,
@@ -1273,6 +1273,7 @@ CSR_NUMBERS: dict[str, int] = {
     "pmpshared": 0x7C2,
     # Frames the gate abandoned because nobody was reading the port.  Read-only.
     "portdrops": 0x7C3,
+    "phase": 0x7C4, "authority": 0x7C5,
     "cycle": 0xC00, "time": 0xC01, "instret": 0xC02,
     "mvendorid": 0xF11, "marchid": 0xF12, "mimpid": 0xF13, "mhartid": 0xF14,
 }

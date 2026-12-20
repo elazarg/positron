@@ -368,6 +368,7 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
             // running when the operator bound a route catches up here.
             route::sync();
             watchdog(hart);
+            route::retry_external(hart);
         }
         IRQ_M_SOFT => {
             clint::clear_ipi(hart);
@@ -406,15 +407,12 @@ extern "C" fn trap_rust(ctl: *mut HartCtl) {
 /// The watchdog tick.  "Runs the actuator loop regardless of what is executing."
 pub(crate) fn watchdog(hart: usize) {
     let n = harts::TICKS.fetch_add(1, Ordering::Relaxed) + 1;
-    let now = clint::mtime();
     let epoch = harts::watchdog_epoch();
 
     // Service the port from whichever hart got here, under a lock.  This is why
     // the gate needs no hart of its own: the operator is reachable while any
     // hart is executing anything at all.
-    if port::service(4) {
-        harts::LAST_HEARD.store(now, Ordering::Relaxed);
-    }
+    port::service(4);
     harts::drain_reports();
 
     // The heartbeat, and the backstop.  Emitted by whichever hart got here first
@@ -423,15 +421,6 @@ pub(crate) fn watchdog(hart: usize) {
     // `mtime`, so four harts ticking do not produce four heartbeats.
     if harts::TICK_EPOCH.swap(epoch, Ordering::AcqRel) != epoch {
         port::send_tick(n);
-        let last = harts::LAST_HEARD.load(Ordering::Relaxed);
-        let period = harts::TICK_US.load(Ordering::Relaxed);
-        let silence = clint::us_to_ticks(period).saturating_mul(harts::UNREACHABLE_TICKS);
-        // `now` was read at the top of this trap.  Another hart may have heard
-        // the operator since and stored a later time; a wrapping difference
-        // then read as centuries of silence and parked a machine in mid-verb.
-        if now.saturating_sub(last) > silence {
-            harts::park_everything();
-        }
     }
     let _ = hart;
 }

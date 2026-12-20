@@ -36,7 +36,7 @@
 
 use core::arch::asm;
 use core::mem::offset_of;
-use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use crate::platform::MAX_HARTS;
 use crate::{clint, csr, port};
@@ -55,6 +55,7 @@ pub const CMD_NONE: u32 = 0;
 pub const CMD_RUN: u32 = 1;
 pub const CMD_PARK: u32 = 2;
 pub const CMD_SYSREG: u32 = 3;
+const CMD_STARTING: u32 = 4;
 
 const SYSREG_PENDING: u32 = 0;
 const SYSREG_EXECUTING: u32 = 1;
@@ -137,6 +138,9 @@ pub struct HartCtl {
     pmpio: AtomicU64,
     /// Optional checked, non-executable cell retained across world rollback.
     pmpshared: AtomicU64,
+    /// A failed repair is different from a resumable cargo trap. Keep this
+    /// latch independent of elections, saved states, and further PMP writes.
+    pmp_failed: AtomicBool,
 }
 
 macro_rules! field_accessors {
@@ -182,6 +186,7 @@ impl HartCtl {
             pmpcell: AtomicU64::new(0),
             pmpio: AtomicU64::new(0),
             pmpshared: AtomicU64::new(0),
+            pmp_failed: AtomicBool::new(false),
         }
     }
 
@@ -223,6 +228,11 @@ impl HartCtl {
     pub fn set_stack(&self, value: u64) {
         self.stack.store(value, Ordering::Relaxed);
     }
+
+    pub fn fail_pmp(&self) {
+        self.pmp_failed.store(true, Ordering::Release);
+        self.state.store(ST_FROZEN, Ordering::Release);
+    }
 }
 
 static HARTS: [HartCtl; MAX_HARTS] = [const { HartCtl::new() }; MAX_HARTS];
@@ -231,15 +241,13 @@ static HARTS: [HartCtl; MAX_HARTS] = [const { HartCtl::new() }; MAX_HARTS];
 /// hart re-arms its own timer from it inside the timer trap.
 pub static TICK_US: AtomicU32 = AtomicU32::new(clint::TICK_DEFAULT_US);
 
-/// Per-hart watchdog trap entries since boot, and the absolute `mtime` at which
-/// the port last heard from the operator.
+/// Per-hart watchdog trap entries since boot.
 ///
 /// `TICKS` is useful telemetry, but it is not elapsed time: on four running
 /// harts it advances roughly four times per period. The backstop therefore uses
-/// `LAST_HEARD` as a clock sample, so "100 ticks" remains ten seconds at the
+/// `port::LAST_HEARD` as a clock sample, so "100 ticks" remains ten seconds at the
 /// default period independent of hart count or a change of watchdog period.
 pub static TICKS: AtomicU64 = AtomicU64::new(0);
-pub static LAST_HEARD: AtomicU64 = AtomicU64::new(0);
 
 /// The watchdog period this machine last emitted a heartbeat for.  Any hart may
 /// emit; this is what keeps a four-hart machine from sending four.
@@ -335,6 +343,23 @@ pub fn init_self(stack_top: u64) -> bool {
 /// the hart then reads its own mailbox rather than going the long way round
 /// through the trap handler to do the same thing.
 pub fn park_loop(state: u32) -> ! {
+    // This is a non-returning handoff after releasing all borrows and locks.
+    // In particular, a self-park inside a port verb must discard its trap and
+    // decoder frames before this hart can run the actuator.
+    unsafe {
+        asm!("mv sp, a1", "j {entry}", entry = sym parked,
+             in("a0") state, in("a1") ctl(csr::hartid()).stack.load(Ordering::Relaxed),
+             options(noreturn))
+    }
+}
+
+pub fn take_run(c: &HartCtl) -> bool {
+    c.cmd
+        .compare_exchange(CMD_RUN, CMD_STARTING, Ordering::AcqRel, Ordering::Acquire)
+        .is_ok()
+}
+
+extern "C" fn parked(state: u32) -> ! {
     let hart = csr::hartid();
     let c = ctl(hart);
     c.state.store(state, Ordering::Release);
@@ -359,10 +384,7 @@ pub fn park_loop(state: u32) -> ! {
         // returns. Clearing immediately before WFI, as this loop once did,
         // admitted a lost-wakeup race that could strand a PMP sysreg command.
         clint::clear_ipi(hart);
-        if c.cmd
-            .compare_exchange(CMD_RUN, CMD_NONE, Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
-        {
+        if take_run(c) {
             resume(hart);
         }
         service_sysreg(c);
@@ -383,7 +405,12 @@ pub fn resume_self() -> ! {
     // harts slept on, and the port was served only from this hart's timer
     // trap: about thirty heartbeats for one verb.
     for other in 0..MAX_HARTS {
-        if other != hart && matches!(ctl(other).state.load(Ordering::Acquire), ST_PARKED | ST_FROZEN) {
+        if other != hart
+            && matches!(
+                ctl(other).state.load(Ordering::Acquire),
+                ST_PARKED | ST_FROZEN
+            )
+        {
             clint::send_ipi(other);
         }
     }
@@ -403,7 +430,7 @@ pub fn resume_self() -> ! {
 /// permanent `BUSY`.
 pub fn try_become_actuator() -> bool {
     let hart = csr::hartid();
-    if BOOT_DONE.load(Ordering::Acquire) == 0 && hart != 0 {
+    if BOOT_DONE.load(Ordering::Acquire) == 0 && hart != crate::platform::BOOT_HART {
         return false;
     }
     if ACTUATOR
@@ -459,6 +486,8 @@ fn resume(hart: usize) -> ! {
     csr::set_mie(c.snap_mie() | csr::MIE_MSIE | csr::MIE_MTIE | csr::MIE_MEIE);
     clint::arm(hart, TICK_US.load(Ordering::Relaxed));
     c.state.store(ST_RUNNING, Ordering::Release);
+    // Keep the command observable until the running state is published.
+    c.cmd.store(CMD_NONE, Ordering::Release);
     c.resumes.fetch_add(1, Ordering::Release);
     // `poke` may have installed or repaired instructions while this hart was
     // parked. RISC-V does not make data writes visible to instruction fetch
@@ -466,7 +495,7 @@ fn resume(hart: usize) -> ! {
     // block otherwise. Every `run` is the target hart's synchronization point:
     // by executing the fence here, the port's ordinary poke-then-run contract
     // also works for code that this hart executed before it was parked.
-    unsafe { asm!("fence.i", options(nomem, nostack)) };
+    unsafe { asm!("sfence.vma", "fence.i", options(nostack)) };
     unsafe { crate::trap::restore_and_mret() }
 }
 
@@ -495,7 +524,12 @@ fn wait_until(done: impl Fn() -> bool) -> bool {
 }
 
 fn wait_parked(hart: usize) -> bool {
-    wait_until(|| matches!(ctl(hart).state.load(Ordering::Acquire), ST_PARKED | ST_FROZEN))
+    wait_until(|| {
+        matches!(
+            ctl(hart).state.load(Ordering::Acquire),
+            ST_PARKED | ST_FROZEN
+        )
+    })
 }
 
 pub enum Refusal {
@@ -507,6 +541,9 @@ pub enum Refusal {
 }
 
 fn csr_access(c: &HartCtl, num: u16, write: bool, value: u64) -> Result<u64, Refusal> {
+    if num == 0x105 {
+        crate::route::sync();
+    }
     if num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR || num == crate::pmp::SHARED_CSR {
         let old_cell = c.pmpcell();
         let old_io = c.pmpio();
@@ -521,8 +558,7 @@ fn csr_access(c: &HartCtl, num: u16, write: bool, value: u64) -> Result<u64, Ref
         if c.state.load(Ordering::Acquire) == ST_RUNNING {
             return Err(Refusal::Running);
         }
-        if (value != 0 && crate::pmp::cell_range(value).is_none())
-            || (num == crate::pmp::CELL_CSR && value == 0 && (old_io != 0 || old_shared != 0))
+        if (num == crate::pmp::CELL_CSR && value == 0 && (old_io != 0 || old_shared != 0))
             || ((num == crate::pmp::IO_CSR || num == crate::pmp::SHARED_CSR)
                 && value != 0
                 && old_cell == 0)
@@ -541,7 +577,7 @@ fn csr_access(c: &HartCtl, num: u16, write: bool, value: u64) -> Result<u64, Ref
             if !crate::pmp::install(old_cell, old_io, old_shared) {
                 // The prior authority could not be re-established.  Do not let
                 // this hart execute lower privilege under an unknown layout.
-                c.state.store(ST_FROZEN, Ordering::Release);
+                c.fail_pmp();
             }
             return Err(Refusal::BadArgs);
         }
@@ -616,7 +652,11 @@ pub fn sysreg(hart: usize, num: u16, write: bool, value: u64) -> Result<u64, Ref
         return Err(Refusal::BadHart);
     }
     if num == crate::port::DROPS_CSR {
-        return if write { Err(Refusal::Sovereignty) } else { Ok(crate::port::DROPPED.load(Ordering::Relaxed)) };
+        return if write {
+            Err(Refusal::Sovereignty)
+        } else {
+            Ok(crate::port::DROPPED.load(Ordering::Relaxed))
+        };
     }
     if (num == crate::pmp::CELL_CSR || num == crate::pmp::IO_CSR || num == crate::pmp::SHARED_CSR)
         && write
@@ -703,6 +743,12 @@ pub fn stage_run(
     }
     let me = csr::hartid();
     let c = ctl(hart);
+    if c.pmp_failed.load(Ordering::Acquire) {
+        return Err(Refusal::Sovereignty);
+    }
+    if c.cmd.load(Ordering::Acquire) != CMD_NONE {
+        return Err(Refusal::Busy);
+    }
     if c.state.load(Ordering::Acquire) == ST_RUNNING {
         return Err(Refusal::Running);
     }
@@ -870,8 +916,13 @@ pub fn freeze(hart: usize, cause: u64, tval: u64, epc: u64) -> ! {
 pub fn park_everything() {
     let me = csr::hartid();
     for h in 0..MAX_HARTS {
-        if present(h) && ctl(h).state.load(Ordering::Acquire) == ST_RUNNING {
-            ctl(h).cmd.store(CMD_PARK, Ordering::Release);
+        if present(h)
+            && ctl(h).state.load(Ordering::Acquire) == ST_RUNNING
+            && ctl(h)
+                .cmd
+                .compare_exchange(CMD_NONE, CMD_PARK, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+        {
             if h != me {
                 clint::send_ipi(h);
             }

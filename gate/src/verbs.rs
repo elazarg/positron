@@ -255,15 +255,27 @@ fn sysreg(f: &Frame, body: &[u8]) {
     let num = get16(body, 4);
     let write = body[6] != 0;
     let value = get64(body, 8);
-    let _mutation = if write {
-        let Some(guard) = mutation_guard(f) else {
-            return;
-        };
-        Some(guard)
+    let lease = if write {
+        transition::ordinary_mutation()
     } else {
-        None
+        transition::inspection()
     };
-    match harts::sysreg(hart, num, write, value) {
+    let mut lease = match lease {
+        Ok(guard) => guard,
+        Err(why) => return transition_nak(f, why),
+    };
+    let outcome = if let Some(status) = lease.status(num) {
+        if !harts::present(hart) {
+            Err(harts::Refusal::BadHart)
+        } else if write {
+            Err(harts::Refusal::Sovereignty)
+        } else {
+            Ok(status)
+        }
+    } else {
+        harts::sysreg(hart, num, write, value)
+    };
+    match outcome {
         Ok(v) => {
             unsafe {
                 port::with_tx(|tx| put64(tx, 0, v));

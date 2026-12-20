@@ -103,6 +103,13 @@ def pmp_permits(entries: list[dict[str, Any]], address: int, length: int = 1) ->
     return ""
 
 
+def _pmp_address_count(cfg2: int) -> int:
+    """Keep the original nine reads for old traces and include every active TOR limit."""
+    if type(cfg2) is not int or not 0 <= cfg2 < 1 << 64:
+        raise TypeError("expected a 64-bit PMP configuration word")
+    return max(9, 8 + (cfg2.bit_length() + 7) // 8)
+
+
 def pmp_view(readback: dict[str, Any], places: dict[str, tuple[int, int]]) -> dict[str, Any]:
     """Whether each named place is denied to the hart, from the read-back.
 
@@ -111,8 +118,9 @@ def pmp_view(readback: dict[str, Any], places: dict[str, tuple[int, int]]) -> di
     is of some other layout.
     """
     try:
+        count = _pmp_address_count(readback["pmpcfg2"])
         entries = pmp_entries([readback["pmpcfg0"], readback["pmpcfg2"]],
-                              [readback[f"pmpaddr{i}"] for i in range(9)])
+                              [readback[f"pmpaddr{i}"] for i in range(count)])
     except (KeyError, TypeError):
         return {"interpreted": False, "cell_reachable": None,
                 "places": {name: {"denied": None} for name in places}}
@@ -127,8 +135,10 @@ def pmp_view(readback: dict[str, Any], places: dict[str, tuple[int, int]]) -> di
 
 
 def read_pmp(port: Any, hart: int) -> dict[str, Any]:
-    names = ["pmpcell", "pmpcfg0", "pmpcfg2"] + [f"pmpaddr{i}" for i in range(9)]
-    return {name: port.sysreg(name, hart=hart) for name in names}
+    result = {name: port.sysreg(name, hart=hart) for name in ("pmpcell", "pmpcfg0", "pmpcfg2")}
+    for i in range(_pmp_address_count(result["pmpcfg2"])):
+        result[f"pmpaddr{i}"] = port.sysreg(f"pmpaddr{i}", hart=hart)
+    return result
 
 
 # -- installing the resident ----------------------------------------------------------------

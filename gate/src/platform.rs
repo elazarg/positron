@@ -4,7 +4,8 @@
 //! timer".  That is exactly the list below: the address of the device the port
 //! speaks through, the address of the timer/IPI block that makes the sovereignty
 //! guarantee mechanical, the address of the interrupt controller `route` binds,
-//! and the frequency of that one timer.  Everything else about this machine —
+//! the frequency of that one timer, and a window reserved for ordinary RAM.
+//! Everything else about this machine —
 //! how much RAM there is, what devices exist, where they live — is in the device
 //! tree, which the *mind* parses.  The gate does not know what a device tree is
 //! (§9.4: the gate's only names are physical ones).
@@ -31,6 +32,10 @@ pub const UART0: usize = 0x2000_0000;
 /// CLINT: `msip[h]` at +0, `mtimecmp[h]` at +0x4000, `mtime` at +0xBFF8.
 pub const CLINT: usize = 0x0200_0000;
 
+/// No MMIO or aliases of devices may be decoded in this interval. The mind
+/// still obtains the actual populated size from the platform description.
+pub const RAM: core::ops::Range<u64> = 0x8000_0000..0xc000_0000;
+
 /// Device ranges the gate keeps from S/U mode in every PMP layout:
 /// `(start, end, what S/U mode may still do)`, ascending and below the image.
 /// Each is another spelling of "turn the gate off": `msip` and `mtimecmp` are
@@ -45,19 +50,28 @@ pub const CLINT: usize = 0x0200_0000;
 pub const RESERVED: &[(u64, u64, u8)] = &[
     #[cfg(feature = "qemu-virt")]
     (0, 0x10_1000, 0),
+    #[cfg(feature = "qemu-virt")]
     (CLINT as u64, (CLINT + CLINT_MTIME) as u64, 0),
+    // Cover the holes on the eight-entry target. Keep only this hart's
+    // S-context claim word inside the PLIC span (see pmp::lock).
+    #[cfg(feature = "beaglev-fire")]
+    (0, (CLINT + CLINT_MTIME) as u64, 0),
     ((CLINT + CLINT_MTIME) as u64, CLINT as u64 + 0x1_0000, PMP_R),
     #[cfg(feature = "qemu-virt")]
-    (UART0 as u64, UART0 as u64 + 0x1000, 0),
+    (PLIC as u64, UART0 as u64 + 0x1000, 0),
     #[cfg(feature = "beaglev-fire")]
-    (UART0 as u64, UART0 as u64 + 0x8000, 0),
+    (CLINT as u64 + 0x1_0000, UART0 as u64 + 0x8000, 0),
 ];
 /// `pmpcfg` read permission, the only one a reserved range may leave open.
 pub const PMP_R: u8 = 1;
 // `pmp::lock` needs one entry per range, one per gap between them, two for
-// the image and one for the rest, out of the nine the gate can name.
+// the image, one for the rest, and two to split out the S claim word.
+#[cfg(feature = "qemu-virt")]
+pub const PMP_ENTRIES: usize = 11;
+#[cfg(feature = "beaglev-fire")]
+pub const PMP_ENTRIES: usize = 8;
 const _: () = {
-    let mut entries = 3 + (RESERVED[0].0 != 0) as usize;
+    let mut entries = 5 + (RESERVED[0].0 != 0) as usize;
     let mut i = 0;
     while i < RESERVED.len() {
         assert!(RESERVED[i].0 < RESERVED[i].1 && RESERVED[i].2 & !PMP_R == 0);
@@ -68,7 +82,7 @@ const _: () = {
         entries += 1;
         i += 1;
     }
-    assert!(entries <= 9);
+    assert!(entries <= PMP_ENTRIES);
 };
 
 /// PLIC: priority at +0, enable at +0x2000, threshold/claim at +0x200000.
@@ -99,7 +113,8 @@ pub const BOOT_HART: usize = 1;
 /// system opinions and no version negotiation.  4: local `become` needs a
 /// constructor grant, devices are reserved, `portdrops` exists.  A transcript's
 /// `hello` is how a later reader knows which contract its gate enforced.
-pub const GATE_VER: u16 = 4;
+/// 5: reserve PLIC, require RAM and live ownership checks in both activation paths.
+pub const GATE_VER: u16 = 5;
 
 // -- port transport: QEMU virt 16550, byte registers -------------------------
 
@@ -258,6 +273,11 @@ pub fn plic_threshold(hart: usize, supervisor: bool, value: u32) {
 pub fn plic_claim(hart: usize, supervisor: bool) -> u32 {
     let context = plic_context(hart, supervisor);
     unsafe { read_volatile((PLIC + PLIC_CONTEXT + 0x1000 * context + 4) as *const u32) }
+}
+
+pub fn supervisor_claim() -> u64 {
+    let context = plic_context(crate::csr::hartid(), true);
+    (PLIC + PLIC_CONTEXT + 0x1000 * context + 4) as u64
 }
 
 pub fn plic_complete(hart: usize, supervisor: bool, source: u32) {

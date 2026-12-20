@@ -317,6 +317,18 @@ PLACES = {"port": (0x1000_0000, 8), "profile record": (0x8173_8000, 40),
 
 
 class PmpView(unittest.TestCase):
+    def test_high_tor_limits_must_be_read_before_inferring_denial(self):
+        readback = dict(CELL_READBACK, pmpcfg2=0x0F080F)
+        self.assertFalse(resident.pmp_view(readback, PLACES)["interpreted"])
+        readback.update(pmpaddr9=0x8001_B000 >> 2, pmpaddr10=(1 << 54) - 1)
+
+        class Port:
+            def sysreg(self, name, hart):
+                return readback[name]
+
+        self.assertEqual(resident.read_pmp(Port(), 2), readback)
+        self.assertEqual(len(resident.pmp_view(readback, PLACES)["entries"]), 11)
+
     def test_a_cell_layout_denies_the_port_the_record_and_the_clock(self):
         view = resident.pmp_view(CELL_READBACK, PLACES)
         self.assertEqual(view["cell_reachable"], "rwx")

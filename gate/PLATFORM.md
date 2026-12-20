@@ -35,9 +35,9 @@ constant.
 |---|---|---|
 | ISA | RV64IMAC; writable `mtvec`, `mie`, `mideleg`, `medeleg`, and PMP CSRs | `riscv64imac-unknown-none-elf` |
 | Entry | every usable hart enters `_start` in M-mode with a unique `mhartid`; the configured boot hart is one of them | reset ROM jumps to `-kernel`; `-bios none`; boot hart 0 |
-| Memory | linked image is writable during BSS init and executable; at least nine writable TOR PMP entries on QEMU `virt` (eight on a board with no low reserved range) protect it, the reserved devices and transition cells | RAM at `0x8000_0000`; 16 PMP entries |
+| Memory | executable linked image with writable BSS, fixed stacks and a window free of MMIO or device aliases for transition RAM | the default 1 GiB starts at `0x8000_0000`. Eleven of 16 TOR PMP entries are needed, including four-byte boundaries for the S claim word |
 | Port | gate-exclusive, nonblocking byte RX plus blocking byte TX; usable with interrupts disabled | polled byte-stride 16550 at `0x1000_0000` |
-| Reserved devices | every register through which S/U code could stop the clock, break the port, or reset, power off or reclock the machine is listed in `platform::RESERVED`; ascending, below the image, each denied or read-only | reset ROM and `sifive_test` finisher `[0, 0x10_1000)` denied; CLINT `msip`/`mtimecmp` `[0x0200_0000, +0xBFF8)` denied; `mtime` to `+64K` read-only; UART `[0x1000_0000, +4K)` denied |
+| Reserved devices | the port, clock, reset controls and PLIC configuration must remain under M-mode control. Each board needs an independent audit of every alternate control path | reset ROM and `sifive_test` finisher `[0, 0x10_1000)` denied, CLINT `msip`/`mtimecmp` `[0x0200_0000, +0xBFF8)` denied, `mtime` to `+64K` read-only, PLIC through UART `[0x0c00_0000, 0x1000_1000)` denied except the local S claim/complete word |
 | Clock | monotonic physical counter continues under hostile S/U code | CLINT `mtime`, 10 MHz |
 | Comeback | per-hart M-timer delivery cannot be delegated or masked by S/U code | CLINT `mtimecmp` + `mie.MTIE` |
 | IPI | M-mode can summon and park every usable hart | CLINT `msip` |
@@ -47,6 +47,21 @@ constant.
 The timer premise is constitutional, not a convenience. A machine where
 firmware retains M-mode timer delivery does not satisfy the recoverable
 constitution merely because the gate can run as an S-mode payload.
+
+Both profiles restrict executable and provisional shared cells to
+`[0x8000_0000, 0xc000_0000)`. Within this window the board must decode
+ordinary RAM or leave an address unmapped. The operator obtains the populated
+extent and accounts for any peer or DMA access separately. The BeagleV-Fire
+profile assumes this contract pending a board audit. Its eight TOR entries
+also reserve low holes below the UART, retaining the readable clock and the
+local four-byte S claim/complete aperture. If the hardware rounds a boundary
+or rejects a permission, that hart cannot join.
+
+Port-routed PLIC delivery claims at most four sources per turn. A retained
+claim or exhausted budget defers work to a later timer or actuator pass.
+This bounds the loop given returning hardware accesses and timer delivery.
+The QEMU direct and port-route tests exercise delivery. Sustained level
+reassertion on a physical interrupt gateway is unverified.
 
 ## Firmware boundary
 

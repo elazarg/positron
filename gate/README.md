@@ -4,14 +4,17 @@ The [x86-64 EFI probe](x86/README.md) is built and counted separately.
 The gate and protocol described below run on RV64. The
 [hosted profile](../hosted/README.md) also compiles `shared.rs` and `wire.rs`.
 
-*Current Stage-II gate: **3414/4000** lines of Rust, assembly and linker script. Everything
+*Current Stage-II gate: **3569/4000** lines of Rust, assembly and linker script. Everything
 else on this machine, the operator put there.*
 
 **What installed code cannot reach.** Every PMP layout denies S- and U-mode
-the gate image and the devices the gate lives through: the timer and IPI
-block, the port UART and, on QEMU, the power-off register. The clock itself
-stays readable and is not writable. No checked cell may overlap these ranges
-and the operator's own `poke` is refused there too. The gate never waits more
+the gate image, timer compare and IPI registers, PLIC configuration, M contexts,
+the port UART and, on QEMU, the power-off register. The ordinary layout allows
+reading the clock and using the hart's four-byte S-mode PLIC claim register.
+A confined direct reflex can explicitly request that same word by naming its
+S claim page as `pmpshared`. The rest of the page stays denied and a transition
+cannot take the page as shared RAM. The operator's `poke` is refused across
+the reserved devices. The gate never waits more
 than 50 ms for the port's transmitter: a frame nobody is reading is cut short
 and counted in `sysreg portdrops`. A fault
 the gate recovers from while answering the port no longer changes the
@@ -26,24 +29,24 @@ It never chooses among alternatives. If you find a policy in here, that is a bug
 
 ```
 src/
-  transition.rs transactional world handoff, grants and exact rollback    819
-  harts.rs      the hart table, parking, run/park, CSR mailboxes          581
-  trap.rs       the M-mode vector, fault fixup, target-hart snapshots     300
-  verbs.rs      RV64 adapter and seven additional commands               240
-  route.rs      transactional routes, mideleg/medeleg, the PLIC           239
-  platform.rs   the RV64 runtime hardware boundary and reserved devices   192
-  port.rs       port ownership, UART service and events                   191
+  transition.rs transactional world handoff, grants and rollback          869
+  harts.rs      the hart table, parking, run/park, CSR mailboxes          624
+  trap.rs       the M-mode vector, fault fixup, target-hart snapshots     292
+  route.rs      transactional routes, mideleg/medeleg, the PLIC           253
+  verbs.rs      RV64 adapter and seven additional commands               252
+  platform.rs   the RV64 runtime hardware boundary and reserved devices   204
+  port.rs       port ownership, UART service and events                   198
   wire.rs       shared PXPT framing, CRC32 and streaming decoder          169
-  main.rs       entry, the boot handshake, hello, the actuator loop       144
-  csr.rs        the curated and sovereignty-safe CSR table                119
-  pmp.rs        reserved-device layout + checked per-hart PMP cells       117
+  main.rs       entry, the boot handshake, hello, the actuator loop       143
+  pmp.rs        reserved-device layout + checked per-hart PMP cells       134
+  csr.rs        the curated and sovereignty-safe CSR table                128
   sha256.rs     collision-resistant successor-cell sealing                108
   shared.rs     shared command dispatch and platform contract             107
+  ../link.ld    image layout and the gate-range symbols                    40
   clint.rs      watchdog timing policy over the platform clock             36
   uart.rs       byte transport semantics over the platform port            12
-  ../link.ld    image layout and the gate-range symbols                    40
                                                                          ----
-                                                                         3414
+                                                                         3569
 ```
 
 The per-file numbers are `python3 tools/kloc.py --stage stage2`, in its order.
@@ -61,23 +64,26 @@ a reason to raise it.
 
 ```rust
 loop {
-    if uart::has_byte() && port::service(usize::MAX) { /* note we heard from the operator */ }
+    if uart::has_byte() { port::service(4); }
     harts::drain_reports();
     transition::poll_timeout();
     harts::service_sysreg(c);
-    if c.cmd.load(Acquire) == harts::CMD_RUN { harts::resume_self(); }
+    if harts::take_run(c) { harts::resume_self(); }
 }
 ```
 
-Drain what arrived, in arrival order. Tell the mind about any hart that froze. There is no queue to
-prioritise and no notion of importance.
+The sketch omits the watchdog and PLIC turns. Service is bounded to four
+frames per call. A completed command updates the silence clock under the same
+port lock as the heartbeat check. A hart entering the parking loop starts
+at the top of its own 8 KiB slot, even after parking itself in a timer trap.
+It publishes a pending start until the target has published its running state.
 
 ## The anti-requirements checklist (DESIGN.md §9), audited
 
 | # | The gate must never contain | Status | Where that is decided |
 |---|---|---|---|
 | 1 | **A choice among runnable things** | satisfied | `trap.rs::trap_rust` classifies by cause, which is a lookup, not a preference. `main.rs::actuator_loop` has no queue. The watchdog preempts *to the actuator loop* unconditionally — a comeback, not a schedule. The actuator election picks a hart to serve *the port*, not a workload to run, and it is a compare-exchange rather than a preference. |
-| 2 | **A memory policy** | satisfied | No allocator, and none for anyone else. Every buffer is fixed at link time: `[HartCtl; 8]`, `[Entry; 96]`, two `[u8; 4116]` port buffers, eight 4 KiB stacks, and the transition engine's eight predecessor snapshots. `poke` writes where it is told and maps nothing; `activate` accepts a cell the operator already chose. |
+| 2 | **A memory policy** | satisfied | No allocator. Every buffer is fixed at link time, including eight 8 KiB stacks and eight predecessor snapshots. The operator chooses cells within the platform windows. |
 | 3 | **Persistent state or formats** | satisfied | The gate never touches a disk and has no disk driver to touch one with. Stateless across reboot: `hello` is recomputed every time. |
 | 4 | **A namespace** | satisfied | Physical names only: addresses, hart ids, and vector numbers that are the ISA's own cause numbers plus a fixed offset (`route.rs`, mirroring `schema.py`). Stage II adds only monotonically allocated generation and transition-capability fence identities, exactly the exception named by DESIGN.md §9.4; they name no workload object and disappear on reset. No PIDs, FDs, paths, or service namespace. |
 | 5 | **A general workload-facing interface** | satisfied, narrowed at Stage II | Ordinary S/U `ecall`s still freeze or follow the operator's route. One exact S-mode selector enters the non-returning transition surgeon with a prepared capability and fixed descriptor; it provides no service or sub-operation. DESIGN.md §9.5 records this necessary local aperture explicitly. |
@@ -119,8 +125,8 @@ M3's `pmpcell` control is deliberately narrower than raw PMP access. In one
 machine-checkable write it names an aligned power-of-two physical range; the
 target hart must be parked or frozen, the range may not overlap the gate, and
 `run` must begin inside it. The resulting PMP layout denies every lower-privilege
-CPU access outside that range. The gate neither allocates the range nor knows
-whether it is RAM, and clearing the setting restores the ordinary M1 layout.
+CPU access outside that range. The gate requires the [platform RAM window](PLATFORM.md).
+Clearing the setting restores the ordinary layout.
 Stage II's optional `pmpio` names one second checked range. Hardware eventually
 grants it RW without execute, keeps RAM RWX, and denies every interval between
 and around them. During transactional activation the gate validates and records
@@ -129,7 +135,7 @@ generation-bound `PXACKNOW` ecall installs it on that same hart and ends the
 rollback window. It cannot exist without `pmpcell` and must be cleared first.
 This transfers CPU authority to device registers; it does not quiesce DMA or
 identify a device.
-Descriptor v3 adds `pmpshared` with the same non-executable permissions. Its
+The 112-byte v1 descriptor includes `pmpshared` with the same non-executable permissions. Its
 authority follows the world, but its bytes are outside the rollbackable
 recovery/successor partition. Rollback therefore restores who may access the
 range without silently restoring an old copy of its commit cursors.
@@ -166,8 +172,19 @@ need moving.
 constructor seals its capsule. `activate` stops and snapshots the predecessor,
 validates and SHA-256 hashes one complete PMP cell, enters one S/U-mode successor hart,
 and starts a deadline. `ack` closes the rollback window; only `finalize` discards
-the predecessor snapshots. A missed deadline restores every saved register,
-privilege, PMP cell, and prior running/frozen/parked state.
+the predecessor snapshots. The transition lease covers the resume confirmation.
+Rollback restores the integer context, privilege and PMP world. The replaced
+hart starts with its ten supervisor CSRs reset and rollback restores them from
+the actual hart, including `stvec`, `satp` and `sscratch`. A translation fence
+follows PMP or `satp` changes. Live external pending lines, floating-point,
+vector and optional extension registers are outside this RV64IMAC contract.
+A failed PMP repair prevents further lower-privilege starts until reset.
+
+Gate revision 5 has two read-only synthetic `sysreg` values. `phase` (0x7c4)
+is 0 running, 1 prepared, 2 provisional or 3 acknowledged. `authority`
+(0x7c5) reports the generation whose handoff completed, including provisional
+execution before I/O is granted. The two reads are separate observations.
+Inspect the target's PMP registers independently for its physical permissions.
 From activation through finalization, ordinary mutating verbs are mechanically
 refused; reads remain available for diagnosis. Otherwise the port itself could
 rewrite sealed pages or resume a preserved predecessor and duplicate authority.
@@ -193,29 +210,47 @@ pc, stack, and descriptor must be in recovery; every other running hart must
 have a checked cell disjoint from the whole builder cell. Only after those
 checks does the gate park and snapshot the predecessor, hash staging, and enter
 the successor. On rollback the successor cannot have overwritten the recovery
-half. External `activate` deliberately remains the operator's workshop path and
-therefore takes staging ownership from the operator ledger. Device continuation
+half. The port also refuses unconfined running harts and any overlapping live
+grant. It allows transfer of the target's own exact I/O and shared grants in
+the same roles. The operator still accounts for parked users, staging and DMA.
+Device continuation
 remains ordinary recipe cargo: the gate transfers opaque ranges and never
 learns the virtio-net record that now exercises this path end to end.
 
-Descriptor v2 appends one `pmpio` value to v1. Local activation requires the
+The descriptor carries `pmpio` at offset 96. Local activation requires the
 constructor already hold that exact I/O cell, rejects overlap with every other
 live RAM/I/O cell, and snapshots it for rollback. The provisional successor
 receives no `pmpio`; `PXACKNOW` installs it non-executable on the calling
 successor hart immediately before acknowledgement becomes irreversible.
 External `ack` is refused for I/O-bearing descriptors because changing a
-running remote hart's PMP would race it. Direct routes remain refused: v2
+running remote hart's PMP would race it. Direct routes remain refused. The descriptor
 transfers register authority, not interrupt or DMA state, and recipe cargo must
 still prove the device quiet.
 
-Descriptor v3 appends one `pmpshared` value. Local activation likewise requires
+The descriptor carries `pmpshared` at offset 104. Local activation likewise requires
 the constructor already hold it and checks it against every live hart's RAM,
 I/O, and shared cells. The successor and a rolled-back predecessor see the same
 physical bytes rather than separate snapshots. The gate does not parse those
 bytes or prevent hostile cargo from decreasing a counter; trusted cargo still
 has to validate its semantic continuation before locally acknowledging. Unlike
-I/O, shared RAM is available provisionally because its writes are recoverable
-state rather than an externally irreversible effect.
+I/O, shared RAM is available provisionally. Its contents can change even on
+rollback. The platform must exclude MMIO from this RAM window.
+
+### Recheck the transition boundary
+
+```sh
+./positron build
+python3 -m unittest tests.test_gate_boot tests.test_m6_preflight
+./positron kloc --stage stage2
+```
+
+The live QEMU checks include four busy harts, a park followed by a mismatched
+cell hash, and a readback of the bottom KiB in each active stack slot. They
+also cover PLIC routes and exact PMP spans, refused device addresses in both
+RAM fields, overlapping ownership, resumed progress and supervisor CSR
+restoration. The stack check samples one build and path. The physical
+interrupt controller, hardware PMP repair failure and the BeagleV-Fire
+preflight on a real board remain untested.
 
 ## What the milestone text asked for, and what is here instead
 

@@ -266,7 +266,9 @@ class TestGateRecovery(unittest.TestCase):
         their loop. A `poke` that met one was refused BUSY: 3 of 20,000 here
         on the old gate, 40 of 40,000 in the servo investigation."""
         rig = self.launch(4)
-        rig.tick(1_000)
+        # Keep the contention workload separate from the short silence tests.
+        # A paused CI worker must not lose its harts after just 100 ms.
+        rig.tick(20_000)
         rig.poke(SCRATCH, SPIN)
         for h in (2, 3):
             rig.run(h, SCRATCH, {}, Priv.S)
@@ -285,19 +287,22 @@ class TestGateRecovery(unittest.TestCase):
         """The hart's live PMP table as [(end address, cfg byte)], off entries dropped."""
         cfg = rig.sysreg("pmpcfg0", hart=hart) | rig.sysreg("pmpcfg2", hart=hart) << 64
         table = [(rig.sysreg(f"pmpaddr{i}", hart=hart) << 2, cfg >> (8 * i) & 0xFF)
-                 for i in range(9)]
+                 for i in range(11)]
         return [entry for entry in table if entry[1]]
 
     @staticmethod
-    def reserved_default(hello):
+    def reserved_default(hello, hart):
         deny, read, open_ = 0x08, 0x09, 0x0F  # TOR with nothing, R, RWX
+        claim = 0x0C20_0004 + 0x1000 * (2 * hart + 1)
         return [
             (0x0010_1000, deny),   # reset ROM and power-off finisher
             (0x0200_0000, open_),
             (0x0200_BFF8, deny),   # msip and mtimecmp
             (0x0201_0000, read),   # mtime
-            (0x1000_0000, open_),
-            (0x1000_1000, deny),   # the port
+            (0x0C00_0000, open_),
+            (claim, deny),         # PLIC configuration and other contexts
+            (claim + 4, 0x0B),     # S claim/complete only, RW
+            (0x1000_1000, deny),   # remaining PLIC and port
             (hello.gate_start, open_),
             (hello.gate_start + hello.gate_len, deny),
             (2**56 - 4, open_),  # RV64 pmpaddr has 54 bits, in four-byte units
@@ -307,22 +312,27 @@ class TestGateRecovery(unittest.TestCase):
         rig = self.launch(4)
         hello = rig.hello()
         for h in range(4):
-            self.assertEqual(self.layout(rig, h), self.reserved_default(hello))
+            self.assertEqual(self.layout(rig, h), self.reserved_default(hello, h))
         for name in ("pmpcell", "pmpio", "pmpshared"):
             if name == "pmpio":
                 rig.sysreg("pmpcell", "w", CELL_SETTING, hart=1)
             for bad in (0x10_0000 | 12, 0x0200_0000 | 12, 0x0200_b000 | 12,
-                        0x0200_f000 | 12, 0x1000_0000 | 12, 29):
+                        0x0200_f000 | 12, 0x1000_0000 | 12, 0x0C00_0000 | 12,
+                        0x0C20_2000 | 12, 0x0C20_1000 | 12, 29):
                 with self.assertRaises(VerbError) as caught:
                     rig.sysreg(name, "w", bad, hart=1)
                 self.assertEqual(caught.exception.reason, Nak.BAD_ARGS)
                 self.assertEqual(rig.sysreg(name, hart=1), 0)
         rig.sysreg("pmpio", "w", 0x1000_1000 | 12, hart=1)
         self.assertEqual(rig.sysreg("pmpio", hart=1), 0x1000_1000 | 12)
+        # The pulse reflex explicitly requests its own S claim page.
+        rig.sysreg("pmpshared", "w", 0x0C20_3000 | 12, hart=1)
+        self.assertEqual(self.layout(rig, 1)[:2], [(0x0C20_3004, 8), (0x0C20_3008, 11)])
+        rig.sysreg("pmpshared", "w", 0, hart=1)
         # Clearing the cells restores the reserved default, not an open map.
         rig.sysreg("pmpio", "w", 0, hart=1)
         rig.sysreg("pmpcell", "w", 0, hart=1)
-        self.assertEqual(self.layout(rig, 1), self.reserved_default(hello))
+        self.assertEqual(self.layout(rig, 1), self.reserved_default(hello, 1))
 
     def stopped(self, rig, hart):
         deadline = time.monotonic() + 3
@@ -402,7 +412,8 @@ class TestGateRecovery(unittest.TestCase):
 
     def test_operator_poke_cannot_reach_them_either(self):
         rig = self.launch(1)
-        for addr in (0x0200_4000, 0x0200_0000, 0x1000_0004, 0x0010_0000):
+        for addr in (0x0200_4000, 0x0200_0000, 0x1000_0004, 0x0010_0000,
+                     0x0C00_0000, 0x0C20_0004):
             with self.subTest(addr=hex(addr)):
                 with self.assertRaises(VerbError) as caught:
                     rig.poke(addr, b"\0\0\0\0")
@@ -419,6 +430,7 @@ class TestGateHello(GateCase):
     def test_hello_describes_the_machine(self):
         h = self.rig.hello()
         self.assertEqual(h.proto_ver, schema.PROTO_VERSION)
+        self.assertEqual(h.gate_ver, 5)
         self.assertEqual(h.nharts, 4)
         self.assertEqual(h.boot_hart, 0)
         self.assertEqual(h.gate_start, 0x8000_0000)
@@ -1017,7 +1029,7 @@ class TestGatePmpCell(GateCase):
         self.assertEqual(self.rig.sysreg("pmpcell", "w", 0, hart=self.HART), 0)
         hello = self.rig.hello()
         self.assertEqual(TestGateRecovery.layout(self.rig, self.HART),
-                         TestGateRecovery.reserved_default(hello))
+                         TestGateRecovery.reserved_default(hello, self.HART))
 
         self.rig.poke(SCRATCH, SPIN)
         self.rig.run(self.HART, SCRATCH, {}, Priv.S)
@@ -1546,6 +1558,104 @@ class TestGateTransition(GateCase):
             time.sleep(0.005)
         self.fail(f"word at 0x{address:x} never satisfied predicate (last {value})")
 
+    def _wait_cell(self, hart: int, expected: int):
+        deadline = time.monotonic() + 4
+        while self.rig.sysreg("pmpcell", hart=hart) != expected:
+            if time.monotonic() >= deadline:
+                self.fail(f"hart {hart} never recovered cell 0x{expected:x}")
+            time.sleep(0.01)
+
+    def test_rollback_restores_the_supervisor_bank_on_the_successor_hart(self):
+        for csr in ("phase", "authority"):
+            self.assertEqual(self.rig.sysreg(csr), 0)
+            with self.assertRaises(VerbError) as forbidden:
+                self.rig.sysreg(csr, "w", 1)
+            self.assertEqual(forbidden.exception.reason, Nak.SOVEREIGNTY)
+        identity = self.rig.prepare()
+        self.assertEqual(self.rig.sysreg("phase"), 1)
+        descriptor, _ = self._stage(identity.generation, PUBLISH_GENERATION, deadline_us=700_000)
+        # A parked hart's last sysreg write can be newer than its trap frame.
+        # A successor must start in bare mode even when replacing an Sv39 world.
+        values = {"stvec": SCRATCH, "sscratch": 0xBEEF, "sepc": SCRATCH + 4,
+                  "sstatus": 1 << 18, "scounteren": 2, "scause": 5, "stval": 0x1234,
+                  "satp": 8 << 60 | SCRATCH >> 12}
+        accepted = {reg: self.rig.sysreg(reg, "w", value, hart=2)
+                    for reg, value in values.items()}
+        self.assertEqual(accepted["satp"], values["satp"])
+        self.rig.activate(identity.capability, descriptor)
+        self._wait_word(CELL_BASE, lambda value: value == identity.generation)
+        self.assertEqual(self.rig.sysreg("phase"), 2)
+        self.assertEqual(self.rig.sysreg("authority"), identity.generation)
+        for reg in ("stvec", "sscratch", "satp"):
+            self.assertEqual(self.rig.sysreg(reg, hart=2), 0, reg)
+        self._wait_cell(2, 0)
+        self.assertEqual((self.rig.sysreg("phase"), self.rig.sysreg("authority")), (0, 0))
+        self.assertEqual({reg: self.rig.sysreg(reg, hart=2) for reg in values}, accepted)
+
+    def test_provisional_cells_must_be_ram_before_hash_or_install(self):
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=1_000_000)
+        for base in (IO_BASE, 0x0C20_5000, 0xC000_0000):
+            for bad in (replace(descriptor, shared_cell=base | 12),
+                        replace(descriptor, cell=base | 12, pc=base, sp=base + 4096,
+                                capsule_addr=base + 128)):
+                with self.subTest(cell=bad.cell, shared=bad.shared_cell):
+                    with self.assertRaises(VerbError) as caught:
+                        self.rig.activate(identity.capability, bad)
+                    self.assertEqual((caught.exception.reason, caught.exception.detail),
+                                     (Nak.BAD_ARGS, base | 12))
+                    self.assertEqual(self.rig.sysreg("pmpcell", hart=2), 0)
+        # Validation is before the one-shot identity is consumed.
+        self.rig.activate(identity.capability, descriptor)
+        self.rig.ack(identity.generation)
+        self.rig.finalize(identity.generation)
+
+    def test_port_requires_exclusive_live_ram_and_exact_auxiliary_transfer(self):
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=1_000_000)
+        self.rig.poke(SCRATCH, SPIN)
+        for cell, pc in ((0, SCRATCH), (CELL_SETTING, descriptor.pc)):
+            self.rig.sysreg("pmpcell", "w", cell, hart=3)
+            self.rig.run(3, pc, {}, Priv.S)
+            with self.assertRaises(VerbError) as conflict:
+                self.rig.activate(identity.capability, descriptor)
+            self.assertEqual((conflict.exception.reason, conflict.exception.detail),
+                             (Nak.BAD_ARGS, 3))
+            self.assertEqual(self.rig.park(3).pc, pc)
+        self.rig.sysreg("pmpcell", "w", SCRATCH | 16, hart=2)
+        self.rig.sysreg("pmpshared", "w", SHARED_SETTING, hart=2)
+        self.rig.run(2, SCRATCH, {}, Priv.S)
+        with self.assertRaises(VerbError) as partial:
+            self.rig.activate(identity.capability, replace(descriptor, shared_cell=SHARED_BASE | 12))
+        self.assertEqual(partial.exception.reason, Nak.BAD_ARGS)
+        self.rig.activate(identity.capability, replace(descriptor, shared_cell=SHARED_SETTING))
+        self.rig.ack(identity.generation)
+        self.rig.finalize(identity.generation)
+
+    def test_park_from_busy_machine_then_hash_rollback_leaves_stack_margin(self):
+        symbols = ElfImage.from_file(GATE).symbols
+        size, top = symbols["STACK_SIZE"], symbols["__stack_top"]
+        self.assertEqual(top - symbols["__stack_bottom"], symbols["MAX_HARTS"] * size)
+        self.assertGreaterEqual(size, 8192)
+        identity = self.rig.prepare()
+        descriptor, _ = self._stage(identity.generation, SPIN)
+        self.rig.tick(10_000)
+        for hart in range(4):
+            pc = SCRATCH + hart * 4096
+            self.rig.poke(pc, SPIN)
+            self.rig.sysreg("pmpcell", "w", pc | 12, hart=hart)
+            self.rig.run(hart, pc, {}, Priv.S)
+        # There is no actuator. The timer path must take and answer this park.
+        self.assertEqual(self.rig.park(3).pc, SCRATCH + 3 * 4096)
+        self.rig.tick(100_000)
+        with self.assertRaises(VerbError) as mismatch:
+            self.rig.activate(identity.capability, replace(descriptor, cell_hash=bytes(32)))
+        self.assertEqual(mismatch.exception.reason, Nak.HASH_MISMATCH)
+        for hart in range(3):
+            self.assertEqual(self.rig.park(hart).pc, SCRATCH + hart * 4096)
+        for hart in range(4):
+            self.assertEqual(self.rig.peek(top - (hart + 1) * size, 1024), bytes(1024), hart)
+
     def test_acknowledged_successor_keeps_capsule_and_releases_predecessor(self):
         identity = self.rig.prepare()
         self.assertEqual((identity.generation, identity.capability), (1, 1))
@@ -1586,6 +1696,7 @@ class TestGateTransition(GateCase):
         counter = SCRATCH + 0x1000
         self.rig.poke(SCRATCH, COUNT_FOREVER)
         self.rig.poke(counter, b"\0" * 8)
+        self.rig.sysreg("pmpcell", "w", SCRATCH | 16, hart=2)
         self.rig.run(2, SCRATCH, {"a0": counter, "a1": 0}, Priv.S)
         before = self._wait_word(counter, lambda value: value > 100)
 
@@ -2023,7 +2134,7 @@ class TestGateTransition(GateCase):
     def test_reprepare_fences_old_identity_and_duplicate_activation(self):
         abandoned = self.rig.prepare()
         identity = self.rig.prepare()
-        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=20_000)
+        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=500_000)
 
         with self.assertRaises(VerbError) as stale_capability:
             self.rig.activate(abandoned.capability, descriptor)
@@ -2039,7 +2150,7 @@ class TestGateTransition(GateCase):
             self.rig.activate(identity.capability, descriptor)
         self.assertEqual(duplicate.exception.reason, Nak.BAD_STATE)
 
-        time.sleep(0.08)
+        self._wait_cell(2, 0)
         replacement = self.rig.prepare()
         self.assertEqual(replacement.generation, identity.generation + 1)
         self.assertEqual(replacement.capability, identity.capability + 1)

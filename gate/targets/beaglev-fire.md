@@ -162,7 +162,8 @@ The probe reports both until a physical violation identifies the real bit.
 
 Before that mutating probe, `bench/m6_preflight.py` records a read-only first
 boot verdict: the four physical hart identities and ISA privilege extensions,
-advancing physical time, eight addressable CPU PMP entries, and the complete
+advancing physical time, gate revision 5 and its protected range, the exact
+eight TOR PMP entries (including each U54's S claim word), and the complete
 GEM0 IOPMP reset state. A locked GEM0 access grant rejects the substrate without
 attempting to rewrite it.
 
@@ -199,7 +200,7 @@ The physical work proceeds in this order:
    and
 7. replace or reduce the E51 monitor, then repeat the cold-boot suite.
 
-The target is rejected if U54 M-mode ownership is incomplete, fewer than seven
+The target is rejected if U54 M-mode ownership is incomplete, fewer than eight
 writable PMP entries survive the handoff, the E51 root cannot be made
 auditable, GEM can bypass its named IOPMP, or recovery requires opaque mutable
 firmware.

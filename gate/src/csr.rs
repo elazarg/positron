@@ -24,6 +24,9 @@ macro_rules! csr_table {
     ($($num:literal),* $(,)?) => {
         /// Read a CSR by number.  `None` means "this gate cannot name it".
         pub fn read(csr: u16) -> Option<u64> {
+            if crate::platform::PMP_ENTRIES <= 8 && matches!(csr, 0x3a2 | 0x3b8..=0x3ba) {
+                return None;
+            }
             let v: u64;
             match csr {
                 $($num => unsafe { asm!(concat!("csrr {0}, ", stringify!($num)),
@@ -40,6 +43,9 @@ macro_rules! csr_table {
                 $($num => unsafe { asm!(concat!("csrw ", stringify!($num), ", {0}"),
                                         in(reg) val, options(nomem, nostack)) },)*
                 _ => return None,
+            }
+            if csr == 0x180 {
+                translation_fence();
             }
             read(csr)
         }
@@ -82,7 +88,7 @@ csr_table!(
     // lock. Writes are constitution-protected below; safely rebuilding a PMP
     // layout needs structural validation, not a raw register write.
     // On RV64 only the even-numbered pmpcfg CSRs exist.
-    0x3a0, 0x3a2, 0x3b0, 0x3b1, 0x3b2, 0x3b3, 0x3b4, 0x3b5, 0x3b6, 0x3b7, 0x3b8,
+    0x3a0, 0x3a2, 0x3b0, 0x3b1, 0x3b2, 0x3b3, 0x3b4, 0x3b5, 0x3b6, 0x3b7, 0x3b8, 0x3b9, 0x3ba,
     // Counters and identity. Writes are explicitly refused below.
     0xc00, 0xc01, 0xc02, 0xf11, 0xf12, 0xf13, 0xf14,
 );
@@ -120,7 +126,7 @@ pub fn write(csr: u16, val: u64) -> Result<u64, WriteError> {
         0x300 | 0x302 | 0x303 | 0x304 | 0x305
         | 0x340 | 0x341 | 0x342 | 0x343 | 0x344
         | 0x3a0 | 0x3a2
-        | 0x3b0 | 0x3b1 | 0x3b2 | 0x3b3 | 0x3b4 | 0x3b5 | 0x3b6 | 0x3b7 | 0x3b8 => {
+        | 0x3b0..=0x3ba => {
             Err(WriteError::Sovereignty)
         }
 
@@ -148,6 +154,10 @@ pub const MSTATUS_MIE: u64 = 1 << 3;
 pub const MSTATUS_MPIE: u64 = 1 << 7;
 pub const MSTATUS_MPP_SHIFT: u32 = 11;
 pub const MSTATUS_MPP_MASK: u64 = 3 << 11;
+
+pub fn translation_fence() {
+    unsafe { asm!("sfence.vma", options(nostack)) };
+}
 
 #[inline(always)]
 pub fn hartid() -> usize {

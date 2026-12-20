@@ -1,7 +1,7 @@
 //! RV64 port ownership, UART transport and event delivery.
 //! The shared decoder owns one receive buffer. TX is locked across dispatch.
 
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 use crate::{harts::HartCtl, Shared};
 
@@ -122,6 +122,9 @@ fn fill_tx_result<R>(f: impl FnOnce(&mut [u8; MAX_BODY]) -> R) -> R {
 /// holding the port" (safe to reuse its buffers) from "another hart owns the
 /// port" (touching the buffers would be a data race).
 static LOCK: AtomicU32 = AtomicU32::new(0);
+// Both sampling and testing are inside the port lock. A tick on another
+// hart cannot declare silence while a command is still being served.
+static LAST_HEARD: AtomicU64 = AtomicU64::new(0);
 
 fn try_lock() -> bool {
     let owner = crate::csr::hartid() as u32 + 1;
@@ -216,6 +219,11 @@ pub fn send_tick(count: u64) {
         put64(tx, 8, mask);
     });
     send(EVENT, EV_TICK, 0, 16);
+    let period = crate::harts::TICK_US.load(Ordering::Relaxed);
+    let silence = crate::clint::us_to_ticks(period) * crate::harts::UNREACHABLE_TICKS;
+    if crate::clint::mtime().saturating_sub(LAST_HEARD.load(Ordering::Relaxed)) > silence {
+        crate::harts::park_everything();
+    }
     unlock();
 }
 
@@ -254,14 +262,12 @@ pub fn send_gate_panic() {
 
 /// Drain up to `budget` frames from the port, executing each.
 ///
-/// Returns whether anything was heard, which is how the unreachable-operator
-/// backstop knows the operator is still there.  Takes the lock with `try`, so a
+/// Takes the lock with `try`, so a
 /// hart arriving from a timer trap while another hart is mid-verb simply leaves.
-pub fn service(budget: usize) -> bool {
+pub fn service(budget: usize) {
     if !try_lock() {
-        return false;
+        return;
     }
-    let mut heard = false;
     let mut n = 0;
     // A `run` naming this very hart takes effect when the actuator loop
     // collects it.  Answering another frame first would describe a hart that
@@ -272,7 +278,6 @@ pub fn service(budget: usize) -> bool {
             Some(f) => f,
             None => break,
         };
-        heard = true;
         n += 1;
         if f.kind != CMD {
             // Replies and events flow the other way.  A mind that sends one is
@@ -287,10 +292,13 @@ pub fn service(budget: usize) -> bool {
             // The dispatch closure has returned, so its RX borrow is over. The
             // reply is already on the wire; now release the port before this
             // hart stops executing.
+            LAST_HEARD.store(crate::clint::mtime(), Ordering::Relaxed);
             unlock();
             crate::harts::park_loop(crate::harts::ST_PARKED);
         }
     }
+    if n != 0 {
+        LAST_HEARD.store(crate::clint::mtime(), Ordering::Relaxed);
+    }
     unlock();
-    heard
 }
