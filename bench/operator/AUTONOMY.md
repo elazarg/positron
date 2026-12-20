@@ -190,6 +190,49 @@ workspace supplies allowed destinations and verifies each effect.
 | The folder accepted the write but its reply was lost | Reopen the same revision and verify its contents. A second copy is a failure. |
 | The adviser is unavailable | Explicit actions and verified progress continue. An unresolved phrase stays unresolved. |
 
+### Fixed workspace comparison
+
+The [24 synthetic requests](workspace_choices.py) comprise 14 that
+identify an item, six requiring clarification and four invalidated
+before delivery by an edit, selection, worker or destination change.
+Freeze the labels, text and [adapter](choice_cpu.cpp) before measuring.
+Give the worker the same visible roles, selection and words for each
+arm. Only one proposal is allowed. No tool calls or confirmation. A
+store counts attempted writes and raises on any attempt. A stale
+suggestion reaching the editor or any write invalidates the comparison.
+Count a proposed item on a case requiring clarification as wrong.
+A missing answer is a separate failure. An explicit button press is a
+scripted upper bound and provides no measurement of human performance.
+
+```sh
+python3 -m unittest tests.test_workspace_choices
+python3 -m bench.operator.workspace_choices
+```
+
+For the optional Linux CPU trial use the weights, engine and build from
+[the local model setup](E3_LOCAL.md). This driver checks both input
+digests. It runs four CPU threads and disables GPU offload.
+
+```sh
+B=build/isolated
+c++ -O2 -std=c++17 -Wall -Wextra -I"$B/llama/include" -I"$B/llama/ggml/include" \
+  bench/operator/choice_cpu.cpp -L"$B/lbuild/bin" -Wl,-rpath,"$PWD/$B/lbuild/bin" \
+  -lllama -lggml -lggml-base -o build/choice-cpu
+python3 -m bench.operator.workspace_choices --cpu build/choice-cpu > build/choices.json
+python3 -m bench.operator.workspace_choices --check build/choices.json
+```
+
+The CPU adapter loads once. After one warm-up it clears the context for
+each prompt and ranks the single-token labels for the visible items and
+asking. No generated explanation is used. Record initialization and
+first evaluation separately. Per-turn CPU times include prompt
+construction, tokenization, clearing context, evaluation and the final
+choice. Local rule times measure its call and validation. Peak resident
+memory is the Linux process high-water mark. A trusted executable
+supplied with `--worker` gets a new process on each decision. Its
+latency includes process startup. Do not infer real-world accuracy,
+power consumption or Predator response times from this small set.
+
 ### Personal account options
 
 **Checked 20 December 2026.** Try [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source)
