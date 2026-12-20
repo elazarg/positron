@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
-          python-version: '3.13.9'
+          python-version: '3.13.18'
       - name: Check both committed guide sizes and recording history
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -86,7 +86,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
-          python-version: '3.13.9'
+          python-version: '3.13.18'
       - name: Use the Rust toolchain and LLVM tools pinned in rust-toolchain.toml
         run: |
           rustup show
@@ -125,7 +125,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
-          python-version: '3.13.9'
+          python-version: '3.13.18'
       - name: Install the checked Lean launcher
         run: bash tools/ci_lean.sh
       - name: Build the pinned Lean model
@@ -148,7 +148,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
-          python-version: '3.13.9'
+          python-version: '3.13.18'
       - name: Use the Rust toolchain and LLVM tools pinned in rust-toolchain.toml
         run: |
           rustup show
