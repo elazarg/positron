@@ -326,6 +326,18 @@ cannot establish the final translation or radio state. Check both.
 The physical trials here used earlier PAD1 receivers, which can call
 the program again on a repeated status request.
 
+[Disconnected guest trials](results/GANGLION.md#when-the-reply-outlives-the-driver)
+returned correct receipts after the dashboard had replaced the loader.
+After a retried PAD2 report the trial channel checks the resident program,
+receipt and sequence on passive page 13. A mismatch ends the trial
+without a further driver command or cancellation. An unavailable check
+also leaves the channel closed. If recording, look for
+`recovered_report` and the separate `report_owner` observation. An
+absent owner result leaves the current program unknown. Neither entry
+settles a pending publication or establishes radio shutdown.
+Use `python3 -m bench.operator.report_owner --replay` to check the
+recordings without a radio.
+
 ## Recovering observations from an interrupted job
 
 On the POSIX controller, `bench.wifi_load --session` opens a private,

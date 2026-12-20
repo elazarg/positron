@@ -514,3 +514,69 @@ For new boots use the same guest prerequisites as the
 `python3 -m bench.operator.visual_cue` to compare counts or pass
 `--record` with an unused path ending in `.json.xz`. All keyboards,
 framebuffers and radio links in this experiment belong to QEMU.
+
+## When the reply outlives the driver
+
+A Wi-Fi report answered correctly even though its driver had stopped.
+In the [first four guest boots](ganglion/report-owner-v1/before.json)
+all **16 recovered replies** came back after the program supplying
+them had given way to the dashboard. A caller that relied on the reply
+alone could have continued against a different program. We stopped
+the fixture at the interrupted request each time.
+
+The [Wi-Fi caller](../wifi_board.py) now asks the receiver which
+program is active after a retried PAD2 report. The resident record,
+sequence and receipt must still agree. No other driver report is
+required. If that check fails, the caller retains the earlier observation
+and stops issuing commands in that trial. This also avoids cancelling
+work belonging to a successor. An unavailable readback leaves the
+program unconfirmed. Earlier PAD1 builds lack sequenced driver receipts.
+
+| Per four boots | First observation | [With the owner check](ganglion/report-owner-v1/guests.json) |
+|---|---:|---:|
+| Loader activations | 20 | 20 |
+| Uninterrupted reports with the loader still active | 40 | 40 |
+| Lost replies recovered after dashboard restoration | 16 | 16 |
+| Owner check stopped the caller at the interrupted page | Fixture stopped manually | 16 |
+| Fresh dashboard readings matched the starting selection | 20 | 20 |
+
+### What was observed
+
+The [plan](../operator/BODY.md#which-program-answered) used the two laptop
+profiles under KVM and TCG. Each boot included one uninterrupted activation
+of the original version 27 loader and four more with one lost reply each.
+The uninterrupted activation requested pages 24 through 27 in order.
+The other four used the same prefix through the interrupted page.
+The first trial observed the receiver after the report. The second
+used the production caller's decision and checked the sequence count
+for an extra dispatch or cancellation.
+
+The fixture compared both requests and responses in memory. Each
+interrupted report needed one transport retry and one reconnect.
+The sequence advanced once. The resident record now named generation
+13, with no trial or staged bytes. A fresh version check and the
+Processor selection agreed with the initial dashboard. The recordings
+retain counts, stage, body length, whether the body was zero, public
+resident metadata and the selections. The private receipts, packets
+and full response bodies are absent. An independent [native callback
+test](../../tests/test_touch_reports.py) counts actual driver invocations.
+
+Each guest used a fresh signing key and full 2,628-byte program uploads.
+The preview stays outside the physical release list. The guests lack
+Wi-Fi hardware and the loader stayed at stage zero. This tests
+**program identity and message recovery**. A restored dashboard gives
+no evidence that a physical transfer stopped or that DMA pages can be
+reused. A reconnect with live traffic remains untested.
+
+### Repeat the interruption
+
+```sh
+python3 -m bench.operator.report_owner --replay
+python3 -m unittest tests.test_report_owner tests.test_touch_reports tests.test_wifi_receipts
+python3 -m bench.operator.report_owner
+```
+
+Only the last command runs fresh guests. It needs the
+[desktop prerequisites](#reproduce-the-report-comparison). Pass
+`--record` with an unused path for new evidence. The current controller
+can reproduce the second matrix. Replay the first from its archive.

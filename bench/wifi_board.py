@@ -9,7 +9,7 @@ import time
 from hashlib import sha256
 from pathlib import Path
 
-from bench import touch_startup
+from bench import touch_startup, wifi_receipts
 from bench.cockpit_focus import inspect
 from bench.predator_inventory import compile_trial, dashboard_report, state
 from bench.touch_observer import dashboard
@@ -107,6 +107,51 @@ COMPANION_START = 65531
 COMPANION_STATE = 2
 
 
+class TrialEnded(ValueError):
+    """The receipt belongs to an earlier program. Retain it for the caller."""
+
+    def __init__(self, page, reply, resident):
+        super().__init__(f"Recovered report {page}, driver no longer confirmed")
+        self.page = page
+        self.reply = reply
+        self.resident = resident
+
+
+class TrialReports:
+    """Check the owner after a sequenced report crossed a reconnect."""
+
+    def __init__(self, operator, owner):
+        self.operator = operator
+        self.owner = owner
+        self.active = True
+
+    def __getattr__(self, name):
+        return getattr(self.operator, name)
+
+    async def request(self, *args, **kwargs):
+        if not self.active:
+            raise ValueError("Driver no longer confirmed")
+        reply = await self.operator.request(*args, **kwargs)
+        if getattr(reply, "retried_report", False) is not True:
+            return reply
+        page = kwargs.get("offset", args[1] if len(args) > 1 else 0)
+        self.active = False
+        wifi_receipts.observed(
+            "recovered_report",
+            page=page,
+            sequence=reply.next,
+            generation=int.from_bytes(self.owner[:4], "little"),
+        )
+        # Page 13 is resident on PAD2. Reading it cannot call the driver
+        # again. Leave a successor alone if we cannot confirm the owner.
+        resident = await self.operator.request(offset=13)
+        self.active = touch.same_report_owner(self.owner, reply, resident)
+        wifi_receipts.observed("report_owner", confirmed=self.active)
+        if not self.active:
+            raise TrialEnded(page, reply, resident)
+        return reply
+
+
 async def trial(op, release, prior, page=24, collect=None, *, companion=False):
     if companion:
         check(
@@ -119,6 +164,7 @@ async def trial(op, release, prior, page=24, collect=None, *, companion=False):
     check(await render.keyboard(op) == "dashboard", "Dashboard not in focus")
     start = time.monotonic()
     compact = usb_programs.compact(release, prior.get("receiver"))
+    channel = None
     try:
         if compact:
             await op.request(ble.PAD_UPDATE, usb_programs.STAGE, compact)
@@ -130,24 +176,28 @@ async def trial(op, release, prior, page=24, collect=None, *, companion=False):
         activated = time.monotonic()
         await op.request(ble.PAD_UPDATE, COMPANION_START if companion else 65535)
         # Read the live record directly to keep the candidate interval short.
-        version, active, _, _, digest = struct.unpack(
-            "<4I32s", (await op.request(offset=13)).data
-        )
+        owner = (await op.request(offset=13)).data
+        version, active, staging, enabled, digest = struct.unpack("<4I32s", owner)
         check(
             active == (COMPANION_STATE if companion else 1)
+            and staging == 0
+            and enabled == 1
             and version == int.from_bytes(release[8:12], "little")
             and digest == release[24:56],
             "Unexpected trial",
         )
         # A trial with several steps reads its own pages while it is live.
+        channel = TrialReports(op, owner)
         if collect:
-            report = await collect(op)
+            report = await collect(channel)
         else:
-            report = (await op.request(offset=page)).data
+            report = (await channel.request(offset=page)).data
+        check(channel.active, "Driver no longer confirmed")
     finally:
-        if op.state is None:
-            await op.request()
-        await op.request(ble.PAD_UPDATE, 65533)
+        if channel is None or channel.active:
+            if op.state is None:
+                await op.request()
+            await op.request(ble.PAD_UPDATE, 65533)
     elapsed = time.monotonic() - activated
     check(
         (await op.request(offset=13)).data

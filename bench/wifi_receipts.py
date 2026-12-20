@@ -30,6 +30,8 @@ OPERATIONS = {
 CLEANUP = {"stop", "init_stop", "recovery", "switch", "close_station"}
 OBSERVATIONS = {
     "cycle": ("runtime",),
+    "recovered_report": ("page", "sequence", "generation"),
+    "report_owner": ("confirmed",),
     "ring": ("stage", "faults"),
     "firmware": ("stage", "closed", "polls", "faults"),
     "paging": ("stage", "passed"),
@@ -93,6 +95,12 @@ def valid(row, number):
     ):
         return False
     if row["name"] == "cycle" and type(row.get("runtime")) is not bool:
+        return False
+    if row["name"] == "recovered_report" and not all(
+        type(row.get(k)) is int and row[k] > 0 for k in OBSERVATIONS["recovered_report"]
+    ):
+        return False
+    if row["name"] == "report_owner" and type(row.get("confirmed")) is not bool:
         return False
     if row["name"] == "publication":
         if not all(

@@ -962,8 +962,11 @@ reboots, pairing and manual recovery.
 passed the KVM and TCG touch trials. Keep the v0.13.4 receiver pinned
 for recovery. A [separate signed desktop](bench/results/GANGLION.md#when-a-true-report-is-old)
 passed all four guest boots and distinguished old selections from fresh
-ones. Check interrupted Wi-Fi reports on this receiver before considering
-physical deployment. The preview has no physical release entry.
+ones. [Interrupted Wi-Fi reports](bench/results/GANGLION.md#when-the-reply-outlives-the-driver)
+recovered after the loader had already stopped in all 16 guest cases.
+The caller now checks the active program. Exercise the same distinction
+during a working radio transfer and check its shutdown independently.
+The preview has no physical release entry.
 
 **Boot maintenance.** [v0.13.4](bench/BOOT-CYCLE.md) arrived over
 Bluetooth with the SanDisk in the Predator. The operator wrote and

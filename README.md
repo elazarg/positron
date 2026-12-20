@@ -77,6 +77,9 @@ The x86 link now [reports two user execution errors](bench/results/X86-LINK.md#u
 and preserves the previous result. The tests used private guest fixtures.
 A [Wi-Fi receipt inspector](bench/WIFI.md#recovering-observations-from-an-interrupted-job)
 shows completed and uncertain steps after a controller interruption.
+In [four guest boots](bench/results/GANGLION.md#when-the-reply-outlives-the-driver)
+the Wi-Fi caller stopped all 16 interrupted trials when the receiver
+confirmed that the driver had already returned to the dashboard.
 
 ## Run the Rust gate
 

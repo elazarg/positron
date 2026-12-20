@@ -1163,6 +1163,10 @@ state before a later input. Bind it to the operation that produced it.
 When a decision needs current state, ask for another reading only if
 that operation is safe to repeat. A first delivery also takes time.
 The receiver gives no guarantee that the state will hold until use.
+Even the owner can change. The [Wi-Fi experiment](bench/results/GANGLION.md#when-the-reply-outlives-the-driver)
+recovered an answer after its program had stopped. Retain the answer
+as history, check the current provider separately and end the old
+sequence when that provider is no longer confirmed.
 
 Some operations have a precise expected effect before any learning.
 For a [workspace publication](bench/operator/COPY.md), bind the bytes,

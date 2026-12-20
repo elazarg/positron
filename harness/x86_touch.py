@@ -105,13 +105,24 @@ def release(key):
     return header + live_x86.sign(key, header) + body
 
 
+def same_report_owner(meta, reply, current):
+    """A passive PAD2 reading still names this program and the same dispatch."""
+    return (current.data == meta and current.next == reply.next
+            and current.receipt == reply.receipt)
+
+
 async def active_revision(op):
     """Check both the receiver's release record and the active program."""
     meta = (await op.request(offset=13)).data
     version, trial, staged, enabled, digest = struct.unpack("<4I32s", meta)
-    (actual,) = struct.unpack("<I", (await op.request(offset=14)).data)
+    report = await op.request(offset=14)
+    (actual,) = struct.unpack("<I", report.data)
     if actual != version:
         raise ValueError("Runtime version differs from the resident record")
+    if getattr(report, "retried_report", False):
+        current = await op.request(offset=13)
+        if not same_report_owner(meta, report, current):
+            raise ValueError("Recovered version no longer confirms the active program")
     return {
         "generation": actual,
         "trial": trial,

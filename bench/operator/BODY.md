@@ -291,3 +291,9 @@ Use the native callback counter tests to check dispatch counts separately.
 This exercise has no working radio. A zero stage cannot establish
 how a live device stops, what was in flight, or whether a page is safe
 to reuse.
+
+In the [result](../results/GANGLION.md#when-the-reply-outlives-the-driver)
+the receipt remained valid after all 16 service changes. An independent
+query to the resident program separated a recovered answer from the
+ability to keep asking that program for work. The caller stopped at
+that boundary in all 16 repeats.
