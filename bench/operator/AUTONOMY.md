@@ -26,6 +26,10 @@ are still in RAM.”** The copy request covers one snapshot. Keep watching
 for the user to save or discard the later edits. Until then the restart
 question stays open. The monitor can show this without exposing the text.
 
+[Where to put a decision](PLACEMENT.md) examines response deadlines,
+device groups, overlapping tasks and a stalled parent. Topology is an
+experimental question.
+
 ### The operating loop
 
 1. **Wake** on a user request, a change the current goal depends on, a
