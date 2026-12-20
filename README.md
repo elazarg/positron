@@ -30,13 +30,18 @@ raised completions from 37 to 44 across 64 schedules. A simple rule
 that counts at the first opportunity matched all 44. Both computed
 12 unused reports.
 
-**Next, [one Ganglion across changes of worker](bench/operator/AUTONOMY.md#where-ganglion-lives).**
-Can it remember a request, notice when the store returns and tell the
-user which work would survive a restart? The [plan](PLAN.md#immediate-work)
-tests a worker reached through the ThinkPad, direct online reasoning
-with the ThinkPad off and local decisions with no network. The current
-editors use explicit requests. The Predator's Wi-Fi link still depends
-on the ThinkPad.
+**[Ganglion in the editor](worlds/native/README.md#ask-ganglion)** now
+keeps one confirmed request alive across changes of worker. In a
+[Linux window](bench/results/WORKSPACE.md#one-question-through-a-change-of-worker)
+the user closed the panel and kept editing. A fresh process checked the
+issued revision. The panel distinguished **Draft verified** from **Edits
+in memory**. The built-in rule uses selection and asks when two objects
+are visible with neither selected. The user confirms the copy.
+
+The [plan](PLAN.md#immediate-work) compares language advisers on the
+same requests before testing reasoning on the Predator. Its current
+Wi-Fi link still depends on the ThinkPad. The Predator's internal
+Windows drive is outside the storage plan.
 
 ## Run the Rust gate
 

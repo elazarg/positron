@@ -949,3 +949,37 @@ space and an interrupted report write. A waiting report is in memory
 only. The Linux recovery option applies to the separately selected
 draft copy. The report controls were tested on Linux and in Chrome.
 The packaged Windows app and physical notebook have no result here.
+
+## One question through a change of worker
+
+On 20 December 2026 the [native editor](../../worlds/native/README.md#ask-ganglion)
+ran in a virtual X display. A [fresh process](../worker_change.py)
+requested a character count. The selected draft had three characters,
+while a same-titled file in the worker's directory had ten. The user
+interaction was scripted. It confirmed the draft while the destination
+was away, closed the conversation and added four more characters.
+
+The [recording](workspace/autonomy-v1/continuity.json) shows the
+automatic check after the folder returned. Publication succeeded,
+the harness withdrew the folder again and raised a timeout instead
+of returning the receipt. A replacement worker inherited the request,
+saw the outstanding slot and chose readback. The owner discarded both
+the late suggestion and a prepared operation from the previous worker.
+The store saw **one** append. A separate reader verified exactly one
+file containing the original selection. The window reported **Draft
+verified** and **Edits in memory** for the seven-character current draft.
+
+Repeat on Linux with Python, Tk, Xvfb and xauth.
+
+```sh
+python3 -m unittest tests.test_autonomy
+xvfb-run -a python3 -m bench.worker_change > build/continuity.json
+cmp build/continuity.json bench/results/workspace/autonomy-v1/continuity.json
+```
+
+The test used a local temporary folder, a directory rename, an
+injected timeout, a local process and deterministic decisions. It
+establishes neither physical removal nor survival of an entire
+conversation after a reboot. The independent [recovery checks](#recovering-one-linux-request)
+cover just the selected Linux draft and its attempt. No online
+account, physical drive or Predator was involved.

@@ -1,0 +1,43 @@
+{
+  "v": 1,
+  "host_note_characters": 10,
+  "selection_characters": 3,
+  "worker_changed": true,
+  "conversation_closed": true,
+  "operation_after_change": "check",
+  "attempt": 1,
+  "writes": 1,
+  "independent_read": {
+    "files": 1,
+    "match": true
+  },
+  "late_suggestion": "stale",
+  "late_operation": "discarded",
+  "current_draft_bytes": 7,
+  "dirty": true,
+  "copy": "Draft verified",
+  "restart": "Edits in memory",
+  "observations": [
+    {
+      "worker": 2,
+      "operation": "wait",
+      "source": null,
+      "expected": null,
+      "observed": "waiting"
+    },
+    {
+      "worker": 2,
+      "operation": "append",
+      "source": "folder",
+      "expected": "attempt/folder",
+      "observed": "unknown"
+    },
+    {
+      "worker": 3,
+      "operation": "check",
+      "source": "folder",
+      "expected": "copy",
+      "observed": "verified"
+    }
+  ]
+}

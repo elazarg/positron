@@ -79,6 +79,41 @@ run/my-notes` and **Open latest** when you return. The status names the
 last verified copy. A later edit needs another save. Ctrl+Z undoes text
 edits. The text field remains editable during storage operations.
 
+## Ask Ganglion
+
+Try the [hosted operator](../../bench/operator/AUTONOMY.md#the-hosted-worker-interface)
+on Linux with Tk and a disposable folder.
+
+```sh
+./positron world native --gui --folder "$(mktemp -d)"
+```
+
+1. Type a draft and choose **Count text**. Open **Ganglion** in the
+   title bar or press Ctrl+Shift+S.
+2. Leave **No selection** and choose **Suggest**. The draft and its
+   counts are both visible. The rule asks which one you mean. Select
+   **Draft** and ask again. The built-in rule uses the selection and
+   cannot interpret the words in the field.
+3. Choose **Keep draft** or **Keep counts** to confirm the item yourself.
+   The counts report is computed locally for this snapshot. The task
+   uses only the attached folder. You can close the panel and keep
+   typing. A later change needs its own save.
+4. Reopen the panel. **Use separate process** and **Use local rule**
+   switch how the next decision runs. **Check current draft** asks
+   whether the latest draft can be read back now. Saving its counts
+   or a prior revision cannot settle that question.
+
+In a source checkout each separate turn runs the same rule in a fresh
+Python process. Linux `--gui --adviser PATH` replaces that option with
+**Use adviser**. Choose only a trusted executable. It receives your
+request and workspace metadata and runs with your host permissions.
+No sign-in or network service is configured by default.
+
+Only a queued draft with [Linux recovery](#keep-across-process-restarts-on-linux)
+can cross a process restart here. Conversation, queued counts and later
+edits remain in memory. The [repeatable trial](../../bench/results/WORKSPACE.md#one-question-through-a-change-of-worker)
+withdraws the selected folder and loses a reply.
+
 ## Keep when ready
 
 In the window, attach a folder or guest and select **Keep when ready**

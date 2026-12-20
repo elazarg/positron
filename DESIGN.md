@@ -1129,7 +1129,21 @@ Distinguish a new worker from a new boot. A new boot needs fresh service
 observations and a surviving record to recover a mission (§5.5).
 Model conversation history is optional. The gate gains no new role.
 
-The proposed [language experiment](bench/operator/AUTONOMY.md#autonomy-with-optional-model-advice)
+The [hosted owner](harness/autonomy.py) now implements this loop for
+one folder copy. An editor session owns the question, selected revision,
+destination instance, outstanding slot and two distinct answers. It
+can verify the requested copy while warning that the current edits
+would be lost. Each fresh decision gets a projection with a boot,
+request, worker generation, one-use turn and age of the last observed
+offer. Explicit user confirmation binds the snapshot. A check after a
+lost reply precedes any other publication. The opt-in Linux recovery
+record preserves the selected draft and outstanding slot. Restart
+creates a fresh identity and observations. Conversation and later edits
+are volatile. Predator storage has an explicit constraint. Offer RAM,
+an authorized remote store or a dedicated removable store. Never probe
+or use the internal Windows disk to find, verify or recover a copy.
+
+The [language experiment](bench/operator/AUTONOMY.md#autonomy-with-optional-model-advice)
 uses the visible selection and a fixed set of candidate objects.
 An adviser can propose an existing object or ask the user to clarify.
 The caller checks that the proposal still belongs to this request and

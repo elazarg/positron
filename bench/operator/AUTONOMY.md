@@ -89,6 +89,43 @@ exists, count a selected draft locally and check the report in RAM. That
 can prove a tool round trip and continued editing. It cannot prove a
 save. Repeat the full task with restart and readback once storage exists.
 
+### The hosted worker interface
+
+The [native window](../../worlds/native/README.md#ask-ganglion) exercises
+one task. Its [owner](../../harness/autonomy.py) can run the
+[reference rule](../../harness/workspace_worker.py) in place or start
+a new process per turn. A trusted executable selected with `--adviser`
+uses the same interface. The editor writes one JSON object to standard
+input and closes it. Return one JSON object followed by a newline on
+standard output within five seconds. For example, when the offered
+turn is `abc` and the referent is unclear, return
+`{"turn":"abc","choice":"ask"}`.
+
+- Every version 1 turn includes the operator, workspace, boot, worker
+  generation, request ID, one-use turn ID, user's words, observations
+  and a list of allowed choices. A destination is an offered name. A
+  cached offer carries its age in milliseconds. Commands receive no
+  draft bytes or folder path through the interface. Text typed into
+  the request itself is shared. The process runs with host permissions.
+- For `resolve`, inspect the visible roles and selection. Propose
+  `draft`, `counts` when visible, or `ask`. The first turn can request
+  `count` to get the character and line counts from the workspace.
+  Only a user pressing a Keep button binds the copy. Editing the text,
+  changing selection or replacing the attached store invalidates the
+  question. Replacing a worker invalidates its outstanding turn.
+- For `route`, return `wait` or the offered index as a string. The
+  workspace checks the action before dispatch. Losing the adviser
+  leaves an open question unresolved. An already confirmed task can
+  use the small local planner and shows that fallback. After an
+  uncertain append it can only check the original revision.
+- Closing the panel leaves the editor's checks active. Restart of the
+  Linux editor with an explicitly selected recovery file can recover
+  the draft request and slot. It cannot recover the conversation or
+  subsequent edits. The [trial](../results/WORKSPACE.md#one-question-through-a-change-of-worker)
+  covers a process on the same Linux host. The Predator still requires
+  a separate implementation and evidence. Use RAM, removable media or
+  an authorized remote folder there. Leave the internal disk alone.
+
 ### What we can reuse
 
 - [Keep](../../harness/keep.py) binds a selected snapshot. The workspace

@@ -45,13 +45,15 @@ reason](bench/operator/AUTONOMY.md#where-ganglion-lives). The workspace
 keeps the request, conversation, wake conditions and evidence. Change
 where the next decision runs without changing what “here” means.
 
-1. **Prove continuity in the hosted editor.** Give a fresh worker the
-   workspace's observations and operations. Put a different draft on
-   the worker's own host. Only the selected workspace draft may be
-   visible through its tools. Replace the worker between requesting a
-   copy and verifying it. A returning store must wake the task while
-   the conversation is closed. Deliver a late answer from the old worker.
-   Check that the successor can explain what is still unsaved.
+1. **Hosted continuity demonstrated.** The [native editor](worlds/native/README.md#ask-ganglion)
+   asked a fresh process to count the selected workspace draft. A
+   different file beside the worker had a different count. With the
+   panel closed, the returning folder woke a confirmed task. A lost
+   reply and a change of worker led to one verified copy and a warning
+   about later edits. Both a late suggestion and an obsolete operation
+   were [discarded](bench/results/WORKSPACE.md#one-question-through-a-change-of-worker).
+   The full conversation still lives in RAM.
+
 2. **Compare decisions.** Test [“save it”](bench/operator/AUTONOMY.md#autonomy-with-optional-model-advice)
    with a draft and a report. Compare explicit actions, a selection
    rule, a warm CPU model and an online worker on identical cases with
@@ -80,7 +82,11 @@ where the next decision runs without changing what “here” means.
 
 Keep power status, cancellable shutdown and the external display on the
 [hardware roadmap](gate/x86/ROADMAP.md). Always identify RAM-only work
-before a reset and keep the internal screen usable.
+before a reset and keep the internal screen usable. For Predator
+persistence, offer only explicitly selected removable storage or a
+remote service. Keep the internal Windows disk out of discovery,
+verification, recovery and fallback. Without a selected store, keep
+working in RAM and describe what would be lost.
 
 The [Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
 starts with known operations and an explicit request. The [first trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)

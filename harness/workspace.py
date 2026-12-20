@@ -2,6 +2,7 @@
 
 from contextlib import ExitStack
 from dataclasses import dataclass
+from time import monotonic
 from typing import Protocol
 
 
@@ -146,6 +147,7 @@ class Workspace:
         self.statistics = Statistics()
         self.stores: dict[str, Store] = {}
         self.offers: dict[str, Offer] = {}
+        self.observed_at: dict[str, float] = {}
         self.failures: dict[str, str] = {}
         self.pending: Snapshot | None = None
         self._pending_reopen = False
@@ -161,13 +163,14 @@ class Workspace:
             store.close()
             raise
         self.stores[name] = store
-        self.offers[name] = offer
+        self._observed(name, offer)
         return offer
 
     def detach(self, name: str) -> None:
         if self.pending and self.pending.source == name:
             raise ValueError("Save outcome unknown. Reconcile it before detaching.")
         self.offers.pop(name, None)
+        self.observed_at.pop(name, None)
         self.failures.pop(name, None)
         self.stores.pop(name).close()
 
@@ -180,15 +183,21 @@ class Workspace:
                 _, store = self.stores.popitem()
                 stack.callback(store.close)
             self.offers.clear()
+            self.observed_at.clear()
             self.failures.clear()
+
+    def _observed(self, name, offer):
+        self.offers[name] = offer
+        self.observed_at[name] = monotonic()
+        self.failures.pop(name, None)
+        return offer
 
     def observe(self, name: str) -> Offer | None:
         try:
-            self.offers[name] = offer = self.stores[name].probe()
-            self.failures.pop(name, None)
-            return offer
+            return self._observed(name, self.stores[name].probe())
         except (OSError, ValueError, RuntimeError) as exc:
             self.offers.pop(name, None)
+            self.observed_at.pop(name, None)
             self.failures[name] = str(exc)
             return None
 
@@ -216,8 +225,7 @@ class Workspace:
 
     def load(self, name: str, revision: int | None = None) -> Snapshot:
         store = self.stores[name]
-        self.offers[name] = offer = store.probe()
-        self.failures.pop(name, None)
+        offer = self._observed(name, store.probe())
         head = offer.require_head()
         number = head if revision is None else revision
         if not 1 <= number <= head:
@@ -231,9 +239,7 @@ class Workspace:
         item = self.pending
         if not item:
             return None
-        current = self.stores[item.source].probe()
-        self.offers[item.source] = current
-        self.failures.pop(item.source, None)
+        current = self._observed(item.source, self.stores[item.source].probe())
         head = current.require_head()
         if self._pending_reopen and not current.reopen:
             raise ValueError("Cannot confirm access from a fresh workspace")

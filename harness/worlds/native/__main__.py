@@ -207,6 +207,11 @@ def main(argv=None):
         help="Linux only. Keep a selected folder copy across restarts using this private file",
     )
     parser.add_argument("--vm", type=Path, help="Attach an optional RV64 record image")
+    parser.add_argument(
+        "--adviser",
+        type=Path,
+        help="Offer a trusted Ganglion worker executable in the editor",
+    )
     compute = parser.add_mutually_exclusive_group()
     compute.add_argument(
         "--compute",
@@ -229,6 +234,8 @@ def main(argv=None):
         parser.error("The RV64 guest requires Linux")
     if args.recovery and (WINDOWS or not args.folder):
         parser.error("--recovery needs a Linux --folder")
+    if args.adviser and (not args.gui or WINDOWS):
+        parser.error("--adviser needs a Linux --gui session")
     workspace = Workspace()
     try:
         starts = {
@@ -255,7 +262,14 @@ def main(argv=None):
                 if args.gui:
                     raise RuntimeError("Cannot open a window") from exc
             else:
-                Editor(root, workspace, starts, provider, args.service)
+                Editor(
+                    root,
+                    workspace,
+                    starts,
+                    provider,
+                    args.service,
+                    adviser=args.adviser,
+                )
                 root.mainloop()
                 return 0
         for name, path in starts.items():

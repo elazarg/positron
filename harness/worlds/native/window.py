@@ -90,7 +90,9 @@ class Mark(tk.Canvas):
 
 
 class Editor:
-    def __init__(self, root, workspace, starts, provider="local", service=None):
+    def __init__(
+        self, root, workspace, starts, provider="local", service=None, *, adviser=None
+    ):
         self.root, self.workspace = root, workspace
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.busy = False
@@ -105,6 +107,8 @@ class Editor:
         self.starts = list(starts.items())
         self.initial_provider, self.service = provider, service
         self.measured = None
+        self.conversation = None
+        self.adviser = adviser
         self.keep_buttons = {}
         self.earlier_buttons = {}
         self.recheck = None
@@ -124,6 +128,9 @@ class Editor:
         label(bar, "  /   Workspace", 16, COLORS["sub"]).pack(side="left")
         self.publish = button(bar, "Save revision", self.save, primary=True)
         self.publish.pack(side="right")
+        assistant = button(bar, "Ganglion", self.ganglion)
+        assistant.configure(fg=MINT)
+        assistant.pack(side="right", padx=(0, 12))
         label(bar, host(), 12, COLORS["sub"], face=MONO).pack(side="right", padx=20)
 
         side = tk.Frame(root, bg=SIDE, width=337)
@@ -268,8 +275,18 @@ class Editor:
             )
         self.text.focus_set()
         root.bind("<Control-s>", lambda _: self.save())
+        root.bind("<Control-Shift-S>", lambda _: self.ganglion())
         self.render()
         self.start_next()
+
+    def ganglion(self):
+        if self.busy:
+            return
+        if self.conversation is None:
+            from .assistant import Conversation
+
+            self.conversation = Conversation(self)
+        self.conversation.show()
 
     def start_next(self):
         if self.resume:
@@ -323,9 +340,13 @@ class Editor:
     def changed(self, _):
         if self.text.edit_modified():
             self.text.edit_modified(False)
+            if self.conversation:
+                self.conversation.changed()
             self.render()
 
     def render(self):
+        if self.conversation:
+            self.conversation.render()
         data = self.draft()
         self.text.tag_remove("heading", "1.0", "end")
         self.text.tag_add("heading", "1.0", "1.end")
@@ -662,9 +683,17 @@ class Editor:
             if request.product == REPORT
             else "Checking queued copy…"
         )
+        advance = request.advance
+        conversation = getattr(self, "conversation", None)
+        if conversation and conversation.owner.job is request:
+            draft = self.draft()
+
+            def advance():
+                return conversation.owner.wake(draft)
+
         self.background(
             activity,
-            request.advance,
+            advance,
             ready,
             settled=lambda: self.schedule_check(request),
         )
@@ -673,6 +702,8 @@ class Editor:
         if not snapshot:
             self.feedback.configure(text="No matching revision found. Draft retained.")
             return
+        if self.conversation:
+            self.conversation.owner.remember(snapshot)
         if snapshot.product == REPORT:
             self.feedback.configure(
                 text=f"Counts verified in {NAMES[snapshot.source]} revision {snapshot.revision}."
