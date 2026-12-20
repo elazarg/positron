@@ -1,5 +1,7 @@
 """Wi-Fi CLI modes, live dashboard titles and final operator feedback."""
 
+from pathlib import Path
+
 from bench import wifi_beacon as beacon
 from bench import wifi_board as board
 from bench import wifi_join as join
@@ -106,6 +108,12 @@ MODES = {
 
 def parser(description):
     p = board.parser(description)
+    p.add_argument(
+        "--journal",
+        type=Path,
+        metavar="NEW_FILE",
+        help="private Wi-Fi job receipts (automatic for a controller session)",
+    )
     p.add_argument(
         "--progress", action="store_true", help="report to the dashboard and stderr"
     )

@@ -22,6 +22,7 @@ from bench import wifi_join as join
 from bench import wifi_library as library
 from bench import wifi_library_rates as rates
 from bench import wifi_load, wifi_pair
+from bench import wifi_receipts as journal
 from bench import wifi_service as service
 from bench.operator import progress
 from tests.test_wifi_service import RESULTS, Station
@@ -325,6 +326,30 @@ class Exchange(unittest.IsolatedAsyncioTestCase):
                 [*(64 + p for p in book.PROBES), 39, 40],
             )
         self.assertEqual(modes, ["full", "compact", "compact", "full"])
+
+    @unittest.skipUnless(os.name == "posix", "private job journal")
+    async def test_receipt_recovery_keeps_the_original_publication_number(self):
+        path = self.tmp / "job.jsonl"
+        args = SimpleNamespace(journal=path, session=None, accel="tcg", mode="library")
+        op = self.station(drop=True)
+        with journal.recording(args):
+            result = await self.run_service(op)
+        self.assertTrue(library.passed(result))
+        report = journal.inspect(path)
+        self.assertEqual(report["driver"], "returned")
+        self.assertFalse(report["dispatch_or_result_unknown"])
+        attempts = [
+            (r["serial"], r["attempt"], r["seen"])
+            for r in report["records"]
+            if r["kind"] == "receipt" and r["name"] == "publication"
+        ]
+        self.assertEqual(attempts, [(1, 1, 0), (1, 2, 1), (2, 1, 1), (3, 1, 1)])
+        for stage in ("readback", "delivered"):
+            self.assertEqual(
+                [r["serial"] for r in report["records"] if r.get("name") == stage],
+                [1, 2, 3],
+            )
+        self.assertEqual(len(op.commands), 4)
 
     async def test_three_deliveries_one_link_and_one_receipt_replay(self):
         op = self.station(drop=True)

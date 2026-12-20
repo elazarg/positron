@@ -13,6 +13,7 @@ import time
 from hashlib import sha256
 from pathlib import Path
 
+from bench import wifi_receipts as journal
 from bench import wifi_service as service
 from bench.operator.progress import Progress
 from bench.x86_ble import check
@@ -213,6 +214,7 @@ async def receive(op, image, metadata, result, *, volume=None, before=None):
     started = time.monotonic_ns()
     limit = HANDBOOK_SENDS if volume is None else LIBRARY_SENDS
     for number in range(1, limit + 1):
+        journal.intent("publication", serial=serial, volume=volume, attempt=number)
         state = await request(op, command, commands + number, serial=serial)
         if state is None:
             return
@@ -222,6 +224,15 @@ async def receive(op, image, metadata, result, *, volume=None, before=None):
             and book["sends"] == number
             and book["missed"] + book["seen"] == number,
             "Unresolved receipt",
+        )
+        journal.observed(
+            "committed",
+            serial=serial,
+            volume=volume,
+            attempt=number,
+            commits=book["commits"],
+            seen=book["seen"],
+            missed=book["missed"],
         )
         # Page 53 is a read-only recovery path. The Bluetooth operator
         # authenticates the response. Only the paired Wi-Fi owner sees
@@ -251,6 +262,13 @@ async def receive(op, image, metadata, result, *, volume=None, before=None):
         if volume is not None:
             attempt["request_ms"] = round((time.monotonic_ns() - started) / 1e6, 3)
         attempts.append(attempt)
+        journal.receipt(
+            "publication",
+            serial=serial,
+            volume=volume,
+            attempt=number,
+            seen=book["seen"],
+        )
         service.emit({"handbook": attempt})
         if book["seen"]:
             break
@@ -266,6 +284,9 @@ async def receive(op, image, metadata, result, *, volume=None, before=None):
             line = data.split(b"\n", 1)[0]
             check(line == (PAD if volume == 1 else TIP), "Missing keyboard reference")
             result["tip"] = line.decode("ascii")
+    journal.observed(
+        "readback", serial=serial, volume=volume, probes=len(result["probes"])
+    )
     return state
 
 

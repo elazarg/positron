@@ -8,6 +8,7 @@ from math import isfinite
 from bench import wifi_direct as direct
 from bench import wifi_handbook as book
 from bench import wifi_join as join
+from bench import wifi_receipts as journal
 from bench import wifi_service as service
 from bench.operator.progress import Progress
 from harness.cockpit import render
@@ -45,6 +46,7 @@ async def deliver(op, writer, state, payload, name, row):
     if not row["book"]["seen"]:
         # The slot is committed, but it may not be released to a new action.
         return None
+    journal.observed("delivered", serial=row["serial"], volume=volume)
     await card(op, writer, row, f"{name.title()} {row['serial']} ready", row["tip"])
     row["ready_ms"] = round((time.monotonic_ns() - start) / 1e6, 3)
     service.emit(

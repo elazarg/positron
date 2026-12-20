@@ -10,6 +10,7 @@ import time
 
 from bench import wifi_input
 from bench import wifi_join as join
+from bench import wifi_receipts as journal
 from bench.operator.progress import Progress
 from bench.x86_ble import check
 from harness.cockpit import render
@@ -80,6 +81,7 @@ async def batch(op, before, count, *, observe_input=False):
             )
         return end
 
+    journal.intent("batch", requested=count, completed=before["completed"])
     await op.request(12, 32768, struct.pack("<H", count))
     deadline = time.monotonic() + 2 + 1.2 * count
     samples = []
@@ -103,12 +105,14 @@ async def batch(op, before, count, *, observe_input=False):
                 samples.append(sample)
                 emit({"input_sample": sample})
         if end["phase"] == CLOSED:
+            journal.observed("service", phase=CLOSED, completed=end.get("completed"))
             return end, None
         if end["phase"] == IDLE:
             break
         check(time.monotonic() < deadline, "Station batch timed out")
         await asyncio.sleep(0.05)
     check(end["completed"] == goal and end["tx"] == end["done"], "Incomplete batch")
+    journal.receipt("batch", completed=goal, requested=count)
     times = []
     for start in range(0, count, 8):
         packet = (await op.request(offset=42 + start // 8)).data
@@ -231,8 +235,10 @@ async def input_check(op, writer, state, result):
 
 async def open_station(op, result):
     initial = await render.status(op)
+    journal.intent("open_station")
     await op.request(offset=36)
     result["opened"] = await status(op)
+    journal.receipt("open_station", phase=result["opened"].get("phase"))
     emit({"station": result["opened"]})
     return initial
 
@@ -284,9 +290,15 @@ async def exercise(op, identity, interactive, progress, result):
 
 
 async def close_station(op, mode, initial, result):
+    journal.intent("close_station")
     await op.request(offset=27)
     result.update(await join.report(op, mode))
     result["service"] = await status(op)
+    journal.receipt(
+        "close_station",
+        phase=result["service"].get("phase"),
+        completed=result["service"].get("completed"),
+    )
     association = (await op.request(offset=50)).data
     result["association"] = dict(
         zip(

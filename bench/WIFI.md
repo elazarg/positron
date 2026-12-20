@@ -310,6 +310,46 @@ It returns one operation at a time.
   for ALIVE are the deadlines. Unrelated RX packets cannot postpone them.
   An error stops the sequencer. A timeout alone cannot stop hardware DMA.
 
+## Recovering observations from an interrupted job
+
+On the POSIX controller, `bench.wifi_load --session` opens a private,
+new journal in `tmp/wifi-receipts/` before connecting. The first
+`wifi_journal` message on stderr gives the path. Use `--journal NEW_FILE`
+to choose another private path or enable recording in a guest. Keep the
+file on the controller and out of Git. The journal contains numbered
+stages, flags and counters. It omits keys, addresses, session paths,
+payloads, program images, hashes and exception text. Ordinary output
+and tracebacks have no such filtering.
+
+Run `python3 -m bench.wifi_receipts PATH` to inspect that file offline.
+The reader never contacts a machine, resumes a job or retries a request.
+Each major trial, station operation and guide attempt records an intent
+before dispatch. An unmatched intent means dispatch or completion is
+unknown. For a guide, a commit count, a checked receipt, successful
+readback and delivery to the application are separate observations.
+The existing retries within a live transfer keep their original identity.
+
+* `active` means a writer holds the file lock. `missing` means the writer
+  is gone without a final record. `damaged` retains the valid prefix.
+  `interrupted` and `failed` describe exceptions that reached the recorder.
+* Exit zero means the driver `returned` with every intent accounted for.
+  A negative control or a failed device check can also return normally.
+  Every other outcome exits 2.
+* `last_cycle` separates radio stop, translation off and dashboard return.
+  A calibration shutdown cannot confirm the next runtime shutdown. Current
+  radio state is always unknown to the reader. Keep pages reserved when
+  shutdown is unconfirmed.
+
+Each complete line is synced locally. If a write fails, the driver blocks
+new journaled work and still attempts its normal cleanup. The journal can
+then omit later observations. `python3 -m unittest tests.test_wifi_receipts`
+uses temporary files, simulated operations, cancellation, storage errors
+and children that receive SIGINT or exit mid-request. The native fixture
+in `tests.test_wifi_library.Exchange` checks that three deliveries with one
+lost receipt still produce four attempts under three serial numbers.
+Physical timing, storage power loss and independent verification of the
+reported state remain untested.
+
 ## Before firmware startup on hardware
 
 The next driver must independently establish device ownership, isolate

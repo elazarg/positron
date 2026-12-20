@@ -42,6 +42,7 @@ from bench import wifi_handbook, wifi_library
 from bench import wifi_join as join
 from bench import wifi_modes as modes
 from bench import wifi_programs as programs
+from bench import wifi_receipts as journal
 from bench import wifi_reports as reports
 from bench import wifi_service as service
 from bench import wifi_wake as wake
@@ -68,6 +69,7 @@ async def prepare(op, physical, bare):
         return idle
     check(idle["stage"] == 1, f"Radio not adopted {idle}")
     seen = reports.ring((await op.request(offset=25 + bare)).data)
+    journal.observed("ring", stage=seen.get("stage"), faults=seen.get("faults"))
     check(
         seen["stage"] == 4 and seen["enabled"] and not seen["faults"],
         f"No receive ring {seen}",
@@ -89,6 +91,12 @@ async def finish_init(op, physical, mode, trial):
         for page in range(24, 29 if mode == "calibrate" else 27):
             row = await reports.init_report(op, page)
             steps.append(row)
+            journal.observed(
+                "init_step",
+                stage=row.get("stage"),
+                faults=row.get("faults"),
+                stopped=row.get("stopped"),
+            )
             # Only calibration reaches page 28. It stops on the Predator
             # before reporting, including when a command failed earlier.
             if mode == "calibrate" and row["stopped"]:
@@ -118,10 +126,13 @@ async def finish_init(op, physical, mode, trial):
         )
     finally:
         if "stop" not in trial:
+            journal.intent("init_stop")
             trial["stop"] = await reports.init_report(op, 29)
+            journal.receipt("init_stop", stopped=trial["stop"].get("stopped"))
         check(
             trial["stop"]["stopped"] == 1, "INIT stop unconfirmed, keep pages reserved"
         )
+        journal.observed("stopped", stopped=True)
     trial["passed"] = passed and not trial["stop"]["faults"]
 
 
@@ -195,6 +206,7 @@ async def feed(op, physical, mode=None, partial=None, *, run_station=None):
     try:
         check(idle["stage"] == 2, f"Firmware or radio not ready {idle}")
         loaded = reports.load((await op.request(offset=25)).data)
+        journal.observed("firmware", stage=loaded.get("stage"))
         seen, polls, trail = loaded, 0, []
         # The loader took every section. Give the firmware four seconds.
         while loaded["stage"] == 4 and polls < POLLS:
@@ -205,40 +217,59 @@ async def feed(op, physical, mode=None, partial=None, *, run_station=None):
             if seen["closed"]:
                 break
         result |= {"loaded": loaded, "polls": polls, "trail": trail, "seen": seen}
+        journal.observed(
+            "firmware",
+            stage=seen.get("stage"),
+            polls=polls,
+            closed=seen.get("closed"),
+            faults=seen.get("faults"),
+        )
         if (not mode or runtime) and loaded["stage"] == 4 and not seen["closed"]:
             result["error"] = reports.why((await op.request(offset=28)).data)
         if seen["closed"] > 1:
             result["second"] = reports.header((await op.request(offset=29)).data)
         if mode in programs.PAGED and reports.alive(seen, True) and seen["closed"] == 1:
             result["paging"] = await reports.page_report(op)
+            journal.observed("paging", stage=result["paging"].get("stage"))
             if mode in programs.APPLY_PHY and result["paging"]["stage"] == 4:
                 reply = await reports.phy_report(op)
                 result["phy"] = reply | {"passed": reports.phy_ack(reply)}
+                journal.observed("phy", passed=result["phy"]["passed"])
                 if mode in programs.PROFILE and result["phy"]["passed"]:
                     flags = await reports.profile_report(
                         op, mode in programs.CHANNEL_ONE
                     )
                     result["profile"] = flags | {"passed": reports.profile_ack(flags)}
+                    journal.observed("profile", passed=result["profile"]["passed"])
                     if mode in beacon.MODES and result["profile"]["passed"]:
                         result["beacon"] = await beacon.report(op)
+                        journal.observed("beacon", stage=result["beacon"].get("stage"))
                     if mode in join.MODES and result["profile"]["passed"]:
                         if mode in join.SERVICES:
                             result["join"] = {}
                             await run_station(op, result=result["join"])
                         else:
                             result["join"] = await join.report(op, mode)
+                        journal.observed("join", stage=result["join"].get("stage"))
                     if mode == "station" and result["profile"]["passed"]:
                         reply = await reports.station_report(op)
                         result["station"] = reply | {
                             "passed": reports.station_ack(reply)
                         }
+                        journal.observed("station", passed=result["station"]["passed"])
                     if mode == "aux" and result["profile"]["passed"]:
                         reply = await reports.aux_report(op)
                         result["aux"] = reply | {"passed": reports.aux_ack(reply)}
+                        journal.observed("aux", passed=result["aux"]["passed"])
         if mode and not runtime and reports.alive(seen) and seen["closed"] == 2:
             page = 30 if mode == "command" else 31
             result["command"] = reports.command_report(
                 (await op.request(offset=page)).data, mode
+            )
+            journal.observed(
+                "command",
+                passed=result["command"].get("passed"),
+                faults=result["command"].get("faults"),
             )
             if result["command"]["faults"]:
                 # Keep the record. The off switch will refuse to clear it.
@@ -253,10 +284,13 @@ async def feed(op, physical, mode=None, partial=None, *, run_station=None):
         return result
     finally:
         if not handoff:
+            journal.intent("stop")
             await stop_loader(op, idle)
+            journal.receipt("stop", stopped=True)
             if "paging" in result:
                 row = await reports.page_report(op)
                 result["paging"] = row | {"passed": reports.page_ack(row)}
+                journal.observed("paging", passed=result["paging"]["passed"])
 
 
 async def stop_loader(op, idle):
@@ -295,6 +329,7 @@ async def observe(
         and calibration["translation_off"]
         and calibration["restored"]
     ):
+        journal.observed("runtime_skipped")
         return calibration | {"runtime_skipped": True}
     if platform == "physical" and mode in programs.APPLY_PHY:
         stop = init["stop"]
@@ -305,6 +340,7 @@ async def observe(
             stop["papd"],
             stop["tx_power"],
         ) != (0x33, 11, 24748, 1, 255):
+            journal.observed("runtime_skipped")
             return calibration | {"runtime_skipped": True}
     try:
         result = await cycle(
@@ -352,6 +388,7 @@ async def cycle(
 ):
     physical = platform == "physical"
     runtime = mode in programs.RUNTIME
+    journal.observed("cycle", runtime=runtime)
     prior = await board.ready(op)
     if mode:
         check(
@@ -404,17 +441,33 @@ async def cycle(
                 progress=progress,
             )
     before = await board.state(op)
+
+    async def recover(op):
+        row = await reports.init_report(op, 29)
+        journal.observed("stopped", stopped=row.get("stopped"))
+        return row
+
+    async def turn_off(op):
+        row = await wake.probe(op, physical, True)
+        journal.observed("translation_off", translation_off=True)
+        return row
+
+    journal.intent("guard")
     guard = await wake.prepare(tmp, op, key, prior)
     result = {"platform": platform, "guard": guard}
     if mode:
         result["mode"] = mode
     try:
         try:
+            journal.receipt("guard")
+            journal.intent("ring")
             seen, times = await board.trial(
                 op, ring_release, prior, collect=lambda op: prepare(op, physical, bare)
             )
+            journal.receipt("ring", stage=seen.get("stage"), faults=seen.get("faults"))
             result["ring"] = {"build": ring_meta, "radio": seen, **times}
             result["load"] = {"build": meta}
+            journal.intent("loader")
             if mode in join.SERVICES:
                 seen, times = await board.trial(
                     op,
@@ -432,17 +485,20 @@ async def cycle(
                     prior,
                     collect=lambda op: feed(op, physical, mode, result["load"]),
                 )
+            journal.receipt("loader")
             result["load"] |= times
             if mode in programs.CONTINUE and (
                 not physical or result["load"].get("handoff")
             ):
                 trial = result["init"] = {"build": init_meta}
+                journal.intent("init")
                 _, times = await board.trial(
                     op,
                     continuation,
                     prior,
                     collect=lambda op: finish_init(op, physical, mode, trial),
                 )
+                journal.receipt("init", passed=trial.get("passed"))
                 trial.update(times)
             if physical:
                 result["stop_confirmed"] = True
@@ -453,16 +509,18 @@ async def cycle(
             if result.get("load", {}).get("handoff") and "stop" not in result.get(
                 "init", {}
             ):
+                journal.intent("recovery")
                 result["recovery"], _ = await board.trial(
                     op,
                     continuation,
                     prior,
-                    collect=lambda op: reports.init_report(op, 29),
+                    collect=recover,
                 )
+                journal.receipt("recovery", stopped=result["recovery"].get("stopped"))
             # The switch itself refuses an unconfirmed or interrupted shutdown.
-            state, times = await board.trial(
-                op, switch, prior, collect=lambda op: wake.probe(op, physical, True)
-            )
+            journal.intent("switch")
+            state, times = await board.trial(op, switch, prior, collect=turn_off)
+            journal.receipt("switch", translation_off=True)
             if mode:
                 result["shutdown"] = {"build": off_meta, "radio": state, **times}
         if not physical:
@@ -470,6 +528,7 @@ async def cycle(
         result["translation_off"] = True
         check(await board.ready(op) == prior, "Unexpected live state")
         result["restored"] = True
+        journal.observed("restored")
         if mode in join.MODES and physical and "join" in result["load"]:
             row = result["load"]["join"]
             row["same_group"] = False
@@ -580,7 +639,8 @@ async def run(args):
             print(f"Progress unavailable: {error}", file=sys.stderr)
         return result
 
-    return await wake.run(args, experiment)
+    with journal.recording(args):
+        return await wake.run(args, experiment)
 
 
 if __name__ == "__main__":
