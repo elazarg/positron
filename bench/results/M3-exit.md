@@ -1,9 +1,9 @@
-# M3 exit — society, confinement, and autonomous repair
+# M3 exit — society, confinement, and scripted repair
 
 M3 is complete on the reference QEMU `virt` machine. One operator deployment
 occupied all four harts with a NIC owner plus three independently described
 workloads, treated one workload as untrusted with a hardware PMP cell, corrupted
-the live NIC recipe, and restored service without a human.
+the live NIC recipe, and restored service with a scripted controller on the host.
 
 The evidence is:
 
@@ -90,9 +90,9 @@ bytes, and verified the 1370-byte RX segment hash. Timing:
 > with the repair in mind, and the repair was a scripted policy,
 > `harness.heal.heal_executable_corruption`, running in host Python with the
 > authoritative ELF and the clock (`time.perf_counter_ns`) on the host, under
-> QEMU. "Autonomous" means no person and no model acted. It does not mean the
-> machine repaired itself, and the figure is not a typical or worst-case healing
-> time. Recomputed from [`m3-society/verdict.json`](m3-society/verdict.json):
+> QEMU. The figure is a single observed recovery time, with no evidence of
+> host operator activity either way. It cannot establish typical or worst-case
+> healing time. Recomputed from [`m3-society/verdict.json`](m3-society/verdict.json):
 > `recovery_ns` is 25,040,495 and the controller phases 11,395,563 +
 > 10,682,898 + 2,260,293 sum to `total_ns` 24,338,754. See the
 > [experiment index](EXPERIMENTS.md#index-of-every-report).
@@ -100,7 +100,15 @@ bytes, and verified the 1370-byte RX segment hash. Timing:
 The first repaired response took 0.561 ms and the next took 0.362 ms. All warmup,
 society-window, repaired, and follow-up responses matched the exact M2 response.
 Both Ethernet rings drained, the NIC recorded zero dropped frames, and no
-unexpected trap or IRQ surfaced afterward. Human interventions: **zero**.
+unexpected trap or IRQ surfaced afterward.
+
+The historical verdict and ledger supplied zero interventions as a constant.
+The port records commands and cannot observe who is at the host. New runs
+report `human_interventions: null` and check the trap-to-resume command
+sequence, including the read, patch and verification ranges and resumed
+context. `python3 -m unittest tests.test_m3_society` checks the published
+sequence and rejects missing or extra writes. It also runs a fresh QEMU
+trial when the gate, NIC, HTTP, batch and checksum images are built.
 
 The scheduled corruption is inside the installed NIC-reflex recipe's live owner
 loop, not specifically its `_net_reflex` entry at `0x80220010`. The direct IRQ
@@ -163,9 +171,9 @@ Stage-I budget and is a falsification-#1 warning, not free margin.
 - This is QEMU `virt`, not a physical board.
 - PMP confines CPU access only. The untrusted job was safe from DMA because it
   was assigned no DMA authority, not because PMP can stop a device.
-- The deterministic recovery controller proves autonomous execution of a narrow
-  evidenced policy. It does not diagnose arbitrary state corruption, recipe
-  logic bugs, malicious hardware, or an authoritative image that is itself bad.
+- The deterministic recovery controller executes a narrow policy. It does
+  not diagnose arbitrary state corruption, recipe logic bugs, malicious
+  hardware, or an authoritative image that is itself bad.
 - The functional HTTP samples around the society run are not a new performance
   qualification. M2's 200-request Linux comparison remains the published
   throughput/latency evidence; society-under-load overhead is deferred to M4's
@@ -178,7 +186,7 @@ Stage-I budget and is a falsification-#1 warning, not free margin.
 **MET.** Three workloads ran concurrently, one under a demonstrated
 device-free PMP boundary. A scheduled corruption in live NIC reflex cargo froze
 with exact evidence and was diagnosed, minimally patched, verified, resumed, and
-returned an exact network response in 25.040 ms with no human. Assurance and
+returned an exact network response in 25.040 ms. Assurance and
 inventory audits were clean.
 
 The 25.040 ms is a single run of a scripted host-side repair of one known

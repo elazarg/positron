@@ -1,4 +1,4 @@
-"""The concurrent M3 deployment and its autonomous NIC-cargo repair."""
+"""The concurrent M3 deployment and its scripted NIC-cargo repair."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bench.m3_society import BATCH, CHECKSUM, DRIVER, GATE, HTTP, run
+from bench.m3_society import BATCH, CHECKSUM, DRIVER, GATE, HTTP, _repair_commands_match, run
 from harness.notes import Ledger, check_against_transcript
 from harness.transcript.record import read_jsonl
 from harness.transcript.replay import validate
@@ -26,7 +26,7 @@ needs_images = unittest.skipUnless(
 @needs_qemu
 @needs_images
 class TestM3Society(unittest.TestCase):
-    def test_three_workloads_survive_an_autonomously_repaired_nic_fault(self):
+    def test_three_workloads_survive_a_scripted_nic_repair(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             result = run(
@@ -43,7 +43,8 @@ class TestM3Society(unittest.TestCase):
             self.assertIn("write", phases)
 
         self.assertTrue(result["ok"], result["verdict"])
-        self.assertEqual(result["human_interventions"], 0)
+        self.assertIsNone(result["human_interventions"])
+        self.assertIn("no independent observer", result["intervention_observation"])
         self.assertLess(result["recovery_seconds"], 300)
         self.assertEqual(
             result["inventory_measured"],
@@ -78,7 +79,13 @@ class TestCommittedM3Society(unittest.TestCase):
             "published evidence must identify the corrected mechanism commit",
         )
         self.assertTrue(verdict["ok"], verdict["verdict"])
-        self.assertEqual(verdict["human_interventions"], 0)
+        # The old zero was a constant. Check what can actually be observed.
+        self.assertTrue(_repair_commands_match(records, verdict["repair"]))
+        trap = next(i for i, row in enumerate(records) if row.name == "trap")
+        write = next(i for i in range(trap, len(records)) if records[i].name == "poke")
+        for replacement in ([], [records[write]] * 2):
+            altered = records[:write] + replacement + records[write + 1:]
+            self.assertFalse(_repair_commands_match(altered, verdict["repair"]))
         self.assertLess(verdict["recovery_seconds"], 300)
         self.assertEqual(verdict["repair"]["changed_bytes"], 4)
         self.assertEqual(validate(str(transcript)), [])

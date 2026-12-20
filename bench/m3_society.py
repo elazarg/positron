@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the M3 society and autonomously repair a corrupted live NIC reflex."""
+"""Run the M3 society and measure a scripted repair of a live NIC reflex."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from harness.notes import (  # noqa: E402
     Ledger,
     check_against_transcript,
 )
-from harness.protocol.schema import Priv, vec_plic  # noqa: E402
+from harness.protocol.schema import MAX_PAYLOAD, Priv, vec_plic  # noqa: E402
 from harness.rig.gateport import GatePortConfig, GatePortRig  # noqa: E402
 from harness.rig.machine import MachineConfig  # noqa: E402
 from harness.transcript.record import read_jsonl  # noqa: E402
@@ -103,6 +103,58 @@ def _wait_trap(rig, hart: int, timeout: float = 3.0) -> Event:
             if event.name in {"trap", "irq"}:
                 raise RuntimeError(f"unexpected surfaced event while healing: {event}")
     raise RuntimeError(f"hart{hart} did not surface the injected trap")
+
+
+def _repair_commands_match(records, repair: dict) -> bool:
+    """Compare the port's trap-to-resume commands with the controller report.
+
+    This checks addresses, lengths and the resumed context. A matching command
+    sequence cannot identify who was sitting at the host.
+    """
+    traps = [
+        index for index, rec in enumerate(records)
+        if rec.dir == "evt" and rec.name == "trap"
+        and all(rec.args.get(k) == repair[k] for k in ("hart", "epc", "cause"))
+    ]
+    if len(traps) != 1:
+        return False
+
+    def chunks(verb, addr, size):
+        return [
+            (verb, addr + i, min(size - i, MAX_PAYLOAD))
+            for i in range(0, size, MAX_PAYLOAD)
+        ]
+
+    segment = repair["segment"]
+    reads = chunks("peek", segment["paddr"], segment["memsz"])
+    writes = [
+        command
+        for patch in repair["patches"]
+        for command in chunks("poke", patch["addr"], patch["len"])
+    ]
+    observed = []
+    for rec in records[traps[0] + 1:]:
+        if rec.dir != "cmd":
+            continue
+        if not rec.ok:
+            return False
+        if rec.name == "run":
+            return (
+                bool(reads and writes)
+                and observed == reads + writes + reads
+                and rec.args == {
+                    "hart": repair["hart"], "pc": repair["epc"],
+                    "priv": repair["priv"], "regs": {},
+                }
+            )
+        if rec.name == "peek":
+            size = rec.args.get("length")
+        elif rec.name == "poke":
+            size = rec.args.get("data", {}).get("len")
+        else:
+            return False
+        observed.append((rec.name, rec.args.get("addr"), size))
+    return False
 
 
 def _declare_region(
@@ -277,7 +329,7 @@ def _extend_ledger(
         "M3 society deployment",
         transcript=os.path.relpath(transcript_path, REPO),
         all_harts_occupied=True,
-        human_interventions=0,
+        human_interventions=None,
     )
 
 
@@ -715,7 +767,8 @@ def run(
             "repair": repair.to_json(),
             "recovery_ns": recovery_ns,
             "recovery_seconds": recovery_ns / 1e9,
-            "human_interventions": 0,
+            "human_interventions": None,
+            "intervention_observation": "no independent observer of the host",
             "repair_controller": "harness.heal.heal_executable_corruption",
             "pmp": pmp,
             "pmp_installed": installed_cell,
@@ -786,9 +839,11 @@ def run(
             result["repair"]["changed_bytes"] > 0
             and result["repair"]["epc"] == result["fault"]["injected_addr"]
         ),
-        "autonomous recovery is under five minutes": (
-            result["human_interventions"] == 0
-            and result["recovery_ns"] < 300 * 1_000_000_000
+        "trap to resume matches the reported repair commands": (
+            _repair_commands_match(records, result["repair"])
+        ),
+        "scripted recovery is under five minutes": (
+            0 <= result["recovery_ns"] < 300 * 1_000_000_000
         ),
         "PMP cell setting installed": result["pmp"]["setting"] == CELL_SETTING,
         "PMP lower boundary exact": result["pmp"]["addr0"] == CELL_BASE >> 2,
