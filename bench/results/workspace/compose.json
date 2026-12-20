@@ -1,0 +1,139 @@
+{
+  "worker_sha256": "4dc4252eaf3307aad5cb178b64e742a30bcef06bfd53c9c16ac491b3620ab919",
+  "cases": [
+    {
+      "case": "count-only",
+      "decisions": [
+        {
+          "worker": 1,
+          "operation": "compute",
+          "source": "service",
+          "expected": "text-statistics",
+          "observed": "verified"
+        }
+      ],
+      "external_calls": 1,
+      "writes": 0
+    },
+    {
+      "case": "counter-first",
+      "decisions": [
+        {
+          "worker": 1,
+          "operation": "wait",
+          "source": null,
+          "expected": null,
+          "observed": "waiting"
+        },
+        {
+          "worker": 1,
+          "operation": "compute",
+          "source": "service",
+          "expected": "text-statistics",
+          "observed": "text-statistics"
+        },
+        {
+          "worker": 1,
+          "operation": "append",
+          "source": "reports",
+          "expected": "attempt/reports",
+          "observed": "unknown"
+        },
+        {
+          "worker": 2,
+          "operation": "check",
+          "source": "reports",
+          "expected": "copy",
+          "observed": "verified"
+        }
+      ],
+      "external_calls": 1,
+      "writes": 1,
+      "reads": 1,
+      "second_process": {
+        "files": 1,
+        "match": true
+      }
+    },
+    {
+      "case": "store-first",
+      "decisions": [
+        {
+          "worker": 1,
+          "operation": "wait",
+          "source": null,
+          "expected": null,
+          "observed": "waiting"
+        },
+        {
+          "worker": 1,
+          "operation": "compute",
+          "source": "service",
+          "expected": "text-statistics",
+          "observed": "text-statistics"
+        },
+        {
+          "worker": 1,
+          "operation": "append",
+          "source": "reports",
+          "expected": "attempt/reports",
+          "observed": "unknown"
+        },
+        {
+          "worker": 2,
+          "operation": "check",
+          "source": "reports",
+          "expected": "copy",
+          "observed": "verified"
+        }
+      ],
+      "external_calls": 1,
+      "writes": 1,
+      "reads": 1,
+      "second_process": {
+        "files": 1,
+        "match": true
+      }
+    },
+    {
+      "case": "lost-count",
+      "decisions": [
+        {
+          "worker": 1,
+          "operation": "compute",
+          "source": "service",
+          "expected": "text-statistics",
+          "observed": "unavailable"
+        },
+        {
+          "worker": 1,
+          "operation": "compute",
+          "source": "local",
+          "expected": "text-statistics",
+          "observed": "text-statistics"
+        },
+        {
+          "worker": 1,
+          "operation": "append",
+          "source": "reports",
+          "expected": "attempt/reports",
+          "observed": "unknown"
+        },
+        {
+          "worker": 2,
+          "operation": "check",
+          "source": "reports",
+          "expected": "copy",
+          "observed": "verified"
+        }
+      ],
+      "external_calls": 1,
+      "writes": 1,
+      "reads": 1,
+      "second_process": {
+        "files": 1,
+        "match": true
+      }
+    }
+  ]
+}

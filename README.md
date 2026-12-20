@@ -16,6 +16,9 @@ In a [Linux trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
 the decision worker changed twice. The workspace recovered a lost reply,
 verified one copy and kept later edits unsaved. The test simulated the
 disconnect. A small retry handler tied the planner on both storage cases.
+The [same decision worker](bench/results/WORKSPACE.md#keeping-a-derived-result)
+also selected a counter, recovered a lost count locally and kept a
+verified copy of the report. This second exercise runs outside the editor.
 
 ## Run the Rust gate
 

@@ -1,9 +1,35 @@
-"""One in-memory request for a verified copy. The workspace serializes all calls."""
+"""One snapshot and one desired result. The workspace serializes all calls."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from harness.ganglion import Action, Worker
 from harness.workspace import Snapshot, Workspace
+
+
+@dataclass(frozen=True)
+class Computation:
+    """A pure, checked operation on draft bytes. Returning bytes certifies its result."""
+
+    source: str
+    product: str
+    available: Callable[[int], bool]
+    compute: Callable[[bytes], bytes]
+
+    @property
+    def action(self):
+        return Action("compute", self.source, "draft", self.product)
+
+    def accepts(self, size):
+        try:
+            return self.available(size)
+        except (ValueError, OSError, RuntimeError):
+            return False
+
+
+def derived(name):
+    # The workspace supplies the initial, pending and terminal facts itself.
+    return bool(name) and name not in ("draft", "copy") and "/" not in name
 
 
 @dataclass(frozen=True)
@@ -15,19 +41,39 @@ class Proposal:
 class Keep:
     """Bind the allowed provider instances and the requested bytes just once."""
 
-    def __init__(self, workspace: Workspace, data: bytes, allowed, *, record=None):
+    def __init__(
+        self,
+        workspace: Workspace,
+        data: bytes,
+        allowed,
+        *,
+        record=None,
+        product="draft",
+        computations=(),
+    ):
+        """Use allowed=None for a computation with no publication effect."""
         if workspace.pending or workspace.deferred:
             raise ValueError("Another save is in progress")
-        self.stores = {name: workspace.stores[name] for name in allowed}
-        if not self.stores:
+        if product != "draft" and not derived(product):
+            raise ValueError("Invalid product")
+        self.stores = {name: workspace.stores[name] for name in allowed or ()}
+        if not self.stores and (allowed is not None or product == "draft"):
             raise ValueError("Select a destination")
+        self.computations = {}
+        for item in computations:
+            if item.action in self.computations or not derived(item.product):
+                raise ValueError("Ambiguous computation")
+            self.computations[item.action] = item
+        self._failed = set()
+        self.product = product
         self.workspace = workspace
         self.data = bytes(data)
+        self.outputs = {"draft": self.data}
         self.worker = Worker()
         self.generation = 1
         self.record = record
         self.status, self.reason = "waiting", "Check storage"
-        self.result: Snapshot | None = None
+        self.result: Snapshot | bytes | None = None
         self._proposal = None
         self._different = {}
         self._unreadable = set()
@@ -61,8 +107,16 @@ class Keep:
         if not self.active:
             return None
         w = self.workspace
-        known = {"draft"}
+        known = set(self.outputs)
         offers = []
+        if not w.pending and self.product not in known:
+            offers.extend(
+                action
+                for action, item in self.computations.items()
+                if action.produces == self.product
+                and action not in self._failed
+                and item.accepts(len(self.data))
+            )
         heads = {}
         reasons = []
         for name, store in self.stores.items():
@@ -85,22 +139,28 @@ class Keep:
                     continue
                 heads[name] = offer.head
                 if offer.head and self._different.get(name) != offer.head:
-                    offers.append(Action("read", name, "draft", "copy"))
+                    offers.append(Action("read", name, self.product, "copy"))
                     continue
-                why = offer.objection(len(self.data))
+                # Replan with the actual output size after a computation.
+                why = offer.objection(len(self.outputs.get(self.product, b"")))
                 if why:
                     reasons.append(f"{name} unavailable ({why})")
                     continue
-                offers.append(Action("append", name, "draft", attempt))
+                offers.append(Action("append", name, self.product, attempt))
             offers.append(Action("check", name, attempt, "copy"))
 
-        step = self.worker.choose("copy", known.copy(), offers.copy())
+        goal = "copy" if self.stores else self.product
+        step = self.worker.choose(goal, known.copy(), offers.copy())
         if step is None:
+            if self.product not in known and not any(
+                step.operation == "compute" for step in offers
+            ):
+                reasons.append(f"No provider for {self.product}")
             self.reason = ". ".join(reasons) or "No eligible operation"
             return None
         if step not in offers or step.requires not in known:
             raise ValueError("Worker proposed an unavailable operation")
-        self._proposal = Proposal(step, heads[step.source])
+        self._proposal = Proposal(step, heads.get(step.source, 0))
         return self._proposal
 
     def apply(self, proposal) -> bool:
@@ -111,6 +171,23 @@ class Keep:
         w = self.workspace
         step, head = proposal.action, proposal.head
         name = step.source
+        if step.operation == "compute":
+            item = self.computations[step]
+            try:
+                value = (
+                    item.compute(self.data) if item.accepts(len(self.data)) else None
+                )
+            except (ValueError, OSError, RuntimeError):
+                value = None
+            if not isinstance(value, bytes):
+                self._failed.add(step)
+                return True
+            self.outputs[item.product] = value
+            if not self.stores:
+                self.result = value
+                self._finish("verified", name)
+            return True
+        payload = self.outputs[self.product]
         store = self.stores[name]
         if w.stores.get(name) is not store:
             self.reason = f"{name} attachment changed"
@@ -134,18 +211,18 @@ class Keep:
             except (OSError, ValueError, RuntimeError):
                 self._unreadable.add(name)
                 return True
-            if latest == self.data:
-                self._verified(Snapshot(name, head, self.data))
+            if latest == payload:
+                self._verified(Snapshot(name, head, payload))
             else:
                 self._different[name] = head
         else:
             offer = w.observe(name)
-            if not offer or offer.head != head or offer.objection(len(self.data)):
+            if not offer or offer.head != head or offer.objection(len(payload)):
                 self.reason = f"{name} offer changed"
                 return False
             self.status, self.reason = "unknown", "Awaiting readback"
             try:
-                w.dispatch(Snapshot(name, head + 1, self.data), owner=self)
+                w.dispatch(Snapshot(name, head + 1, payload), owner=self)
             except (OSError, ValueError, RuntimeError):
                 return False
         return True
@@ -154,8 +231,10 @@ class Keep:
         """One event. Stop on missing evidence. Never loop on a failed operation."""
         self._different.clear()
         self._unreadable.clear()
-        # One head comparison per provider, one publication and one readback.
-        for _ in range(len(self.stores) + 2):
+        self._failed.clear()
+        # One try per pure provider, one head comparison per store, one
+        # publication and one readback. No retries of an uncertain write.
+        for _ in range(len(self.computations) + len(self.stores) + 2):
             if not self.active:
                 break
             proposal = self.propose()
@@ -165,7 +244,9 @@ class Keep:
                 observed = self.status
                 if progressed and self.active:
                     observed = step.produces
-                    if step.operation == "read":
+                    if step in self._failed:
+                        observed = "unavailable"
+                    elif step.operation == "read":
                         observed = (
                             "unavailable"
                             if step.source in self._unreadable

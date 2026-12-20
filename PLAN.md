@@ -41,8 +41,9 @@ Ordering rule (from DESIGN.md §14): **research risk first, engineering risk las
 
 The [Ganglion experiment](bench/operator/GANGLION.md#one-request-across-a-change-of-provider)
 starts with known operations and an explicit request. The [first trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
-tied a small retry handler. Test whether the decision worker can finish
-different requests as resources change.
+tied a small retry handler. The [next trial](bench/results/WORKSPACE.md#keeping-a-derived-result)
+reused the same worker for a computed result. The next question is
+whether these decisions transfer between environments.
 
 1. [x] Record what happens today when a requested store is offline and
    when a write succeeds but its reply is lost. Add a test that requires
@@ -50,7 +51,7 @@ different requests as resources change.
 2. [x] Keep one request in memory, recheck offers on events and verify
    its effect. Replace the decision worker before and after dispatch.
    Check the real Linux editor with a temporary folder.
-3. [ ] Freeze the worker. Exercise a count and a new combination of
+3. [x] Freeze the worker. Exercise a count and a new combination of
    counting and storage. Publish where the worker needed special cases.
 4. [ ] Replay the decisions in a browser and a guest. On the Predator
    keep local input alive through a peer disconnect and check a retrieved

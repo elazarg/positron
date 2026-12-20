@@ -46,7 +46,7 @@ class Interrupted(Folder):
         raise TimeoutError("Simulated reply loss")
 
 
-def witness(path):
+def witness(path, expected=DRAFT):
     """Use a fresh process with no workspace state or provider objects."""
     return json.loads(
         subprocess.check_output(
@@ -60,7 +60,7 @@ print(json.dumps({"files": len(files), "match": len(files) == 1
 """,
                 path,
             ],
-            input=DRAFT,
+            input=expected,
         )
     )
 

@@ -1060,6 +1060,13 @@ Only that store can settle it. Readback can establish a copy even if
 there is no space for another revision. This first model has no costs,
 concurrent goals or inference about unfamiliar operations.
 
+The [composition trial](bench/results/WORKSPACE.md#keeping-a-derived-result)
+adds a checked computation on a fixed snapshot. Its output can satisfy
+the request directly or serve as the bytes for publication. An alternative
+provider may repeat a pure computation. After publication starts, only
+the original revision can settle the outstanding write. The owner
+supplies these effect rules, limits and checks to the unchanged worker.
+
 The [first x86 prototype](bench/results/GANGLION.md) keeps the last
 committed edit with the display owner. A replaceable CPU worker uses
 timings and graph freshness to vary optional redraws. It verifies local

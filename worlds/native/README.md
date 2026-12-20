@@ -102,6 +102,12 @@ for this action. The terminal and browser still use immediate Save.
 
 ## Count text
 
+To try the [combination of counting and storage](../../bench/results/WORKSPACE.md#keeping-a-derived-result)
+from the repository root on Linux, run `python3 -m bench.compose_workspace`.
+It starts a separate counter and uses temporary folders. The resulting
+reports stay separate from the note's revision history. This exercise
+uses synthetic text and leaves the editor's Count text button unchanged.
+
 Use the menu beside **Count text** to choose a provider. Press the
 button to send one snapshot. The result names the provider that counted
 it. You can keep typing. A new edit clears the count and the window

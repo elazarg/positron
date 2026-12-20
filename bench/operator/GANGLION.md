@@ -116,6 +116,12 @@ as saved. Keep the decision record separate from the public
 
 ### Does the decision transfer?
 
+**[First result](../results/WORKSPACE.md#keeping-a-derived-result),
+20 December 2026.** The worker from `ce9ae35` passed all four cases.
+The workspace gained a way to expose pure computations. The experiment
+provides evidence for reusing the decision rule with a known operation.
+Teaching an unfamiliar behavior is still open.
+
 Freeze the worker and record its revision. Give it the existing text
 counter contract. Change byte limits and withdraw a provider. A pure
 count can run elsewhere after a lost reply. Discard a late count for

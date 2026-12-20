@@ -212,3 +212,60 @@ The adapter simulates loss. No network, physical disconnect or power loss
 is involved. The editor selects a single store. The two-destination case
 runs against the same request interface outside Tk. Nothing here measures
 general language understanding, learning or transfer to another task.
+
+## Keeping a derived result
+
+The [second exercise](../compose_workspace.py) on 20 December 2026
+checked the [decision worker](../../harness/ganglion.py) against the
+source digest recorded at `ce9ae35`. The worker was unchanged. It
+received facts and offers, without access to the text, case label
+or expected result. The [four traces](workspace/compose.json)
+reproduce on Linux from the repository root.
+
+```sh
+python3 -m bench.compose_workspace | diff -u bench/results/workspace/compose.json -
+python3 -m unittest tests.test_ganglion_composition
+```
+
+The test used a fixed multilingual draft. The separately launched
+[counter](../../worlds/native/counter.py) processed one request per
+case after its two initial probes. The expected report contains nine
+characters including both newlines, and two lines. In the three storage
+cases, a separate process checked the exact report bytes and counted the
+files in a fresh folder. Each write completed but the adapter suppressed
+the reply. The test then closed the counter and replaced the worker
+before restoring access to the folder.
+
+| Case | Decision and observed result |
+|---|---|
+| Count only | Return the checked result from the service. No file requested. |
+| Counter available first | Wait for the store, compute, write once and verify after reconnect. |
+| Store available first | Wait for the counter, compute, write once and verify after reconnect. |
+| Lost count | Discard the completed count at the adapter boundary. The worker selected an allowed local provider, then wrote once and verified after reconnect. |
+
+All three stored reports matched with one numbered file each. The
+[tests](../../tests/test_ganglion_composition.py) also change the byte
+limit, withdraw a counter after its selection, reject a wrong reply,
+and check that a computed report can outlive its provider while waiting
+for enough space. The separate [editor test](#switching-count-providers)
+covers a reply that arrives after the draft changes.
+
+### What had to change
+
+- The caller names a desired product, permitted computations and, for a
+  copy, allowed stores. The [statistics adapter](../../harness/counts.py)
+  defines the output format and uses the existing service checks.
+- The [request owner](../../harness/keep.py) gained a rule for pure
+  computation. It can try an alternative after failure, keeps the
+  verified bytes and checks their actual size against the store.
+  The earlier rule for uncertain writes still blocks a second publication.
+- The worker still selects one step of a shortest path. The owner must
+  offer a path all the way to the goal before the worker starts. Providers
+  that are never available together could leave the request waiting.
+
+The experiment covers one pure computation on a draft followed by one
+optional copy. The actions, semantics and goal were supplied by the
+experimenter. The worker learned no new rules. This is a test of reuse,
+with no measured advantage over a dedicated count-and-store handler.
+The availability changes and missing replies were injected in software.
+No browser, Predator or reboot trial ran for this combination.
