@@ -200,3 +200,54 @@ The [four-guest result](../results/GANGLION.md#when-a-true-report-is-old)
 shows how a reliable channel can still give the operator an old view.
 Use the receipt to settle the request and the new sample to decide
 what is happening now.
+
+## Can an action tell us where to look
+
+The earlier comparison gave the predictor the location of a label
+and a font decoder. Try hiding both. Keep the command and the bit it
+can affect known. Can an ordinary key press teach the operator which
+part of a picture predicts the effect? We already know there is a cue
+on this dashboard and which cards support the action. This tests
+feature selection on a known problem.
+
+### Plan before sampling the screens
+
+* Use two new disposable generation 13 guests, one under KVM and one
+  under TCG. Collect the MAP view on cards 2 and 4. Press P twice on
+  each in the fixture. Sample the normalized viewport and read the
+  held bit from the guest before, between and after the two events.
+  Sample every eighth physical pixel in each direction starting at
+  (0, 40) in the 1,920 by 1,080 viewport, excluding both 40-pixel
+  strips. This gives 30,000 RGB samples per screen. Keep the grid,
+  readings and predictions. Supply no card identity, glyphs, label
+  coordinates or words to the learner.
+* At each grid position, try to associate pre-action colors with
+  ordered bit pairs (before, after). Retain all positions where the
+  correspondence runs both ways across the four actions, at least
+  one action changes the bit, one leaves it unchanged and each pair
+  of presses restores the starting color and bit. Freeze the
+  associations. For a new picture look up each retained color in
+  its own table. Ignore unrecognized colors. Predict only when
+  at least one table answers, all answering tables agree and the
+  inferred starting bit agrees with the separate reading. Pixels
+  can be highly correlated. They get no majority vote.
+* Use the matching accelerator's frozen table in the sequenced desktop
+  preview on both laptop profiles. In MAP, then STATS, visit cards
+  1, 3, 5, 6, 7 and 8 in order. Predict before each of two P events.
+  Count correct, wrong and unknown for those 24 events per boot.
+  Compare with leaving the bit unchanged, the earlier bit-only
+  learner and the hand-selected label. Keep the card and view fixed
+  through each pair. Record every disagreement, including a failure
+  to find any useful pixel. Use fresh guests, simulated input and
+  memory-backed or disposable media throughout.
+* On replay remove the learned pixels. Also substitute the preceding
+  card's last picture for the current card's first, starting with
+  the second card in each boot. Keep the new bit. Count mistakes
+  with just the bit check and with an additional comparison of
+  the picture's original selection to the current one. That last
+  guard requires independently available provenance. A time stamp
+  or a successful read alone cannot provide it.
+
+Only the fixture can press keys. Even a perfect score cannot establish
+that the colors cause the behavior, that the mapping survives a
+redesign or that the operator can discover which goal matters.
