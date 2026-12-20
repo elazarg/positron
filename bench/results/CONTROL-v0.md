@@ -73,6 +73,27 @@ one-way transfer with both machines alive and a trusted transport. Cold
 restarts, forged receipts and physical actuator behavior remain open.
 [Two-node verdict and causal record numbers](federate-v0/verdict.json)
 
+### Keeping both gates attended
+
+The original recordings above predate a change to the federation runner.
+Booting a peer or staging a successor can keep the host busy on one node
+for longer than the other gate's ten-second silence window. The unattended
+gate then parks its commit hart. Further mailbox reads still succeed, but
+the completion ticket stays at its previous value.
+
+The [current runner](../federate.py) drains each ready node's UART and uses
+the gate rig's read-only renewals while foreground commands are idle. A
+`federation gate lease` note in each new transcript counts the reads and
+answers. The gate's silence rule, the three-second ticket deadline and the
+eleven transfer checks are unchanged. A busy gate can still refuse the
+guest's local acknowledgement during source replacement, which fails the
+trial. The single-machine RTC trials still run with renewals disabled.
+
+The [live tests](../../tests/test_control_loop.py) include a separate
+destination check. It uses a 20 ms watchdog for a two-second silence
+window, leaves foreground commands idle beyond that window, then requires
+an answered renewal and a second refusal from the waiting endpoint.
+
 ## Reproduce
 
 Run from the repository root with the build prerequisites and QEMU installed.

@@ -6,6 +6,7 @@ import json
 import os
 import struct
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -101,3 +102,22 @@ class LiveAuthorityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             result = federate.run(Path(tmp) / "nodes")
             self.assertTrue(result["ok"], result["checks"])
+
+    def test_waiting_endpoint_stays_live_across_a_full_silence_window(self):
+        cargo = ElfImage.from_file(str(control_loop.CARGO))
+        _, code = cargo.flat()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "destination"
+            with federate.node(path, 2, 42, code, cargo.symbols["_federate_start"]) as dst:
+                self.assertEqual(dst.effect(7, 1, 101), 5)
+                # Shorten the guest's silence window for this control only.
+                # Send no foreground frames while the peer would be busy.
+                self.assertEqual(dst.rig.tick(20_000), 20_000)
+                raw = dst.rig.inner
+                before = raw.keepalive_count
+                time.sleep(raw.lease_window + 0.25)
+                self.assertGreater(raw.keepalive_count, before)
+                self.assertEqual(dst.effect(8, 3, 103), 5)
+            records = read_jsonl(str(path / "transcript.jsonl"))
+            [lease] = [row for row in records if row.args.get("text") == "federation gate lease"]
+            self.assertGreater(lease.args["answered"], before)

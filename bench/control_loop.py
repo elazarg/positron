@@ -66,9 +66,9 @@ def wait_word(rig, addr, value):
 
 
 @contextmanager
-def machine(directory, extra_args=()):
+def machine(directory, extra_args=(), *, keepalive_s=0):
     directory.mkdir()
-    raw = GatePortRig(GatePortConfig(kernel=str(GATE), workdir=str(directory), keepalive_s=0,
+    raw = GatePortRig(GatePortConfig(kernel=str(GATE), workdir=str(directory), keepalive_s=keepalive_s,
                                     machine=MachineConfig(extra_args=extra_args)))
     transcript = Transcript(str(directory / "transcript.jsonl"), meta={"backend": raw.name, "capabilities": sorted(raw.capabilities)})
     rig = TranscribingRig(raw, transcript)

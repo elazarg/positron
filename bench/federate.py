@@ -75,7 +75,7 @@ def node(directory, identity, mission, code, entry):
         listener.settimeout(5)
         args = ("-netdev", f"socket,id=n0,connect=127.0.0.1:{listener.getsockname()[1]}",
                 "-device", f"virtio-net-device,netdev=n0,mac={mac}")
-        with machine(directory, args) as (rig, transcript):
+        with machine(directory, args, keepalive_s=None) as (rig, transcript):
             hello = rig.hello()
             cable, _ = listener.accept()
             with cable:
@@ -95,7 +95,14 @@ def node(directory, identity, mission, code, entry):
                 rig.sysreg("pmpio", "w", JOURNAL | 16, hart=2)
                 rig.run(2, entry, {"a0": A + CAPSULE, "a1": 0, "sp": A + CELL}, Priv.S)
                 wait_word(rig, MAIL + READY, 1)
-                yield Node(rig, transcript, nic, cable)
+                # While we work on one node the other can be silent longer
+                # than its entire watchdog window, even during peer startup.
+                # Drain its UART and renew through the rig's read-only path.
+                try:
+                    with rig.inner.keepalive_while_idle():
+                        yield Node(rig, transcript, nic, cable)
+                finally:
+                    transcript.note("federation gate lease", **rig.inner.lease_status())
 
 
 def run(directory):
