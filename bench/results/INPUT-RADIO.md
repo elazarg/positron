@@ -4,6 +4,141 @@
 and advanced a real trial over Bluetooth. In QEMU the two configurations
 saw the same 30 mouse reports and made the same seven decisions.
 
+## Long sessions and rapid movement
+
+**22 December 2026, v0.13.14-lab.** The previous physical experiment
+raised two separate questions. Why did the dashboard return after
+roughly five minutes? How could the top of the screen appear frozen
+after a working click? We used the actual signed trial images on
+disposable QEMU disks, with the same confirmed v0.13.4 dashboard.
+
+### Predator repeat
+
+The [physical summary](input-radio/v0.13.14/physical.json) records
+the one-use update, two matching menu receipts **317.24 seconds**
+apart or more, a new calibration and the return. The ThinkPad timed
+the disconnected interval with its monotonic clock from after the
+first verification until before the next status command. No restarts
+or keepalives were requested during that interval. The one-use trial
+would no longer be eligible after a reset.
+
+The owner unplugged the Logitech. The controller refreshed the list
+and requested insertion while it was empty. When the owner plugged
+it back in, callbacks delivered **572 reports**. The totals across
+rest, right, down, two clicks, left, up and target were 0, 144, 259,
+263, 386, 513 and 572. The 3,412-byte trace replayed all seven
+decisions and reproduced the same X, Y and button assignment as
+[the first physical pass](#learning-from-a-physical-mouse). The rule
+averaged 0.499 µs per report. This excludes USB and display time.
+
+The owner selected Processor, moved the Logitech quickly, selected
+Bluetooth and pressed **R**. The header stayed intact. Two status
+commands failed during the transition. A later status and the return
+receipt agreed on **230 reports, 231 frames, Bluetooth selected and
+an exit by refresh**. The largest batch was one. Only the owner
+witnessed the first card on this run. The receipt retains the last
+card. This test cannot attribute the improvement to batching or
+establish uninterrupted Bluetooth coverage.
+
+The lab acknowledged the finish request. The controller reconnected
+to the original v0.13.4 dashboard and checked B's digest, sequence 2,
+empty A record and no pending boot. The update used the reserved
+SanDisk window. The controller did not open Windows storage. Firmware
+activity on physical disks was not independently instrumented.
+
+### Waiting at the input menu
+
+The development host skipped the ordinary workspace and dashboard
+startup code. Neither had a chance to stop the
+[UEFI boot watchdog](https://uefi.org/sites/default/files/resources/UEFI_Spec_2_8_C_Jan_2021.pdf#page=299).
+Firmware arms that timer for five minutes before starting a boot
+option. The [trial host](../dev_cycle/host.c) now stops it after
+checking the development context, before starting the input module.
+If firmware refuses, the host returns to the selector.
+
+After checking the image and menu, the controller disconnected and
+watched QEMU for resets. The wait starts after firmware has already
+spent several seconds starting the trial.
+
+| Guest | [v0.13.13 control](input-radio/v0.13.14/dwell-control.json) | [v0.13.14](input-radio/v0.13.14/dwell.json) |
+| --- | --- | --- |
+| KVM | Reset after 296.45 s | Still available after 315.37 s |
+| TCG | Reset after 295.41 s | Still available after 315.38 s |
+
+Both controls reached B through a guest reset, without a return request.
+Both new trials reconnected at the same cue and acknowledged a return
+request. Both returned to B without a reset. The test checked the
+consumed slot, confirmed sequence and separate internal fixture. The
+timing fits the earlier Predator return. That boot had no independent
+reset witness.
+
+### Movement between clicks
+
+The controller stayed connected while the virtual mouse calibrated,
+selected Processor, made 512 alternating horizontal steps and clicked
+Bluetooth. Each step requested an 8 ms pause. The USB device can group
+steps into fewer reports. The observer read the last card after **R**.
+
+| Guest | [Previous trial](input-radio/v0.13.14/motion-control.json) | [Current trial](input-radio/v0.13.14/motion.json) | Current map reports / frames |
+| --- | --- | --- | --- |
+| KVM | Both clicks | Both clicks | 331 / 277 |
+| TCG | Processor only | Both clicks | 301 / 223 |
+
+The previous trial serviced Bluetooth and redrew for each movement.
+The new loop consumes up to 64 queued reports between polls, clipping
+each position in order and ending the batch at every button change.
+The largest batch observed was two. The [native test](../../tests/native/dev_map.c)
+supplies a saturated queue, checks the 64-report bound and compares
+each incremental frame with a complete 1920 × 1080 render on a padded
+surface. A failed presentation must leave the card receipt unchanged.
+The one missed guest click does not establish its cause or a failure rate.
+
+### When the observer loses its radio
+
+The old map retained the lab's repaint callback. If radio shutdown
+needed to show progress, the lab drew just its changed rows over
+the map. The map's own cached copy still showed its original header
+so later pointer movement could leave the overwritten strip in place.
+The new input module withdraws that callback while the map is active.
+
+In a [separate test](input-radio/v0.13.14/display.json), QEMU removed
+the simulated USB radio after Processor was selected. Its addressed
+device list went from three devices to two. We compared full frames
+three seconds apart without moving the mouse, clicked Bluetooth and
+used **R** to reach the input menu. Both versions still handled the
+click and the key. Only the older image lost the map header.
+
+| Guest | v0.13.13 after removal | v0.13.14 after removal |
+| --- | --- | --- |
+| KVM | [Rows 57–77 overwritten](input-radio/v0.13.14/kvm/radio-removed-13.png) | [Zero changed pixels](input-radio/v0.13.14/kvm/radio-removed-14.png) |
+| TCG | [Rows 57–77 overwritten](input-radio/v0.13.14/tcg/radio-removed-13.png) | [Zero changed pixels](input-radio/v0.13.14/tcg/radio-removed-14.png) |
+
+These are physical pixel rows on the 1920 × 1080 virtual display,
+counted from zero. The screenshots show a reproducible failure with
+similar symptoms. There is no record of a USB disconnect or specific
+radio error during the original physical freeze. An interrupted
+Bluetooth read alone cannot establish either.
+
+### Rehearsals
+
+Both [short-path cycles](input-radio/v0.13.14/cycle.json) and
+[full-path cycles](input-radio/v0.13.14/reconnect.json) passed in KVM
+and TCG. Each published the same trial, booted it once, verified the
+30-report replay and a Processor click, then returned to the original
+dashboard. KVM needed a second observer connection in the short-path
+test. The full-path test deliberately lost a read after mouse insertion.
+Both guests reconnected and finished without repeating a command.
+
+The [portable](input-radio/v0.13.14/portable.json),
+[handoff](input-radio/v0.13.14/handoff.json) and
+[observer](input-radio/v0.13.14/rehearsal.json) comparisons passed
+12, six and 18 boots respectively. An earlier standalone KVM observer
+run timed out waiting for a cue reply. The complete observer comparison
+passed on a fresh run. Bluetooth can still drop during a test. All
+three comparisons use the same portable input module as the one-use
+image. The rule, candidate layout and trial definition retain the source
+digests of v0.13.7. See [reproduction commands](../dev_cycle/README.md#rehearse-without-the-laptops).
+
 ## Learning from a physical mouse
 
 **21–22 December 2026, v0.13.13-lab.** On the Predator a guided,

@@ -1,0 +1,126 @@
+[
+  {
+    "version": "v0.13.13-lab",
+    "accelerator": "kvm",
+    "sha256": "f7f5cb961f6da322489e5b87ca01abc5834e7b99b379b8b15fbbfb8171339870",
+    "size": [
+      1920,
+      1080
+    ],
+    "changed_rows": [
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77
+    ],
+    "map_after_removal": false,
+    "map_after_click": false,
+    "second_click": true,
+    "usb_devices": [
+      3,
+      2
+    ],
+    "after_refresh": "input menu",
+    "internal_identical": true,
+    "trial_consumed": true
+  },
+  {
+    "version": "v0.13.14-lab",
+    "accelerator": "kvm",
+    "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+    "size": [
+      1920,
+      1080
+    ],
+    "changed_rows": [],
+    "map_after_removal": true,
+    "map_after_click": true,
+    "second_click": true,
+    "usb_devices": [
+      3,
+      2
+    ],
+    "after_refresh": "input menu",
+    "internal_identical": true,
+    "trial_consumed": true
+  },
+  {
+    "version": "v0.13.13-lab",
+    "accelerator": "tcg",
+    "sha256": "f7f5cb961f6da322489e5b87ca01abc5834e7b99b379b8b15fbbfb8171339870",
+    "size": [
+      1920,
+      1080
+    ],
+    "changed_rows": [
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77
+    ],
+    "map_after_removal": false,
+    "map_after_click": false,
+    "second_click": true,
+    "usb_devices": [
+      3,
+      2
+    ],
+    "after_refresh": "input menu",
+    "internal_identical": true,
+    "trial_consumed": true
+  },
+  {
+    "version": "v0.13.14-lab",
+    "accelerator": "tcg",
+    "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+    "size": [
+      1920,
+      1080
+    ],
+    "changed_rows": [],
+    "map_after_removal": true,
+    "map_after_click": true,
+    "second_click": true,
+    "usb_devices": [
+      3,
+      2
+    ],
+    "after_refresh": "input menu",
+    "internal_identical": true,
+    "trial_consumed": true
+  }
+]

@@ -308,15 +308,29 @@ the experiment. Its observer starts automatically. The observer can
 report the image digest and current cue, arm a normal mouse binding
 while no mouse is present and request return to the confirmed image.
 The request names the observed image, trial and cue. The controller
-checks the confirmed image and empty slot after reconnecting.
-A hung application still needs a reset.
+checks the confirmed image and empty slot after reconnecting. This host
+bypasses the ordinary map and dashboard entry points. Like them it must
+stop the firmware boot watchdog before waiting for a person. A hung
+application still needs a reset. Removing power after the selector
+has consumed the trial leaves the confirmed dashboard selected.
 
 The input module loads a small firmware driver from embedded bytes.
 It accepts one standalone USB boot mouse on insertion, without
 disconnecting an existing driver. On return it closes its input and
-unregisters the binding before the experiment can exit. Only a click
-through the inferred input can set the map receipt. The operator checks
-that result separately from fitting and testing the fields.
+unregisters the binding before the experiment can exit. The map processes
+up to 64 reports between keyboard and radio polls. Each report updates
+the clipped position in order. A button edge ends a batch so a press
+and its release get separate frames. The map owns the display during
+this handoff. Radio startup messages cannot paint the lab over it.
+
+Only a click through the inferred input can set the map receipt. The
+press and release must hit the same card and presentation must succeed.
+The operator checks that result separately from fitting and testing the
+fields. The receipt also carries counts of input reports and presented
+frames, the largest batch and the reason the map closed. These survive
+return to the menu until the next map starts. No coordinates, key values,
+text or screen contents travel in the receipt. A successful presentation
+does not establish what was visible on the panel.
 
 ### Display surfaces
 

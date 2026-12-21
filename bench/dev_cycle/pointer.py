@@ -10,9 +10,9 @@ from bench.portable_boot.observe import wait
 from . import protocol
 
 
-async def exercise(vm, link, menu, output):
-    await link.command(menu, "2")
-    pending = Frame.read(await link.read())
+async def exercise(vm, link, menu, output, *, drop_read=False):
+    check(await link.command(menu, "2"), "Plug request unconfirmed")
+    pending = Frame.read(await link.read(None))
     check(
         pending.cue == 10 and pending.session != menu.session and not pending.done,
         "No plug request",
@@ -35,6 +35,7 @@ async def exercise(vm, link, menu, output):
         "new mouse",
         12,
     )
+    link.link.drop = drop_read
     for stage, direction in (
         (0, None),
         (1, "right"),
@@ -43,15 +44,15 @@ async def exercise(vm, link, menu, output):
         (5, "left"),
         (6, "up"),
     ):
-        frame = Frame.read(await link.read())
+        frame = Frame.read(await link.read(None))
         check(frame.cue == stage, "Wrong hotplug cue")
         if direction:
             run.stroke(vm, direction)
         elif stage == 3:
             run.click(vm)
             run.click(vm)
-        await link.command(frame, "next")
-    check(Frame.read(await link.read()).cue == 7, "No target")
+        check(await link.command(frame, "next"), "Cue unconfirmed")
+    check(Frame.read(await link.read(None)).cue == 7, "No target")
     for _ in range(4):
         vm.mouse(46, 8)
     run.click(vm)
@@ -74,11 +75,12 @@ async def exercise(vm, link, menu, output):
     )
     vm.press("ret")
     wait(vm.capture, lambda s: s.home(build.VERSION), "learned map")
-    before = await protocol.identify(link)
+    before = await protocol.identify(link.monitor)
     check(before.on_map and not before.last_card, "Wrong map state")
     vm.press("2")
     check(
-        not (await protocol.identify(link)).last_card, "Keyboard was counted as a mouse"
+        not (await protocol.identify(link.monitor)).last_card,
+        "Keyboard was counted as a mouse",
     )
     vm.press("0")
     for _ in range(3):
@@ -86,13 +88,15 @@ async def exercise(vm, link, menu, output):
     run.click(vm)
     wait(vm.capture, lambda s: s.selected("PROCESSOR"), "Processor click")
     vm.save(output / "processor.png")
-    current = await protocol.identify(link)
+    current = await protocol.identify(link.monitor)
     check(current.on_map and current.last_card == 2, "Click not reported")
+    check(current.map and current.map.frames >= 3, "Missing presentation receipt")
     return current, {
         **check_link.summary(result),
         "selected_by": result["selected_by"],
         "access": result["reply"],
         "timing": result["timing"],
         "map_card": current.last_card,
+        "map": current.public()["map"],
         "keyboard_counted": False,
     }

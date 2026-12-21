@@ -90,9 +90,23 @@ contract and name any additional device or authority it needs.
   Callbacks delivered 919 reports on the Predator. The rule passed
   reverse movements and a target click. The user and the controller
   independently confirmed a Processor selection through the learned input.
-- [ ] Explain the partial screen freeze and unrequested return. Check
-  sustained motion and a trial left idle beyond the firmware boot timeout.
-  Verify the return command after a long session.
+- [x] [Reproduce the unrequested restart in guests](bench/results/INPUT-RADIO.md#long-sessions-and-rapid-movement).
+  Both old trials reset near five minutes. Both new trials stayed
+  available for 315 seconds and returned to the dashboard on request.
+  The old Predator run has no reset witness.
+- [x] Exercise a second card click after 512 rapid movement events.
+  Both new guests passed. The map now records how much input it consumed,
+  how many frames it presented and why it exited.
+- [x] [Repeat on the Predator](bench/results/INPUT-RADIO.md#predator-repeat)
+  after 317 seconds without a controller. The header stayed intact
+  and the owner selected Processor and Bluetooth. After **R** the
+  receipt confirmed Bluetooth. The lab acknowledged the return to B.
+  Removing the simulated radio in both older guests overwrote the
+  header. Both new guests kept the map. The original physical cause
+  remains unconfirmed.
+- [ ] Keep observing through the handoff to the map. Recover an interrupted
+  read without resending a cue. Check a live map receipt before **R** on
+  the Predator and account for any gaps in Bluetooth coverage.
 - [ ] Identify the built-in pad using an explicit
   firmware description before making any I²C transaction. A catalog
   address alone cannot establish the device type.

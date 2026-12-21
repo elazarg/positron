@@ -1,13 +1,23 @@
 """Ask the one-shot trial what it is, or return to the signed selector."""
 
 import struct
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 
 from bench.input_lab.wire import CUES, FRAME, check
 
 IDENTIFY = 0x82
 FINISH = 0x83
 METADATA = struct.Struct("<8s4I32sI4B")
+COUNTERS = struct.Struct("<II2B")
+EXITS = ("none", "refresh", "input_lost", "display_failed", "finish")
+
+
+@dataclass(frozen=True)
+class MapStats:
+    reports: int
+    frames: int
+    max_batch: int
+    exit: str
 
 
 @dataclass(frozen=True)
@@ -22,13 +32,11 @@ class Receipt:
     returning: int
     on_map: int
     last_card: int
+    map: MapStats | None = None
 
     @classmethod
     def parse(cls, data):
-        check(
-            len(data) == FRAME and not any(data[METADATA.size :]),
-            "Malformed trial receipt",
-        )
+        check(len(data) == FRAME, "Malformed trial receipt")
         (
             magic,
             sequence,
@@ -43,7 +51,7 @@ class Receipt:
             card,
         ) = METADATA.unpack_from(data)
         check(
-            magic == b"POSLAB01"
+            magic in (b"POSLAB01", b"POSLAB02")
             and sequence
             and slot < 2
             and kind == 1
@@ -55,6 +63,23 @@ class Receipt:
             cue < len(CUES) and returning < 2 and on_map < 2 and card <= 8,
             "Unknown trial state",
         )
+        used = METADATA.size
+        stats = None
+        if magic == b"POSLAB02":
+            reports, frames, peak, reason = COUNTERS.unpack_from(data, used)
+            check(
+                peak <= min(64, reports)
+                and bool(reports) == bool(peak)
+                and reason < len(EXITS)
+                and not (on_map and reason)
+                and (not on_map or frames)
+                and (on_map or reason or not (reports or frames))
+                and (not card or (reports >= 2 and frames >= 3)),
+                "Invalid map counters",
+            )
+            stats = MapStats(reports, frames, peak, EXITS[reason])
+            used += COUNTERS.size
+        check(not any(data[used:]), "Unexpected trial receipt extension")
         return cls(
             sequence,
             slot,
@@ -66,10 +91,13 @@ class Receipt:
             returning,
             on_map,
             card,
+            stats,
         )
 
     def public(self):
-        return {k: v for k, v in vars(self).items() if k != "session"}
+        return {
+            k: v for k, v in asdict(self).items() if k != "session" and v is not None
+        }
 
 
 async def identify(monitor, expected=None):
@@ -88,5 +116,10 @@ async def finish(monitor, receipt):
         "<32sIB", bytes.fromhex(receipt.sha256), receipt.session, receipt.cue
     )
     ack = await monitor.exchange(FINISH, data, Receipt.parse)
-    check(vars(ack) == (vars(receipt) | {"returning": 1}), "Return request unconfirmed")
+    # Pointer activity can continue between the read and the return request.
+    check(
+        (ack.map is None) == (receipt.map is None)
+        and ack == replace(receipt, returning=1, map=ack.map),
+        "Return request unconfirmed",
+    )
     return ack

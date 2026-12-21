@@ -53,6 +53,11 @@ static void repaint(void) {
     render(host, &state, 0);
 }
 
+/* The development map services its observer once per input batch. */
+static void service_map(void) {
+    if (sink->peer->active) sink->service(&trace.stream);
+}
+
 /* Only a one-use trial has a caller to return to. The response may
  * still be draining in ATT fragments. Do not start another cue. */
 static void finish_trial(struct companion *peer) {
@@ -85,6 +90,7 @@ static int practice(void) {
     dropped = 0;
     struct companion *peer = sink ? sink->peer : 0;
     int managed = peer && peer->development;
+    if (managed) peer->pump = 0;
     if (managed && peer->development == 2) {
         finish_trial(peer);
         return 0;
@@ -244,6 +250,10 @@ static int practice(void) {
                 else {
                     if (state.linked) link_to_peer(0);
                     if (!managed && peer && peer->active) peer->power(0);
+                    if (managed) {
+                        peer->repaint = 0; /* Only the map may paint until it gives back the screen. */
+                        peer->pump = service_map;
+                    }
                     live = 1;
                     t->fresh = 1;
                     return managed || state.source == USB_RAW;
@@ -271,11 +281,6 @@ static int practice(void) {
 
 static int read_motion(struct relative *r) {
     if (!live) return 0;
-    struct companion *peer = sink->peer;
-    if (peer && peer->development && peer->active) {
-        sink->service(&trace.stream);
-        if (peer->development == 2) return -1;
-    }
     struct motion m;
     int status = poll(&m);
     if (!status) return 0;

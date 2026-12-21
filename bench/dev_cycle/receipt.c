@@ -16,7 +16,7 @@ static int prepare(struct loaded *app) {
     if (t->magic != TICKET_MAGIC || !t->sequence || t->slot >= 2 || t->kind != TRIAL_BOOT ||
         !t->running || t->length < 512 || t->length > WINDOW || t->length % 512)
         return 0;
-    copy(identity, (const u8 *)"POSLAB01", 8);
+    copy(identity, (const u8 *)"POSLAB02", 8);
     store32(identity + 8, t->sequence);
     store32(identity + 12, t->slot);
     store32(identity + 16, t->kind);
@@ -54,7 +54,11 @@ static int manage(const u8 *p, u32 n, u8 *out) {
     out[61] = finish;
     out[62] = observer.on_map;
     out[63] = observer.last_card;
-    for (unsigned i = 64; i < FRAME; ++i) out[i] = 0;
+    store32(out + 64, observer.map_reports);
+    store32(out + 68, observer.map_frames);
+    out[72] = observer.max_batch;
+    out[73] = observer.map_exit;
+    for (unsigned i = 74; i < FRAME; ++i) out[i] = 0;
     return 1;
 }
 static const struct development_api service = {prepare, manage};

@@ -6,7 +6,7 @@ at the two-second prompt for the ordinary portable map. Other machines
 start portable. Keep the SanDisk inserted during a session.
 
 The confirmed generation 13 dashboard is **v0.13.4** in slot B. The
-input lab is **v0.13.13-lab** in slot A for one boot. The controller
+input lab is **v0.13.14-lab** in slot A for one boot. The controller
 publishes a signed trial and requests one restart. Before execution the
 selector clears the trial record and verifies that it is empty. Returning
 from the trial starts B in the same boot. A full reboot after consumption
@@ -66,12 +66,26 @@ boot mouse. A local **W** starts the same wait. **R** cancels. The
 After a raw USB pass, press **Enter** and click **Processor** on the map.
 Leave it selected. Type **quit** in the controller terminal before asking
 for the receipt. Only a press and release through the inferred input
-on the same card can set the last-card field. The last click remains
-visible in **status** after **R** until the next map starts.
-Keyboard navigation does not earn a pointer result.
+on the same card can set the last-card field. The map records it after
+presenting the selection. The last click remains visible in **status**
+after **R** until the next map starts. Keyboard navigation does not earn
+a pointer result.
+
+**Reading the map receipt.** With the current trial, `on_map` indicates a
+live map. `last_card` is 0 before a click, 1 for Bluetooth, 2 for
+Processor. The `map` object counts accepted pointer reports and successful
+frames and gives the largest batch. Press and release each end a batch.
+The exit field distinguishes **refresh** (R), **input_lost** and
+**display_failed**. A receipt can show input and drawing progress even
+if the panel looks stale. It cannot verify the pixels on the real screen.
+The controller also accepts older receipts that lack this object.
+
 The [first physical pass](../results/INPUT-RADIO.md#learning-from-a-physical-mouse)
-included a partial screen freeze and an unexplained return to the
-dashboard. Read the trace before refreshing or ending the experiment.
+included a partial screen freeze and an unexpected return to the
+dashboard. The [timeout test](../results/INPUT-RADIO.md#long-sessions-and-rapid-movement)
+reproduces the reboot in guests. The new host stops the firmware boot
+timer before waiting for input. Read the trace before refreshing or
+ending the experiment.
 
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle status
@@ -161,3 +175,35 @@ python3 -m bench.dev_cycle.preview --accel both --output build/dev-preview
 python3 -m bench.dev_cycle.rehearse --accel both --output build/dev-cycle
 python3 -m bench.input_lab.monitor --frames build/dev-cycle/kvm/plug.frames --details
 ```
+
+The extended checks use the same disposable disks. The full-path
+rehearsal deliberately drops one read after insertion. The controller
+can reconnect to read a frame. It never retries an uncertain command.
+The motion check sends 512 relative steps between two card clicks.
+The default idle check disconnects the central and waits 315 seconds
+per guest before reconnecting and asking the lab to finish.
+
+```sh
+TMP=$(mktemp -d)
+python3 -m bench.dev_cycle.rehearse --full-path --drop-read --output "$TMP/reconnect"
+python3 -m bench.dev_cycle.dwell --motion --seconds 2 --output "$TMP/motion"
+python3 -m bench.dev_cycle.dwell --output "$TMP/dwell"
+```
+
+For a paired control, rebuild the earlier source with the same toolchain.
+The harness checks the entire earlier build manifest before booting.
+It records an unexpected reset or missed second click in the reference
+run. The current image must remain available and pass both clicks.
+
+```sh
+mkdir "$TMP/old"
+git archive 07511d5b | tar -x -C "$TMP/old"
+python3 -m bench.dev_cycle.dwell --reference "$TMP/old" --motion --seconds 2 --output "$TMP/motion-control"
+python3 -m bench.dev_cycle.dwell --reference "$TMP/old" --output "$TMP/dwell-control"
+python3 -m bench.dev_cycle.display --reference "$TMP/old" --output "$TMP/display"
+```
+
+The last command removes the simulated USB radio from each guest while
+Processor is selected. It checks the change in the USB device list,
+compares screen rows before and after removal, clicks Bluetooth and
+presses **R**. It needs no radio or physical input on the host.

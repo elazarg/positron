@@ -1,0 +1,322 @@
+{
+  "entry_sha256": "714199b98d8bea506c4a27190310f4162cd319ddad42bd44fa8a0363684ce7cf",
+  "version": "v0.13.14-lab",
+  "companion": {
+    "trial": 89,
+    "header_sha256": "66cfb145a5d6b1c9010d1cb6d59aa59ebefe5f71de618ca7b11f8d688bba4a18",
+    "dashboard_sha256": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747"
+  },
+  "before": {
+    "usb": 18,
+    "expected_port": 18,
+    "reboot_blocked": 0,
+    "fault": 0,
+    "selected": 0,
+    "slot": 1,
+    "sequence": 2,
+    "kind": 2,
+    "sha256": "20396d5dbdf6d5c2c5c77a72ccd01d78c0ad9c15066fe7e44a08044365146011",
+    "seq_a": 0,
+    "kind_a": 0,
+    "seq_b": 2,
+    "kind_b": 2
+  },
+  "trial": {
+    "sequence": 3,
+    "slot": 0,
+    "kind": 1,
+    "length": 81408,
+    "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e"
+  },
+  "publication": {
+    "changed_bytes_sent": 80616,
+    "candidate_sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+    "done": 81408,
+    "total": 81408,
+    "writes": 21,
+    "syncs": 3,
+    "target": 0,
+    "fault": 0
+  },
+  "selection": {
+    "usb": 18,
+    "expected_port": 18,
+    "reboot_blocked": 0,
+    "fault": 0,
+    "selected": 1,
+    "slot": 1,
+    "sequence": 2,
+    "kind": 2,
+    "sha256": "20396d5dbdf6d5c2c5c77a72ccd01d78c0ad9c15066fe7e44a08044365146011",
+    "seq_a": 3,
+    "kind_a": 1,
+    "seq_b": 2,
+    "kind_b": 2
+  },
+  "restart_acknowledged": true,
+  "retries": 0,
+  "observed": {
+    "sequence": 3,
+    "slot": 0,
+    "kind": 1,
+    "length": 81408,
+    "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+    "cue": 10,
+    "returning": 0,
+    "on_map": 0,
+    "last_card": 0,
+    "map": {
+      "reports": 0,
+      "frames": 0,
+      "max_batch": 0,
+      "exit": "none"
+    }
+  },
+  "unattended_seconds_before_status": 317.24,
+  "after_wait": {
+    "sequence": 3,
+    "slot": 0,
+    "kind": 1,
+    "length": 81408,
+    "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+    "cue": 10,
+    "returning": 0,
+    "on_map": 0,
+    "last_card": 0,
+    "map": {
+      "reports": 0,
+      "frames": 0,
+      "max_batch": 0,
+      "exit": "none"
+    }
+  },
+  "attempts": [
+    {
+      "source": "USB mouse",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 2,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "opened",
+      "reply": {
+        "efi": "0000000000000000",
+        "detail": 129,
+        "operation": "PLUG CALLBACK",
+        "owner": "NEW MOUSE"
+      },
+      "samples": 572,
+      "replay": "matched",
+      "verdict": "passed",
+      "reason": "none",
+      "fields": [
+        [
+          8,
+          8,
+          1
+        ],
+        [
+          16,
+          8,
+          1
+        ],
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "timing": {
+        "ticks_per_ms": 2594822,
+        "feed_ticks": 740024,
+        "max_feed_ticks": 2004,
+        "min_delivery_ticks": 1060,
+        "max_advance_ticks": 1400,
+        "mean_feed_us": 0.499,
+        "max_feed_us": 0.772,
+        "min_delivery_us": 0.409,
+        "max_advance_us": 0.54
+      },
+      "cues": [
+        {
+          "cue": "rest",
+          "cause": "keyboard",
+          "next": "right",
+          "total": 0,
+          "idle": 1090,
+          "waiting": 0,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 129,
+            "operation": "PLUG CALLBACK",
+            "owner": "NEW MOUSE"
+          }
+        },
+        {
+          "cue": "right",
+          "cause": "keyboard",
+          "next": "down",
+          "total": 144,
+          "idle": 1336,
+          "waiting": 0,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 129,
+            "operation": "PLUG CALLBACK",
+            "owner": "NEW MOUSE"
+          }
+        },
+        {
+          "cue": "down",
+          "cause": "keyboard",
+          "next": "click",
+          "total": 259,
+          "idle": 1535,
+          "waiting": 0,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 129,
+            "operation": "PLUG CALLBACK",
+            "owner": "NEW MOUSE"
+          }
+        },
+        {
+          "cue": "click",
+          "cause": "keyboard",
+          "next": "left",
+          "total": 263,
+          "idle": 1705,
+          "waiting": 0,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 129,
+            "operation": "PLUG CALLBACK",
+            "owner": "NEW MOUSE"
+          }
+        },
+        {
+          "cue": "left",
+          "cause": "keyboard",
+          "next": "up",
+          "total": 386,
+          "idle": 1899,
+          "waiting": 0,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 129,
+            "operation": "PLUG CALLBACK",
+            "owner": "NEW MOUSE"
+          }
+        },
+        {
+          "cue": "up",
+          "cause": "keyboard",
+          "next": "target",
+          "total": 513,
+          "idle": 2090,
+          "waiting": 0,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 129,
+            "operation": "PLUG CALLBACK",
+            "owner": "NEW MOUSE"
+          }
+        },
+        {
+          "cue": "target",
+          "cause": "report",
+          "next": "passed",
+          "total": 572,
+          "idle": 2240,
+          "waiting": 0,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 129,
+            "operation": "PLUG CALLBACK",
+            "owner": "NEW MOUSE"
+          }
+        }
+      ]
+    }
+  ],
+  "trace_bytes": 3412,
+  "operator_confirmed_cards": [
+    2,
+    1
+  ],
+  "operator_reported_intact_header": true,
+  "operator_reported_refresh_worked": true,
+  "interrupted_status_calls": 2,
+  "after_refresh": {
+    "sequence": 3,
+    "slot": 0,
+    "kind": 1,
+    "length": 81408,
+    "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+    "cue": 10,
+    "returning": 0,
+    "on_map": 0,
+    "last_card": 1,
+    "map": {
+      "reports": 230,
+      "frames": 231,
+      "max_batch": 1,
+      "exit": "refresh"
+    }
+  },
+  "finish": {
+    "sequence": 3,
+    "slot": 0,
+    "kind": 1,
+    "length": 81408,
+    "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+    "cue": 10,
+    "returning": 0,
+    "on_map": 0,
+    "last_card": 1,
+    "map": {
+      "reports": 230,
+      "frames": 231,
+      "max_batch": 1,
+      "exit": "refresh"
+    }
+  },
+  "return_acknowledged": true,
+  "returned": {
+    "version": "v0.13.4",
+    "retries": 0,
+    "boot": {
+      "usb": 18,
+      "expected_port": 18,
+      "reboot_blocked": 0,
+      "fault": 0,
+      "selected": 0,
+      "slot": 1,
+      "sequence": 2,
+      "kind": 2,
+      "sha256": "20396d5dbdf6d5c2c5c77a72ccd01d78c0ad9c15066fe7e44a08044365146011",
+      "seq_a": 0,
+      "kind_a": 0,
+      "seq_b": 2,
+      "kind_b": 2
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Watch the input trial over Bluetooth
 
-Input Lab v0.13.13 has two stand-alone configurations. The [control](../input_lab/README.md)
+Input Lab v0.13.14 has two stand-alone configurations. The [control](../input_lab/README.md)
 runs from two files with no radio software. The **assisted** stick adds
 an EFI parent and a private observer key. Its parent starts the entire
 control application from memory. Both configurations use the same

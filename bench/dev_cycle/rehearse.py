@@ -16,7 +16,7 @@ from bench.ble_usb import Controller
 from bench.boot_cycle import media, operator, ovmf, rehearse, stall
 from bench.input_lab.wire import Frame, check
 from bench.input_radio import fixture
-from bench.input_radio.protocol import Monitor
+from bench.input_radio.monitor import Observer
 from bench.portable_boot import drivers, managed
 from bench.portable_boot.guest import Guest
 from bench.x86_ble import Peer
@@ -51,6 +51,17 @@ class Radio(fixture.Radio):
         return super().wait(condition, seconds)
 
 
+class TrialPeer(Peer):
+    async def reconnect(self):
+        self.radio.disconnect()
+        # The simulated controller reuses handle 1. A delayed ATT packet
+        # from the previous connection must not cross the disconnect.
+        with self.radio.lock:
+            self.radio.acl.clear()
+            self.radio.replies.clear()
+        self.connect()
+
+
 @contextmanager
 def live_radio(radio):
     # Native updates run synchronously. Once the guest restarts, service
@@ -68,7 +79,7 @@ def live_radio(radio):
         task.join(timeout=2)
 
 
-async def cycle(key, accel, kit, confirmed, image, output, *, short):
+async def cycle(key, accel, kit, confirmed, image, output, *, short, drop_read=False):
     files, arena, fw = kit
     entry, _info = startup.profile(files)
     trace_key = secrets.token_bytes(16)
@@ -133,11 +144,12 @@ async def cycle(key, accel, kit, confirmed, image, output, *, short):
                 )
                 print(accel, "observe", flush=True)
                 await asyncio.sleep(0.75)
-                peer = Peer(radio)
+                peer = TrialPeer(radio)
                 peer.connect()
-                link = await Monitor.open(peer, trace_key)
+                link = Observer(peer, trace_key, reconnects=2)
+                seen = Frame.read(await link.read(None))
                 current = await protocol.identify(
-                    link,
+                    link.monitor,
                     {
                         "sha256": slots.digest(image).hex(),
                         "sequence": 3,
@@ -146,13 +158,15 @@ async def cycle(key, accel, kit, confirmed, image, output, *, short):
                         "length": len(image),
                     },
                 )
-                seen = Frame.read(await link.read())
                 check((seen.session, seen.cue) == (current.session, 10), "Missing menu")
                 screen.save(output / "trial.png")
                 print(accel, "plug", flush=True)
-                final, mouse = await pointer.exercise(screen, link, seen, output)
+                final, mouse = await pointer.exercise(
+                    screen, link, seen, output, drop_read=drop_read
+                )
+                check(not drop_read or peer.connections > 1, "Missing reconnect")
                 print(accel, "finish", flush=True)
-                await protocol.finish(link, final)
+                await protocol.finish(link.monitor, final)
                 radio.native = True
                 op = await dashboard(radio, capture)
                 print(accel, "returned", flush=True)
@@ -197,6 +211,8 @@ async def cycle(key, accel, kit, confirmed, image, output, *, short):
                     },
                     "trial": current.public(),
                     "pointer": mouse,
+                    "dropped_read": drop_read,
+                    "observer_connections": peer.connections,
                     "returned_without_reset": True,
                     "trial_consumed": True,
                     "usb_write_bytes": writes,
@@ -226,6 +242,9 @@ async def main():
     parser.add_argument(
         "--full-path", action="store_true", help="Use QEMU's ordinary full USB path"
     )
+    parser.add_argument(
+        "--drop-read", action="store_true", help="Lose one observer read after hotplug"
+    )
     args = parser.parse_args()
     dest = args.output
     dest.mkdir(parents=True)
@@ -239,7 +258,14 @@ async def main():
             path.mkdir()
             rows.append(
                 await cycle(
-                    key, a, kit, images[2], image, path, short=not args.full_path
+                    key,
+                    a,
+                    kit,
+                    images[2],
+                    image,
+                    path,
+                    short=not args.full_path,
+                    drop_read=args.drop_read,
                 )
             )
     (dest / "checks.json").write_text(

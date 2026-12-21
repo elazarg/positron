@@ -19,7 +19,8 @@ struct companion {
     void (*poll)(pull_fn, u8 command[16]);
     const char *label;
     int active, development, on_map, last_card;
-    void (*repaint)(void);
+    void (*repaint)(void), (*pump)(void);
+    u32 map_reports, map_frames, max_batch, map_exit;
 };
 static const struct guid companion_id = {
     0x0e72d357, 0xebe9, 0x492c, {0x92, 0x4e, 0x32, 0x31, 0xae, 0x8e, 0x11, 0xda}};
@@ -32,8 +33,7 @@ struct route {
 };
 struct survey {
     struct route route[ROUTES];
-    unsigned catalogs, partial, shown;
-    unsigned found[SOURCES], candidates, incomplete, i2c;
+    unsigned catalogs, partial, shown, found[SOURCES], candidates, incomplete, i2c;
     u8 links[LINKS];
 };
 static const struct guid i2c_id = {

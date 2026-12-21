@@ -1,0 +1,80 @@
+{
+  "version": "v0.13.14-lab",
+  "requested_seconds": 2,
+  "runs": [
+    {
+      "motion": {
+        "first_card": "PROCESSOR",
+        "motion_steps": 512,
+        "elapsed_ms": 4407,
+        "map_visible": true,
+        "second_click": true,
+        "back_at_menu": false
+      },
+      "accelerator": "kvm",
+      "trial": {
+        "sequence": 3,
+        "slot": 0,
+        "kind": 1,
+        "length": 81408,
+        "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+        "cue": 10,
+        "returning": 0,
+        "on_map": 0,
+        "last_card": 1,
+        "map": {
+          "reports": 331,
+          "frames": 277,
+          "max_batch": 2,
+          "exit": "refresh"
+        }
+      },
+      "idle_seconds": 2.0,
+      "resets_while_idle": [],
+      "finish_acknowledged": true,
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "usb_write_bytes": 1024,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    },
+    {
+      "motion": {
+        "first_card": "PROCESSOR",
+        "motion_steps": 512,
+        "elapsed_ms": 4437,
+        "map_visible": true,
+        "second_click": true,
+        "back_at_menu": false
+      },
+      "accelerator": "tcg",
+      "trial": {
+        "sequence": 3,
+        "slot": 0,
+        "kind": 1,
+        "length": 81408,
+        "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+        "cue": 10,
+        "returning": 0,
+        "on_map": 0,
+        "last_card": 1,
+        "map": {
+          "reports": 301,
+          "frames": 223,
+          "max_batch": 2,
+          "exit": "refresh"
+        }
+      },
+      "idle_seconds": 2.0,
+      "resets_while_idle": [],
+      "finish_acknowledged": true,
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "usb_write_bytes": 1024,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    }
+  ]
+}

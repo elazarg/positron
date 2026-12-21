@@ -1,0 +1,68 @@
+{
+  "version": "v0.13.13-lab",
+  "requested_seconds": 2,
+  "runs": [
+    {
+      "motion": {
+        "first_card": "PROCESSOR",
+        "motion_steps": 512,
+        "elapsed_ms": 4504,
+        "map_visible": true,
+        "second_click": true,
+        "back_at_menu": false
+      },
+      "accelerator": "kvm",
+      "trial": {
+        "sequence": 3,
+        "slot": 0,
+        "kind": 1,
+        "length": 80896,
+        "sha256": "f7f5cb961f6da322489e5b87ca01abc5834e7b99b379b8b15fbbfb8171339870",
+        "cue": 10,
+        "returning": 0,
+        "on_map": 0,
+        "last_card": 1
+      },
+      "idle_seconds": 2.0,
+      "resets_while_idle": [],
+      "finish_acknowledged": true,
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "usb_write_bytes": 1024,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    },
+    {
+      "motion": {
+        "first_card": "PROCESSOR",
+        "motion_steps": 512,
+        "elapsed_ms": 4555,
+        "map_visible": true,
+        "second_click": false,
+        "back_at_menu": false
+      },
+      "accelerator": "tcg",
+      "trial": {
+        "sequence": 3,
+        "slot": 0,
+        "kind": 1,
+        "length": 80896,
+        "sha256": "f7f5cb961f6da322489e5b87ca01abc5834e7b99b379b8b15fbbfb8171339870",
+        "cue": 10,
+        "returning": 0,
+        "on_map": 0,
+        "last_card": 2
+      },
+      "idle_seconds": 2.0,
+      "resets_while_idle": [],
+      "finish_acknowledged": true,
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "usb_write_bytes": 1024,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "version": "v0.13.14-lab",
+  "requested_seconds": 315,
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "trial": {
+        "sequence": 3,
+        "slot": 0,
+        "kind": 1,
+        "length": 81408,
+        "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+        "cue": 10,
+        "returning": 0,
+        "on_map": 0,
+        "last_card": 0,
+        "map": {
+          "reports": 0,
+          "frames": 0,
+          "max_batch": 0,
+          "exit": "none"
+        }
+      },
+      "idle_seconds": 315.37,
+      "resets_while_idle": [],
+      "finish_acknowledged": true,
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "usb_write_bytes": 1024,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    },
+    {
+      "accelerator": "tcg",
+      "trial": {
+        "sequence": 3,
+        "slot": 0,
+        "kind": 1,
+        "length": 81408,
+        "sha256": "8f95275d895446728550d028f058955ddd4fad0674a6ab65ab6cb04148cc373e",
+        "cue": 10,
+        "returning": 0,
+        "on_map": 0,
+        "last_card": 0,
+        "map": {
+          "reports": 0,
+          "frames": 0,
+          "max_batch": 0,
+          "exit": "none"
+        }
+      },
+      "idle_seconds": 315.38,
+      "resets_while_idle": [],
+      "finish_acknowledged": true,
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "usb_write_bytes": 1024,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    }
+  ]
+}

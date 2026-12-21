@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from bench.boot_cycle import operator, ovmf
-from bench.dev_cycle import controller, guest, medium, protocol, startup
+from bench.dev_cycle import controller, dwell, guest, medium, protocol, startup
 from bench.input_lab import monitor, volume
 from bench.input_lab.replay import replay
 from bench.input_lab.wire import FRAME, Frame, Trial
@@ -22,9 +22,40 @@ from tools.boot_cycle import build as slots
 ROOT = build_x86.ROOT
 RESULTS = ROOT / "bench/results/input-radio/v0.13.12"
 CALLBACKS = RESULTS.with_name("v0.13.13")
+LONG_SESSION = RESULTS.with_name("v0.13.14")
 
 
 class PathMatching(unittest.TestCase):
+    @unittest.skipUnless(
+        platform.machine().lower() in ("amd64", "x86_64") and shutil.which("cc"),
+        "x86 C compiler",
+    )
+    def test_map_watchdog_motion_and_redraw(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "dev_map"
+            subprocess.run(
+                [
+                    "cc",
+                    "-std=c11",
+                    "-O1",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    '-DPORTABLE_VERSION="INPUT LAB"',
+                    "-I",
+                    portable.CORE,
+                    "-I",
+                    portable.ADAPTER,
+                    ROOT / "tests/native/dev_map.c",
+                    portable.CORE / "desktop.c",
+                    portable.ADAPTER / "graphics.c",
+                    "-o",
+                    exe,
+                ],
+                check=True,
+            )
+            subprocess.run([exe], check=True)
+
     @unittest.skipUnless(
         platform.machine().lower() in ("amd64", "x86_64") and shutil.which("cc"),
         "x86 C compiler",
@@ -119,6 +150,52 @@ class Receipt(unittest.IsolatedAsyncioTestCase):
         return protocol.METADATA.pack(
             b"POSLAB01", 3, 0, 1, 512, bytes(range(32)), 42, 1, ack, 0, 0
         ).ljust(FRAME, b"\0")
+
+    def active_map(self, ack=0, reports=130):
+        raw = bytearray(self.raw(ack))
+        raw[:8] = b"POSLAB02"
+        raw[62:64] = bytes((1, 2))
+        protocol.COUNTERS.pack_into(raw, 64, reports, 5, 64, 0)
+        return bytes(raw)
+
+    def test_map_counters_are_versioned_and_bounded(self):
+        self.assertNotIn("map", protocol.Receipt.parse(self.raw()).public())
+        raw = self.active_map()
+        receipt = protocol.Receipt.parse(raw)
+        self.assertEqual(receipt.map, protocol.MapStats(130, 5, 64, "none"))
+        self.assertNotIn("session", receipt.public())
+        ended = bytearray(raw)
+        ended[62], ended[73] = 0, 1
+        self.assertEqual(
+            protocol.Receipt.parse(ended).public()["map"]["exit"], "refresh"
+        )
+        for pos, value in (
+            (7, ord("3")),
+            (62, 0),
+            (64, 3),
+            (68, 2),
+            (72, 0),
+            (72, 65),
+            (73, 1),
+            (73, 5),
+            (74, 1),
+            (FRAME - 1, 1),
+        ):
+            with self.subTest(pos=pos, value=value), self.assertRaises(ValueError):
+                protocol.Receipt.parse(raw[:pos] + bytes([value]) + raw[pos + 1 :])
+
+    async def test_finish_accepts_movement_but_requires_the_same_receipt_version(self):
+        before = protocol.Receipt.parse(self.active_map())
+        link = AsyncMock()
+        link.exchange.return_value = protocol.Receipt.parse(self.active_map(1, 140))
+        ack = await protocol.finish(link, before)
+        self.assertEqual(ack.map.reports, 140)
+        link.exchange.assert_awaited_once()
+        legacy = bytearray(self.raw(1))
+        legacy[62:64] = bytes((1, 2))
+        link.exchange.return_value = protocol.Receipt.parse(legacy)
+        with self.assertRaises(ValueError):
+            await protocol.finish(link, before)
 
     def test_reject_wrong_role_and_malformed_responses(self):
         raw = self.raw()
@@ -325,7 +402,7 @@ def recorded(folder, name):
 
 class Evidence(unittest.TestCase):
     def test_same_controls_and_unchanged_input_rule(self):
-        for folder in (RESULTS, CALLBACKS):
+        for folder in (RESULTS, CALLBACKS, LONG_SESSION):
             with self.subTest(version=folder.name):
                 self.check_same_controls(folder)
 
@@ -379,8 +456,99 @@ class Evidence(unittest.TestCase):
             {k for k in first if first[k] != second[k]}, {"bench/input_lab/source.c"}
         )
 
-    def check_cycles(self, folder, operation):
-        cycles = read(folder, "cycle")
+    @unittest.skipUnless(shutil.which("cc"), "Native replay")
+    def test_long_session_with_and_without_an_interrupted_read(self):
+        for test in ("cycle", "reconnect"):
+            self.check_cycles(LONG_SESSION, "PLUG CALLBACK", test)
+            doc = read(LONG_SESSION, test)
+            self.assertEqual(doc["manifest"], read(LONG_SESSION, "cycle")["manifest"])
+            for row in doc["runs"]:
+                self.assertEqual(row["dropped_read"], test == "reconnect")
+                self.assertGreaterEqual(
+                    row["observer_connections"], 1 + row["dropped_read"]
+                )
+                self.assertEqual(row["trial"]["map"]["reports"], 0)
+                stats = row["pointer"]["map"]
+                self.assertGreaterEqual(stats["reports"], 2)
+                self.assertGreaterEqual(stats["frames"], 3)
+                self.assertEqual(stats["exit"], "none")
+
+    def test_map_keeps_screen_when_the_simulated_radio_disappears(self):
+        rows = read(LONG_SESSION, "display")
+        trials = {
+            read(p, "cycle")["manifest"]["version"]: p
+            for p in (CALLBACKS, LONG_SESSION)
+        }
+        self.assertCountEqual(
+            [(r["version"], r["accelerator"]) for r in rows],
+            [(v, a) for v in trials for a in ("kvm", "tcg")],
+        )
+        for row in rows:
+            origin = trials[row["version"]]
+            current = origin == LONG_SESSION
+            self.assertEqual(
+                row["sha256"], read(origin, "cycle")["manifest"]["trial"]["sha256"]
+            )
+            self.assertEqual(row["size"], [1920, 1080])
+            self.assertEqual(row["usb_devices"], [3, 2])
+            self.assertEqual(
+                row["changed_rows"], [] if current else list(range(57, 78))
+            )
+            self.assertEqual(row["map_after_removal"], current)
+            self.assertEqual(row["map_after_click"], current)
+            self.assertTrue(
+                row["second_click"]
+                and row["trial_consumed"]
+                and row["internal_identical"]
+            )
+            self.assertEqual(row["after_refresh"], "input menu")
+            accel = LONG_SESSION / row["accelerator"]
+            suffix = 14 if current else 13
+            before, removed, clicked = (
+                (accel / f"radio-{stage}-{suffix}.png").read_bytes()
+                for stage in ("before", "removed", "second")
+            )
+            self.assertEqual(before == removed, current)
+            self.assertNotEqual(removed, clicked)
+
+    def test_unattended_boot_and_two_clicks(self):
+        for control, folder in [(True, CALLBACKS), (False, LONG_SESSION)]:
+            manifest = read(folder, "cycle")["manifest"]
+            for name in ("dwell", "motion"):
+                result = read(LONG_SESSION, name + ("-control" if control else ""))
+                self.assertEqual(result["version"], manifest["version"])
+                seconds = result["requested_seconds"]
+                self.assertEqual(seconds, 315 if name == "dwell" else 2)
+                self.assertCountEqual(
+                    [r["accelerator"] for r in result["runs"]], ["kvm", "tcg"]
+                )
+                for row in result["runs"]:
+                    self.assertEqual(
+                        row["trial"]["sha256"], manifest["trial"]["sha256"]
+                    )
+                    self.assertEqual(
+                        (row["returned_slot"], row["returned_sequence"]), (1, 2)
+                    )
+                    self.assertTrue(row["internal_identical"])
+                    self.assertEqual(row["internal_write_or_discard_attempts"], 0)
+                    if name == "motion":
+                        self.assertEqual(row["motion"]["first_card"], "PROCESSOR")
+                        self.assertEqual(row["motion"]["motion_steps"], 512)
+                        self.assertEqual(
+                            row["trial"]["last_card"],
+                            1 if row["motion"]["second_click"] else 2,
+                        )
+                    if not control:
+                        dwell.verify(row, seconds)
+                    elif name == "dwell":
+                        self.assertEqual(row["resets_while_idle"], ["guest-reset"])
+                        self.assertFalse(row["finish_acknowledged"])
+                        self.assertLess(row["idle_seconds"], seconds)
+                        with self.assertRaises(ValueError):
+                            dwell.verify(row, seconds)
+
+    def check_cycles(self, folder, operation, test="cycle"):
+        cycles = read(folder, test)
         payload = cycles["manifest"]["trial"]
         self.assertCountEqual(
             [r["accelerator"] for r in cycles["runs"]], ["kvm", "tcg"]
@@ -396,9 +564,14 @@ class Evidence(unittest.TestCase):
             self.assertTrue(row["boot_order_unchanged"] and row["trial_consumed"])
             self.assertTrue(row["returned_without_reset"] and row["internal_identical"])
             self.assertEqual(row["internal_write_or_discard_attempts"], 0)
-            self.assertEqual(row["route"]["short_match"], 1)
-            self.assertEqual(row["route"]["extra_bytes"], 6)
-            data = recorded(folder / accel, "plug")
+            if test == "reconnect":
+                self.assertEqual(row["route"]["exact"], 1)
+            else:
+                self.assertEqual(row["route"]["short_match"], 1)
+                self.assertEqual(row["route"]["extra_bytes"], 6)
+            data = recorded(
+                folder / accel, "reconnect" if test == "reconnect" else "plug"
+            )
             self.assertEqual(data["reply"]["operation"], operation)
             self.assertEqual(data["reply"], row["pointer"]["access"])
             self.assertEqual(data["selected_by"], "Bluetooth")
@@ -458,6 +631,41 @@ class Evidence(unittest.TestCase):
         (rest,) = plug["cues"]
         self.assertEqual(rest["reply"]["operation"], "USB READ")
         self.assertEqual(rest["reply"]["efi"], "8000000000000002")
+
+    def test_predator_after_long_idle(self):
+        data = self.check_physical(LONG_SESSION)
+        previous = read(CALLBACKS, "physical")
+        self.assertEqual(data["before"], previous["returned"]["boot"])
+        self.assertGreaterEqual(data["unattended_seconds_before_status"], 315)
+        self.assertEqual(data["observed"], data["after_wait"])
+        self.assertEqual(data["observed"]["map"]["reports"], 0)
+        (trial,) = data["attempts"]
+        self.assertEqual(trial["reply"]["operation"], "PLUG CALLBACK")
+        self.assertEqual(trial["fields"], previous["attempts"][0]["fields"])
+        self.assertEqual(trial["samples"], 572)
+        self.assertEqual((trial["verdict"], trial["replay"]), ("passed", "matched"))
+        self.assertEqual(
+            [c["total"] for c in trial["cues"]], [0, 144, 259, 263, 386, 513, 572]
+        )
+        self.assertEqual(
+            [c["cause"] for c in trial["cues"]], ["keyboard"] * 6 + ["report"]
+        )
+        self.assertNotIn("reports", trial)
+        self.assertEqual(data["operator_confirmed_cards"], [2, 1])
+        self.assertTrue(
+            data["operator_reported_intact_header"]
+            and data["operator_reported_refresh_worked"]
+        )
+        self.assertEqual(data["interrupted_status_calls"], 2)
+        final = data["after_refresh"]
+        self.assertEqual((final["on_map"], final["last_card"]), (0, 1))
+        self.assertEqual(
+            final["map"],
+            {"reports": 230, "frames": 231, "max_batch": 1, "exit": "refresh"},
+        )
+        self.assertEqual(final, data["finish"])
+        self.assertTrue(data["return_acknowledged"])
+        self.assertEqual(data["returned"]["version"], "v0.13.4")
 
     def test_predator_callback_and_mouse_only_card(self):
         data = self.check_physical(CALLBACKS)
