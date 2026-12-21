@@ -28,7 +28,8 @@ the terminal. The second command builds a kit for a spare FAT32 stick.
 ./positron build --platform portable
 ```
 
-**v0.13.5 passed [24 standalone guest boots](bench/results/PORTABLE-BOOT.md).**
+**v0.13.5 passed [28 standalone guest boots](bench/results/PORTABLE-BOOT.md)**,
+including four from copies of the ZIP on freshly formatted FAT32 volumes.
 Physical portability remains unverified. The [optional laptop package](gate/x86/touch/README.md)
 adds the ThinkPad and Predator dashboard. It also passed the simulated
 update and fallback cycle. The dedicated SanDisk last ran v0.13.4

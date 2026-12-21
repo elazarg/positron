@@ -46,6 +46,8 @@ jobs:
           ./positron build
           cargo xtask check
           python3 -m tools.ci_images
+          ./positron build --platform portable
+          ./positron bench portable-boot --kit --accel tcg
           git diff --exit-code -- '*.json'
           ./positron world unix --command 'exit 0'
           python3 - <<'PY'

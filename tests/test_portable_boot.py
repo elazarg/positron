@@ -12,6 +12,7 @@ from io import BytesIO
 from pathlib import Path
 
 from bench.boot_cycle import operator
+from bench.portable_boot import kit as copied
 from bench.portable_boot.__main__ import PROFILES
 from bench.portable_boot.guest import BOARDS
 from bench.portable_boot.observe import Screen
@@ -95,6 +96,14 @@ class Kit(unittest.TestCase):
             self.assertEqual(data.read(x86_media.PATH), app)
             self.assertIn(b"RAM", data.read("START-HERE.txt"))
 
+    def test_copy_requires_current_intact_archive(self):
+        app = b"Example"
+        kit = portable.archive(app)
+        self.assertEqual(copied.contents(kit, app)[x86_media.PATH], app)
+        for other in (kit[:-1], kit + b"extra", portable.archive(b"Older")):
+            with self.subTest(size=len(other)), self.assertRaises(ValueError):
+                copied.contents(other, app)
+
     def test_screen_rejects_incomplete_frames_and_unknown_glyphs(self):
         with self.assertRaises(ValueError):
             Screen(b"P6\n640 400\n255\nabcd")
@@ -139,6 +148,36 @@ class Kit(unittest.TestCase):
 
 
 class Recorded(unittest.TestCase):
+    def test_fat32_copies_booted_the_recorded_kit(self):
+        copy = json.loads((RESULTS / "kit.json").read_text())
+        original = json.loads((RESULTS / "portable.json").read_text())
+        for field in ("version", "kit", "efi_sha256"):
+            self.assertEqual(copy[field], original[field])
+        self.assertEqual(copy["files"], ["EFI/BOOT/BOOTX64.EFI", "START-HERE.txt"])
+        self.assertEqual(
+            [
+                (r["layout"], r["fat32_first_sector"], r["accelerator"])
+                for r in copy["runs"]
+            ],
+            [
+                (layout, sector, accel)
+                for layout, sector in (("whole", 0), ("mbr", 2048))
+                for accel in ("kvm", "tcg")
+            ],
+        )
+        for row in copy["runs"]:
+            self.assertEqual(row["keyboard"], "usb")
+            self.assertEqual(row["write_or_discard_attempts"], 0)
+            for key in (
+                "offline_map",
+                "list",
+                "edit_retained",
+                "selection_retained",
+                "usb_unchanged",
+                "nvme_unchanged",
+            ):
+                self.assertIs(row[key], True, key)
+
     def runs(self, name):
         data = json.loads((RESULTS / f"{name}.json").read_text())
         self.assertEqual(data["version"], portable.VERSION)

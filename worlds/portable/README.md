@@ -151,6 +151,20 @@ python3 -m unittest tests.test_portable_boot
 ./positron bench portable-boot --accel tcg --screens build/x86/portable/screens
 ```
 
+To check your built ZIP before using a real stick, install mtools and run
+the following from the same checkout and toolchain. The test copies
+the two files to temporary FAT32 volumes with and without a partition
+table, checks their contents, boots each and exercises the keyboard.
+It accepts no physical drive path.
+
+```sh
+./positron build --platform portable
+./positron bench portable-boot --kit --accel tcg
+```
+
+If you already have the project's cached copy of mtools, you can
+prefix the second command with `PATH="$PWD/build/dos-dev/mtools/usr/bin:$PATH"`.
+
 The [boot report](../../bench/results/PORTABLE-BOOT.md) describes the
 recorded checks and their limits. Physical boot, non-x86 systems, legacy
 BIOS, firmware signature acceptance and real peripheral compatibility

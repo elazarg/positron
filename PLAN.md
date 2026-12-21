@@ -13,8 +13,9 @@ contract and name any additional device or authority it needs.
 
 - [x] Start an offline [workspace](worlds/portable/README.md) from a
   standalone x86-64 UEFI application. Retain edits through view changes
-  and discovery. [24 guest boots](bench/results/PORTABLE-BOOT.md) cover
+  and discovery. [28 guest boots](bench/results/PORTABLE-BOOT.md) cover
   a text console, multiple chipsets, single-input operation and mouse replacement.
+  Four of these booted copies of the ZIP on two FAT32 layouts.
 - [x] Offer laptop startup only in the optional managed package. Verify
   that a mismatch stays local and an unconfirmed upgrade falls back.
   The v0.13.5 results are from guests. The physical SanDisk is on v0.13.4.

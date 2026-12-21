@@ -1,6 +1,6 @@
 # A local workspace before laptop drivers
 
-**21 December 2026 · v0.13.5.** In 24 standalone QEMU boots POSITRON
+**21 December 2026 · v0.13.5.** In 28 standalone QEMU boots POSITRON
 drew a map or text view, accepted local input and kept working without
 a radio. The separate laptop package passed 14 cold boots and two
 five-boot upgrade sequences. All observations here come from emulation
@@ -31,7 +31,7 @@ are unedited KVM captures from the 1280 × 800 USB keyboard and mouse test.
 The [guest](../portable_boot/guest.py) attaches temporary, writable USB
 and NVMe images. The harness reads QEMU block statistics and compares
 both images with their starting bytes. **Zero writes or discards** were
-observed on either drive across the 24 boots. This includes QEMU's
+observed on either drive across the 24 disk-image boots. This includes QEMU's
 failed and invalid request counters. It makes no claim of zero reads.
 Firmware can inspect devices before handing control to the application.
 
@@ -67,6 +67,22 @@ pixel transfers, output failure, missing inputs, a full note, bounded
 discovery, interrupted gestures and independent USB interfaces.
 Firmware doubles cannot establish whether any particular PC provides
 the expected services.
+
+### Copying the ZIP to FAT32
+
+The [kit test](../portable_boot/kit.py) starts with the actual ZIP on
+disk and checks it against a separate build. It copies both files
+using mtools, reads them back and boots from the copy. The project
+disk builder does not participate in this test.
+
+The [four boots](portable-boot/kit.json) cover two 64 MiB virtual
+USB layouts under KVM and TCG. One has FAT32 starting at sector zero.
+The other has a single MBR partition starting at sector 2,048. All
+four reached the 1024 × 768 map, accepted the same USB keyboard edits
+and retained them through refresh. The USB and NVMe images remained
+unchanged with zero observed writes or discards during the boots.
+The ZIP and EFI hashes match the standalone record. Formatting and
+copying took place before each pair of boots.
 
 ## Optional laptop package
 
@@ -114,13 +130,14 @@ pass. These figures exclude firmware and the separate maintenance task.
 
 Follow the [portable guide](../../worlds/portable/README.md) for build and
 preview instructions. The commands below run from the repository root.
-The first guest command needs QEMU and OVMF. The optional managed test
-also needs full Git history, the pinned compiler, the laptop firmware
-inputs and OpenSSL. It generates its own test keys.
+The guest commands need QEMU and OVMF. The ZIP test also needs mtools.
+The optional managed test needs full Git history, the pinned compiler,
+the laptop firmware inputs and OpenSSL. It generates its own test keys.
 
 ```sh
 ./positron build --platform portable
 ./positron bench portable-boot --screens build/x86/portable/screens
+./positron bench portable-boot --kit
 python3 -m bench.portable_boot.managed
 python3 -m unittest tests.test_portable_boot tests.test_boot_cycle
 python3 -m tools.kloc --root gate/x86 --stage stage1

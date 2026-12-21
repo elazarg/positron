@@ -1,0 +1,87 @@
+{
+  "version": "v0.13.5",
+  "efi_sha256": "25df6a04a25dc8624bb9c7476d755a1007289dc95b8cf9274ac13fda8d68df6b",
+  "kit": {
+    "name": "positron-portable-v0.13.5.zip",
+    "bytes": 22391,
+    "sha256": "01febf7606eb9ad7a9fbad3f23682ddfe6af15506d914051abbe4de847a0d6be"
+  },
+  "files": [
+    "EFI/BOOT/BOOTX64.EFI",
+    "START-HERE.txt"
+  ],
+  "runs": [
+    {
+      "profile": "keyboard",
+      "width": 1024,
+      "height": 768,
+      "keyboard": "usb",
+      "rdrand": true,
+      "usb_click": false,
+      "offline_map": true,
+      "list": true,
+      "edit_retained": true,
+      "selection_retained": true,
+      "nvme_unchanged": true,
+      "usb_unchanged": true,
+      "write_or_discard_attempts": 0,
+      "accelerator": "kvm",
+      "layout": "whole",
+      "fat32_first_sector": 0
+    },
+    {
+      "profile": "keyboard",
+      "width": 1024,
+      "height": 768,
+      "keyboard": "usb",
+      "rdrand": true,
+      "usb_click": false,
+      "offline_map": true,
+      "list": true,
+      "edit_retained": true,
+      "selection_retained": true,
+      "nvme_unchanged": true,
+      "usb_unchanged": true,
+      "write_or_discard_attempts": 0,
+      "accelerator": "tcg",
+      "layout": "whole",
+      "fat32_first_sector": 0
+    },
+    {
+      "profile": "keyboard",
+      "width": 1024,
+      "height": 768,
+      "keyboard": "usb",
+      "rdrand": true,
+      "usb_click": false,
+      "offline_map": true,
+      "list": true,
+      "edit_retained": true,
+      "selection_retained": true,
+      "nvme_unchanged": true,
+      "usb_unchanged": true,
+      "write_or_discard_attempts": 0,
+      "accelerator": "kvm",
+      "layout": "mbr",
+      "fat32_first_sector": 2048
+    },
+    {
+      "profile": "keyboard",
+      "width": 1024,
+      "height": 768,
+      "keyboard": "usb",
+      "rdrand": true,
+      "usb_click": false,
+      "offline_map": true,
+      "list": true,
+      "edit_retained": true,
+      "selection_retained": true,
+      "nvme_unchanged": true,
+      "usb_unchanged": true,
+      "write_or_discard_attempts": 0,
+      "accelerator": "tcg",
+      "layout": "mbr",
+      "fat32_first_sector": 2048
+    }
+  ]
+}

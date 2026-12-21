@@ -5,6 +5,7 @@ import json
 import time
 from pathlib import Path
 
+from bench.portable_boot import kit
 from bench.portable_boot.guest import BOARDS, guest
 from bench.portable_boot.observe import Screen, wait
 from tools import portable
@@ -261,17 +262,43 @@ def rehearse(accel, image, screens=None):
     return {"accelerator": accel, "boots": results, "replacement": hotplug}
 
 
+def copied_kit(accels, screens):
+    files, record = kit.read()
+    record["runs"] = []
+    width, height, keyboard, _, _ = PROFILES["keyboard"]
+    for layout, first in kit.LAYOUTS.items():
+        image = kit.volume(files, layout)
+        for accel in accels:
+            with guest(image, accel, width, height, keyboard=keyboard) as vm:
+                folder = screens / accel / layout if screens else None
+                boot = exercise(vm, "keyboard", image, folder)
+                record["runs"].append(
+                    dict(
+                        boot, accelerator=accel, layout=layout, fat32_first_sector=first
+                    )
+                )
+    return record
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--accel", choices=("kvm", "tcg", "both"), default="both")
     parser.add_argument("--screens", type=Path, help="Save synthetic QEMU screenshots")
+    parser.add_argument(
+        "--kit",
+        action="store_true",
+        help="Boot the built ZIP copied onto two blank FAT32 images with mtools",
+    )
     args = parser.parse_args()
-    _, image, _, record = portable.distribution()
     accels = ("kvm", "tcg") if args.accel == "both" else (args.accel,)
-    record["runs"] = [
-        rehearse(accel, image, args.screens / accel if args.screens else None)
-        for accel in accels
-    ]
+    if args.kit:
+        record = copied_kit(accels, args.screens)
+    else:
+        _, image, _, record = portable.distribution()
+        record["runs"] = [
+            rehearse(accel, image, args.screens / accel if args.screens else None)
+            for accel in accels
+        ]
     print(json.dumps(record, indent=2))
 
 
