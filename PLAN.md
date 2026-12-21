@@ -16,12 +16,17 @@ contract and name any additional device or authority it needs.
   and discovery. [28 guest boots](bench/results/PORTABLE-BOOT.md) cover
   a text console, multiple chipsets, single-input operation and mouse replacement.
   Four of these booted copies of the ZIP on two FAT32 layouts.
+- [x] Compare [OVMF and U-Boot](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
+  in 24 more application boots and six controls. Distinguish a working
+  input from an inventory listing, and firmware writes from activity
+  during local interaction.
 - [x] Offer laptop startup only in the optional managed package. Verify
   that a mismatch stays local and an unconfirmed upgrade falls back.
   The v0.13.5 results are from guests. The physical SanDisk is on v0.13.4.
 - [ ] Repeat on an unfamiliar PC with spare media, then on both laptops.
   Record the display and independently observed input before assuming
-  the firmware exposes the same devices as OVMF.
+  the firmware exposes the same devices as OVMF. Use a test machine
+  without an attached internal drive where disk isolation is required.
 - [ ] Give the local operator the portable inventory and current draft.
   Keep one task through a change of input, presenter or reasoning worker.
   Reuse the existing workspace tests for stale results and missing stores.

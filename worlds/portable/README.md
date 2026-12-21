@@ -42,6 +42,13 @@ It creates these files under `build/x86/portable/`.
 | `positron.img` | A 40 MiB GPT/FAT32 disk image for a virtual machine. |
 | `manifest.json` | Source hashes, source count, image readback and kit hash. |
 
+**If the internal disk must stay out of reach, use the preview above**
+or a test PC without an attached internal disk. The application has no
+disk operations. In a [firmware comparison](../../bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity),
+one firmware wrote a variable file to an emulated internal EFI system
+partition even with no application present. USB boot alone cannot
+guarantee an untouched internal drive.
+
 For a physical trial, use a spare stick. Keep the managed SanDisk intact.
 Extract the ZIP at the root of the spare so the path from the volume root
 is `EFI/BOOT/BOOTX64.EFI`. Safely eject it. Choose its UEFI entry in the
@@ -83,7 +90,8 @@ has no file service, network session, shell or shutdown command.
 
 A refresh forgets the earlier input evidence. The new device may be
 different. Memory is free conventional memory at sampling time. USB
-counts interfaces, so one device can contribute several rows. The list
+counts interfaces, so one device can contribute several rows. Under
+U-Boot the USB keyboard worked even though the list was empty. The list
 holds 128 PCI functions and USB interfaces in total. Failed enumeration,
 malformed records and overflow mark it partial. Seeing a network adapter
 or a USB Bluetooth interface does not establish a connection.

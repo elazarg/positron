@@ -10,11 +10,13 @@ import zipfile
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 
 from bench.boot_cycle import operator
+from bench.portable_boot import firmware
 from bench.portable_boot import kit as copied
 from bench.portable_boot.__main__ import PROFILES
-from bench.portable_boot.guest import BOARDS
+from bench.portable_boot.guest import BOARDS, WRITES
 from bench.portable_boot.observe import Screen
 from harness.worlds import portable as preview
 from tools import build_x86, kloc, portable, usb_programs, x86_media
@@ -147,7 +149,97 @@ class Kit(unittest.TestCase):
             build.footprint(managed | {"portable": plain})
 
 
+class Storage(unittest.TestCase):
+    def test_control_disk_has_an_esp_but_no_boot_file(self):
+        disk = firmware.empty_esp("internal")
+        x86_media._read_gpt(disk)
+        self.assertIn(b"FAT32   ", disk)
+        self.assertNotIn(b"BOOTX64 EFI", disk)
+        self.assertEqual(firmware.variable_size(disk), 0)
+        with self.assertRaises(ValueError):
+            x86_media.verify(disk)
+
+    def test_no_storage_change_after_first_screen(self):
+        stats = dict.fromkeys(WRITES, 0)
+        before = {"stick": stats}
+        originals = {"stick": b"original"}
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = SimpleNamespace(work=Path(tmp))
+            disk = fake.work / "stick.img"
+            disk.write_bytes(originals["stick"])
+            fake.drive_stats = lambda: before
+            self.assertEqual(firmware.writes(fake, before, originals, None), {})
+            with self.assertRaisesRegex(ValueError, "No evidence"):
+                firmware.writes(fake, before, originals, "stick")
+            disk.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Unexpected disk"):
+                firmware.writes(fake, before, originals, None)
+            for key in WRITES:
+                fake.drive_stats = lambda field=key: {"stick": stats | {field: 1}}
+                with (
+                    self.subTest(key=key),
+                    self.assertRaisesRegex(ValueError, "counters"),
+                ):
+                    firmware.writes(fake, before, originals, "stick")
+
+
 class Recorded(unittest.TestCase):
+    def test_firmware_activity_and_empty_disk_controls(self):
+        data = json.loads((RESULTS / "firmware.json").read_text())
+        original = json.loads((RESULTS / "portable.json").read_text())
+        for name in ("kit", "version", "efi_sha256"):
+            self.assertEqual(data[name], original[name])
+        self.assertEqual(data["gpt_sha256"], original["media"]["image_sha256"])
+        self.assertEqual(data["uboot_sha256"], firmware.UBOOT)
+        for name in ("internal", "usb"):
+            self.assertEqual(
+                data["empty_efi_sha256"][name],
+                sha256(firmware.empty_esp(name)).hexdigest(),
+            )
+        self.assertEqual(
+            [(r["firmware"], r["accelerator"]) for r in data["runs"]],
+            [(f, a) for f in ("OVMF", "U-Boot") for a in ("kvm", "tcg")],
+        )
+        apps = [(d, esp) for d in ("whole", "mbr", "gpt") for esp in (False, True)]
+        for run in data["runs"]:
+            uboot = run["firmware"] == "U-Boot"
+            rows = run["cases"]
+            self.assertEqual(len(rows), 9 if uboot else 6)
+            self.assertEqual([(c["usb"], c["nvme_esp"]) for c in rows[:6]], apps)
+            for c in rows[:6]:
+                self.assertEqual(c["map"], [1280, 1024])
+                self.assertEqual(c["list"], "no records" if uboot else "PCI")
+                self.assertIs(c["edit_and_selection_retained"], True)
+                self.assertEqual(c["writes_or_discards_after_map"], 0)
+            for c in rows:
+                system_partition = c["nvme_esp"] or c["usb"] in ("gpt", "empty")
+                video_failed = c.get("firmware_stop") == "Failed to set up video"
+                if not uboot or not system_partition or video_failed:
+                    self.assertEqual(c["unchanged"], ["stick", "internal"])
+                    self.assertNotIn("ubootefi.var", c)
+                else:
+                    internal = c["nvme_esp"]
+                    self.assertEqual(
+                        c["unchanged"], ["stick" if internal else "internal"]
+                    )
+                    self.assertEqual(
+                        c["ubootefi.var"],
+                        {
+                            "drive": "internal" if internal else "stick",
+                            "file_bytes": 528,
+                            "written_bytes": 17408 if internal else 9216,
+                            "writes": 14 if internal else 8,
+                        },
+                    )
+            if uboot:
+                for i in (6, 7):
+                    self.assertEqual(rows[i]["usb"], "empty")
+                    self.assertEqual(rows[i]["firmware_stop"], "(0 bootflows, 0 valid)")
+                    self.assertEqual(
+                        rows[i]["ubootefi.var"], rows[i - 2]["ubootefi.var"]
+                    )
+                self.assertEqual(rows[8]["firmware_stop"], "Failed to set up video")
+
     def test_fat32_copies_booted_the_recorded_kit(self):
         copy = json.loads((RESULTS / "kit.json").read_text())
         original = json.loads((RESULTS / "portable.json").read_text())

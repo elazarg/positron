@@ -200,6 +200,14 @@ replacement. Its standalone build has no board matcher, boot selector,
 radio stack or disk operations. The [guest harness](bench/results/PORTABLE-BOOT.md)
 exercises the same image on different emulated PCs.
 
+Storage authority also belongs to the environment. The portable
+workspace has no storage provider. Firmware may persist its own
+variables to a disk before an application starts. A requirement to
+exclude the internal disk altogether needs an environment where that
+disk is absent. The [firmware comparison](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
+measures disk counters at the first map and after local work, with
+separate controls that contain no boot application.
+
 Firmware notifications invalidate the sample. The foreground loop
 handles discovery and drawing. For one unclaimed USB boot mouse the
 adapter supplies a driver binding. A stop cancels the outstanding

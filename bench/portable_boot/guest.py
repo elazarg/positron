@@ -11,6 +11,15 @@ from harness.rig.qmp import QmpClient
 from harness.worlds.portable import firmware
 
 INTERNAL = b"\x5a" * (4 << 20)
+WRITES = (
+    "wr_operations",
+    "wr_bytes",
+    "failed_wr_operations",
+    "invalid_wr_operations",
+    "unmap_operations",
+    "failed_unmap_operations",
+    "invalid_unmap_operations",
+)
 BOARDS = {
     "q35": ("q35", "qemu-xhci", "VGA"),
     "i440fx-uhci": ("pc", "piix3-usb-uhci", "bochs-display"),
@@ -19,9 +28,10 @@ BOARDS = {
 
 
 class Guest:
-    def __init__(self, qmp, work):
+    def __init__(self, qmp, work, internal=INTERNAL):
         self.qmp = qmp
         self.work = work
+        self.internal = internal
 
     def capture(self):
         self.qmp.execute("screendump", filename="screen.ppm")
@@ -59,7 +69,7 @@ class Guest:
         self.mouse(0, 0, True)
         self.mouse(0, 0, False)
 
-    def no_writes(self, image):
+    def drive_stats(self):
         drives = {
             row["device"]: row["inserted"]["ro"]
             for row in self.qmp.execute("query-block")
@@ -68,22 +78,18 @@ class Guest:
         if drives != {"stick": False, "internal": False}:
             raise ValueError("Expected writable USB and NVMe test drives")
         rows = {r["device"]: r["stats"] for r in self.qmp.execute("query-blockstats")}
+        return {
+            name: {key: rows[name][key] for key in ("rd_bytes", *WRITES)}
+            for name in drives
+        }
+
+    def no_writes(self, image):
+        rows = self.drive_stats()
         for drive in ("stick", "internal"):
             stats = rows[drive]
-            if any(
-                stats[key]
-                for key in (
-                    "wr_operations",
-                    "wr_bytes",
-                    "failed_wr_operations",
-                    "invalid_wr_operations",
-                    "unmap_operations",
-                    "failed_unmap_operations",
-                    "invalid_unmap_operations",
-                )
-            ):
+            if any(stats[key] for key in WRITES):
                 raise ValueError(f"{drive} received a write or discard")
-            expected = image if drive == "stick" else INTERNAL
+            expected = image if drive == "stick" else self.internal
             if (self.work / f"{drive}.img").read_bytes() != expected:
                 raise ValueError(f"Unexpected changes to {drive}")
         if not rows["stick"]["rd_bytes"]:
@@ -102,14 +108,30 @@ def guest(
     rdrand=True,
     extra=0,
     board="q35",
+    internal=INTERNAL,
+    rom=None,
 ):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
-        firmware(work)
         (work / "stick.img").write_bytes(image)
-        (work / "internal.img").write_bytes(INTERNAL)
+        (work / "internal.img").write_bytes(internal)
         args = x86_boot._argv(accel, standalone=True)
-        chipset, controller, display = BOARDS[board]
+        if rom is None:
+            firmware(work)
+        else:
+            (work / "firmware.rom").write_bytes(rom)
+            for item in (
+                "if=pflash,unit=0,format=raw,readonly=on,file=code.fd",
+                "if=pflash,unit=1,format=raw,file=vars.fd",
+            ):
+                i = args.index(item)
+                del args[i - 1 : i + 1]
+            args += ["-bios", "firmware.rom"]
+            if width and height:
+                args += ["-serial", "file:console.log"]
+        chipset, controller, display = (
+            BOARDS[board] if isinstance(board, str) else board
+        )
         idx = args.index("-machine") + 1
         args[idx] = args[idx].replace("q35", chipset)
         args[args.index("qemu-xhci,id=xhci")] = f"{controller},id=usb"
@@ -143,7 +165,7 @@ def guest(
                 path = str(work / "qmp.sock")
                 QmpClient.wait_for_socket(path, time.monotonic() + 8)
                 with QmpClient(path) as qmp:
-                    yield Guest(qmp, work)
+                    yield Guest(qmp, work, internal)
             finally:
                 proc.terminate()
                 proc.wait(timeout=6)

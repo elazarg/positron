@@ -1,8 +1,8 @@
 # A local workspace before laptop drivers
 
-**21 December 2026 · v0.13.5.** In 28 standalone QEMU boots POSITRON
+**21 December 2026 · v0.13.5.** In 52 standalone QEMU boots POSITRON
 drew a map or text view, accepted local input and kept working without
-a radio. The separate laptop package passed 14 cold boots and two
+a radio. Six firmware controls ran separately. The laptop package passed 14 cold boots and two
 five-boot upgrade sequences. All observations here come from emulation
 or native tests. The physical SanDisk last booted v0.13.4.
 
@@ -84,6 +84,49 @@ unchanged with zero observed writes or discards during the boots.
 The ZIP and EFI hashes match the standalone record. Formatting and
 copying took place before each pair of boots.
 
+## Firmware and disk activity
+
+**The portable application makes no disk requests. Booting it cannot
+guarantee a write-free machine.** A particular U-Boot build created
+`ubootefi.var` on a simulated internal EFI system partition (ESP), even
+when both disks had no boot application. The disposable preview excludes
+the internal disk. No physical computer or Windows installation took
+part in these tests.
+
+The [comparison](../portable_boot/firmware.py) used the same 256 MiB
+i440FX PC with VGA, EHCI and a USB keyboard on KVM and TCG. Both disks
+were writable temporary files. A simulated NVMe contained either test
+bytes or a GPT with an empty FAT32 ESP. Each [firmware and accelerator
+pair](portable-boot/firmware.json) booted all three USB layouts with
+both NVMe configurations. The same USB bytes went to each pair.
+
+All 24 application boots reached the 1280 × 1024 map. The USB keyboard
+selected Processor, entered `42`, opened the device list and asked for
+a refresh. Both selection and note survived. OVMF showed PCI entries.
+U-Boot reported no device records at all. A working input and a
+discoverable description of its hardware are independent observations.
+
+| Simulated disks | OVMF | U-Boot 2025.10-0ubuntu2.2 |
+| --- | --- | --- |
+| USB whole FAT32 or MBR, unformatted NVMe | Both unchanged | Both unchanged |
+| USB GPT with an ESP, unformatted NVMe | Both unchanged | 8 writes totalling 9,216 bytes on USB |
+| Any of the three USB layouts, NVMe with an ESP | Both unchanged | 14 writes totalling 17,408 bytes on NVMe |
+
+These counts cover startup through the end of the input check. Every
+changed volume acquired a 528-byte `ubootefi.var` file. The write counts
+include filesystem traffic. QEMU recorded no additional write, discard
+or failed request between the first visible map and the last input
+check. The screen does not identify the exact instant of handover.
+
+Two U-Boot controls per accelerator repeated the GPT cases with an
+empty USB ESP. Firmware found zero bootable entries and still wrote
+the same number of bytes to the same drive. This matches U-Boot's
+[file-backed EFI variables](https://github.com/u-boot/u-boot/blob/v2025.10/lib/efi_loader/efi_var_file.c#L46-L82).
+In a third control the GPT image contained POSITRON but VGA was absent.
+U-Boot stopped during video setup before loading the application.
+OVMF's earlier serial-only boot shows why a text presenter helps only
+if firmware reaches it.
+
 ## Optional laptop package
 
 The [managed build](x86-touch/managed-v0.13.5.json) contains the portable
@@ -130,7 +173,7 @@ pass. These figures exclude firmware and the separate maintenance task.
 
 Follow the [portable guide](../../worlds/portable/README.md) for build and
 preview instructions. The commands below run from the repository root.
-The guest commands need QEMU and OVMF. The ZIP test also needs mtools.
+The guest commands need QEMU and OVMF. The ZIP and firmware tests also need mtools.
 The optional managed test needs full Git history, the pinned compiler,
 the laptop firmware inputs and OpenSSL. It generates its own test keys.
 
@@ -138,10 +181,28 @@ the laptop firmware inputs and OpenSSL. It generates its own test keys.
 ./positron build --platform portable
 ./positron bench portable-boot --screens build/x86/portable/screens
 ./positron bench portable-boot --kit
+python3 -m bench.portable_boot.firmware
 python3 -m bench.portable_boot.managed
 python3 -m unittest tests.test_portable_boot tests.test_boot_cycle
 python3 -m tools.kloc --root gate/x86 --stage stage1
 python3 -m tools.kloc --root gate/x86 --stage stage2
+```
+
+The firmware command above runs the OVMF cases. To include the second
+firmware and its controls, use the [x86-64 QEMU ROM](https://docs.u-boot.org/en/latest/board/emulation/qemu-x86.html)
+from Ubuntu's `u-boot-qemu` package. The following commands unpack it
+locally without installation. The harness also checks the ROM hash.
+
+```sh
+mkdir -p build/x86/firmware-test
+(
+  cd build/x86/firmware-test || exit
+  apt-get download u-boot-qemu=2025.10-0ubuntu2.2 &&
+  echo 'ac050a654bc606cc408a33575dcf7396c3f12f32dd7a86b1d1b6bab077eaf802  u-boot-qemu_2025.10-0ubuntu2.2_all.deb' | sha256sum -c - &&
+  dpkg-deb -x u-boot-qemu_2025.10-0ubuntu2.2_all.deb files
+) &&
+python3 -m bench.portable_boot.firmware \
+  --uboot build/x86/firmware-test/files/usr/lib/u-boot/qemu-x86_64/u-boot.rom
 ```
 
 Run `python3 -m tools.ci_images` for the two-build comparison, which
@@ -153,8 +214,8 @@ directory, keeping their relative paths. With the same Clang and LLD,
 run `python3 -m tools.portable` there. Compare the four outputs in
 `build/x86/portable/` with those from the full tree.
 
-All guest boards used OVMF. This sample says little about differences
-between firmware vendors. A physical boot is still needed on an
+These two firmware builds cannot establish how a laptop vendor stores
+variables or exposes peripherals. A physical boot is still needed on an
 unfamiliar PC and each laptop. The laptop match requires firmware to
 publish the expected USB path before leaving boot services. Missing
 evidence keeps the machine in portable mode. After native takeover only
