@@ -341,7 +341,11 @@ earlier results.
   locally. Recorded transitions replay through the Lean model with
   `python3 -m tools.conformance corpus`. CI also checks the [stack
   budget](bench/results/GATE-STACK.md) on both release images and
-  the busy-hart park and rollback path in QEMU. Still pending are a run on the
+  the busy-hart park and rollback path in QEMU. After a
+  [zero result and an inconclusive activation](https://github.com/elazarg/positron/actions/runs/50815334845/job/156823734300),
+  the store tests wait for publication and the live conformance tests run
+  alone. The log does not establish the cause of either failure.
+  Still pending are a run on the
   BeagleV-Fire, a storm test of the PLIC drain loop, and DMA confinement.
 - **1b, done.** CI requires the gate boot suite, builds four EFI variants
   and boots the self-test, touch dashboard, Bluetooth model and unknown-radio

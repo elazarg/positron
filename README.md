@@ -753,14 +753,21 @@ committed with it; the rest are scratch.
 
 `./positron test` runs the suite in three phases so that a full run takes
 minutes. Test files that need no emulator run one process per core. Test
-classes that boot an emulator run three at a time. The few classes that
-score elapsed host time against a budget are listed with their reasons in
-[`tools/partest.py`](tools/partest.py) and run alone at the end. Every test
+classes that boot an emulator run three at a time. A few classes need
+isolated timing or a complete transition trace. They run alone at the end.
+[`tools/partest.py`](tools/partest.py) lists the reason for each. Every test
 runs once and nothing is retried, so a test that fails only beside others is
-a failure until it is given a wider margin or added to that list.
+a failure until its timing is addressed.
 `--no-qemu` runs the first phase only, `--slowest 20` lists the slowest
 tests, `--keep DIR` keeps each test process's log, and `--serial` runs one test at a time as `python3 -m unittest
 discover -s tests -t .` does.
+
+The [RV64 store tests](tests/test_gate_boot.py) wait for the guest to
+publish its result before parking the hart and checking the value.
+The [live conformance tests](tests/test_conformance.py) run alone because
+a `BUSY` activation can leave a transition [undetermined](formal/README.md).
+That reply stays in the trace and still fails the test. Repeat both checks
+with `python3 -m tools.partest -k TestGatePmpCell -k LiveGateTests --require-complete`.
 
 CI builds both guest families, the hosted operator, the Lean model,
 the Linux images and the DOS inputs before the full three-phase run.

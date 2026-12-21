@@ -31,12 +31,12 @@ import unittest
 from dataclasses import replace
 
 from harness.become import (
-    CapsuleKind,
-    CapsuleSection,
-    ContinuationCapsule,
     DESCRIPTOR_LEN,
     LOCAL_ACK_MAGIC,
     LOCAL_BECOME_MAGIC,
+    CapsuleKind,
+    CapsuleSection,
+    ContinuationCapsule,
     WorldDescriptor,
 )
 from harness.dtb import Dtb
@@ -166,6 +166,16 @@ class GateCase(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.rig.close()
 
+    def _wait_word(self, address: int, predicate, timeout: float = 2.0) -> int:
+        deadline = time.monotonic() + timeout
+        value = 0
+        while time.monotonic() < deadline:
+            value = int.from_bytes(self.rig.peek(address, 8), "little")
+            if predicate(value):
+                return value
+            time.sleep(0.005)
+        self.fail(f"word at 0x{address:x} never satisfied predicate (last {value})")
+
 
 class GoldenWire(codec.FrameDecoder):
     """Keep the bytes from the serial socket before the rig unpacks them."""
@@ -233,10 +243,9 @@ class TestGateRecovery(unittest.TestCase):
                 for _ in range(4):
                     self.assertEqual(rig.peek(SCRATCH, 4), SPIN)
                     rig.poke(SCRATCH + 8, b"ok")
-                    for op in (lambda: rig.peek(UNMAPPED, 4),
-                               lambda: rig.poke(UNMAPPED, b"x")):
+                    for op, arg in ((rig.peek, 4), (rig.poke, b"x")):
                         with self.assertRaises(VerbError) as caught:
-                            op()
+                            op(UNMAPPED, arg)
                         self.assertEqual(caught.exception.reason, Nak.ACCESS_FAULT)
                 self.assertEqual(rig.peek(SCRATCH + 8, 2), b"ok")
                 frames = [rig.park(h) for h in range(n)]
@@ -1047,6 +1056,15 @@ class TestGatePmpCell(GateCase):
                     return event
         self.fail("the confined hart did not report its access fault")
 
+    def _park_after_store(self, address: int) -> None:
+        # RUN acknowledges dispatch. All three guests start with a zero
+        # result and store one nonzero word before spinning. Let the guest
+        # publish it before PARK, then check the exact value while parked.
+        try:
+            self._wait_word(address, lambda value: value != 0)
+        finally:
+            self.rig.park(self.HART)
+
     def test_allowed_memory_is_writable(self):
         code = CELL_BASE
         data = CELL_BASE + 0x100
@@ -1056,7 +1074,7 @@ class TestGatePmpCell(GateCase):
         self._install()
 
         self.rig.run(self.HART, code, {"a0": data, "a1": value}, Priv.S)
-        self.rig.park(self.HART)
+        self._park_after_store(data)
 
         self.assertEqual(struct.unpack("<Q", self.rig.peek(data, 8))[0], value)
 
@@ -1088,6 +1106,7 @@ class TestGatePmpCell(GateCase):
         self.rig.poke(code, READ_IO_AND_SPIN)
         self.rig.poke(result, b"\0" * 8)
         expected = int.from_bytes(self.rig.peek(IO_BASE, 4), "little")
+        self.assertNotEqual(expected, 0, "the MMIO fixture must differ from the empty result")
         self._install()
         self.assertEqual(
             self.rig.sysreg("pmpio", "w", IO_SETTING, hart=self.HART),
@@ -1100,7 +1119,7 @@ class TestGatePmpCell(GateCase):
             {"a0": IO_BASE, "a2": result},
             Priv.S,
         )
-        self.rig.park(self.HART)
+        self._park_after_store(result)
         self.assertEqual(int.from_bytes(self.rig.peek(result, 8), "little"), expected)
         self.assertEqual(self.rig.sysreg("pmpio", hart=self.HART), IO_SETTING)
         self.assertEqual(
@@ -1129,7 +1148,7 @@ class TestGatePmpCell(GateCase):
             {"a0": SHARED_BASE, "a1": 0xC0DE_CAFE},
             Priv.S,
         )
-        self.rig.park(self.HART)
+        self._park_after_store(SHARED_BASE)
         self.assertEqual(
             int.from_bytes(self.rig.peek(SHARED_BASE, 8), "little"),
             0xC0DE_CAFE,
@@ -1653,16 +1672,6 @@ class TestGateTransition(GateCase):
         )
         return descriptor, capsule
 
-    def _wait_word(self, address: int, predicate, timeout: float = 2.0) -> int:
-        deadline = time.monotonic() + timeout
-        value = 0
-        while time.monotonic() < deadline:
-            value = int.from_bytes(self.rig.peek(address, 8), "little")
-            if predicate(value):
-                return value
-            time.sleep(0.005)
-        self.fail(f"word at 0x{address:x} never satisfied predicate (last {value})")
-
     def _wait_rollback(self, hart: int, expected_cell: int):
         # The guest starts its deadline after capture and hashing. Host time
         # since ACTIVATE cannot tell us whether restoration finished.
@@ -2161,8 +2170,8 @@ class TestGateTransition(GateCase):
         # generation 2 for hart 1: successor below, its own recovery above.
         half = CELL_SIZE // 2
         code_addr, descriptor_addr = CELL_BASE + half, CELL_BASE + half + 0x1000
-        succession = dict(code_addr=code_addr, recovery=(CELL_BASE + half) | 15,
-                          sp=CELL_BASE + CELL_SIZE)
+        succession = {"code_addr": code_addr, "recovery": code_addr | 15,
+                      "sp": CELL_BASE + CELL_SIZE}
         self.rig.park(2)
         self._become(2, first.capability + 1, descriptor_addr, **succession)
         self._refused(2, Nak.UNAUTHORIZED, code_addr=code_addr)

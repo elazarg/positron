@@ -6,8 +6,8 @@
    classes at a time.  Each boots its own emulator.
 3. *serial*: the classes named in `SERIAL`, one at a time, after the other
    phases have finished and the host is quiet again.  These measure time
-   against a budget and fail on a loaded host.  The earlier phases leave
-   them out.
+   against a budget or need a complete record of a timed transition.
+   The earlier phases leave them out.
 
 Every test runs once, and a test that fails in any phase fails the run:
 there is no retry.  A test that fails only when it shares the host belongs
@@ -32,9 +32,12 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# Tests that compare elapsed host time with a budget.  A module, class or
+# Tests sensitive to host scheduling.  A module, class or
 # test id; the reason is printed with any failure.
 SERIAL = {
+    "tests.test_conformance.LiveGateTests":
+        "a BUSY activation left the recorded transition undetermined in "
+        "a parallel run, even though a later activation succeeded",
     "tests.test_control_loop.LiveAuthorityTests":
         "must observe the provisional holder before a 200 ms watchdog rolls it back",
     "tests.test_m4_judgment.M4LiveShiftTests":
@@ -131,7 +134,7 @@ def _child(spec_path):
         try:
             suite.addTests(test for test in _flatten(loader.loadTestsFromName(name))
                            if not _under(test.id(), left_out))
-        except Exception as exc:  # an import error is a result, not a crash
+        except Exception as exc:  # noqa: BLE001 - report any loader error as a failed test
             rows.append({"id": name, "outcome": "error", "seconds": 0.0, "detail": repr(exc)})
     result = unittest.TextTestRunner(verbosity=2, resultclass=_Recorder).run(suite)
     rows += result.rows
