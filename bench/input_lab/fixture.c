@@ -70,9 +70,57 @@ static void tick(void *event, void *unused) {
     }
 }
 
+/* Two invented firmware records, in the reverse order to their catalog.
+ * The test fails visibly if the lab sends either endpoint a request. */
+static const struct guid io_id = {
+    0xb60a3e6b, 0x18c4, 0x46e5, {0xa2, 0x9a, 0xc9, 0xa1, 0x06, 0x65, 0xa2, 0x8e}};
+static const struct guid catalog_id = {
+    0xda8cd7c4, 0x1c00, 0x49e2, {0x80, 0x3e, 0x52, 0x14, 0xe7, 0x01, 0x89, 0x4c}};
+static const struct guid part = {0x10203040, 0x1234, 0x4678, {0xab, 0xcd, 1, 2, 3, 4, 5, 6}};
+static const u32 places[] = {0x42, 0x63};
+struct device {
+    const struct guid *type;
+    u32 index, revision, config, count;
+    const u32 *address;
+};
+static const struct device available[] = {{&part, 8, 4, 9, 1, places + 1},
+                                          {&part, 7, 4, 3, 1, places}};
+static int requested;
+static u64 unexpected(void *dev, u64 i, void *event, void *req, u64 *status) {
+    (void)dev;
+    (void)i;
+    (void)event;
+    (void)req;
+    (void)status;
+    requested = 1;
+    return UNSUPPORTED;
+}
+static struct {
+    u64 (*request)(void *, u64, void *, void *, u64 *);
+    const struct guid *type;
+    u32 index, revision;
+    void *limits;
+} endpoints[] = {{unexpected, &part, 7, 4, 0}, {unexpected, &part, 8, 4, 0}};
+static u64 enumerate(void *obj, const struct device **out) {
+    (void)obj;
+    if (*out == available + 1) return 0x800000000000000eULL;
+    *out = *out ? available + 1 : available;
+    return 0;
+}
+static struct {
+    u64 (*next)(void *, const struct device **);
+    void *rate;
+} catalog = {enumerate, 0};
+static int metadata(void) {
+    void *a = 0, *b = 0, *c = 0;
+    return !host->install(&a, &io_id, 0, endpoints) &&
+           !host->install(&b, &io_id, 0, endpoints + 1) &&
+           !host->install(&c, &catalog_id, 0, &catalog);
+}
+
 static u64 listen(void *p, callback fn, void *ctx) {
     (void)p;
-    if (output || !fn) return UNSUPPORTED;
+    if (requested || output || !fn) return UNSUPPORTED;
     context = ctx;
     output = fn;
     held = active = 0;
@@ -100,8 +148,8 @@ u64 efi_main(void *image, struct system *s) {
     u8 *path = parent ? interface(host, parent->device, &path_id) : 0;
     /* The input image stays in memory. The device path only tells the
      * firmware on which volume to find the unmodified study module. */
-    if (!path || !boot_mouse(host, image) || host->event(0x80000200, 8, tick, 0, &timer) ||
-        host->install(&device, &hid, 0, &protocol) ||
+    if (!path || !metadata() || !boot_mouse(host, image) ||
+        host->event(0x80000200, 8, tick, 0, &timer) || host->install(&device, &hid, 0, &protocol) ||
         host->load(0, image, path, (void *)workspace, length, &child) || !child)
         return UNSUPPORTED;
     return host->start(child, 0, 0);

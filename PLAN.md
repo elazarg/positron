@@ -55,12 +55,21 @@ contract and name any additional device or authority it needs.
   on the delayed switch where another quick pair failed. Reversed strokes
   checked the mapping before the live map click. The two-file study
   is on the SanDisk. The paired kit has a private controller backup.
-- [ ] Run the [first-contact trial](bench/input_lab/README.md#run-it-on-a-pc)
-  on the Predator with all external pointers unplugged. Record access,
-  mistakes, refusals, extra cues and verification separately. Compare
-  raw HID input, decoded firmware controls and a separate USB mouse.
-  If a raw collection is unavailable, resolve transport discovery before
-  interpreting any result as evidence about learning from that pad.
+- [x] Run the [first-contact trial](bench/input_lab/README.md#run-it-on-a-pc)
+  on the Predator. Record access separately from learning. The first
+  boot offered no raw HID pad collection. A follow-up traced a refused
+  open on a mouse that already had a driver.
+- [x] Observe the attempt from outside the learner. In [two guests](bench/results/INPUT-LAB.md#tracing-a-trial)
+  the display and an emulated USB peer delivered identical pointer
+  traces. The same rule reproduced the decisions. A single physical QR
+  frame identified the USB refusal.
+- [ ] Establish a working physical source. Compare the firmware relative
+  services with and without the mouse. Identify the pad using an explicit
+  firmware description before making any I²C transaction. A catalog
+  address alone cannot establish the device type.
+- [ ] Check the separate monitor on a physical link. Keep the portable
+  learner and its inputs fixed, log who advanced each cue, and repeat
+  with monitoring disconnected.
 - [ ] Repeat on an independent machine and with a new input implementation.
   Compare the local rule with ordinary HID parsing and known drivers.
   Test whether an extra direction resolves two plausible axes.

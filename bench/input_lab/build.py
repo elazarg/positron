@@ -9,7 +9,7 @@ from pathlib import Path
 
 from tools import build_x86, kloc, portable, x86_media
 
-VERSION = "v0.13.7-lab"
+VERSION = "v0.13.8-lab"
 OUT = build_x86.OUTPUT / "input-lab"
 ARCHIVE = f"positron-input-{VERSION}.zip"
 SHARED = (
@@ -20,6 +20,7 @@ SHARED = (
     "gate/x86/portable/efi.h",
     "gate/x86/portable/driver.h",
     "gate/x86/portable/bus.c",
+    "bench/input_lab/monitor.h",
 )
 WORKSPACE = (
     "worlds/portable/desktop.c",
@@ -29,6 +30,8 @@ WORKSPACE = (
     "gate/x86/portable/text.c",
     "gate/x86/portable/media.c",
     "gate/x86/portable/checksum.c",
+    "bench/input_lab/optical.c",
+    "bench/input_lab/observer.c",
 )
 LAB = tuple(
     "bench/input_lab/" + name
@@ -38,6 +41,8 @@ LAB = tuple(
         "layout.c",
         "learn.c",
         "source.c",
+        "metadata.c",
+        "trace.c",
         "panel.c",
         "session.c",
     )
@@ -62,7 +67,7 @@ def assemble(files):
     workspace = {p: files[p] for p in SHARED + WORKSPACE}
     # A zero-length native pin makes run_driver return before opening files.
     workspace["pins.c"] = portable._pins(driver, b"")
-    app = portable._compile(workspace, version=VERSION)
+    app = portable._compile(workspace, version=VERSION, entry="lab_main")
     counts = kloc.native_lines(files.items())
     pins = len(kloc.strip_c(workspace["pins.c"].decode()))
     lines = {

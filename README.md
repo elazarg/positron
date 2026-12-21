@@ -36,14 +36,16 @@ the internal drive must stay out of reach. [Firmware itself can
 write to an EFI partition](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
 even without a boot application.
 
-**The lab SanDisk now starts [Input Lab v0.13.7-lab](bench/input_lab/README.md).**
-This experimental build pairs the same portable workspace with a local
-pointer experiment. It contains no laptop package or pretrained model.
-Use **F12** with external pointers disconnected, photograph the source
-menu and try **1** for the built-in pad. **Esc** opens the map. **R**
-restarts discovery. The [12 guest boots](bench/results/INPUT-LAB.md)
-include two using the files read back from the stick. Access to raw
-touchpad reports on the physical Predator is still unverified.
+**The lab SanDisk starts [Input Lab v0.13.8-lab](bench/input_lab/README.md).**
+This experimental build uses the portable workspace, with no laptop
+package or pretrained model. **I** shows firmware records. **T** shows
+the current request, reply and a [replayable trace](bench/input_lab/MONITOR.md).
+**Esc** opens the map. **R** starts over. The Predator exposed no raw
+HID pad service. Its firmware had already bound the USB mouse and
+refused the lab's open. A [photo of the QR frame](bench/results/INPUT-LAB.md#observing-the-predator)
+established that result. The assignment rule never received a report.
+Direct USB monitoring and control passed in emulation. The cable path
+still needs a physical test.
 
 The ordinary v0.13.6 ZIP includes a mouse driver. The separate paired
 v0.13.6 kit is [backed up on the controller](bench/input_lab/README.md#switch-a-paired-lab-stick).

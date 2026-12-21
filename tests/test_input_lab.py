@@ -12,10 +12,13 @@ from unittest.mock import patch
 
 from bench.input_lab import build, volume
 from bench.portable_boot.guest import WRITES
+from tests.git_history import require_revision
 from tools import build_x86, kloc, portable, x86_media
 
 ROOT = build_x86.ROOT
 RESULTS = ROOT / "bench/results/input-lab"
+CURRENT = RESULTS / "v0.13.8"
+FIRST = "2244d255c1c25b0268116bf9eaf398de99ca880b"
 
 
 @unittest.skipUnless(shutil.which("cc"), "C compiler")
@@ -41,6 +44,8 @@ class Native(unittest.TestCase):
                     ROOT / "tests/native" / (test + ".c"),
                     lab / "layout.c",
                     lab / "learn.c",
+                    lab / "metadata.c",
+                    lab / "optical.c",
                     portable.ADAPTER / "bus.c",
                     "-o",
                     binary,
@@ -54,6 +59,7 @@ class Native(unittest.TestCase):
 
     def test_firmware_controls_and_lost_edges(self):
         self.exercise("input_lab_source")
+        self.exercise("input_lab_monitor")
 
 
 class Kit(unittest.TestCase):
@@ -167,6 +173,49 @@ class Switch(unittest.TestCase):
         self.restore()
         self.check_original()
 
+    def test_update_and_restore_original(self):
+        self.install()
+        for suffix in (b"v2", b"v3"):
+            new = {k: v + suffix for k, v in self.study.items()}
+            volume.switch(self.disk, self.backup, new, update=True)
+            self.assertEqual(volume.read_study(self.disk, new), new)
+        self.restore()
+        self.check_original()
+
+    def test_update_requires_a_complete_matching_kit(self):
+        self.install()
+        self.ident.return_value = "elsewhere"
+        with self.assertRaises(ValueError):
+            volume.switch(self.disk, self.backup, self.study, update=True)
+        self.ident.return_value = "test"
+        (self.disk / portable.MOUSE).unlink()
+        with self.assertRaises(ValueError):
+            volume.switch(self.disk, self.backup, self.study, update=True)
+        self.restore()
+        self.check_original()
+
+    def test_restore_after_interrupted_update(self):
+        self.install()
+        new = {k: v + b"new" for k, v in self.study.items()}
+        write = volume.media.replace
+
+        def interrupt(p, data):
+            if p.name == "BOOTX64.EFI":
+                raise OSError("interrupt")
+            write(p, data)
+
+        with (
+            patch.object(volume.media, "replace", interrupt),
+            self.assertRaises(OSError),
+        ):
+            volume.switch(self.disk, self.backup, new, update=True)
+        self.assertEqual((self.disk / portable.MOUSE).read_bytes(), new[portable.MOUSE])
+        with self.assertRaises(ValueError):
+            volume.switch(self.disk, self.backup, new, update=True)
+        (self.backup / volume.NEXT).write_text("incomplete journal")
+        self.restore()
+        self.check_original()
+
     def test_cannot_overwrite_an_unknown_volume_or_an_existing_backup(self):
         stray = self.disk / "ELSE.DRV"
         stray.write_bytes(b"other")
@@ -224,13 +273,36 @@ class Switch(unittest.TestCase):
 
 
 class Evidence(unittest.TestCase):
+    def test_first_trial_matches_its_own_inputs(self):
+        require_revision(self, FIRST)
+        earlier = json.loads((RESULTS / "rehearsal.json").read_text())["manifest"]
+        self.assertEqual(len(earlier["inputs"]), 21)
+        inputs = {
+            name: subprocess.check_output(
+                ["git", "cat-file", "blob", FIRST + ":" + name], cwd=ROOT
+            )
+            for name in earlier["inputs"]
+        }
+        self.check_evidence(RESULTS, "v0.13.7-lab", inputs)
+
     def test_guest_and_readback_are_the_same_untrained_build(self):
-        runs = json.loads((RESULTS / "rehearsal.json").read_text())
-        copied = json.loads((RESULTS / "readback.json").read_text())
+        inputs = build.snapshot()
+        earlier = json.loads((RESULTS / "rehearsal.json").read_text())["manifest"]
+        for path in (
+            "bench/input_lab/learn.c",
+            "bench/input_lab/layout.c",
+            "bench/input_lab/trial.h",
+        ):
+            self.assertEqual(build.digest(inputs[path]), earlier["inputs"][path])
+        self.check_evidence(CURRENT, build.VERSION, inputs)
+
+    def check_evidence(self, folder, version, inputs):
+        runs = json.loads((folder / "rehearsal.json").read_text())
+        copied = json.loads((folder / "readback.json").read_text())
         manifest = runs["manifest"]
         self.assertEqual(manifest, copied["manifest"])
-        self.assertEqual(manifest["version"], build.VERSION)
-        self.assertEqual(manifest["inputs"], volume.summary(build.snapshot()))
+        self.assertEqual(manifest["version"], version)
+        self.assertEqual(manifest["inputs"], volume.summary(inputs))
         self.assertEqual(
             manifest["pins"],
             {"mouse": manifest["files"][portable.MOUSE]["sha256"], "native_bytes": 0},
@@ -254,9 +326,28 @@ class Evidence(unittest.TestCase):
         for accel, rows in runs["runs"].items():
             self.assertEqual(
                 [row["case"] for row in rows],
-                ["usb", "synthetic-pad", "controls", "absent", "damaged"],
+                ["usb", "synthetic-pad", "controls", "absent", "damaged"]
+                + (["monitor"] if folder == CURRENT else []),
             )
-            usb, pad, controls, absent, damaged = rows
+            usb, pad, controls, absent, damaged = rows[:5]
+            if folder == CURRENT:
+                link = rows[5]["result"]
+                self.assertEqual(rows[5]["image_sha256"], manifest["image_sha256"])
+                self.assertEqual(link["verdict"], "passed")
+                self.assertEqual(link["replay"], "matched")
+                self.assertEqual(link["samples"], 30)
+                self.assertEqual(link["matched_bytes"], 633)
+                self.assertTrue(link["opt_in"] and link["local_stop"])
+                self.assertEqual(link["unplug"], "recovered")
+                self.assertEqual(link["bad_commands"], 5)
+                self.assertGreater(link["timeouts"], 0)
+                self.assertGreater(link["frames"], 8)
+                self.assertEqual(pad["result"]["owned_usb"], "open_denied")
+                self.assertEqual(pad["result"]["matched_catalog_records"], 2)
+                for row in (usb, pad):
+                    record = row["result"]
+                    self.assertEqual(record["trace"]["replay"], "matched")
+                    self.assertEqual(record["trace"]["samples"], sum(record["counts"]))
             self.assertEqual(copied["runs"][accel], [usb])
             self.assertEqual(usb["image_sha256"], manifest["image_sha256"])
             self.assertEqual(controls["image_sha256"], manifest["image_sha256"])

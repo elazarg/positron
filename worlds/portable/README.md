@@ -7,8 +7,9 @@ The [workspace](desktop.c) contains no firmware calls or laptop profiles.
 
 ![Portable POSITRON in an emulated 1280 by 800 display](../../bench/results/portable-boot/v0.13.6/mouse-map.png)
 
-The [v0.13.7-lab study](../../bench/input_lab/README.md) on the SanDisk
-opens a separate input experiment before the map. Press **Esc** to skip
+The [v0.13.8-lab study](../../bench/input_lab/README.md) on the SanDisk
+opens a separate input experiment before the map. Use **T** for the
+[trial trace](../../bench/input_lab/MONITOR.md). Press **Esc** to skip
 it or **R** on the map to start over. The standard kit described here
 and the optional paired dashboard have separate boot files.
 

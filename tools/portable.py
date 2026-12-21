@@ -105,7 +105,7 @@ def line_count(*, laptops=False, legacy=False):
     return footprint(files)["distinct"]
 
 
-def _compile(files, *, version=VERSION, laptops=False, driver=False):
+def _compile(files, *, version=VERSION, laptops=False, driver=False, entry=None):
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         # Compile only the declared snapshot. Accidental dependencies on
@@ -145,7 +145,7 @@ def _compile(files, *, version=VERSION, laptops=False, driver=False):
                 "/subsystem:efi_boot_service_driver"
                 if driver
                 else "/subsystem:efi_application",
-                "/entry:mouse_main" if driver else "/entry:efi_main",
+                "/entry:" + (entry or ("mouse_main" if driver else "efi_main")),
                 "/nodefaultlib",
                 "/machine:x64",
                 "/timestamp:0",

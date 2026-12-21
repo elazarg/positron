@@ -5,10 +5,14 @@ the same module used a USB mouse and a simulated touchpad to select
 **Processor** on the portable map. The pad needed an extra cue. Changing
 the cue to a longer press worked where repeating the original failed.
 The SanDisk's two boot files matched the build and passed both USB
-replays. **The physical pad has no result in these measurements.**
+replays. On the [Predator](#observing-the-predator) the raw pad was
+unavailable. Firmware denied the lab access to the mouse interface.
+The input rule has no physical assignment result.
+
+## The original v0.13.7-lab kit
 
 [Run the physical trial or reproduce the guests](../input_lab/README.md).
-The [guest observations](input-lab/rehearsal.json) and [SanDisk
+For these original measurements check out `2244d255`. The [guest observations](input-lab/rehearsal.json) and [SanDisk
 readback](input-lab/readback.json) came from pending changes on
 `4e0c0c1f` with QEMU 10.2.1. Only public boot files went to the guests.
 
@@ -137,3 +141,87 @@ service. A USB pass establishes the independent mouse control. None
 establishes automatic controller discovery, raw I²C access, driver
 generation or general intelligence. Misleading cues that stay consistent
 through verification can still cause a wrong assignment.
+
+## Observing the Predator
+
+On 21 December the [first operator account](input-lab/v0.13.8/physical-0137.json)
+reported zero HID I/O handles and two I²C I/O handles with external
+pointers removed. The decoded controls stalled around the rightward
+stroke. No report counts were recorded. With a wired mouse, the raw
+route said the source was busy or unsupported. A stationary pointer
+seen at one point establishes neither its source nor its ability to move.
+
+The [second session](input-lab/v0.13.8/physical-0138.json) showed
+v0.13.8-lab. The owner supplied two photographs. The firmware screen
+showed two relative services, one absolute service and a partial
+catalog. The visible I²C records shared the last PCI node `15.1` and
+configuration 1. The record at `0x2C` was bound. The one at `0x15`
+was unclaimed. No I²C transaction was submitted. Device identity and
+the reason for the partial inventory are unknown.
+
+The [monitor](../input_lab/MONITOR.md) decoded the second photo using
+zxing-cpp 3.2.2. Its one QR frame passed the frame checksum. Visible
+text agreed with the 54-byte record. There was one USB mouse candidate,
+three relative services and one absolute service. The increase from two
+to three relative services suggests a decoded route worth testing.
+Neither screen identifies which device a service represents.
+
+The USB mouse already had a driver. Firmware denied the lab's
+`OpenProtocol` request with the by-driver attribute, status
+`800000000000000F`. There were zero samples and zero polls before the
+refusal. This establishes the cause of the **second** refusal. The first
+boot could have failed at another step. The six monitored firmware link
+counts were zero. None of these counts rules out an adapter or a usable
+native driver. The original photos and volatile trial identifiers are
+private. The measurements describe what the running program reported.
+
+## Tracing a trial
+
+[Run the current study](../input_lab/README.md#reproduce) and
+[read a recording](../input_lab/MONITOR.md#read-a-recording-on-the-thinkpad).
+The [v0.13.8-lab rehearsal](input-lab/v0.13.8/rehearsal.json) and
+[readback](input-lab/v0.13.8/readback.json) used pending changes on
+`2244d255`. The layout parser, estimator and trial types match the
+original study byte for byte. The new adapter reflects the earlier
+physical access failures. The engineering process had that feedback.
+There was no training on it.
+
+The builder takes 26 C sources and headers. The app contains 1,812
+lines and the input driver 1,895. They share 448, giving 3,259 distinct
+lines. The optional monitor is part of the experimental build. This is
+still above the ordinary portable kit's combined target. The existing
+paired files remained in the same private backup. Both new study files
+matched direct USB readback. The test disk checks covered all 14 guest
+boots, six cases per accelerator and one extra USB case per accelerator
+from the stick. There were no writes, discards or additional internal
+drive reads during the observed interactions. The initial internal read
+was 4,096 bytes as before.
+
+| Case | Observed outcome in KVM and TCG | Example KVM recording |
+| --- | --- | --- |
+| USB mouse | 30 reports and all seven decisions replayed. Map selection and scratchpad survived. | [USB](input-lab/v0.13.8/usb.frames) |
+| Synthetic pad | 34 reports, extra hold and inverted Y reproduced. The fixture held the direct mouse binding. Two invented endpoint records matched a catalog in reverse order. | [Pad](input-lab/v0.13.8/pad.frames), [refused open](input-lab/v0.13.8/bound.frames), [catalog](input-lab/v0.13.8/records.png) |
+| Controls | Both empty firmware services, swapped axes and losing a held button ended without a qualified pointer. | [Relative](input-lab/v0.13.8/silent3.frames), [absolute](input-lab/v0.13.8/silent4.frames), [swapped](input-lab/v0.13.8/swapped.frames), [lost](input-lab/v0.13.8/lost.frames) |
+| Missing or damaged driver, two separate boots | Both allowed keyboard editing. Neither loaded a native package. | [Rehearsal](input-lab/v0.13.8/rehearsal.json) |
+| Separate USB peer | Local opt-in, remote selection, six remote cue advances, successful click, remote restart, local stop and unplug recovery. Five stale, malformed or out-of-scope controls had no effect. | [Wire](input-lab/v0.13.8/peer.frames), [display](input-lab/v0.13.8/peer-qr.frames) |
+
+![The trace from the USB guest](input-lab/v0.13.8/usb-trace.png)
+
+The [peer](../input_lab/peer.py) supplied a synthetic SuperSpeed
+diagnostic interface via QEMU usb-redir. The ordinary QEMU mouse
+provided the pointing reports. Both used the guest xHCI controller and
+OVMF. The [test](../input_lab/check_link.py) recovered the same 633
+bytes via the display and bulk transfers within each run. Empty reads
+timed out and completed cancellation 148 times under KVM and 147 under
+TCG. These are counts from one scripted interaction each. They do not
+measure sustainable throughput, physical cable support or radio support.
+An early test treated the expected socket close on simulated removal
+as a harness failure. The harness now accepts that close only after
+requesting removal. Neither physical session used this cable path.
+
+The [host replay](../input_lab/replay.c) shares the rule with the
+guest. It checks consistency of the observed decisions. It does not
+independently establish the meaning of the fields. The keyboard,
+display, USB sender and recorder can all affect timing. Only pointer
+samples consumed by the rule through the first verdict are retained.
+The QR frames in this directory came from guests with invented inputs.

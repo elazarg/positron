@@ -2,24 +2,32 @@
 
 **Question.** Can a fresh portable POSITRON session turn one unidentified
 stream of pointing reports into working input? The first physical target
-is the built-in pad on the Predator. The [rehearsals](../results/INPUT-LAB.md)
-used no physical pointer. This is a separate **v0.13.7-lab** kit. The
-[ordinary portable build](../../worlds/portable/README.md) stays at v0.13.6.
+is the built-in pad on the Predator. The [first physical attempts](../results/INPUT-LAB.md#observing-the-predator)
+stopped before raw reports reached the learner. **v0.13.8-lab** adds a
+[monitor](MONITOR.md) to distinguish an unavailable source from a wrong
+assignment. The [ordinary portable build](../../worlds/portable/README.md)
+stays at v0.13.6.
 
 ## Run it on a PC
 
 Leave external pointing devices unplugged. Choose the UEFI stick in
 the one-time boot menu (**F12** on the lab laptops). Leave the stick in.
-Look for **INPUT LAB / V0.13.7-LAB**. A regular map without the lab means
+Look for **INPUT LAB / V0.13.8-LAB**. A regular map without the lab means
 the experiment did not start. Open **D** to check the module status. The
 lab needs a keyboard and a working graphics service. It has no pairing,
 network or automatic handoff to a laptop dashboard.
 
-![Input choices in QEMU with a USB mouse](../results/input-lab/menu.png)
+![Input choices in QEMU with a USB mouse](../results/input-lab/v0.13.8/menu.png)
 
-1. Photograph the first screen. A reported interface can still be silent.
+1. Photograph the first screen. Use **I** to see firmware records.
+   Press it again to page through them and return. A reported interface
+   can still be silent.
    Press **1** for the raw touchpad. Record unavailable, multiple matches
    or busy as an access result. In those cases the pad inference is untested.
+   **T** opens a live trace, including the last operation and EFI status.
+   **T** returns to the task. If only one QR frame is shown, a photo
+   with the square in focus is sufficient for the ThinkPad monitor.
+   Capture the result before pressing **R** or choosing another source.
 2. If a trial opens, follow **one prompt at a time**. Rest, move right,
    move down, then click twice without moving. Use one long, straight
    stroke per direction. Stop before pressing **Enter** to finish each
@@ -40,7 +48,10 @@ network or automatic handoff to a laptop dashboard.
    just one mouse, press **R**, then **2**. A USB or firmware pass cannot
    count as a raw touchpad pass. Keep the first attempt even when retrying.
 
-The lab uses RAM. Powering off loses all observations and the note.
+The lab uses RAM. Powering off loses all observations and the note
+unless the trace has already reached an outside observer. The optional
+USB observer requires a dedicated physical link and local activation.
+It cannot operate the map. It is independent of the mouse under test.
 The application only reads a pinned file on its own volume. Firmware
 can independently [access other disks](../results/PORTABLE-BOOT.md#firmware-and-disk-activity).
 Use a diskless machine or the guest for a hard storage exclusion.
@@ -50,13 +61,17 @@ Use a diskless machine or the guest for a hard storage exclusion.
 | Key | What provides input | What the module knows before calibration |
 | --- | --- | --- |
 | 1 | A single touchpad application collection through [HID I/O](https://github.com/microsoft/mu_plus/blob/release/202511/HidPkg/Include/Protocol/HidIo.h) | Collection type, report framing, variable field boundaries, signedness and relative flags. Individual usage labels are hidden. |
-| 2 | One available USB HID boot mouse through firmware USB I/O | Boot protocol and packet length. Try every signed byte for motion and every bit for a switch. |
+| 2 | One available USB HID boot mouse through firmware USB I/O | Boot-capable interface class and the first packet length. Try every signed byte for motion and every bit for a switch. |
 | 3 | UEFI Simple Pointer | Firmware has decoded X, Y and left button. It can combine devices. |
 | 4 | UEFI Absolute Pointer | Firmware supplies coordinates, ranges and button flags. The control scales coordinates to 0–4095. |
 
 A generic [I²C I/O](https://uefi.org/specs/PI/1.8A/V5_I2C_Protocol_Stack.html)
 handle identifies an endpoint through platform-specific information.
-The lab counts these handles. It sends no I²C requests, guesses no
+On **I**, the [inventory](metadata.c) matches GUID, index and revision
+against up to 32 firmware catalogs. It shows a single advertised address
+only for a unique match in the records it could read. Check the partial
+flag before drawing conclusions. The PCI node is a routing hint.
+The lab sends no I²C requests, guesses no
 addresses and performs no mode switch to enable raw contacts. HID I/O is
 an optional firmware protocol. A working pad in another OS may have no
 usable route here. A raw HID result identifies a collection. The transport
@@ -67,9 +82,18 @@ items](https://www.usb.org/sites/default/files/hid1_11.pdf). It needs a
 single touchpad input report, at most 64 bytes including the ID, and at
 most 80 candidate fields of 1–16 bits. Other report IDs are ignored.
 The USB alternative requires a free boot mouse with one interrupt IN
-endpoint and stable reports of 3–8 bytes. It requests boot protocol and
-attempts to restore the old mode at detach. It never resets a port or
-displaces a bound driver.
+endpoint and stable reports of 3–8 bytes. It [listens](source.c) in the
+existing protocol. If asynchronous interrupt setup fails, it tries a
+synchronous read with a 4 ms timeout. It never resets a port or
+displaces a bound driver. **BOUND** describes a driver recorded by
+firmware before the open. The accompanying status reports what
+happened on that attempt.
+
+The decoded controls check up to 32 services with
+[firmware input events](https://uefi.org/specs/UEFI/2.10/12_Protocols_Console_Support.html).
+Each attempt sticks to the first one that delivers a change. Absolute
+coordinates need an initial baseline. Try one physical pointer at a time.
+A console that combines devices can still obscure which moved.
 
 The [rule](learn.c) seeks selective motion with a consistent direction
 and a separate switch that stayed quiet during movement. There is no
@@ -84,11 +108,12 @@ can deliver a newly inferred mapping to the workspace.
 Use the [portable prerequisites](../../worlds/portable/README.md#try-it).
 From the repository root, the following work with disposable files.
 Choose a new output directory on each run. Use `--accel tcg` for a
-single accelerator without KVM.
+single accelerator without KVM. The USB peer exercise needs QEMU
+with `usb-redir`. Reading the emulated display uses no camera packages.
 
 ```sh
 python3 -m bench.input_lab.build
-python3 -m unittest tests.test_input_lab
+python3 -m unittest tests.test_input_lab tests.test_input_monitor
 python3 -m bench.input_lab.run --output build/input-guest
 ```
 
@@ -120,10 +145,22 @@ writing. It leaves Windows volume metadata alone. The readback command
 checks the two files against a fresh build and reboots their contents in
 emulation. Safely eject before moving the stick.
 
+To replace an installed study with the current version, use **update**
+instead of installing again. The two previous study files, the FAT
+identifier and all 16 original file hashes must match the private record.
+The command saves both sets of study hashes before replacing either
+file. It retires the old study hashes after verifying the new media.
+This keeps the original paired files available across lab revisions.
+
+```sh
+python3 -m bench.input_lab.volume update "$USB" "$SAVE"
+python3 -m bench.input_lab.run --readback "$USB" --output build/input-updated
+```
+
 To restore the previous paired files, remount that same volume on the
 controller and use the same private backup. This also covers a partially
-completed switch where each surviving file matches one of the two known
-sets. Other changes stop restoration. An abrupt power loss may require
+completed switch where each surviving file matches a known
+original, installed or pending file. Other changes stop restoration. An abrupt power loss may require
 filesystem recovery. The backup preserves file bytes. FAT allocation and disk sectors can change.
 
 ```sh

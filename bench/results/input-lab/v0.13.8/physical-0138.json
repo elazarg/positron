@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-21",
+  "machine": "Predator",
+  "kit": "v0.13.8-lab",
+  "readback": "readback.json",
+  "provenance": "One operator session. Version visible in both photos. Hardware boot bytes were not independently attested. Screen observations only. Original photos and session identifiers omitted.",
+  "firmware_screen": {
+    "method": "manual transcription",
+    "partial": true,
+    "requests_sent": 0,
+    "catalogs": 1,
+    "i2c": 2,
+    "relative": 2,
+    "absolute": 1,
+    "endpoints": [
+      {
+        "driver": "bound",
+        "index": "80000016",
+        "revision": 1,
+        "last_pci_node": "15.1",
+        "bus_configuration": 1,
+        "address": "0x2c"
+      },
+      {
+        "driver": "unclaimed",
+        "index": "80000029",
+        "revision": 1,
+        "last_pci_node": "15.1",
+        "bus_configuration": 1,
+        "address": "0x15"
+      }
+    ]
+  },
+  "usb_screen": {
+    "method": "Single QR decoded with zxing-cpp, validated by the monitor and checked against visible labels",
+    "frame_count": 1,
+    "trace_bytes": 54,
+    "empty_polls": 0,
+    "reports": 0,
+    "decoded": {
+      "source": "USB mouse",
+      "selected_by": "keyboard",
+      "hid": 0,
+      "i2c": 2,
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "partial": false,
+      "services": {
+        "network": 0,
+        "pxe": 0,
+        "wifi2": 0,
+        "bluetooth": 0,
+        "ble": 0,
+        "dbc": 0
+      },
+      "access": "could not start",
+      "reply": {
+        "efi": "800000000000000F",
+        "detail": 0,
+        "operation": "OPEN BY DRIVER",
+        "owner": "BOUND"
+      },
+      "replay": "no assignment attempted"
+    }
+  },
+  "raw_pad_assignment": "untested",
+  "usb_assignment": "untested"
+}

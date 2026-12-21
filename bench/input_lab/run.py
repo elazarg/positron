@@ -9,7 +9,7 @@ from bench.portable_boot.guest import guest
 from bench.portable_boot.observe import CYAN, DIM, GREEN, WHITE, wait
 from tools import portable, x86_media
 
-from . import build, fixture
+from . import build, check_link, fixture
 
 AMBER = "ffca75"
 MUTED = "91aabf"
@@ -55,7 +55,7 @@ def click(vm, held=False):
 
 def fit(vm, pad=False, swapped=False):
     next_step(vm, "Rest the pointer", "1" if pad else "2")
-    label(vm, 20, 56, "HID I/O" if pad else "USB BOOT", CYAN)
+    label(vm, 20, 56, "HID I/O" if pad else "USB I/O", CYAN)
     next_step(vm, "Move right")
     stroke(vm, "down" if swapped else "right")
     next_step(vm, "Move down")
@@ -98,6 +98,16 @@ def outcome(vm, pad, dest):
     label(vm, 94, 171, str(sum(counts)) + " ")
     if dest:
         vm.save(dest / ("pad.png" if pad else "usb.png"))
+    _, record = check_link.optical(vm, dest, "pad" if pad else "usb")
+    require(
+        record["verdict"] == "passed" and record["samples"] == sum(counts),
+        "Recorded assignment",
+    )
+    require(
+        [f"{bit} / {width}" for bit, width, _ in record["fields"]] == slots,
+        "Recorded fields",
+    )
+    label(vm, 40, 104, "Check passed", GREEN, 2)
     vm.press("ret")
     wait(vm.capture, lambda s: s.home(build.VERSION), "portable map")
     for _ in range(3):
@@ -118,11 +128,39 @@ def outcome(vm, pad, dest):
     wait(vm.capture, lambda s: s.note("d42"), "note after reset")
     return {
         "fields": slots,
+        "trace": check_link.summary(record),
         "inverted_y": pad,
         "counts": counts,
         "selected": "PROCESSOR",
         "note_retained": True,
     }
+
+
+def check_records(vm, dest):
+    # A second driver owns the test mouse. We must leave it in place.
+    vm.press("2")
+    label(vm, 20, 267, "OPEN BY DRIVER", AMBER)
+    label(vm, 118, 267, "BOUND", CYAN)
+    label(vm, 186, 267, "800000000000000F")
+    _, record = check_link.optical(vm, dest, "bound")
+    require(
+        record["reply"]["operation"] == "OPEN BY DRIVER"
+        and record["reply"]["owner"] == "BOUND"
+        and record["reply"]["efi"] == "800000000000000F",
+        "Recorded rejection",
+    )
+    vm.press("i")
+    label(vm, 20, 54, "Firmware records", size=2)
+    label(vm, 20, 293, "OPEN BY DRIVER", AMBER)
+    for row, idx, addr in [(0, "00000007", "00000042"), (1, "00000008", "00000063")]:
+        y = 105 + 89 * row
+        label(vm, 314, y + 12, idx)
+        label(vm, 110, y + 35, "10203040")
+        label(vm, 276, y + 59, addr)
+    if dest:
+        vm.save(dest / "records.png")
+    vm.press("i")
+    menu(vm)
 
 
 def positive(vm, pad, dest):
@@ -131,6 +169,7 @@ def positive(vm, pad, dest):
     if dest and not pad:
         vm.save(dest / "menu.png")
     if pad:
+        check_records(vm, dest)
         fit(vm, True)
         next_step(vm, "Hold, then release")
         click(vm)
@@ -146,7 +185,12 @@ def positive(vm, pad, dest):
     check_motion(vm)
     res = outcome(vm, pad, dest)
     if pad:
-        res.update(repeated_quick_clicks="rejected", longer_hold="passed")
+        res.update(
+            repeated_quick_clicks="rejected",
+            longer_hold="passed",
+            owned_usb="open_denied",
+            matched_catalog_records=2,
+        )
     return res
 
 
@@ -163,7 +207,7 @@ def add_mouse(vm, n):
     menu(vm)
 
 
-def controls(vm):
+def controls(vm, dest):
     menu(vm)
     label(vm, 231, 148, "UNAVAILABLE", MUTED)
     label(vm, 536, 148, "UNAVAILABLE", MUTED)
@@ -176,6 +220,11 @@ def controls(vm):
         label(vm, 20, 56, "FIRMWARE", CYAN)
         vm.press("ret", "ret")
         label(vm, 40, 104, "No assignment", AMBER, 2)
+        _, record = check_link.optical(vm, dest, "silent" + key)
+        require(
+            record["reason"] == "silent" and record["samples"] == 0,
+            "Empty firmware control",
+        )
         vm.press("r")
         menu(vm)
     add_mouse(vm, 1)
@@ -193,6 +242,8 @@ def controls(vm):
     stroke(vm, "left")
     vm.press("ret")
     rejected(vm, "The new movement disagreed")
+    _, record = check_link.optical(vm, dest, "swapped")
+    require(record["reason"] == "wrong direction", "Swapped trial")
     vm.press("r")
     menu(vm)
     fit(vm)
@@ -201,6 +252,8 @@ def controls(vm):
     label(vm, 458, 255, "RELEASE")
     vm.qmp.execute("device_del", id="mouse1")
     rejected(vm, "Source lost")
+    _, record = check_link.optical(vm, dest, "lost")
+    require(record["reason"] == "source or format changed", "Lost source")
     vm.press("esc")
     wait(vm.capture, lambda s: s.home(build.VERSION), "map with no mouse")
     vm.press("d")
@@ -235,7 +288,9 @@ def rehearse(files, accel, dest=None, *, short=False):
     runs = []
     disk = build.media(files)
     for case in (
-        ["usb"] if short else ["usb", "synthetic-pad", "controls", "absent", "damaged"]
+        ["usb"]
+        if short
+        else ["usb", "synthetic-pad", "controls", "absent", "damaged", "monitor"]
     ):
         print(accel, case, flush=True)
         pad = case == "synthetic-pad"
@@ -266,11 +321,15 @@ def rehearse(files, accel, dest=None, *, short=False):
                 else:
                     menu(vm)
                 initial = vm.drive_stats()
-                if optional:
+                if case == "monitor":
+                    result = check_link.test_usb(vm, dest)
+                elif optional:
                     result = fallback(vm, case)
                 else:
                     result = (
-                        controls(vm) if case == "controls" else positive(vm, pad, dest)
+                        controls(vm, dest)
+                        if case == "controls"
+                        else positive(vm, pad, dest)
                     )
                 vm.no_writes(image)
                 final = vm.drive_stats()

@@ -1,0 +1,24 @@
+{
+  "record": "manual-observation",
+  "date": "2026-12-21",
+  "machine": "Predator",
+  "kit": "v0.13.7-lab",
+  "readback": "../readback.json",
+  "source": "Operator account during one physical session. No recording or independent binary identification.",
+  "external_pointer_unplugged": {
+    "hid_io": 0,
+    "i2c_io": 2,
+    "touchpad": "unavailable",
+    "relative": "Did not progress after attempting the right stroke on the touchpad.",
+    "absolute": "Did not progress after attempting the right stroke on the touchpad.",
+    "report_counts": null
+  },
+  "wired_mouse_attached": {
+    "usb": "source busy or unsupported",
+    "observation": "Operator recalls a stationary pointer near the upper left at some point. Which screen and service displayed it is unknown.",
+    "report_counts": null
+  },
+  "raw_pad_assignment": "untested",
+  "usb_assignment": "untested",
+  "reason_for_usb_refusal": null
+}

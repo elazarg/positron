@@ -25,6 +25,15 @@ Reversing the movement cues fooled them all. When a simulated switch
 required two consecutive matching samples, holding it longer changed
 what was observable. [Generate and replay the trials](../hid/README.md).
 
+[Input Lab](../input_lab/README.md) puts the rule on a portable PC.
+The [first physical recordings](../results/INPUT-LAB.md#observing-the-predator)
+show a distinction a controller should learn to make. A busy interface
+can explain an empty stream before any predictions have been tested.
+Extra calibration strokes cannot resolve that. Ask which service owns
+the input, look for an already decoded route, and keep the physical
+assignment unknown. The [monitor](../input_lab/MONITOR.md) can
+replay packets through the rule on another computer.
+
 The next question is whether Ganglion can choose the informative
 action. A silent switch could be absent, filtered or confused with a
 different control. A new probe should separate those explanations.

@@ -42,6 +42,7 @@ PAIR = {
 }
 STUDY = {BOOT, portable.MOUSE}
 SEAL = ".input-lab.json"
+NEXT = SEAL + ".next"
 
 
 def paths(root, *, private=False):
@@ -51,7 +52,7 @@ def paths(root, *, private=False):
         if (
             name.parts[0] == "System Volume Information"
             or private
-            and str(name) == SEAL
+            and str(name) in {SEAL, NEXT}
         ):
             continue
         if p.is_symlink():
@@ -127,14 +128,27 @@ def save(root, backup, ident, study):
     sync(backup.parent)
 
 
-def switch(root, backup, study=None):
+def reseal(backup, seal):
+    # Keep a valid restore inventory on either side of the rename.
+    with (backup / NEXT).open("x") as f:
+        json.dump(seal, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name, backup / SEAL)
+    sync(backup)
+
+
+def switch(root, backup, study=None, *, update=False):
     if backup.is_relative_to(root) or backup.is_relative_to(build_x86.ROOT):
         raise ValueError("Keep the private backup off the USB and outside the checkout")
     ident = volume_id(root)
+    if update and study is None:
+        raise ValueError("Missing update")
     if study is not None:
         if set(study) != STUDY:
             raise ValueError("Unexpected study kit")
-        save(root, backup, ident, study)
+        if not update:
+            save(root, backup, ident, study)
     seal = json.loads((backup / SEAL).read_text())
     private = paths(backup, private=True)
     old = {k: p.read_bytes() for k, p in private.items()}
@@ -143,12 +157,19 @@ def switch(root, backup, study=None):
     # Permit restoration following a partial switch, but never silently
     # replace files added or edited after the study was installed.
     current = paths(root)
-    for k, p in current.items():
-        if build.digest(media.readback(p)) not in (
+    installed = {k: build.digest(media.readback(p)) for k, p in current.items()}
+    for k, digest in installed.items():
+        if digest not in (
             seal["original"][k],
             seal["study"].get(k),
+            seal.get("pending", {}).get(k),
         ):
             raise ValueError("Unrecognized change on volume")
+    if update:
+        if set(current) != STUDY or installed != seal["study"] or "pending" in seal:
+            raise ValueError("Expected the previous complete study. Restore first.")
+        seal["pending"] = summary(study)
+        reseal(backup, seal)
     wanted = old if study is None else study
 
     def check():
@@ -181,18 +202,26 @@ def switch(root, backup, study=None):
     check()
     if {k: media.readback(p) for k, p in paths(root).items()} != wanted:
         raise ValueError("Incomplete switch")
+    if update:
+        seal["study"] = seal.pop("pending")
+        reseal(backup, seal)
     print("Verified", len(wanted), "POSITRON files.")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("operation", choices=("install", "restore"))
+    ap.add_argument("operation", choices=("install", "update", "restore"))
     ap.add_argument("mount", type=Path)
     ap.add_argument("backup", type=Path)
     args = ap.parse_args()
     os.umask(0o077)
-    study = build.assemble(build.snapshot())[0] if args.operation == "install" else None
-    switch(args.mount.resolve(strict=True), args.backup.resolve(), study)
+    study = build.assemble(build.snapshot())[0] if args.operation != "restore" else None
+    switch(
+        args.mount.resolve(strict=True),
+        args.backup.resolve(),
+        study,
+        update=args.operation == "update",
+    )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,133 @@
+# Watching an input trial
+
+**T** opens the monitor in Input Lab v0.13.8. The lab keeps running.
+Read the selected source, the current prompt and the response. **T**
+returns to the task. Press **R** to discard this trial and rescan.
+On a failed open, capture the evidence before trying another number.
+
+![An open refused in a guest](../results/input-lab/v0.13.8/bound-trace.png)
+
+| Observation | What to check next |
+| --- | --- |
+| No HID I/O collection | Press **I** on the source menu for firmware endpoint metadata. Do not assume a device type from a bus address. |
+| `OPEN BY DRIVER`, `BOUND`, `800000000000000F` | An existing driver held the interface and firmware [denied the open](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html). Try **3** or **4** to listen through a decoded service. |
+| Empty polls increase | The lab has no sample to give the rule on those polls. An empty queue and silent hardware can look alike. |
+| WAIT, STILL or ERRORS increase | The decoded service reported no new state, an initial or unchanged position, or a failed read. Several services can contribute during one poll. |
+| REPORTS increases but the rule declines | Replay the trial to identify the cue, response and refused prediction. |
+| A source passes | Use **T** to return, press **Enter** on the verdict and try selecting Processor. That action is outside the recorded trial. |
+
+The bottom counts are firmware handles for Simple Network, PXE, Wi-Fi II,
+Bluetooth configuration, Bluetooth LE configuration and a matching USB
+Debug Class interface. A plus means at least ten. A question mark means
+an incomplete count. A zero does not rule out the underlying hardware.
+The survey neither starts a network nor pairs a radio.
+
+## Read a recording on the ThinkPad
+
+From the repository root, run a saved session with Python and a C compiler.
+The first example compares the assignment and all seven transitions
+against a fresh execution of the original rule. The second shows why
+there was nothing to replay when a driver refused access.
+
+```sh
+DATA=bench/results/input-lab/v0.13.8
+python3 -m bench.input_lab.monitor --frames "$DATA/peer.frames" --details
+python3 -m bench.input_lab.monitor --frames "$DATA/bound.frames"
+```
+
+The [reader](monitor.py) accepts a photo, a movie or an explicitly
+selected camera. The optional packages below run on the observer only.
+Focus on the whole QR square. For more than one frame, record through
+at least one complete cycle, or use **Space** to hold the frame number
+and **Space** again to step to the next one. **T** twice resumes automatic
+cycling. The input task still runs while the frame number is held.
+Record a completed attempt for a stable snapshot.
+
+```sh
+uv run --no-project --with pillow --with zxing-cpp python -m bench.input_lab.monitor --pictures "$DATA/bound-trace.png"
+uv run --no-project --with opencv-python-headless --with zxing-cpp python -m bench.input_lab.monitor --video trial.mp4
+uv run --no-project --with opencv-python-headless --with zxing-cpp python -m bench.input_lab.monitor --camera 0
+```
+
+Add `--save` and a fresh private file path to keep the decoded frames.
+The reader refuses to replace an existing file. It never saves camera
+pictures. The trace contains pointer reports. Keep real sessions outside
+the checkout. Only the QR labelled **Input trace** is intended for this
+reader. The native dashboard's pairing QR contains a private key.
+
+## Two-way USB
+
+The **Predator remains a USB host**. The other computer must expose
+a general-purpose USB Debug Class serial device. Linux calls this
+[xHCI Debug Capability](https://cdn.kernel.org/doc/html/latest/driver-api/usb/usb3-debug-port.html)
+or DbC. Hardware, kernel support, port routing and cable all matter.
+A port that works with the stick can still lack this role.
+
+Use a [purpose-built SuperSpeed debug cable](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/setting-up-a-usb-3-0-debug-cable-connection#cable-requirements)
+with no VBUS connection for the A-to-A setup. Never connect two hosts
+with an ordinary powered A-to-A cable. USB-C connector shape alone does
+not tell us whether a machine can present DbC on that port. The
+[guest trial](../results/INPUT-LAB.md#tracing-a-trial) used a simulated
+peer and the actual study images. No physical cable result is claimed.
+
+1. On a Linux controller, list `/sys/bus/pci/devices/*/dbc` and
+   check the intended port and cable against the controller documentation.
+   With a dedicated idle port and the owner's approval, use the kernel
+   procedure above for that one controller. Keep its console separate.
+2. On the target, **R** then **T** should show **DBC 1**. Confirm
+   that the one attached device is the trusted peer. **L** in the trace
+   view enables the link. The lab uses [USB bulk I/O](https://uefi.org/specs/UEFI/2.10_A/17_Protocols_USB_Support.html)
+   with short timeouts. One full-duplex interface must match the
+   [general-purpose diagnostic class](https://www.usb.org/sites/default/files/documents/usb_debug_class_rev_1_0_final_0.pdf),
+   subclass 2, protocol 1, with two 1,024-byte bulk endpoints.
+3. Run the monitor as a user with access to the resulting terminal.
+   Substitute its actual path. Omit `--control` to observe only.
+   Type **1** through **4** at the menu, **next** to finish a prompt,
+   **reset** to rescan, or **quit** to leave the reader. End each
+   command with Enter. Watch for a fresh reply before sending another.
+
+```sh
+python3 -m bench.input_lab.monitor --serial /dev/ttyDBC0 --control
+```
+
+4. **L** locally stops the link. Leaving the lab also stops it.
+   Quitting the reader alone leaves the lab's link enabled. Restore the
+   Linux port to its prior state after the test. A disconnect leaves
+   the local keyboard in control.
+
+The peer can change the experiment. It has no verb to enable the link,
+enter the map, type into a note, reboot or read memory. There is no
+authentication or confidentiality on this lab cable. Sequence checks
+catch stale input and a CRC detects ordinary corruption. Neither
+protects against an untrusted peer.
+
+## Recording boundary
+
+The [recorder](trace.c) stores anonymous layouts, the normalized reports
+passed to `feed`, cue changes, local or USB origin, assignment candidates,
+the extra cue, rejection reason and access diagnostics. Each trial starts
+fresh. The first verdict ends recording. A click on the map, later loss
+of the source, keyboard text, raw firmware internals and unrelated bus
+traffic are outside this record. No absolute time is inferred. Repeated
+empty polls are counted. Rendering and synchronous I/O can affect
+timing. The experiment does not model every instruction in a simulator.
+
+The [observer](observer.c) sends the same bytes over USB and the
+[display](optical.c). The QR uses version 5-L in byte mode, mask 0,
+with [one block](https://www.thonky.com/qr-code-tutorial/error-correction-table)
+and [fixed format bits](https://www.thonky.com/qr-code-tutorial/format-version-tables).
+Each little-endian 106-byte frame starts with `PSIN01`, three 32-bit
+values for trial, current byte length and offset, one byte each for cue
+and end state, a saturating 16-bit idle count, up to 80 bytes of data
+padded with zeros, then a CRC32. A control is `PSIC01`, trial, cue,
+one key and CRC32. The 32-bit trial number is a local correlation hint.
+The receiver checks bounds, matching overlapping bytes, completeness and
+verdict before reporting replay success. A single frame may describe only
+the initial survey or a running attempt. Missing pieces stay unresolved.
+
+The [host replay](replay.py) checks a complete trace with a
+[small C runner](replay.c) linked to the unchanged estimator and layout
+code. It recomputes the USB candidates from the first packet length.
+For other sources it takes the anonymous layout as observed. It checks
+the cue, reason, chosen candidates, directions, intervention and count
+after every decision. The host never reissues a firmware action.

@@ -5,8 +5,6 @@
 
 static const struct guid hid_id = {
     0x3ea93936, 0x6bf4, 0x49d6, {0xaa, 0x50, 0xd9, 0xf5, 0xb9, 0xad, 0x8c, 0xff}};
-static const struct guid i2c_id = {
-    0xb60a3e6b, 0x18c4, 0x46e5, {0xa2, 0x9a, 0xc9, 0xa1, 0x06, 0x65, 0xa2, 0x8e}};
 static const struct guid simple_id = {
     0x31878c87, 0x0b75, 0x11d5, {0x9a, 0x4f, 0, 0x90, 0x27, 0x3f, 0xc1, 0x4d}};
 static const struct guid absolute_id = {
@@ -28,10 +26,29 @@ static struct services *bs;
 static void *image, *attached, *requested, *port;
 static enum source selected;
 static struct layout *schema;
-static u8 endpoint, number, restore;
+static u8 endpoint, polling, maximum;
+struct diagnostic diagnostic;
+struct candidate {
+    void *handle;
+    struct pointer *service;
+    int seen, x, y;
+};
+static struct candidate candidates[32];
+static unsigned services, locked;
+
+static void clear_diagnostic(void) {
+    volatile u8 *p = (volatile u8 *)&diagnostic;
+    for (unsigned i = 0; i < sizeof(diagnostic); ++i) p[i] = 0;
+}
+static int note(const char *step, u64 status, u32 detail) {
+    diagnostic.step = step;
+    diagnostic.status = status;
+    diagnostic.detail = detail;
+    return 0;
+}
 enum { QUEUE = 128 };
 static struct packet entries[QUEUE];
-static unsigned head, tail, lost;
+static unsigned head, tail, lost, callback_error;
 
 static void invalidate(void) {
     __atomic_store_n(&lost, 1, __ATOMIC_RELEASE);
@@ -50,9 +67,10 @@ static void push(const u8 *data, u64 n) {
 
 static u64 interrupt(void *data, u64 n, void *context, u32 error) {
     (void)context;
-    if (error)
+    if (error) {
+        __atomic_store_n(&callback_error, error, __ATOMIC_RELEASE);
         invalidate();
-    else
+    } else
         push(data, n);
     return 0;
 }
@@ -80,30 +98,23 @@ static int mouse(struct usb *u, u8 *face) {
            !face[3] && face[4] == 1 && face[5] == 3 && face[6] == 1 && face[7] == 2;
 }
 
-static int protocol(struct usb *u, u8 mode) {
-    u8 request[8] = {0x21, 11, mode, 0, number, 0, 0, 0};
-    u32 status = 0;
-    return !u->control(u, request, 2, 100, 0, 0, &status) && !status;
-}
-
+/* Listen in the current protocol. These are anonymous bytes. There is
+ * no reason to switch the device into boot mode just to infer fields. */
 static int listen(struct usb *u) {
-    u8 face[9], ep[7], mode = 255;
-    if (!mouse(u, face) || !u->endpoint || !u->control || !u->interrupt || u->endpoint(u, 0, ep) ||
-        ep[0] != 7 || ep[1] != 5 || (ep[2] & 0xf0) != 0x80 || !(ep[2] & 15) || (ep[3] & 3) != 3 ||
+    u8 face[9], ep[7];
+    if (!mouse(u, face) || !u->endpoint) return note("USB INTERFACE", 0, 0);
+    u64 status = u->endpoint(u, 0, ep);
+    if (status) return note("USB ENDPOINT", status, 0);
+    if (ep[0] != 7 || ep[1] != 5 || (ep[2] & 0xf0) != 0x80 || !(ep[2] & 15) || (ep[3] & 3) != 3 ||
         ep[4] < 3 || ep[4] > MAX_PACKET || ep[5] || !ep[6])
-        return 0;
-    number = face[2];
-    u8 request[8] = {0xa1, 3, 0, 0, number, 0, 1, 0};
-    u32 status = 0;
-    if (u->control(u, request, 0, 100, &mode, 1, &status) || status || mode > 1) return 0;
-    if (mode && !protocol(u, 0)) return 0;
-    if (!u->interrupt(u, ep[2], 1, 8, ep[4], interrupt, 0)) {
-        endpoint = ep[2];
-        restore = mode;
-        return 1;
-    }
-    if (mode) protocol(u, 1);
-    return 0;
+        return note("USB FORMAT", 0, ep[4] + 256 * ep[5]);
+    endpoint = ep[2];
+    maximum = ep[4];
+    status = u->interrupt ? u->interrupt(u, endpoint, 1, 8, maximum, interrupt, 0) : UNSUPPORTED;
+    polling = !!status;
+    note(polling ? "SYNC AFTER ASYNC" : "USB ASYNC", status, endpoint);
+    if (polling && !u->transfer[0]) return note("USB ASYNC FAILED", status, endpoint);
+    return 1;
 }
 
 static u64 supports(struct binding *d, void *device, void *path) {
@@ -117,9 +128,22 @@ static u64 start(struct binding *d, void *device, void *path) {
     /* No exclusive opens. A driver that already owns the device wins. */
     void *io = 0;
     u64 status = bs->open(device, ids[selected], &io, d->handle, device, 0x10);
-    if (status) return status;
+    if (status) {
+        note("OPEN BY DRIVER", status, 0);
+        return status;
+    }
     struct hid *h = io;
-    if (selected == USB_RAW ? listen(io) : touch(h, schema) && !h->listen(h, input, schema)) {
+    int active;
+    if (selected == USB_RAW)
+        active = listen(io);
+    else if (!touch(h, schema))
+        active = note("HID DESCRIPTOR", 0, 0);
+    else {
+        status = h->listen(h, input, schema);
+        note("HID CALLBACK", status, 0);
+        active = !status;
+    }
+    if (active) {
         port = io;
         attached = device;
         return 0;
@@ -135,10 +159,10 @@ static u64 stop(struct binding *d, void *device, u64 count, void **children) {
     if (port) {
         struct usb *u = port;
         struct hid *h = port;
-        u64 status =
-            selected == USB_RAW ? u->interrupt(u, endpoint, 0, 0, 0, 0, 0) : h->cancel(h, input);
+        u64 status = selected == TOUCH ? h->cancel(h, input)
+                     : polling         ? 0
+                                       : u->interrupt(u, endpoint, 0, 0, 0, 0, 0);
         if (status) return status;
-        if (selected == USB_RAW && restore) protocol(u, 1);
         port = 0;
     }
     u64 status = bs->release(device, ids[selected], d->handle, device);
@@ -166,6 +190,15 @@ static void *scan(enum source kind, unsigned *count, unsigned *partial) {
         }
         if (kind == USB_RAW && !mouse(io, face)) continue;
         if (kind == TOUCH && !touch(io, &l)) continue;
+        if (kind >= SIMPLE && selected == MENU) {
+            struct pointer *p = io;
+            if (!p->read || (kind == ABSOLUTE && !p->range)) continue;
+            if (*count >= 32) {
+                *partial = 1;
+                break;
+            }
+            candidates[*count] = (struct candidate){list[i], p, 0, 0, 0};
+        }
         device = list[i];
         ++*count;
     }
@@ -174,6 +207,7 @@ static void *scan(enum source kind, unsigned *count, unsigned *partial) {
 
 void inspect(struct survey *s) {
     static void *list[256];
+    clear_diagnostic();
     s->incomplete = 0;
     /* Count only. A bus endpoint alone cannot identify a touchpad. */
     s->i2c = handles(bs, &i2c_id, list, 256, &s->incomplete);
@@ -192,48 +226,60 @@ const char *begin(enum source kind, struct trial *t) {
     static struct binding driver = {
         .supported = supports, .start = start, .stop = stop, .version = 0x10};
     if (kind <= MENU || kind >= SOURCES || selected != MENU) return "Reset the source first.";
+    clear_diagnostic();
     unsigned n, partial = 0;
     void *device = scan(kind, &n, &partial);
+    diagnostic.denied = partial ? 3 : !n ? 1 : kind <= USB_RAW && n != 1 ? 2 : 0;
     if (partial) return "Incomplete list. Press R to rescan.";
     if (!n) return "Unavailable. Try another source or rescan.";
     if (kind <= USB_RAW && n != 1) return "Multiple matches. Leave one connected.";
     forget(t);
     schema = &t->layout;
     selected = kind;
+    __atomic_store_n(&callback_error, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&lost, 0, __ATOMIC_RELEASE);
     __atomic_store_n(&head, __atomic_load_n(&tail, __ATOMIC_ACQUIRE), __ATOMIC_RELEASE);
     if (kind >= SIMPLE) {
-        struct pointer *p = interface(bs, 0, ids[kind]);
-        if (p && p->read && (kind == SIMPLE || p->range)) {
-            port = p;
-            schema->count = 3;
-            schema->bytes = 5;
-            for (unsigned i = 0; i < 2; ++i)
-                schema->field[i] = (struct field){16 * i, 16, kind == SIMPLE, kind == SIMPLE};
-            schema->field[2] = (struct field){32, 1, 0, 0};
-            return 0;
-        }
-    } else if (bs->install && bs->connect && bs->open && bs->release && bs->disconnect) {
+        services = n;
+        locked = 0;
+        port = 0;
+        schema->count = 3;
+        schema->bytes = 5;
+        for (unsigned i = 0; i < 2; ++i)
+            schema->field[i] = (struct field){16 * i, 16, kind == SIMPLE, kind == SIMPLE};
+        schema->field[2] = (struct field){32, 1, 0, 0};
+        note("SERVICES", 0, n);
+        return 0;
+    }
+    diagnostic.ownership = owner(bs, device, ids[kind]);
+    if (bs->install && bs->connect && bs->open && bs->release && bs->disconnect) {
         if (!driver.handle) {
             driver.image = driver.handle = image;
-            if (bs->install(&driver.handle, &binding_id, 0, &driver)) driver.handle = 0;
+            u64 status = bs->install(&driver.handle, &binding_id, 0, &driver);
+            if (status) {
+                driver.handle = 0;
+                note("INSTALL BINDING", status, 0);
+            }
         }
         if (driver.handle) {
             void *drivers[] = {image, 0};
             requested = device;
-            bs->connect(device, drivers, 0, 0);
+            u64 status = bs->connect(device, drivers, 0, 0);
             requested = 0;
             if (attached) return 0;
+            if (!diagnostic.step) note("CONNECT CONTROLLER", status, 0);
         }
-    }
+    } else
+        note("NO BINDING API", UNSUPPORTED, 0);
     selected = MENU;
-    return "Source busy or unsupported. No driver displaced.";
+    return "Raw input did not start. Try 3 or 4. Press I for details.";
 }
 
 int valid(void) {
-    if (selected == MENU || !port || __atomic_load_n(&lost, __ATOMIC_ACQUIRE)) return 0;
-    if (selected >= SIMPLE) return interface(bs, 0, ids[selected]) == port;
-    return attached != 0;
+    if (selected == MENU || __atomic_load_n(&lost, __ATOMIC_ACQUIRE)) return 0;
+    if (selected >= SIMPLE)
+        return !locked || interface(bs, candidates[locked - 1].handle, ids[selected]) == port;
+    return port && attached;
 }
 
 static int scale(u64 value, u64 lo, u64 hi) {
@@ -241,13 +287,26 @@ static int scale(u64 value, u64 lo, u64 hi) {
     return (value - lo) * 4095 / (hi - lo);
 }
 
-static int firmware(struct packet *pkt) {
-    struct pointer *p = port;
+static int read_pointer(struct candidate *c, struct packet *pkt) {
+    struct pointer *p = c->service;
+    if (interface(bs, c->handle, ids[selected]) != p) return -1;
+    /* Some firmware polls an input only on a wait notification. */
+    typedef u64 (*check_fn)(void *);
+    if (p->wait && bs->check) {
+        ((check_fn)bs->check)(p->wait);
+        if (interface(bs, c->handle, ids[selected]) != p) return -1;
+    }
     struct relative r;
     struct absolute a;
     u64 status = p->read(p, selected == SIMPLE ? (void *)&r : (void *)&a);
-    if (status == 0x8000000000000006ULL) return 0; /* EFI_NOT_READY */
-    if (status) return -1;
+    if (status == 0x8000000000000006ULL) {
+        ++diagnostic.waiting;
+        return 0;
+    } /* EFI_NOT_READY */
+    if (status) {
+        note("GET STATE", status, 0);
+        return -1;
+    }
     int x, y, down;
     if (selected == ABSOLUTE) {
         const struct extent *e = p->range;
@@ -262,6 +321,19 @@ static int firmware(struct packet *pkt) {
         y = r.y;
         down = !!r.left;
     }
+    if (!locked && selected == ABSOLUTE && !c->seen) {
+        c->seen = 1;
+        c->x = x;
+        c->y = y;
+        ++diagnostic.still;
+        return 0;
+    }
+    if (!locked && !down) {
+        if (selected == SIMPLE ? !x && !y : c->x == x && c->y == y) {
+            ++diagnostic.still;
+            return 0;
+        }
+    }
     pkt->bytes = 5;
     pkt->data[0] = x;
     pkt->data[1] = (u16)x >> 8;
@@ -271,15 +343,72 @@ static int firmware(struct packet *pkt) {
     return 1;
 }
 
+/* An idle console service can precede a real device. Lock on the first
+ * movement or button, and never switch services mid-attempt. */
+static int firmware(struct packet *pkt) {
+    if (locked) {
+        int status = read_pointer(candidates + locked - 1, pkt);
+        if (status < 0) ++diagnostic.errors;
+        return status;
+    }
+    unsigned failures = 0;
+    for (unsigned i = 0; i < services; ++i) {
+        int status = read_pointer(candidates + i, pkt);
+        if (status < 0) {
+            ++failures;
+            ++diagnostic.errors;
+        }
+        if (status <= 0) continue;
+        port = candidates[i].service;
+        locked = i + 1;
+        note("SERVICE", 0, locked);
+        return 1;
+    }
+    return failures == services ? -1 : 0;
+}
+
+typedef u64 (*sync_fn)(struct usb *, u8, void *, u64 *, u64, u32 *);
+OFFSET(usb, transfer, 24);
+
+static int sample(struct packet *pkt) {
+    struct usb *u = port;
+    sync_fn read = (sync_fn)u->transfer[0];
+    u64 n = maximum;
+    u32 result = 0;
+    u64 status = read(u, endpoint, pkt->data, &n, 4, &result);
+    if (status == 0x8000000000000012ULL || (status && (result == 0x40 || result == 0x10))) {
+        ++diagnostic.waiting;
+        return 0;
+    }
+    if (status || result || !n || n > maximum || !valid()) {
+        note("USB READ", status, result);
+        return -1;
+    }
+    pkt->bytes = n;
+    return 1;
+}
+
 int receive(struct packet *pkt) {
-    if (!valid()) return -1;
+    if (!valid()) {
+        unsigned error = __atomic_load_n(&callback_error, __ATOMIC_ACQUIRE);
+        if (error) note("USB CALLBACK", 0, error);
+        return -1;
+    }
     if (selected >= SIMPLE) return firmware(pkt);
-    unsigned pos = __atomic_load_n(&head, __ATOMIC_RELAXED);
-    if (pos == __atomic_load_n(&tail, __ATOMIC_ACQUIRE)) return 0;
-    pkt->bytes = entries[pos].bytes;
-    for (unsigned i = 0; i < pkt->bytes; ++i) pkt->data[i] = entries[pos].data[i];
-    __atomic_store_n(&head, (pos + 1) % QUEUE, __ATOMIC_RELEASE);
-    if (!schema->bytes && selected == USB_RAW && !boot_fields(schema, pkt->bytes)) return -1;
+    if (selected == USB_RAW && polling) {
+        int status = sample(pkt);
+        if (status <= 0) return status;
+    } else {
+        unsigned pos = __atomic_load_n(&head, __ATOMIC_RELAXED);
+        if (pos == __atomic_load_n(&tail, __ATOMIC_ACQUIRE)) return 0;
+        pkt->bytes = entries[pos].bytes;
+        for (unsigned i = 0; i < pkt->bytes; ++i) pkt->data[i] = entries[pos].data[i];
+        __atomic_store_n(&head, (pos + 1) % QUEUE, __ATOMIC_RELEASE);
+    }
+    if (!schema->bytes && selected == USB_RAW && !boot_fields(schema, pkt->bytes)) {
+        note("USB LENGTH", 0, pkt->bytes);
+        return -1;
+    }
     if (!valid()) return -1;
     return 1;
 }
