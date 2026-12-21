@@ -18,6 +18,7 @@ from tools import build_x86, kloc, portable, x86_media
 ROOT = build_x86.ROOT
 RESULTS = ROOT / "bench/results/input-lab"
 CURRENT = RESULTS / "v0.13.8"
+MONITORED = "6572cb9077e234061201c3860f1f47d9d78a2e8d"
 FIRST = "2244d255c1c25b0268116bf9eaf398de99ca880b"
 
 
@@ -182,6 +183,74 @@ class Switch(unittest.TestCase):
         self.restore()
         self.check_original()
 
+    def test_radio_update_and_return_to_control(self):
+        from bench.input_radio import provision
+
+        self.install()
+        controller = self.disk.parent / "private-key"
+        wrapped = {**self.study, volume.BOOT: b"with observer"}
+        for update in (True, False):
+            self.assertEqual(
+                provision.deploy(
+                    self.disk, self.backup, controller, wrapped, update=update
+                ),
+                wrapped,
+            )
+        self.assertEqual(controller.stat().st_mode & 0o077, 0)
+        self.assertEqual(
+            (self.disk / volume.TRACE_KEY).read_bytes(), controller.read_bytes()
+        )
+        self.assertEqual(set(volume.paths(self.disk)), volume.ASSISTED)
+        self.assertFalse((self.backup / volume.TRACE_KEY).exists())
+        with self.assertRaises(ValueError):
+            volume.read_study(self.disk, wrapped)
+        volume.switch(self.disk, self.backup, self.study, update=True)
+        self.assertEqual(volume.read_study(self.disk, self.study), self.study)
+        self.restore()
+        self.check_original()
+
+    def test_interrupted_observer_update_can_restore(self):
+        self.install()
+        update = {
+            **self.study,
+            volume.BOOT: b"radio",
+            volume.TRACE_KEY: bytes(range(16)),
+        }
+        write = volume.media.replace
+
+        def interrupt(p, data):
+            if p.name == "BOOTX64.EFI":
+                raise OSError("interrupted")
+            write(p, data)
+
+        with (
+            patch.object(volume.media, "replace", interrupt),
+            self.assertRaises(OSError),
+        ):
+            volume.switch(self.disk, self.backup, update, update=True)
+        key = self.disk / volume.TRACE_KEY
+        self.assertTrue(key.exists())
+        key.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            self.restore()
+        key.write_bytes(update[volume.TRACE_KEY])
+        self.restore()
+        self.check_original()
+
+    def test_observer_refuses_to_share_a_dashboard_key(self):
+        root = bytes(range(16))
+        (self.disk / "EFI/POSITRON/AUDIO.KEY").write_bytes(root)
+        self.install()
+        for key in (root, bytes(16), b"", root + b"x"):
+            with self.assertRaises(ValueError):
+                volume.switch(
+                    self.disk,
+                    self.backup,
+                    {**self.study, volume.TRACE_KEY: key},
+                    update=True,
+                )
+        self.assertEqual(volume.read_study(self.disk, self.study), self.study)
+
     def test_update_requires_a_complete_matching_kit(self):
         self.install()
         self.ident.return_value = "elsewhere"
@@ -294,7 +363,17 @@ class Evidence(unittest.TestCase):
             "bench/input_lab/trial.h",
         ):
             self.assertEqual(build.digest(inputs[path]), earlier["inputs"][path])
-        self.check_evidence(CURRENT, build.VERSION, inputs)
+        require_revision(self, MONITORED)
+        original = {
+            name: subprocess.check_output(
+                ["git", "cat-file", "blob", MONITORED + ":" + name], cwd=ROOT
+            )
+            for name in inputs
+        }
+        for name in ("learn.c", "layout.c", "trial.h", "source.c", "metadata.c"):
+            path = "bench/input_lab/" + name
+            self.assertEqual(inputs[path], original[path])
+        self.check_evidence(CURRENT, "v0.13.8-lab", original)
 
     def check_evidence(self, folder, version, inputs):
         runs = json.loads((folder / "rehearsal.json").read_text())

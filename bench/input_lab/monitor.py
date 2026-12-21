@@ -126,6 +126,11 @@ def describe(result):
         lines.append(
             f"{result['verdict']}{reason}  {result['samples']} reports  replay {result['replay']}"
         )
+        if t := result.get("timing"):
+            lines.append(
+                f"Local rule in µs   mean {t['mean_feed_us']}   worst {t['max_feed_us']}   "
+                f"slowest cue {t['max_advance_us']}   shortest delivery gap {t['min_delivery_us']}"
+            )
         if result["verdict"] == "passed":
             for name, field in zip(("X", "Y", "button"), result["fields"], strict=True):
                 bit, width, sign = field
@@ -181,8 +186,8 @@ class Reader:
             self.printed, self.last = key, now
             header = self.trial.pages.get(0)
             source = (
-                SOURCES[header[0] & 127]
-                if header and (header[0] & 127) < len(SOURCES)
+                SOURCES[header[0] & 63]
+                if header and (header[0] & 63) < len(SOURCES)
                 else "waiting for header"
             )
             print(

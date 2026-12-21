@@ -53,8 +53,8 @@ contract and name any additional device or authority it needs.
 - [x] Choose one follow-up for an uncertain switch on a fresh device.
   In the [input lab](bench/results/INPUT-LAB.md) a held click succeeded
   on the delayed switch where another quick pair failed. Reversed strokes
-  checked the mapping before the live map click. The two-file study
-  is on the SanDisk. The paired kit has a private controller backup.
+  checked the mapping before the live map click. The original paired kit
+  has a private controller backup.
 - [x] Run the [first-contact trial](bench/input_lab/README.md#run-it-on-a-pc)
   on the Predator. Record access separately from learning. The first
   boot offered no raw HID pad collection. A follow-up traced a refused
@@ -63,6 +63,9 @@ contract and name any additional device or authority it needs.
   the display and an emulated USB peer delivered identical pointer
   traces. The same rule reproduced the decisions. A single physical QR
   frame identified the USB refusal.
+- [x] Compare the [separate radio observer](bench/results/INPUT-RADIO.md)
+  with the two-file control. Both guests preserved the same reports and
+  decisions. The first Predator attempt stalled during automatic startup.
 - [ ] Establish a working physical source. Compare the firmware relative
   services with and without the mouse. Identify the pad using an explicit
   firmware description before making any I²C transaction. A catalog

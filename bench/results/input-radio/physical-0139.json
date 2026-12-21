@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-21",
+  "version": "v0.13.9-lab",
+  "machine": "Predator",
+  "medium": "readback.json",
+  "observations": [
+    "The operator saw BT STARTING on the input menu.",
+    "The controller saw no matching POSITRON advertisement during a 45-second observation.",
+    "The operator still saw BT STARTING and reported no response to T."
+  ],
+  "connection": "not established",
+  "last_completed_radio_operation": "unknown",
+  "pointer_assignment": "untested"
+}

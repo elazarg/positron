@@ -36,16 +36,15 @@ the internal drive must stay out of reach. [Firmware itself can
 write to an EFI partition](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
 even without a boot application.
 
-**The lab SanDisk starts [Input Lab v0.13.8-lab](bench/input_lab/README.md).**
-This experimental build uses the portable workspace, with no laptop
-package or pretrained model. **I** shows firmware records. **T** shows
-the current request, reply and a [replayable trace](bench/input_lab/MONITOR.md).
-**Esc** opens the map. **R** starts over. The Predator exposed no raw
-HID pad service. Its firmware had already bound the USB mouse and
-refused the lab's open. A [photo of the QR frame](bench/results/INPUT-LAB.md#observing-the-predator)
-established that result. The assignment rule never received a report.
-Direct USB monitoring and control passed in emulation. The cable path
-still needs a physical test.
+**[Input Lab v0.13.9](bench/input_lab/README.md)** has an untrained
+portable control and an [optional Bluetooth observer](bench/input_radio/README.md).
+**I** shows firmware records. **T** opens the [trace](bench/input_lab/MONITOR.md).
+**Esc** opens the map. The [guest comparison](bench/results/INPUT-RADIO.md)
+matched all 30 reports and seven decisions with and without the observer.
+The first assisted Predator run stopped at BT STARTING. Earlier boots
+exposed no raw pad service and [firmware denied access to the bound
+USB mouse](bench/results/INPUT-LAB.md#observing-the-predator).
+A physical pointer assignment is still open.
 
 The ordinary v0.13.6 ZIP includes a mouse driver. The separate paired
 v0.13.6 kit is [backed up on the controller](bench/input_lab/README.md#switch-a-paired-lab-stick).

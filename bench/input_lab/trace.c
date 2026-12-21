@@ -29,15 +29,47 @@ static void detail(void) {
     label(diagnostic.ownership);
 }
 
+/* Relative costs, never a deadline or a model input. Spacing is measured
+ * at foreground delivery within a cue, not at the device or interrupt. */
+static u64 per_ms, last, fastest, work, worst, choose;
+u64 stamp(void) {
+    u32 hi, lo;
+    __asm__ volatile("lfence; rdtsc; lfence" : "=a"(lo), "=d"(hi) : : "memory");
+    return (u64)hi << 32 | lo;
+}
+void clock_rate(struct services *bs) {
+    u64 best = ~0ULL;
+    for (int i = 0; i < 3; ++i) {
+        u64 start = stamp();
+        if (bs->stall(1000)) return;
+        u64 cost = stamp() - start;
+        if (cost < best) best = cost;
+    }
+    per_ms = best >= 100000 && best <= 10000000 ? best : 0;
+}
+void measured(u64 start, int advance) {
+    u64 cost = stamp() - start;
+    if (advance) {
+        if (cost > choose) choose = cost;
+        last = 0;
+        return;
+    }
+    if (last && (!fastest || start - last < fastest)) fastest = start - last;
+    last = start;
+    work += cost;
+    if (cost > worst) worst = cost;
+}
+
 void trace_start(const struct survey *survey, enum source source, int remote) {
     struct stream *s = &trace.stream;
     /* A local correlation label. No stability, secrecy or clock-rate assumption. */
     u64 tick = __builtin_ia32_rdtsc();
     s->id = (u32)(tick ^ (tick >> 32));
+    last = fastest = work = worst = choose = 0;
     s->size = s->done = s->idle = trace.last.bytes = 0;
     s->cue = NO_CUE;
     trace.source = source;
-    byte(source | (remote ? 128 : 0));
+    byte(source | (remote == 2 ? 64 : remote ? 128 : 0));
     word(survey->candidates, 2);
     word(survey->i2c, 2);
     for (int i = TOUCH; i < SOURCES; ++i) word(survey->found[i], 2);
@@ -92,5 +124,15 @@ void trace_decision(const struct trial *t, unsigned cause) {
     word(diagnostic.errors, 4);
     detail();
     trace.stream.cue = t->stage;
-    if (t->stage >= PASSED && !trace.stream.done) trace.stream.done = 1;
+    if (t->stage >= PASSED && !trace.stream.done) {
+        if (per_ms && work) {
+            byte(0xf0);
+            word(per_ms, 4);
+            word(work, 8);
+            word(worst, 8);
+            word(fastest, 8);
+            word(choose, 8);
+        }
+        if (!trace.stream.done) trace.stream.done = 1;
+    }
 }

@@ -3,16 +3,21 @@
 **Question.** Can a fresh portable POSITRON session turn one unidentified
 stream of pointing reports into working input? The first physical target
 is the built-in pad on the Predator. The [first physical attempts](../results/INPUT-LAB.md#observing-the-predator)
-stopped before raw reports reached the learner. **v0.13.8-lab** adds a
+stopped before raw reports reached the learner. **v0.13.8-lab** added a
 [monitor](MONITOR.md) to distinguish an unavailable source from a wrong
 assignment. The [ordinary portable build](../../worlds/portable/README.md)
 stays at v0.13.6.
+
+**v0.13.9-lab** is the two-file control for the
+[Bluetooth experiment](../input_radio/README.md). A separate parent
+application supplies the optional radio. These instructions describe
+the control. The screenshot below shows the earlier menu.
 
 ## Run it on a PC
 
 Leave external pointing devices unplugged. Choose the UEFI stick in
 the one-time boot menu (**F12** on the lab laptops). Leave the stick in.
-Look for **INPUT LAB / V0.13.8-LAB**. A regular map without the lab means
+Look for **INPUT LAB / V0.13.9-LAB**. A regular map without the lab means
 the experiment did not start. Open **D** to check the module status. The
 lab needs a keyboard and a working graphics service. It has no pairing,
 network or automatic handoff to a laptop dashboard.
@@ -146,7 +151,7 @@ checks the two files against a fresh build and reboots their contents in
 emulation. Safely eject before moving the stick.
 
 To replace an installed study with the current version, use **update**
-instead of installing again. The two previous study files, the FAT
+instead of installing again. The full previous study, the FAT
 identifier and all 16 original file hashes must match the private record.
 The command saves both sets of study hashes before replacing either
 file. It retires the old study hashes after verifying the new media.

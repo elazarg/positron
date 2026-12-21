@@ -1,4 +1,4 @@
-/* Two sinks for the same bounded recording. Display frames are one-way.
+/* One bounded recording. Display frames are one-way.
  * A local key may opt into a dedicated USB Debug Class serial link. */
 #include "monitor.h"
 
@@ -144,6 +144,18 @@ static const char *connect(int on) {
 
 typedef u64 (*bulk_fn)(struct usb *, u8, void *, u64 *, u64, u32 *);
 OFFSET(usb, bulk, 8);
+static int control(const struct stream *s, const u8 *p) {
+    /* One small datagram per turn. Partial, coalesced and stale commands
+     * are ignored. A fresh frame tells the sender what actually happened. */
+    if (get(p + 12) != crc(p, 12) || get(p + 6) != s->id || p[10] != s->cue) return 0;
+    for (int i = 0; i < 6; ++i)
+        if (p[i] != "PSIC01"[i]) return 0;
+    u8 key = p[11];
+    if (key == 'r' || (s->cue == NO_CUE && key >= '1' && key <= '4') || (s->cue < 7 && key == '\r'))
+        return key;
+    return 0;
+}
+
 static int exchange(const struct stream *s) {
     if (!device) return -1;
     struct usb *u = device;
@@ -161,15 +173,21 @@ static int exchange(const struct stream *s) {
     if (device != u) return -1;
     if (status == 0x8000000000000012ULL || (status && (result == 0x40 || result == 0x10))) return 0;
     if (status || result) return -1;
-    /* One small datagram per turn. Partial, coalesced and stale commands
-     * are ignored. A fresh frame tells the sender what actually happened. */
-    if (n != 16 || get(p + 12) != crc(p, 12) || get(p + 6) != s->id || p[10] != s->cue) return 0;
-    for (int i = 0; i < 6; ++i)
-        if (p[i] != "PSIC01"[i]) return 0;
-    u8 key = p[11];
-    if (key == 'r' || (s->cue == NO_CUE && key >= '1' && key <= '4') || (s->cue < 7 && key == '\r'))
-        return key;
-    return 0;
+    return n == 16 ? control(s, p) : 0;
+}
+
+static const struct stream *current;
+static struct companion *peer;
+static void pull(u32 trial, u32 pos, u8 frame[FRAME]) {
+    if (trial != current->id || pos % CHUNK || pos >= current->size) pos = 0;
+    encode(current, pos, frame);
+}
+static int service(const struct stream *s) {
+    u8 command[16] = {0};
+    current = s;
+    peer->poll(pull, command);
+    current = 0;
+    return control(s, command);
 }
 
 u64 efi_main(void *, struct system *);
@@ -178,12 +196,15 @@ OFFSET(services, other_handle, 136);
 u64 lab_main(void *image, struct system *s) {
     static const struct guid binding_id = {
         0x18a031ab, 0xb443, 0x4d1a, {0xa5, 0xc0, 12, 9, 0x26, 0x1e, 0x9f, 0x71}};
-    static struct observer observer = {inventory, display, connect, exchange};
+    static struct observer observer = {inventory, display, connect, exchange, 0, service};
     if (!image || !s || s->header.signature != 0x5453595320494249ULL ||
         s->header.size < sizeof(*s) || !s->bs || s->bs->header.signature != 0x56524553544f4f42ULL ||
         s->bs->header.size < sizeof(*s->bs))
         return UNSUPPORTED;
     bs = s->bs;
+    struct loaded *app = interface(bs, image, &loaded_id);
+    peer = app && app->parent ? interface(bs, app->parent, &companion_id) : 0;
+    observer.peer = peer;
     remove_fn remove = (remove_fn)bs->other_handle[1];
     if (!bs->install || !remove || bs->install(&image, &observer_id, 0, &observer))
         return efi_main(image, s);

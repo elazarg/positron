@@ -137,7 +137,7 @@ def _entry(name, flags, cluster, size=0):
                        0x21, cluster, size)
 
 
-def build(efi: bytes, *, drivers=()) -> bytes:
+def build(efi: bytes, *, drivers=(), trace_key=None) -> bytes:
     """Package one x64 EFI application in a read-only-by-convention image."""
     _check_loader(efi)
     disk_id = uuid5(ESP_TYPE, "positron:" + sha256(efi).hexdigest())
@@ -148,6 +148,11 @@ def build(efi: bytes, *, drivers=()) -> bytes:
     for name, data in drivers:
         _check(name in (b"MOUSE   DRV", b"NATIVE  DRV") and 0 < len(data) <= 65536,
                "Unexpected driver file")
+    if trace_key is not None:
+        _check(len(drivers) == 1 and drivers[0][0] == b"MOUSE   DRV"
+               and type(trace_key) is bytes and len(trace_key) == 16,
+               "Expected a pointer lab and a 16-byte guest observer key")
+        drivers = (*drivers, (b"TRACE   KEY", trace_key))
     root = ROOT_LBA * SECTOR
     directories = [
         [_entry(b"POSITRON", 8, 0), _entry(b"EFI", 16, 3)],
@@ -222,14 +227,15 @@ def _read_loader(image):
     return image[offset:offset+size]
 
 
-def verify(image: bytes, *, drivers=()) -> dict:
+def verify(image: bytes, *, drivers=(), trace_key=None) -> dict:
     """Read back the disk. Reject any variation from the canonical profile."""
     _check(len(image) == IMAGE_BYTES, "Wrong disk image size")
     disk_id, partition_id = _read_gpt(image)
     efi = _read_loader(image)
     # Also checks the PE envelope and digest-derived IDs. Check unused bytes,
     # secondary fields and filesystem padding rather than ignoring slack.
-    _check(build(efi, drivers=drivers) == image, "Image does not match its canonical loader or metadata")
+    _check(build(efi, drivers=drivers, trace_key=trace_key) == image,
+           "Image does not match its canonical loader or metadata")
     return {
         "image_bytes": len(image),
         "image_sha256": sha256(image).hexdigest(),

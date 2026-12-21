@@ -111,7 +111,8 @@ class Peer:
                 self.handle()
         except (OSError, ValueError, EOFError, IndexError, struct.error) as exc:
             if not self.done and not (
-                self.unplugging and isinstance(exc, (EOFError, ConnectionResetError))
+                self.unplugging
+                and isinstance(exc, (EOFError, ConnectionResetError, BrokenPipeError))
             ):
                 self.failure = exc
 
@@ -133,7 +134,7 @@ class Peer:
 
 
 @contextmanager
-def plugged(vm):
+def plugged(vm, factory=Peer):
     with socket.socket(socket.AF_UNIX) as listener:
         path = str(vm.work / "peer.sock")
         listener.bind(path)
@@ -151,7 +152,7 @@ def plugged(vm):
             },
         )
         with listener.accept()[0] as sock:
-            peer = Peer(sock)
+            peer = factory(sock)
             thread = threading.Thread(target=peer.run)
             thread.start()
             try:

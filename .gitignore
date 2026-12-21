@@ -10,6 +10,9 @@
 target/
 /formal/.lake/
 
+TRACE.KEY
+input-observer.key
+
 # Session artifacts. Transcripts that back a measurement live in bench/results/
 # and ARE committed; scratch runs are not.
 /run/

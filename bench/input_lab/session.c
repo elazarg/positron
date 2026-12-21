@@ -36,7 +36,9 @@ static int poll(struct motion *m) {
     if (recording && status < 0) trace_decision(&state.trial, 2);
     if (status <= 0) return status;
     if (recording) trace_packet(&p);
+    u64 start = recording ? stamp() : 0;
     int result = feed(&state.trial, p.data, p.bytes, m);
+    if (recording) measured(start, 0);
     if (recording && state.trial.stage >= PASSED) trace_decision(&state.trial, 1);
     return 1 + result;
 }
@@ -48,7 +50,14 @@ static int practice(void) {
     dropped = 0;
     if (!reset() || !keys || !keys->read || !bs->stall) return 0;
     state.link_error = 0;
+    clock_rate(bs);
     rescan();
+    struct companion *peer = sink ? sink->peer : 0;
+    static int offered;
+    if (peer && !offered && render(host, &state, 1)) {
+        offered = 1;
+        peer->power(1);
+    }
     unsigned tick = 0;
     int paint = 1, fresh = 1;
     for (;;) {
@@ -73,16 +82,25 @@ static int practice(void) {
         struct key key;
         int remote = 0;
         if (keys->read(keys, &key)) {
-            if (!state.linked || tick % 3) continue;
-            int code = sink->exchange(&trace.stream);
-            if (code < 0) {
-                link_to_peer(0);
-                state.link_error = "USB link lost. Use L to retry.";
-                paint = 1;
+            if (peer && peer->active) {
+                const char *last = peer->label;
+                int code = sink->service(&trace.stream);
+                paint |= last != peer->label;
+                if (!code) continue;
+                remote = 2;
+                key = (struct key){0, code};
+            } else {
+                if (!state.linked || tick % 3) continue;
+                int code = sink->exchange(&trace.stream);
+                if (code < 0) {
+                    link_to_peer(0);
+                    state.link_error = "USB link lost. Use L to retry.";
+                    paint = 1;
+                }
+                if (code <= 0) continue;
+                remote = 1;
+                key = (struct key){0, code};
             }
-            if (code <= 0) continue;
-            remote = 1;
-            key = (struct key){0, code};
         }
         if (key.scan == 23 || key.code == 27) break;
         if (state.watching && key.code == ' ') {
@@ -91,7 +109,12 @@ static int practice(void) {
         } else if (key.code == 'r' || key.code == 'R') {
             if (!reset()) break;
             rescan();
+        } else if (peer && (key.code == 'b' || key.code == 'B')) {
+            if (state.linked) link_to_peer(0);
+            state.link_error = 0;
+            peer->power(!peer->active);
         } else if (key.code == 'l' || key.code == 'L') {
+            if (peer && peer->active && state.watching) peer->power(0);
             if (state.linked || state.watching)
                 link_to_peer(!state.linked);
             else
@@ -121,13 +144,16 @@ static int practice(void) {
                     refuse(t, CHANGED);
                 else {
                     if (state.linked) link_to_peer(0);
+                    if (peer && peer->active) peer->power(0);
                     live = 1;
                     t->fresh = 1;
                     return state.source == USB_RAW;
                 }
             } else if (t->stage < TARGET) {
+                u64 start = stamp();
                 advance(t);
-                trace_decision(t, remote ? 3 : 0);
+                measured(start, 1);
+                trace_decision(t, remote ? 2 + remote : 0);
                 if (t->stage == TARGET) state.watching = 0;
             }
         } else
@@ -135,6 +161,7 @@ static int practice(void) {
         paint = 1;
     }
     if (state.linked) link_to_peer(0);
+    if (peer && peer->active) peer->power(0);
     reset();
     return 0;
 }

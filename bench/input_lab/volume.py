@@ -41,6 +41,8 @@ PAIR = {
     ),
 }
 STUDY = {BOOT, portable.MOUSE}
+TRACE_KEY = "EFI/BOOT/TRACE.KEY"
+ASSISTED = STUDY | {TRACE_KEY}
 SEAL = ".input-lab.json"
 NEXT = SEAL + ".next"
 
@@ -60,7 +62,11 @@ def paths(root, *, private=False):
         if p.is_dir():
             continue
         key = name.as_posix().upper()
-        if not p.is_file() or key in result or key not in PAIR:
+        if (
+            not p.is_file()
+            or key in result
+            or key not in (PAIR if private else PAIR | {TRACE_KEY})
+        ):
             raise ValueError("Unrecognized volume contents")
         result[key] = p
     return result
@@ -145,8 +151,12 @@ def switch(root, backup, study=None, *, update=False):
     if update and study is None:
         raise ValueError("Missing update")
     if study is not None:
-        if set(study) != STUDY:
+        if set(study) not in (STUDY, ASSISTED):
             raise ValueError("Unexpected study kit")
+        if TRACE_KEY in study and not (
+            update and len(study[TRACE_KEY]) == 16 and any(study[TRACE_KEY])
+        ):
+            raise ValueError("Expected a provisioned observer update")
         if not update:
             save(root, backup, ident, study)
     seal = json.loads((backup / SEAL).read_text())
@@ -154,19 +164,29 @@ def switch(root, backup, study=None, *, update=False):
     old = {k: p.read_bytes() for k, p in private.items()}
     if set(old) != PAIR or summary(old) != seal["original"] or seal["volume"] != ident:
         raise ValueError("Backup or volume changed")
+    if (
+        study is not None
+        and TRACE_KEY in study
+        and study[TRACE_KEY] == old["EFI/POSITRON/AUDIO.KEY"]
+    ):
+        raise ValueError("Use a separate observer key")
     # Permit restoration following a partial switch, but never silently
     # replace files added or edited after the study was installed.
     current = paths(root)
     installed = {k: build.digest(media.readback(p)) for k, p in current.items()}
     for k, digest in installed.items():
         if digest not in (
-            seal["original"][k],
+            seal["original"].get(k),
             seal["study"].get(k),
             seal.get("pending", {}).get(k),
         ):
             raise ValueError("Unrecognized change on volume")
     if update:
-        if set(current) != STUDY or installed != seal["study"] or "pending" in seal:
+        if (
+            set(current) not in (STUDY, ASSISTED)
+            or installed != seal["study"]
+            or "pending" in seal
+        ):
             raise ValueError("Expected the previous complete study. Restore first.")
         seal["pending"] = summary(study)
         reseal(backup, seal)
@@ -178,7 +198,7 @@ def switch(root, backup, study=None, *, update=False):
 
     def write(k):
         check()
-        p = root / private[k].relative_to(backup)
+        p = root / (k if k == TRACE_KEY else private[k].relative_to(backup))
         p.parent.mkdir(exist_ok=True, parents=True)
         media.replace(p, wanted[k])
         sync(p.parent)

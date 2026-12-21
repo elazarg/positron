@@ -300,10 +300,12 @@ static void monitor(const struct session *s) {
                          : decimal(&view, x, 260, count)) +
             15;
     }
-    small(264, 281, CYAN, "USB controls only source, next cue and restart.");
+    small(264, 281, CYAN, "Control is limited to source, next cue and restart.");
     small(264, 298, DIM,
           s->linked ? "Press L to end control. Esc leaves the lab."
-                    : "Leave USB off unless a trusted peer is connected.");
+          : sink->peer && sink->peer->active
+              ? "Radio on. B stops it. Counts above are firmware only."
+              : "Leave USB off unless a trusted peer is connected.");
     small(20, 332, CYAN, "T  BACK");
     small(112, 332, WHITE, s->paused ? "SPACE  NEXT FRAME" : "SPACE  HOLD FRAME");
     small(264, 332, s->linked ? AMBER : CYAN, s->linked ? "L  END USB" : "L  ENABLE USB");
@@ -332,6 +334,8 @@ int render(struct system *host, const struct session *s, int fresh) {
         small(442, 19, AMBER, "USB CONTROL ON    L  STOP");
     else if (s->link_error)
         small(401, 19, AMBER, s->link_error);
+    else if (sink && sink->peer)
+        small(404, 19, sink->peer->active ? CYAN : AMBER, sink->peer->label);
     else
         small(494, 19, GREEN, "UNTRAINED   RAM ONLY");
     rect(20, 42, 600, 1, LINE);

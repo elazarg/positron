@@ -84,11 +84,12 @@ def parse(data, cue, *, reports=False, final=True):
         }
 
     selection = number()
-    source = selection & 127
+    source = selection & 63
+    check(selection < 192 and (source or not selection), "Unexpected selector")
     check(source < len(SOURCES), "Unknown source")
     result = {
         "source": SOURCES[source],
-        "selected_by": "USB" if selection & 128 else "keyboard",
+        "selected_by": ("keyboard", "Bluetooth", "USB")[selection >> 6],
         "hid": number(2),
         "i2c": number(2),
         "found": {name: number(2) for name in SOURCES[1:]},
@@ -129,9 +130,28 @@ def parse(data, cue, *, reports=False, final=True):
     stage = 0
     seen = 0
     while pos < len(data):
+        if stage >= 8 and data[pos] == 0xF0:
+            check(final and seen and len(data) - pos == 37, "Invalid timing footer")
+            rate, work, worst, fastest, choose = struct.unpack("<I4Q", take(37)[1:])
+            check(
+                100000 <= rate <= 10000000 and 0 < worst <= work <= worst * seen,
+                "Inconsistent timing",
+            )
+            result["timing"] = {
+                "ticks_per_ms": rate,
+                "feed_ticks": work,
+                "max_feed_ticks": worst,
+                "min_delivery_ticks": fastest or None,
+                "max_advance_ticks": choose,
+                "mean_feed_us": round(1000 * work / (seen * rate), 3),
+                "max_feed_us": round(1000 * worst / rate, 3),
+                "min_delivery_us": round(1000 * fastest / rate, 3) if fastest else None,
+                "max_advance_us": round(1000 * choose / rate, 3),
+            }
+            break
         check(stage < 8, "Events after verdict")
         op = number()
-        commands.append(128 if op == 131 else op)
+        commands.append(128 if op in (131, 132) else op)
         if 1 <= op <= 64:
             body = take(op)
             commands += body
@@ -140,7 +160,7 @@ def parse(data, cue, *, reports=False, final=True):
             if reports:
                 result["reports"].append({"cue": CUES[stage], "bytes": body.hex()})
             continue
-        check(op in (128, 129, 130, 131), "Unexpected trial event")
+        check(op in (128, 129, 130, 131, 132), "Unexpected trial event")
         state = take(12)
         commands += state
         after, reason, x, xsign, y, ysign, button, extra, total = struct.unpack(
@@ -151,7 +171,9 @@ def parse(data, cue, *, reports=False, final=True):
         result["decisions"].append(
             {
                 "cue": CUES[stage],
-                "cause": ("keyboard", "report", "source lost", "USB")[op - 128],
+                "cause": ("keyboard", "report", "source lost", "USB", "Bluetooth")[
+                    op - 128
+                ],
                 "next": CUES[after],
                 "reason": WHY[reason],
                 "choice": {

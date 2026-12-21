@@ -44,6 +44,9 @@ struct trace {
 };
 extern struct trace trace;
 extern struct observer *sink;
+u64 stamp(void);
+void clock_rate(struct services *);
+void measured(u64, int);
 void trace_start(const struct survey *, enum source, int);
 void trace_access(const struct trial *, int);
 void trace_packet(const struct packet *);

@@ -1,6 +1,6 @@
 # Watching an input trial
 
-**T** opens the monitor in Input Lab v0.13.8. The lab keeps running.
+**T** opens the monitor in Input Lab. The lab keeps running.
 Read the selected source, the current prompt and the response. **T**
 returns to the task. Press **R** to discard this trial and rescan.
 On a failed open, capture the evidence before trying another number.
@@ -104,7 +104,7 @@ protects against an untrusted peer.
 ## Recording boundary
 
 The [recorder](trace.c) stores anonymous layouts, the normalized reports
-passed to `feed`, cue changes, local or USB origin, assignment candidates,
+passed to `feed`, cue changes, keyboard, USB or Bluetooth origin, assignment candidates,
 the extra cue, rejection reason and access diagnostics. Each trial starts
 fresh. The first verdict ends recording. A click on the map, later loss
 of the source, keyboard text, raw firmware internals and unrelated bus
@@ -131,3 +131,20 @@ code. It recomputes the USB candidates from the first packet length.
 For other sources it takes the anonymous layout as observed. It checks
 the cue, reason, chosen candidates, directions, intervention and count
 after every decision. The host never reissues a firmware action.
+
+## Bluetooth and timing
+
+Starting with v0.13.9, the [assisted kit](../input_radio/README.md)
+can forward the same recorded bytes via Bluetooth. The first source
+byte uses bit 6 for a Bluetooth choice and bit 7 for USB. Cue events
+131 and 132 identify USB and Bluetooth respectively. The local rule
+receives the same advance operation in each case.
+
+A terminal event with measured work may have a 37-byte timing footer.
+Byte 0xF0 precedes a 32-bit tick estimate for 1 ms, then four 64-bit
+counts for total and worst report processing, shortest start-to-start
+spacing within one cue and slowest cue evaluation. Zero spacing means
+no pair was observed. Values are little-endian. The clock estimate
+uses the shortest of three 1 ms firmware delays. Interrupts, host
+scheduling and queued input affect the numbers. The replay checks
+the decisions independently of those timings.
