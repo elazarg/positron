@@ -14,6 +14,24 @@ the timing and direction of individual motions, independent frames and
 paired interventions. They cannot teach the full relationship or prove
 what the person saw.
 
+## Learning a new device
+
+The [first holdout](../results/HID-TRANSFER.md) uses the Predator's
+Synaptics touchpad. Hide its usage labels and predict them from other
+devices. Then change the evidence. Give the controller anonymous field
+boundaries, cued movements and the resulting packets. A rule that picks
+the cue with the most changes tied models trained on synthetic devices.
+Reversing the movement cues fooled them all. When a simulated switch
+required two consecutive matching samples, holding it longer changed
+what was observable. [Generate and replay the trials](../hid/README.md).
+
+The next question is whether Ganglion can choose the informative
+action. A silent switch could be absent, filtered or confused with a
+different control. A new probe should separate those explanations.
+Keep the user's input separate from the controller's stimulus. Reserve
+an independent reading to check a candidate mapping before using it.
+The present trial chooses the cues in advance and installs no binding.
+
 ## What changes in the design
 
 Keep the small gate, installed reflexes and the owner of an operation.

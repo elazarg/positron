@@ -1,0 +1,3438 @@
+{
+  "counts": [
+    "correct",
+    "wrong",
+    "unknown"
+  ],
+  "devices": {
+    "game": 3,
+    "mouse": 6,
+    "pad": 13,
+    "screen": 89
+  },
+  "folds": {
+    "bytes": {
+      "all": {
+        "cases": 13,
+        "counts": [
+          198,
+          9,
+          30
+        ],
+        "exact": 7,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 105,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              8,
+              5,
+              15
+            ],
+            "donors": 105,
+            "labels_seen": 28
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 105,
+            "labels_seen": 28
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 105,
+            "labels_seen": 28
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              6,
+              1,
+              3
+            ],
+            "donors": 107,
+            "labels_seen": 10
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              18,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 18
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              5,
+              0,
+              3
+            ],
+            "donors": 107,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              6,
+              0,
+              2
+            ],
+            "donors": 94,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              4,
+              2,
+              3
+            ],
+            "donors": 110,
+            "labels_seen": 9
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 107,
+            "labels_seen": 8
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              3,
+              1,
+              4
+            ],
+            "donors": 105,
+            "labels_seen": 8
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 105,
+            "labels_seen": 28
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 105,
+            "labels_seen": 28
+          }
+        }
+      },
+      "pads": {
+        "cases": 13,
+        "counts": [
+          231,
+          4,
+          2
+        ],
+        "exact": 11,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 7,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 7,
+            "labels_seen": 28
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 7,
+            "labels_seen": 28
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 7,
+            "labels_seen": 28
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              7,
+              2,
+              1
+            ],
+            "donors": 10,
+            "labels_seen": 10
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              18,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 18
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 10,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              6,
+              2,
+              1
+            ],
+            "donors": 12,
+            "labels_seen": 9
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 10,
+            "labels_seen": 8
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 7,
+            "labels_seen": 28
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 7,
+            "labels_seen": 28
+          }
+        }
+      }
+    },
+    "device": {
+      "all": {
+        "cases": 13,
+        "counts": [
+          198,
+          9,
+          30
+        ],
+        "exact": 7,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              8,
+              5,
+              15
+            ],
+            "donors": 110,
+            "labels_seen": 28,
+            "predictions": [
+              852034,
+              null,
+              null,
+              65584,
+              null,
+              852034,
+              null,
+              null,
+              65584,
+              null,
+              852034,
+              null,
+              null,
+              65584,
+              null,
+              852034,
+              null,
+              null,
+              65584,
+              null,
+              852034,
+              null,
+              null,
+              65584,
+              null,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              6,
+              1,
+              3
+            ],
+            "donors": 110,
+            "labels_seen": 10,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              null,
+              null,
+              null,
+              852018
+            ]
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              18,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 18,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              5,
+              0,
+              3
+            ],
+            "donors": 110,
+            "labels_seen": 8,
+            "predictions": [
+              null,
+              null,
+              852049,
+              65584,
+              null,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              6,
+              0,
+              2
+            ],
+            "donors": 110,
+            "labels_seen": 8,
+            "predictions": [
+              852039,
+              null,
+              852049,
+              65584,
+              null,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              4,
+              2,
+              3
+            ],
+            "donors": 110,
+            "labels_seen": 9,
+            "predictions": [
+              null,
+              589826,
+              589835,
+              null,
+              852049,
+              65584,
+              65585,
+              852054,
+              null
+            ]
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 8,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              3,
+              1,
+              4
+            ],
+            "donors": 110,
+            "labels_seen": 8,
+            "predictions": [
+              852039,
+              852034,
+              65593,
+              65584,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          }
+        }
+      },
+      "games": {
+        "cases": 13,
+        "counts": [
+          3,
+          109,
+          125
+        ],
+        "exact": 0,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              0,
+              16,
+              12
+            ],
+            "donors": 3,
+            "labels_seen": 11,
+            "predictions": [
+              null,
+              null,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              0,
+              16,
+              12
+            ],
+            "donors": 3,
+            "labels_seen": 11,
+            "predictions": [
+              null,
+              null,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              0,
+              12,
+              16
+            ],
+            "donors": 3,
+            "labels_seen": 11,
+            "predictions": [
+              null,
+              null,
+              null,
+              65588,
+              null,
+              589825,
+              589826,
+              null,
+              65588,
+              null,
+              589825,
+              589826,
+              null,
+              65588,
+              null,
+              589825,
+              589826,
+              null,
+              65588,
+              null,
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              0,
+              16,
+              12
+            ],
+            "donors": 3,
+            "labels_seen": 11,
+            "predictions": [
+              null,
+              null,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              2,
+              0,
+              8
+            ],
+            "donors": 3,
+            "labels_seen": 5,
+            "predictions": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              589825,
+              589826,
+              null
+            ]
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              0,
+              8,
+              10
+            ],
+            "donors": 3,
+            "labels_seen": 7,
+            "predictions": [
+              null,
+              null,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              0,
+              0,
+              8
+            ],
+            "donors": 3,
+            "labels_seen": 3,
+            "predictions": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              0,
+              1,
+              7
+            ],
+            "donors": 3,
+            "labels_seen": 3,
+            "predictions": [
+              null,
+              null,
+              65593,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              0,
+              6,
+              3
+            ],
+            "donors": 3,
+            "labels_seen": 4,
+            "predictions": [
+              589825,
+              589826,
+              589835,
+              589836,
+              65593,
+              null,
+              null,
+              null,
+              131268
+            ]
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              0,
+              0,
+              8
+            ],
+            "donors": 3,
+            "labels_seen": 3,
+            "predictions": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              1,
+              2,
+              5
+            ],
+            "donors": 3,
+            "labels_seen": 3,
+            "predictions": [
+              null,
+              null,
+              65593,
+              65584,
+              null,
+              null,
+              null,
+              983188
+            ]
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              0,
+              16,
+              12
+            ],
+            "donors": 3,
+            "labels_seen": 11,
+            "predictions": [
+              null,
+              null,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              0,
+              16,
+              12
+            ],
+            "donors": 3,
+            "labels_seen": 11,
+            "predictions": [
+              null,
+              null,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              65588,
+              65590,
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        }
+      },
+      "mice": {
+        "cases": 13,
+        "counts": [
+          0,
+          65,
+          172
+        ],
+        "exact": 0,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              0,
+              7,
+              21
+            ],
+            "donors": 6,
+            "labels_seen": 11,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              0,
+              7,
+              21
+            ],
+            "donors": 6,
+            "labels_seen": 11,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              0,
+              7,
+              21
+            ],
+            "donors": 6,
+            "labels_seen": 11,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              0,
+              7,
+              21
+            ],
+            "donors": 6,
+            "labels_seen": 11,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              0,
+              2,
+              8
+            ],
+            "donors": 6,
+            "labels_seen": 5,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              0,
+              5,
+              13
+            ],
+            "donors": 6,
+            "labels_seen": 7,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              0,
+              3,
+              5
+            ],
+            "donors": 6,
+            "labels_seen": 3,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              0,
+              4,
+              4
+            ],
+            "donors": 6,
+            "labels_seen": 3,
+            "predictions": [
+              589825,
+              589826,
+              589829,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              0,
+              4,
+              5
+            ],
+            "donors": 6,
+            "labels_seen": 4,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              589828,
+              589829,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              0,
+              3,
+              5
+            ],
+            "donors": 6,
+            "labels_seen": 3,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              0,
+              2,
+              6
+            ],
+            "donors": 6,
+            "labels_seen": 3,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              0,
+              7,
+              21
+            ],
+            "donors": 6,
+            "labels_seen": 11,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              0,
+              7,
+              21
+            ],
+            "donors": 6,
+            "labels_seen": 11,
+            "predictions": [
+              589825,
+              589826,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              589833,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              65592,
+              null
+            ]
+          }
+        }
+      },
+      "nonpads": {
+        "cases": 13,
+        "counts": [
+          48,
+          78,
+          111
+        ],
+        "exact": 0,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              5,
+              10,
+              13
+            ],
+            "donors": 98,
+            "labels_seen": 28,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              6,
+              10,
+              12
+            ],
+            "donors": 98,
+            "labels_seen": 28,
+            "predictions": [
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              10,
+              10,
+              8
+            ],
+            "donors": 98,
+            "labels_seen": 28,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              65584,
+              65585,
+              null,
+              852018,
+              852039,
+              65584,
+              65585,
+              null,
+              852018,
+              852039,
+              65584,
+              65585,
+              null,
+              852018,
+              852039,
+              65584,
+              65585,
+              null,
+              852018,
+              852039,
+              null,
+              65585,
+              852054,
+              null,
+              null
+            ]
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              5,
+              10,
+              13
+            ],
+            "donors": 98,
+            "labels_seen": 28,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              1,
+              3,
+              6
+            ],
+            "donors": 98,
+            "labels_seen": 10,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null,
+              null,
+              852018
+            ]
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              3,
+              6,
+              9
+            ],
+            "donors": 98,
+            "labels_seen": 18,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              2,
+              2,
+              4
+            ],
+            "donors": 98,
+            "labels_seen": 8,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              2,
+              1,
+              5
+            ],
+            "donors": 98,
+            "labels_seen": 8,
+            "predictions": [
+              null,
+              852018,
+              null,
+              65584,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              3,
+              2,
+              4
+            ],
+            "donors": 98,
+            "labels_seen": 9,
+            "predictions": [
+              null,
+              589826,
+              589835,
+              null,
+              null,
+              65584,
+              65585,
+              852054,
+              null
+            ]
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              1,
+              2,
+              5
+            ],
+            "donors": 98,
+            "labels_seen": 8,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              0,
+              2,
+              6
+            ],
+            "donors": 98,
+            "labels_seen": 8,
+            "predictions": [
+              null,
+              null,
+              65593,
+              null,
+              null,
+              4278190081,
+              null,
+              null
+            ]
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              5,
+              10,
+              13
+            ],
+            "donors": 98,
+            "labels_seen": 28,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              5,
+              10,
+              13
+            ],
+            "donors": 98,
+            "labels_seen": 28,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          }
+        }
+      },
+      "pads": {
+        "cases": 13,
+        "counts": [
+          231,
+          4,
+          2
+        ],
+        "exact": 11,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              7,
+              2,
+              1
+            ],
+            "donors": 12,
+            "labels_seen": 10,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              null,
+              852034,
+              589826
+            ]
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              18,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 18,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              6,
+              2,
+              1
+            ],
+            "donors": 12,
+            "labels_seen": 9,
+            "predictions": [
+              852039,
+              null,
+              589827,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052
+            ]
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          }
+        }
+      },
+      "screens": {
+        "cases": 13,
+        "counts": [
+          66,
+          114,
+          57
+        ],
+        "exact": 0,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              9,
+              15,
+              4
+            ],
+            "donors": 89,
+            "labels_seen": 27,
+            "predictions": [
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              6,
+              10,
+              12
+            ],
+            "donors": 89,
+            "labels_seen": 27,
+            "predictions": [
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              10,
+              15,
+              3
+            ],
+            "donors": 89,
+            "labels_seen": 27,
+            "predictions": [
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              null,
+              65585,
+              852054,
+              null,
+              null
+            ]
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              9,
+              15,
+              4
+            ],
+            "donors": 89,
+            "labels_seen": 27,
+            "predictions": [
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              1,
+              6,
+              3
+            ],
+            "donors": 89,
+            "labels_seen": 7,
+            "predictions": [
+              852034,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              852034,
+              852018,
+              852018
+            ]
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              5,
+              9,
+              4
+            ],
+            "donors": 89,
+            "labels_seen": 17,
+            "predictions": [
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              2,
+              3,
+              3
+            ],
+            "donors": 89,
+            "labels_seen": 7,
+            "predictions": [
+              852034,
+              852018,
+              852039,
+              65584,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              2,
+              2,
+              4
+            ],
+            "donors": 89,
+            "labels_seen": 7,
+            "predictions": [
+              852034,
+              852018,
+              null,
+              65584,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              3,
+              2,
+              4
+            ],
+            "donors": 89,
+            "labels_seen": 7,
+            "predictions": [
+              852034,
+              852018,
+              null,
+              null,
+              null,
+              65584,
+              65585,
+              852054,
+              null
+            ]
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              1,
+              3,
+              4
+            ],
+            "donors": 89,
+            "labels_seen": 7,
+            "predictions": [
+              852034,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              0,
+              4,
+              4
+            ],
+            "donors": 89,
+            "labels_seen": 7,
+            "predictions": [
+              852034,
+              852018,
+              null,
+              null,
+              null,
+              4278190081,
+              null,
+              852018
+            ]
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              9,
+              15,
+              4
+            ],
+            "donors": 89,
+            "labels_seen": 27,
+            "predictions": [
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              9,
+              15,
+              4
+            ],
+            "donors": 89,
+            "labels_seen": 27,
+            "predictions": [
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              65584,
+              65585,
+              852034,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              null,
+              null
+            ]
+          }
+        }
+      }
+    },
+    "layout": {
+      "all": {
+        "cases": 13,
+        "counts": [
+          198,
+          9,
+          30
+        ],
+        "exact": 7,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 106,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              8,
+              5,
+              15
+            ],
+            "donors": 110,
+            "labels_seen": 28
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 106,
+            "labels_seen": 28
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 106,
+            "labels_seen": 28
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              6,
+              1,
+              3
+            ],
+            "donors": 110,
+            "labels_seen": 10
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              18,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 18
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              5,
+              0,
+              3
+            ],
+            "donors": 110,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              6,
+              0,
+              2
+            ],
+            "donors": 110,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              4,
+              2,
+              3
+            ],
+            "donors": 110,
+            "labels_seen": 9
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 110,
+            "labels_seen": 8
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              3,
+              1,
+              4
+            ],
+            "donors": 110,
+            "labels_seen": 8
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 106,
+            "labels_seen": 28
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 106,
+            "labels_seen": 28
+          }
+        }
+      },
+      "pads": {
+        "cases": 13,
+        "counts": [
+          231,
+          4,
+          2
+        ],
+        "exact": 11,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 8,
+            "labels_seen": 28,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852039,
+              852034,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              589825
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 28
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 8,
+            "labels_seen": 28
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 8,
+            "labels_seen": 28
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              7,
+              2,
+              1
+            ],
+            "donors": 12,
+            "labels_seen": 10
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              18,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 18
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              6,
+              2,
+              1
+            ],
+            "donors": 12,
+            "labels_seen": 9
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              8,
+              0,
+              0
+            ],
+            "donors": 12,
+            "labels_seen": 8
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 8,
+            "labels_seen": 28
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              28,
+              0,
+              0
+            ],
+            "donors": 8,
+            "labels_seen": 28
+          }
+        }
+      }
+    },
+    "prefix": {
+      "all": {
+        "cases": 13,
+        "counts": [
+          61,
+          78,
+          98
+        ],
+        "exact": 0,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              6,
+              10,
+              12
+            ],
+            "donors": 99,
+            "labels_seen": 28,
+            "predictions": [
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              65584,
+              null,
+              null,
+              852018,
+              852039,
+              null,
+              null,
+              852054,
+              852052,
+              null
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              7,
+              10,
+              11
+            ],
+            "donors": 99,
+            "labels_seen": 28
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              11,
+              10,
+              7
+            ],
+            "donors": 99,
+            "labels_seen": 28
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              6,
+              10,
+              12
+            ],
+            "donors": 99,
+            "labels_seen": 28
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              1,
+              3,
+              6
+            ],
+            "donors": 99,
+            "labels_seen": 10
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              4,
+              6,
+              8
+            ],
+            "donors": 99,
+            "labels_seen": 18
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              3,
+              2,
+              3
+            ],
+            "donors": 99,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              4,
+              1,
+              3
+            ],
+            "donors": 99,
+            "labels_seen": 8
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              4,
+              2,
+              3
+            ],
+            "donors": 110,
+            "labels_seen": 9
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              2,
+              2,
+              4
+            ],
+            "donors": 99,
+            "labels_seen": 8
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              1,
+              2,
+              5
+            ],
+            "donors": 99,
+            "labels_seen": 8
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              6,
+              10,
+              12
+            ],
+            "donors": 99,
+            "labels_seen": 28
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              6,
+              10,
+              12
+            ],
+            "donors": 99,
+            "labels_seen": 28
+          }
+        }
+      },
+      "pads": {
+        "cases": 13,
+        "counts": [
+          148,
+          16,
+          73
+        ],
+        "exact": 0,
+        "trials": {
+          "06CB:CD41": {
+            "counts": [
+              15,
+              1,
+              12
+            ],
+            "donors": 1,
+            "labels_seen": 27,
+            "predictions": [
+              852039,
+              852034,
+              852049,
+              null,
+              null,
+              852039,
+              null,
+              852049,
+              null,
+              null,
+              852039,
+              null,
+              852049,
+              null,
+              null,
+              852039,
+              null,
+              852049,
+              null,
+              null,
+              852039,
+              null,
+              852049,
+              65584,
+              65585,
+              852054,
+              852052,
+              852052
+            ]
+          },
+          "2C2F:0028": {
+            "counts": [
+              19,
+              1,
+              8
+            ],
+            "donors": 1,
+            "labels_seen": 27
+          },
+          "TestSurfaceBook2": {
+            "counts": [
+              19,
+              1,
+              8
+            ],
+            "donors": 1,
+            "labels_seen": 27
+          },
+          "TestTouchpadXPS9360": {
+            "counts": [
+              15,
+              1,
+              12
+            ],
+            "donors": 1,
+            "labels_seen": 27
+          },
+          "Testdell_044e_1220": {
+            "counts": [
+              7,
+              3,
+              0
+            ],
+            "donors": 1,
+            "labels_seen": 9
+          },
+          "Testdell_06cb_75db": {
+            "counts": [
+              11,
+              1,
+              6
+            ],
+            "donors": 1,
+            "labels_seen": 17
+          },
+          "Testelan_04f3_300b": {
+            "counts": [
+              7,
+              1,
+              0
+            ],
+            "donors": 1,
+            "labels_seen": 7
+          },
+          "Testelan_04f3_3045": {
+            "counts": [
+              6,
+              1,
+              1
+            ],
+            "donors": 1,
+            "labels_seen": 7
+          },
+          "Testelan_04f3_313a": {
+            "counts": [
+              6,
+              2,
+              1
+            ],
+            "donors": 12,
+            "labels_seen": 9
+          },
+          "Testite_06cb_2968": {
+            "counts": [
+              7,
+              1,
+              0
+            ],
+            "donors": 1,
+            "labels_seen": 7
+          },
+          "Testsipodev_0603_0002": {
+            "counts": [
+              6,
+              1,
+              1
+            ],
+            "donors": 1,
+            "labels_seen": 7
+          },
+          "Testsynaptics_06cb_ce08": {
+            "counts": [
+              15,
+              1,
+              12
+            ],
+            "donors": 1,
+            "labels_seen": 27
+          },
+          "Testsynaptics_06cb_ce26": {
+            "counts": [
+              15,
+              1,
+              12
+            ],
+            "donors": 1,
+            "labels_seen": 27
+          }
+        }
+      }
+    }
+  },
+  "layout_twins": [
+    "TestTouchpadXPS9360",
+    "TestSurfaceBook2",
+    "Testsynaptics_06cb_ce08",
+    "Testsynaptics_06cb_ce26"
+  ],
+  "one_source": {
+    "by_domain": {
+      "game": {
+        "cases": 39,
+        "counts": [
+          18,
+          250,
+          443
+        ],
+        "exact": 0
+      },
+      "mouse": {
+        "cases": 78,
+        "counts": [
+          68,
+          953,
+          401
+        ],
+        "exact": 0
+      },
+      "pad": {
+        "cases": 156,
+        "counts": [
+          2465,
+          133,
+          246
+        ],
+        "exact": 77
+      },
+      "screen": {
+        "cases": 1157,
+        "counts": [
+          6881,
+          8490,
+          5722
+        ],
+        "exact": 0
+      }
+    },
+    "to_predator": {
+      "2C2F:0028": [
+        28,
+        0,
+        0
+      ],
+      "TestSurfaceBook2": [
+        28,
+        0,
+        0
+      ],
+      "TestTouchpadXPS9360": [
+        28,
+        0,
+        0
+      ],
+      "Testdell_044e_1220": [
+        24,
+        0,
+        4
+      ],
+      "Testdell_06cb_75db": [
+        28,
+        0,
+        0
+      ],
+      "Testelan_04f3_300b": [
+        20,
+        4,
+        4
+      ],
+      "Testelan_04f3_3045": [
+        20,
+        4,
+        4
+      ],
+      "Testelan_04f3_313a": [
+        15,
+        1,
+        12
+      ],
+      "Testite_06cb_2968": [
+        28,
+        0,
+        0
+      ],
+      "Testsipodev_0603_0002": [
+        19,
+        4,
+        5
+      ],
+      "Testsynaptics_06cb_ce08": [
+        28,
+        0,
+        0
+      ],
+      "Testsynaptics_06cb_ce26": [
+        28,
+        0,
+        0
+      ]
+    }
+  },
+  "order_twins": [
+    "TestTouchpadXPS9360",
+    "TestSurfaceBook2",
+    "Testsynaptics_06cb_ce08",
+    "Testsynaptics_06cb_ce26",
+    "2C2F:0028"
+  ],
+  "sha256": "3a51a480e5c74f9246f8bc83ea3632f131f9fe01efc5f320b7a2eac3ef4499ca",
+  "swapped_tip_confidence": [
+    18,
+    10,
+    0
+  ]
+}

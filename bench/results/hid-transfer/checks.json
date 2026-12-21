@@ -1,0 +1,48 @@
+{
+  "python": "3.14.4",
+  "qemu": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+  "machine": "x86_64",
+  "wall_clock": "perf_counter_ns",
+  "runs": [
+    {
+      "seed": 137,
+      "score_sha256": "a351172363490f6526a68d03e9a0b5a217543fdbed646d5e82e5d4b64676915b",
+      "elapsed_ns": 3596664694
+    },
+    {
+      "seed": 269,
+      "score_sha256": "ae6d0d1bbd9f46feabeeb934ea9c813ca8ea267a5c1b98726226981113172420",
+      "elapsed_ns": 3621149692
+    },
+    {
+      "seed": 419,
+      "score_sha256": "e53fdf52a5ded4e31698f71c6f667cf8345748ee90bb72c57c6b9ee7f9ad5048",
+      "elapsed_ns": 3632565172
+    },
+    {
+      "seed": 593,
+      "score_sha256": "c2372652bd2fe531a51e5facdd83b8f31abd0d64453fb62564a28007877215e0",
+      "elapsed_ns": 3746660340
+    },
+    {
+      "seed": 20261221,
+      "score_sha256": "bd35f827d8943ff3302635b96675ccc40ce433ed63ce9c420ba96349d21e6a10",
+      "elapsed_ns": 3663031842
+    },
+    {
+      "seed": 20261222,
+      "score_sha256": "4d8038db277df66768e981303380816d207683e3dc038da45aa3eecdf68b51ce",
+      "elapsed_ns": 3657424429
+    },
+    {
+      "seed": 20261223,
+      "score_sha256": "1de43797f2427173f0f059c5416e3b6f4a58952088a5506c52b1061107e7fec9",
+      "elapsed_ns": 3622312224
+    },
+    {
+      "seed": 20261224,
+      "score_sha256": "3a386ac9d615659c5fa075f0290bedd96ad2836e68d97b91e663bd4906f00439",
+      "elapsed_ns": 3591303241
+    }
+  ]
+}

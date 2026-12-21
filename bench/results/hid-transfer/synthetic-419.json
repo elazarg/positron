@@ -1,0 +1,1348 @@
+{
+  "banks": {
+    "crossed": {
+      "batches": [
+        {
+          "device.bin": "b6c32a6338fae1bc53824629eed52047b3b7cbd013f947df6c804bf63ae9b1c0",
+          "layout.jsonl": "6fdbb770747de6ef69df591a23a4c0c3b59ddcd9df00b1cb65e2880a6581c84a",
+          "reports.bin": "1ed63c7397c67c958819a4cdb297d650156384726acf68a44774dc0c8de06c1a",
+          "sensor.bin": "3c473956f47fb2b2603996a770dc0615412e1d51121099638bb4dabce4ea486d",
+          "truth.jsonl": "2b4430c518cbab9b7f393a5a974f1ab7a3408084252966241d7d739b986d6efb"
+        }
+      ],
+      "devices": 64,
+      "layouts": 64,
+      "programs": 64
+    },
+    "held": {
+      "batches": [
+        {
+          "device.bin": "6a6d11431c86887b35a433f09b08c737b26c60b4e3df6ce87e8d5fb5798c1615",
+          "layout.jsonl": "da21b516cb1ed71ec99aa3755adf6d71aa949f1710014983f071539e35b04704",
+          "reports.bin": "bc006986e078e7f3d3c967cbabe1438af46bb74eb4e59c9346f5b2f4c7143955",
+          "sensor.bin": "fb29fe2a1da6a381f4eea99eea88faa591a9a62a9790e49fed3b0cb82842b812",
+          "truth.jsonl": "251ed92f92bfcbca5ad5a997b554e693bc45444023287110832ea276bb43ab10"
+        }
+      ],
+      "devices": 64,
+      "layouts": 64,
+      "programs": 64
+    },
+    "known": {
+      "batches": [
+        {
+          "device.bin": "eb6151d3aa025d556e4551b2300e59c639e95c4749d7cb1e8ffe4b15e68d2c27",
+          "layout.jsonl": "a7ea698cba2cdc8d08e78e0260d19821f7be956036e71082b18f4df5ea49dd76",
+          "reports.bin": "76a9593f41c57dbf8527a382cc970f76fb88fc52965c998963042318ebe216e0",
+          "sensor.bin": "1bd02cac293fa0bc769c80558d22dfec13fe4655821bc27afb4a28e1a0bdae9d",
+          "truth.jsonl": "e369fdeb1f54c8118f6241bd721cf4831588032ce95813da3ed1f5ac6ce99e0b"
+        }
+      ],
+      "devices": 13,
+      "layouts": 9,
+      "programs": 13
+    },
+    "mouse": {
+      "batches": [
+        {
+          "device.bin": "1b92fd94e36bc97f60edb962bff1dcce8cf2929c807b938373ffbe6903aa2854",
+          "layout.jsonl": "984b9b9b58d7dde8fb0d0f66402950c50d2991a8508cf8ebdec1778e3aa0f2ad",
+          "reports.bin": "a9b54b0d51e62290a8da62f66320578d4f9e4e5bca2d1e867b2c29b27027d93a",
+          "sensor.bin": "072c8f369323b052e8bbe51d35218a4e3dae12a2ea1d32d0c57b5c37bb4565a4",
+          "truth.jsonl": "b55cd78a5848dafd88a844da571becd9349a24e894d2668c32fd9573187887f9"
+        },
+        {
+          "device.bin": "a9a9512c28ae5618972760d6d1173fdb56f3f384ec6d594c91c5969ae8cb51c2",
+          "layout.jsonl": "73921c418b13ae4cfa37afcdc46e7c01e239515fca238f1fe2d161926d93eb0b",
+          "reports.bin": "dbd2b894cfc8c382b1a53e2b8e18970115e878fa2b5738162153ce49762e7d6c",
+          "sensor.bin": "423214a4836caedc9eb1b312b74107da3bdc428ed6d21d376d800ee4d7fa9748",
+          "truth.jsonl": "b1c1d1a49bf46ecdc2b4a3d4ee5986fc032d9cfa9a26ebc28defc53152ed677d"
+        }
+      ],
+      "devices": 1024,
+      "distinct_change_patterns": 25,
+      "layouts": 121,
+      "programs": 1007
+    },
+    "packed": {
+      "batches": [
+        {
+          "device.bin": "2a71c20d893faf4c33060438b8eb9a5b4123e00f2a6a081731ed57e6d5a5c865",
+          "layout.jsonl": "09076294f490aae19ff23b949c7a259ec26feb6bac7647d39f7bc13094eafba9",
+          "reports.bin": "f2ea3e5efee367982a144572fb4ade01f9482dfd63d1942e4edac68ae14b5f67",
+          "sensor.bin": "590faf7a815d7d2ce0faacf1c6d4b5580d0c84239c34652da8779d3686775538",
+          "truth.jsonl": "38664ac043532d64c681b3f4569cd3c33f9c3c77d51e004ecf6625f6c2a095dc"
+        },
+        {
+          "device.bin": "af47b205b03a54be22365a1afc00786634d1375e9efe2f17a2a6e138105f1daa",
+          "layout.jsonl": "29b3982861c2be638097d5da507b4cba25001e55aabd1259db098bb58dc0c2b0",
+          "reports.bin": "9a375bd462c306eaff3fb27fc0af64f7a55608f62548c74bbf49f0ca542e27c9",
+          "sensor.bin": "d0a6fd5a604e60fd41f19ad04b35d49fced803814cbfbade775b12215b33c55b",
+          "truth.jsonl": "43103dc956413c5930d138d828590cac474b3a99a44184867dd1bd59bd2ba214"
+        }
+      ],
+      "devices": 1024,
+      "layouts": 1024,
+      "programs": 1024
+    },
+    "pad": {
+      "batches": [
+        {
+          "device.bin": "764c2715bf833e7b31100e8d6e5c76b0060dd6d99f5c26802d5f28b8520583e3",
+          "layout.jsonl": "d18f3d38c665170810ad28cb7d4c74006e9171b779f54aaea673ce37324f1823",
+          "reports.bin": "cdd3160df5848ca1657f77c688d035560c5e754bb36678948f1f2c5222b49460",
+          "sensor.bin": "d5edff516ce3fcc65912be41efa000140df70f9f1c96d506cb927ba36043cd2e",
+          "truth.jsonl": "de685f94c194d40d449ffc77aca2c1b0d220e720d0ddd8fd00ec4558fd78de0b"
+        },
+        {
+          "device.bin": "8356b3bd4fbd7534a56133935245fe7839e520a04ea846f4d41d8a26dca562fd",
+          "layout.jsonl": "b422938b174802f685fa49ac3d32a254cbab2a51b925f1d6d2f13f4fbd7ad79f",
+          "reports.bin": "22a3ad8cd4e68eadfb2bb0a2e329a1dc2c054b7865284cfe236203bcaa60ce00",
+          "sensor.bin": "1fbda04ca6a1760b7fdc6f22884bef4d13a51f41c4308b583e1ba1f658063227",
+          "truth.jsonl": "199db259aa441b798cfbbb5da7181953cc6b37cc5a55f4f3fb271afdfbc77111"
+        }
+      ],
+      "devices": 1024,
+      "distinct_change_patterns": 27,
+      "layouts": 467,
+      "programs": 1024
+    },
+    "rapid": {
+      "batches": [
+        {
+          "device.bin": "6a6d11431c86887b35a433f09b08c737b26c60b4e3df6ce87e8d5fb5798c1615",
+          "layout.jsonl": "da21b516cb1ed71ec99aa3755adf6d71aa949f1710014983f071539e35b04704",
+          "reports.bin": "ade5344db45e13f41de84bee708fe7790133837821cc1351381e85c2056dda85",
+          "sensor.bin": "12774cdf888325fef1d5b8f5ce29baee4b424993326eaef09144f083c9e135ea",
+          "truth.jsonl": "251ed92f92bfcbca5ad5a997b554e693bc45444023287110832ea276bb43ab10"
+        }
+      ],
+      "devices": 64,
+      "layouts": 64,
+      "programs": 64
+    },
+    "silent": {
+      "batches": [
+        {
+          "device.bin": "5cf06b7b9bb0008cd206dcb8ca1a6c459a5ce04caf8fc0ef3d9521ab8987c678",
+          "layout.jsonl": "17916e7cccadd021eafb7e93ad1e60dae3be4a582953a8683082349ba7d8e5a2",
+          "reports.bin": "7a174281f913899f0c3c59228309a77cb89ff3b6780aa2129bf5bb5e5cda7505",
+          "sensor.bin": "a6133ef21467c42e32714ab4b34bef722ace3ed3c3957112a707fbb93cc363ab",
+          "truth.jsonl": "9da956b53a7d2c2a98a5283cccd636ef78399e4ec1a214674b8ff9be9ad0cc5d"
+        }
+      ],
+      "devices": 64,
+      "layouts": 64,
+      "programs": 64
+    },
+    "stick": {
+      "batches": [
+        {
+          "device.bin": "ccd3376e036159646c0cb506e9add599bb83829fd469dfe22b86c4b911fd6a75",
+          "layout.jsonl": "91f250ca049412af2296bf84dcd6321b76b1c9e43d715dcf08c79b54a8b3505d",
+          "reports.bin": "ed27386f21b0418a7fb5d1b3d19e6084b8cf048daa6b49a30447d62dcd7ff29a",
+          "sensor.bin": "63a483c226e97e72c3334977dc4f57e933308d7db441c106538826e5b99323cc",
+          "truth.jsonl": "0e49a37c03a2d8288ff6f51718404583baf06e4226e8e7342592bafc76f82fdd"
+        },
+        {
+          "device.bin": "7be815a51bca8830611fc80039b2c2d564e007fb1ef5b813d92a1efebaf938eb",
+          "layout.jsonl": "2b72d7820ba01e4195bda99fedadb6fac698b0a1164ed30f7f50907399bc22f5",
+          "reports.bin": "e9934202d5d41d66d07c05b6e1a4fc17c9010b74c9496e907525119c0d68891c",
+          "sensor.bin": "53b4e70a61f2bb2086872cac779bf800244587bacd9e451fdfe264b563824520",
+          "truth.jsonl": "807bdcbb9afd2064b4b0f7748043ae27eee32009e799f77c86e669af018120e3"
+        }
+      ],
+      "devices": 1024,
+      "distinct_change_patterns": 25,
+      "layouts": 36,
+      "programs": 1024
+    },
+    "twin": {
+      "batches": [
+        {
+          "device.bin": "e06015d9f26dad8b702db19e9852be28183beec4070a5172fa80d3373421bdf3",
+          "layout.jsonl": "bd0ee1a426b9874d99dba439453dfbaaf33a1fa3c8df7bf8534dc1011cf9bd44",
+          "reports.bin": "fa8cff56bd991029b4006bdd700b691874c9effbb4e22072f47d2681798e5858",
+          "sensor.bin": "2d3320cb3b4e1594761074a62bbd9ad461d8097331abcdc006c83f2880999c4e",
+          "truth.jsonl": "c4cd3ad13ea79af59747d485cad72767cb4ce22464406f341543f0e97892f61a"
+        }
+      ],
+      "devices": 64,
+      "layouts": 64,
+      "programs": 64
+    }
+  },
+  "calibration": 48,
+  "distinct_programs": 4348,
+  "fields_sha256": "3a51a480e5c74f9246f8bc83ea3632f131f9fe01efc5f320b7a2eac3ef4499ca",
+  "frames": 64,
+  "independent_mouse": {
+    "mouse-1": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "mouse-1024": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "mouse-16": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "pad-1": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "pad-1024": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "pad-16": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "peak": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "pooled": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "rule": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "stick-1": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "stick-1024": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    },
+    "stick-16": {
+      "kvm": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "ab4471759987ab8191b979d8de657247406252535e0b12c5c768c473d333ee21"
+      },
+      "tcg": {
+        "future_matches": 16,
+        "offsets": [
+          8,
+          16,
+          0
+        ],
+        "record_sha256": "f335f32ef5d33264b73858c9f3034ffa8027c931fa519eefa418dc0b41a6fc1d"
+      }
+    }
+  },
+  "layout_transfer": {
+    "fixed_template": {
+      "cases": 13,
+      "counts": [
+        218,
+        0,
+        19
+      ],
+      "exact": 11,
+      "fields": 0,
+      "predator": [
+        28,
+        0,
+        0
+      ],
+      "reports": 0
+    },
+    "matched_labels": {
+      "cases": 13,
+      "counts": [
+        232,
+        5,
+        0
+      ],
+      "exact": 11,
+      "fields": 8190,
+      "predator": [
+        28,
+        0,
+        0
+      ],
+      "reports": 630
+    },
+    "mouse": {
+      "cases": 13,
+      "counts": [
+        14,
+        186,
+        37
+      ],
+      "exact": 0,
+      "fields": 5120,
+      "predator": [
+        1,
+        23,
+        4
+      ],
+      "reports": 1024
+    },
+    "multiple": {
+      "cases": 13,
+      "counts": [
+        232,
+        5,
+        0
+      ],
+      "exact": 11,
+      "fields": 13307,
+      "predator": [
+        28,
+        0,
+        0
+      ],
+      "reports": 1024
+    },
+    "pooled": {
+      "cases": 13,
+      "counts": [
+        192,
+        29,
+        16
+      ],
+      "exact": 1,
+      "fields": 18432,
+      "predator": [
+        23,
+        4,
+        1
+      ],
+      "reports": 3072
+    },
+    "single": {
+      "cases": 13,
+      "counts": [
+        206,
+        5,
+        26
+      ],
+      "exact": 4,
+      "fields": 8192,
+      "predator": [
+        24,
+        0,
+        4
+      ],
+      "reports": 1024
+    },
+    "stick": {
+      "cases": 13,
+      "counts": [
+        69,
+        127,
+        41
+      ],
+      "exact": 0,
+      "fields": 5120,
+      "predator": [
+        9,
+        16,
+        3
+      ],
+      "reports": 1024
+    }
+  },
+  "per_family": 1024,
+  "reports": 283456,
+  "scores": {
+    "mouse-1": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 5,
+        "wrong": 59
+      },
+      "held": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 11,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 11,
+        "prediction": null,
+        "unknown": 1,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 946,
+        "false_binding": 0,
+        "future_exact": 946,
+        "unknown": 78,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "mouse-1024": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 0,
+        "wrong": 64
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1024,
+        "false_binding": 0,
+        "future_exact": 1024,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "mouse-16": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 0,
+        "wrong": 64
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1024,
+        "false_binding": 0,
+        "future_exact": 1024,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "pad-1": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 0,
+        "wrong": 64
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1024,
+        "false_binding": 0,
+        "future_exact": 1024,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "pad-1024": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 0,
+        "wrong": 64
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1024,
+        "false_binding": 0,
+        "future_exact": 1024,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "pad-16": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 0,
+        "wrong": 64
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1024,
+        "false_binding": 0,
+        "future_exact": 1024,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "peak": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 0,
+        "wrong": 64
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1024,
+        "false_binding": 0,
+        "future_exact": 1024,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "pooled": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 0,
+        "wrong": 64
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1024,
+        "false_binding": 0,
+        "future_exact": 1024,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "rule": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 0,
+        "wrong": 64
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1017,
+        "false_binding": 0,
+        "future_exact": 1017,
+        "unknown": 7,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "stick-1": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "held": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 0,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 0,
+        "prediction": null,
+        "unknown": 12,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 1024,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "stick-1024": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 0,
+        "wrong": 64
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1024,
+        "false_binding": 0,
+        "future_exact": 1024,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    },
+    "stick-16": {
+      "crossed": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 2,
+        "wrong": 62
+      },
+      "held": {
+        "absent": 0,
+        "correct": 64,
+        "false_binding": 0,
+        "future_exact": 64,
+        "unknown": 0,
+        "wrong": 0
+      },
+      "known": {
+        "absent": 1,
+        "correct": 12,
+        "expected": [
+          3,
+          4,
+          27
+        ],
+        "false_binding": 0,
+        "future_exact": 12,
+        "prediction": [
+          3,
+          4,
+          27
+        ],
+        "unknown": 0,
+        "wrong": 0
+      },
+      "packed": {
+        "absent": 0,
+        "correct": 1021,
+        "false_binding": 0,
+        "future_exact": 1021,
+        "unknown": 3,
+        "wrong": 0
+      },
+      "rapid": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "silent": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      },
+      "twin": {
+        "absent": 0,
+        "correct": 0,
+        "false_binding": 0,
+        "future_exact": 0,
+        "unknown": 64,
+        "wrong": 0
+      }
+    }
+  },
+  "seed": 419
+}

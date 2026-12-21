@@ -45,6 +45,17 @@ contract and name any additional device or authority it needs.
   Keep one task through a change of input, presenter or reasoning worker.
   Reuse the existing workspace tests for stale results and missing stores.
   Leave the internal Windows disk outside the storage plan.
+- [x] Test [transfer between pointing devices](bench/results/HID-TRANSFER.md).
+  Hold out the Predator touchpad, generate executable report producers,
+  compare cued motion with layout alone and check an independent USB
+  model against the portable workspace. A simple rule tied the best
+  trained models at finding the two axes and button.
+- [ ] Have the operator choose the next test for an uncertain input.
+  Compare a longer press or a new direction with repeating the original
+  cue. Check an independently observed movement before trusting an
+  assignment. Score wrong decisions, missing answers and extra probes
+  on a new implementation and on physical input with known ground truth.
+  Keep ordinary HID parsing and working drivers as baselines.
 
 ## Shared Rust gate
 

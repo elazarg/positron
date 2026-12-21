@@ -1,0 +1,122 @@
+# Generating pointing-device data
+
+These experiments ask two different questions. What can we predict from
+a device's description alone? What can we infer from its response to
+a known movement? The [measurements](../results/HID-TRANSFER.md) keep
+the answers separate. All motion is synthetic. No physical input,
+probe, firmware installation or laptop-specific boot image is needed.
+
+## Reproduce
+
+Run from the project root with Python 3.13 or later. The archived
+[fields](../results/hid-transfer/fields.jsonl) suffice for the first test.
+Linux and `qemu-system-riscv32` with the virt machine are needed for
+the second. The test uses a temporary RAM file, no disks or network.
+Each run checks the generated machine code, sensor vectors, output
+bytes and scores against the recorded hashes and measurements.
+
+```sh
+data=bench/results/hid-transfer
+python3 -m bench.hid.transfer --check "$data/transfer.json"
+for seed in 137 269 419 593 20261221 20261222 20261223 20261224
+do
+  python3 -m bench.hid.synthetic --seed "$seed" --check "$data/synthetic-$seed.json"
+done
+python3 -m unittest tests.test_hid_transfer tests.test_precision
+```
+
+The first four seeds were exploratory. After examining these, we added
+a second rule, `peak`. We chose the four consecutive integers starting
+at 20261221 for a fresh comparison with the original rule and learned
+classifiers. These are random seeds. All runs use the same generator.
+For each method, count correct, wrong and incomplete assignments and
+report how many reproduce all 16 withheld readings. Keep all failures.
+
+In each result, `scores` compares the motion-based assignments and
+`independent_mouse` checks two x86 recordings. The later exploratory
+`layout_transfer` comparison uses just the descriptions. To reproduce
+its contact variation, [repeat the first group](diversity.py) once,
+twice and three times in turn, moving the trailer by the same number
+of bits as the added slots. Stop before the next device would exceed
+8,192 training fields. This gives 630 devices and 8,190 fields. The
+extra descriptions do not contribute to the RV32 report count.
+
+## Use the data
+
+Omit `--check` to print the result. Set `--per-family 8` for a smoke
+test, or keep the default 1,024 for a complete batch. Export creates a
+new directory. Choose an unused path for each run.
+
+```sh
+python3 -m bench.hid.synthetic --export build/hid-137 \
+  --check bench/results/hid-transfer/synthetic-137.json
+```
+
+The manifest names each group and hashes each batch in order. In each
+`group-index` directory, rows in both JSONL files and blocks in both
+data files correspond by position. Each batch has up to 512 devices.
+
+| File | Format |
+|---|---|
+| `device.bin` | RV32IM session at 0x80000000. One loop per device, then a completion word and the QEMU virt finisher. |
+| `sensor.bin` | 64 samples of 32 little-endian signed 32-bit words per device, starting at 0x80400000. |
+| `reports.bin` | 64 reports per device at 0x81000000. Each is padded with zeroes to 64 bytes. |
+| `layout.jsonl` | Report ID, byte count and an ordered list of bit offset and width pairs. Offsets include the report ID. |
+| `truth.jsonl` | Model name, full field geometry without usages and a parallel list of usages. |
+
+Sensor words 0–24 hold five groups of X, Y, tip, confidence and contact
+ID. Positions are integers from 0 to 65,535. Words 25–27 hold buttons,
+28 the contact count, 29–30 signed motion and 31 a spare zero. Absolute
+axes use the device's declared maximum. The clock advances once per
+sample by the report ID plus one. The `rapid` and `held` programs have a
+stateful button that changes only after two matching samples.
+
+Use `pad`, `mouse` and `stick` for training. The other groups are for
+evaluation. Never give a learner the executable, sensor values, file
+names or truth for a test device. Expose only the anonymous boundaries
+and the first 48 reports. Frames 0–11 exercise horizontal motion, 12–23
+vertical, 24–35 the switch, 36–47 neither. The scorer retains the final
+16 mixed samples. Only the scorer checks raw sensor values. In a
+training batch the usage labels supply the targets.
+
+## Independent USB device
+
+The synthetic run replays two recorded USB trials. To collect new ones,
+use the [portable build prerequisites](../../worlds/portable/README.md#try-it),
+QEMU x86, OVMF and KVM for the first command. The x86 guest uses only
+temporary disks. Capture is restricted to QEMU's emulated mouse.
+
+```sh
+python3 -m bench.hid.usb --accel kvm > build/hid-kvm.json
+python3 -m bench.hid.usb --accel tcg > build/hid-tcg.json
+```
+
+Each recording contains the 64 commands and the four bytes of each
+completed interrupt read, plus the observed selections and build
+identities. The [collector](usb.py) discards timing and all other USB
+traffic. Compare the events and reports independently of the local
+compiler, QEMU version and accelerator. The existing portable driver
+handles the pointer. The learned assignment is scored offline.
+
+## Rebuild the field table
+
+Only this optional step uses [hid-tools 0.12](https://pypi.org/project/hid-tools/0.12/).
+Use an environment with that version installed. Supply a Linux v6.18
+checkout and two raw HID report descriptors as binary files. The
+[collector](corpus.py) checks file digests before using the descriptors.
+It extracts only literal data from the three Linux test files and
+never executes them.
+
+```sh
+python3 -m bench.hid.corpus "$LINUX/tools/testing/selftests/hid/tests" \
+  "$PREDATOR_HID" "$THINKPAD_HID" > build/hid-fields.jsonl
+cmp build/hid-fields.jsonl bench/results/hid-transfer/fields.jsonl
+```
+
+Each line gives the fixture or model, broad application, report ID
+(−1 when absent), report length in bytes and fields in bit order.
+Each field gives the bit offset, width, logical minimum and maximum,
+relative flag and integer HID usage (page in the high 16 bits).
+The table retains scalar variable input fields. Padding, arrays and
+commands are outside this test. The archived projection has no user
+events. The two original lab descriptors are local collection inputs.

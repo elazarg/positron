@@ -174,3 +174,77 @@ int *deliver(const u8 *input,u32 millis) {
         self.assertIsNone(self.frame(200))
         self.lib.clear_contact()
         self.assertIsNone(self.frame(212, tip=0))
+
+    @unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
+    @unittest.skipUnless(shutil.which("qemu-system-riscv32"), "requires RV32 QEMU")
+    def test_predicted_fields_drive_existing_precision_decoder(self):
+        from dataclasses import replace
+
+        from bench.hid import diversity, models, transfer
+        from bench.hid import firmware as fw
+
+        reports = transfer.load((transfer.DATA / "fields.jsonl").read_bytes())
+        (target,) = (r for r in reports if r.device == transfer.PREDATOR)
+        donors = transfer.fold(reports, target, {"pad"}, lambda r: r.size)
+        self.assertEqual(len(donors), 7)
+        prediction = tuple(transfer.predict(transfer.fit(donors), target.signals))
+        synthetic = diversity.expand(
+            [models.generated("pad", i, 137) for i in range(1024)], budget=8192
+        )
+        learned = tuple(transfer.predict(transfer.fit(synthetic), target.signals))
+        self.assertEqual(learned, prediction)
+        candidate = replace(target, labels=learned)
+
+        # Build independent 32-byte I2C frames using the existing driver's
+        # offsets. Exercise every contact slot, including the edge coordinates.
+        sensors, reference = [], []
+        for i in range(fw.FRAMES):
+            stage = i % 8
+            n = (1, 1, 0, 1, 1, 1, 5, 0)[stage]
+            button = int(stage == 4)
+            words = []
+            packet = bytearray(32)
+            struct.pack_into("<HB", packet, 0, 32, 3)
+            for slot in range(5):
+                x = (0, 320, 320, 65535, 60000, 57500, 42000, 42000)[stage]
+                x = (x + 127 * slot) % 65536
+                y = 65535 - x
+                tip, confident = int(slot < n), int((slot + stage) % 5 != 2)
+                finger = (i // 8 + slot) % 6
+                words.extend([x, y, tip, confident, finger])
+                flags = finger << 2 | tip << 1 | confident
+                struct.pack_into(
+                    "<BHH",
+                    packet,
+                    3 + slot * 5,
+                    flags,
+                    x * 1237 // 65536,
+                    y * 897 // 65536,
+                )
+            packet[30:] = bytes((n, button))
+            sensors.append(fw.INPUT.pack(*words, button, 0, 0, n, 0, 0, 0))
+            reference.append(bytes(packet))
+
+        raw = b"".join(sensors)
+        _, output = fw.run([candidate], raw)
+        models.check(target, raw, output)
+        actual = [
+            b"\x20\x00" + output[j : j + 30] for j in range(0, len(output), fw.STRIDE)
+        ]
+        for expected, frame in zip(reference, actual, strict=True):
+            # Only the generated clock occupies the two unused bytes.
+            self.assertEqual(expected[:28] + expected[30:], frame[:28] + frame[30:])
+
+        def events(frames):
+            self.lib.clear_contact()
+            trace = []
+            for i, frame in enumerate(frames):
+                out = self.lib.deliver(frame, i * 12)
+                trace.append(tuple(out[1:5]) if out[0] else None)
+            return trace
+
+        trace = events(actual)
+        self.assertEqual(trace, events(reference))
+        self.assertTrue(any(e and e[0] for e in trace))
+        self.assertTrue(any(e and e[2] for e in trace))
+        self.assertTrue(any(e and e[3] for e in trace))

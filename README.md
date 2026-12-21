@@ -107,6 +107,15 @@ In eight cases the pixels were right but the wrong input had moved the
 pointer. Device reports exposed the difference. Both sources ran in
 the same process.
 
+**[What transfers to an unfamiliar device?](bench/results/HID-TRANSFER.md)**
+With the Predator touchpad held out, seven shorter touchpad examples
+predicted all 28 hidden field labels. Synthetic layouts with one to
+three contacts also recovered all 28. We [generated](bench/hid/README.md)
+2.27 million reports with RV32 programs in QEMU. With cued motion,
+training on synthetic mice and a rule with no training each found three
+controls on 4,095 of 4,096 fresh simulated layouts. Both failed on
+misleading cues. The existing drivers still handle input.
+
 In [20 Linux copy attempts](bench/results/WORKSPACE.md#whose-copy-did-i-see)
 the workspace carried its prediction through a change of worker.
 It checked the intended revision, even when the write finished late.

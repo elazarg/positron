@@ -1217,6 +1217,16 @@ driver, run a bounded local loop and delegate reasoning elsewhere.
 Its own experience must survive an adviser change. Knowledge of the
 machine supplies no evidence of the user's intent or a new grant.
 
+An unfamiliar device can still have a known contract. Use declared
+field meanings where available. Treat a predicted meaning as a
+hypothesis and test it against a separate observation. In the
+[pointing-device trial](bench/results/HID-TRANSFER.md), similar layouts
+often shared meanings. The relationship between a cued movement and
+which field changed also transferred across device classes. A wrong
+cue interchanged X and Y even with thousands of training examples.
+Generating reports exercises these inferences. It cannot establish a
+physical device's initialization sequence or authority to use it.
+
 In a [guest test](bench/results/GANGLION.md#learning-the-effects-of-controls)
 the operator learned the effects of five unnamed controls using a
 factored table. A prediction of keyboard behavior needed context.
