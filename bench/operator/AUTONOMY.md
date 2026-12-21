@@ -1,5 +1,9 @@
 # Ganglion autonomy
 
+Follow [Immediate work](../../PLAN.md#immediate-work) for the build order.
+The same request and verification rules below apply regardless of where
+the worker runs.
+
 **Direction, 20 December 2026.** Give the operator one point of view
 wherever it reasons. Prove that it can pursue a goal through a change
 of worker, the loss of the ThinkPad and a period with no network.
@@ -153,8 +157,9 @@ turn is `abc` and the referent is unclear, return
   examples of recording intent separately from evidence.
 - The [x86 experiment](../results/WORKSPACE.md#a-disconnected-minute-on-x86)
   kept editing and changed workers offline in QEMU. The current
-  [v0.13.4 receiver](../BOOT-CYCLE.md) still needs a compatible notebook
-  and local task owner. The [CPU prototype](../results/GANGLION.md)
+  [v0.13.4 receiver](../BOOT-CYCLE.md) remains the recovery dashboard.
+  The portable desktop still needs a local task owner and a revision
+  service. The [CPU prototype](../results/GANGLION.md)
   made redraw decisions in a guest. Neither result demonstrates
   physical, conversational autonomy.
 - The [Unix worker](README.md#live-unix-worker) already alternates

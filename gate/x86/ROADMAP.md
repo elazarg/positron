@@ -1,12 +1,16 @@
 # Making the Predator usable
 
-This is the hardware-specific part of the [portable plan](../../PLAN.md#portable-positron).
-Keep local interaction usable without a supported radio, companion computer
-or laptop driver. The [v0.13.6 tests](../../bench/results/PORTABLE-BOOT.md)
-cover portable boot, optional selection of native drivers and recovery
-in guests. The SanDisk boots the portable map first. The next laptop
-check is to observe the firmware's USB path, check actual input and
-choose the signed dashboard through **D**, **Enter**, **Y**.
+The [implementation plan](../../PLAN.md#immediate-work) sets the order.
+This guide gives the hardware checks. Keep local interaction usable
+without a supported radio, companion computer or laptop driver.
+
+The [public v0.13.6 kit](../../worlds/portable/README.md#try-it) boots
+the portable map. The [development SanDisk](../../bench/dev_cycle/README.md)
+starts the confirmed v0.13.4 dashboard on the Predator unless you choose
+**P** for portable at startup. A pending trial can run once before the
+dashboard. The [paired v0.13.6 tests](../../bench/results/PORTABLE-BOOT.md)
+cover **D**, **Enter**, **Y** in guests. That switch discards the
+portable note.
 
 **First goal — work on the Predator while the ThinkPad comes and goes.**
 Boot into a local workspace, open a file, type and save it, see power and
@@ -17,8 +21,7 @@ showed why the normal receiver must keep the internal panel, input and
 Bluetooth working even if HDMI discovery fails. Use separate media for
 a standalone display test.
 
-This is the proposed order for the dedicated lab laptop. Targets below
-are acceptance tests. [Physical inventory and limits](../../bench/results/X86-BLE.md#predator-driver-inventory)
+The targets below are acceptance tests. [Physical inventory and limits](../../bench/results/X86-BLE.md#predator-driver-inventory)
 describe what actually ran on 17 December 2026.
 
 ## Hardware workstreams
@@ -29,16 +32,15 @@ without moving the stick. Firmware selected the stick for one boot.
 This covers operator-triggered maintenance. A local shutdown that
 handles unsaved work is still open, as is full-image delivery over Wi-Fi.
 
-Prioritize **1C** for the [next operator experiment](../../bench/operator/AUTONOMY.md#where-ganglion-lives).
+**1C** supplies the hardware checks for the [portable copy test](../../PLAN.md#immediate-work).
 The [QEMU notebook](../../bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
 kept a local draft through a minute offline and a change of decision
-worker. It used a Linux folder for one requested revision. First port
-the notebook from the earlier station to the current dashboard. Check
-the [same interaction on the Predator](../../PLAN.md#immediate-work).
-The existing Wi-Fi guide transfers
+worker. Its installer expects an earlier receiver. Try the revision
+service while the portable session still owns the draft. Keep the
+native dashboard available for maintenance. The Wi-Fi guide transfers
 exercise a different direction and workload.
 
-| Order | User-visible result | Test that closes the step |
+| Area | User-visible result | Test that closes the step |
 |---|---|---|
 | 1A · Wi-Fi | Send a complete signed update without moving the stick. | Meet the [transfer and recovery targets](#the-first-fast-link) on both laptops. |
 | 1B · Power | Show AC, battery percentage, charge state, temperature and age of each reading. | Watch unplug, load, reconnect and a failed read. Compare with an independent reference. Unknown readings never turn into zero. |

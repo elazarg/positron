@@ -2,6 +2,9 @@
 
 ## Where Ganglion lives
 
+The [portable copy test](../../PLAN.md#immediate-work) is the current
+integration task. The comparisons below supply behaviors to reproduce.
+
 **Direction, 20 December 2026.** The workspace supplies the operator's
 point of view. Keep the task, history, current offers and evidence there
 while changing the worker that makes the next decision. A store returning
@@ -311,9 +314,9 @@ does not qualify as a target of the physical operator.
 
 This experiment requires the earlier station `9cdcf5a976972603`.
 The current [v0.13.4 stick](../BOOT-CYCLE.md) uses a different receiver
-and starts the wired mouse. The installer will decline it. The
-[next trial](../../PLAN.md#immediate-work) needs a compatible notebook
-build. The guest reproductions still use the original inputs.
+and starts the wired mouse. The installer will decline it. Keep this
+procedure for the original notebook. The [current test](../../PLAN.md#immediate-work)
+keeps the portable workspace running while it requests a copy.
 
 Use the [ThinkPad controller](../predator_note.py) for the small public
 example **sun** and **sunrise**. It keeps one attached Linux folder

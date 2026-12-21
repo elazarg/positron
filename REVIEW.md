@@ -115,7 +115,7 @@ Across several controllers, a recorded refusal can hide a partial change
 and a recorded success can hide a failure. A more capable worker would
 inherit those same blind spots.
 
-The [work order](PLAN.md#immediate-work) starts with those two problems.
+The [repair work order](PLAN.md#repair-history) starts with those two problems.
 Preserve the working parts, including golden frames exercised on a booted
 gate, the narrow register interface, separate client receipts, and the
 published negative M4 result. The x86 keyboard experiment established

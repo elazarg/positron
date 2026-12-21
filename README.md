@@ -7,8 +7,10 @@
 > The kernel is a stub. The OS is the operator's evolving, evidenced world.
 > Everything resident between them is optional cargo.
 
-`DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
-map of what exists in the tree today, and how to run it.
+**[What we're building next](PLAN.md#immediate-work)** · Keep a request
+to save `sun` alive while the user types `sunrise`, the store disappears
+and the decision worker changes. The [design](DESIGN.md) explains the
+operator's role. This guide covers what runs today.
 
 ## Start with portable POSITRON
 
@@ -309,8 +311,8 @@ with `python3 -m bench.ganglion --monitor --verify bench/results/ganglion/kvm-re
 
 The 17 December review covers
 controller loss, dashboard evidence and the limits of the model comparison.
-The [Predator driver roadmap](gate/x86/ROADMAP.md) prioritizes direct Wi-Fi,
-power readings and a local workspace that survives disconnects. A
+The [Predator driver roadmap](gate/x86/ROADMAP.md) lists the hardware
+tests that support the [portable workspace](PLAN.md#immediate-work). A
 [temporary inventory](bench/results/X86-BLE.md#predator-driver-inventory)
 identified 23 PCI functions including two GPUs and wired Ethernet.
 The [Wi-Fi probe](bench/WIFI.md#predator-bring-up) read the radio and

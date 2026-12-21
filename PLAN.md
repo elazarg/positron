@@ -1,8 +1,83 @@
 # POSITRON — implementation plan
 
-Execution plan for `DESIGN.md`. The design is the authority; where this plan and the design disagree, the design wins and this file gets fixed. The plan is *more* provisional than the design: milestones M2+ should be re-planned from the measurements of the milestones before them.
+## Immediate work
 
-Ordering rule (from DESIGN.md §14): **research risk first, engineering risk last.** The mind is in the loop from day one; hypervisor-grade work comes at the end. Each milestone ends with a go/no-go review against the falsification criteria (DESIGN.md §13) it feeds.
+**22 December 2026 · Keep one request alive in the portable workspace.**
+Boot the same distribution on either laptop. On the Predator, select
+a ThinkPad folder and ask to keep `sun`. Continue typing `sunrise` while
+the ThinkPad is offline. When it returns, verify one copy of `sun`.
+The screen should say **Earlier revision verified · Current edits in RAM**.
+
+Today the [portable desktop](worlds/portable/README.md) holds a draft,
+the [hosted editor](bench/results/WORKSPACE.md#one-question-through-a-change-of-worker)
+can finish a request across a worker change, and the [Predator dashboard](bench/dev_cycle/README.md)
+has a maintenance link. Switching to that dashboard discards the portable
+draft. The integration test requires one workspace to stay alive throughout.
+
+### What to build next
+
+1. **Local request.** Start in [the desktop test](tests/native/portable.c).
+   Type `sun`, confirm **Keep this revision** and disconnect a test store before
+   dispatch. Append `rise`, change views, refresh devices and replace the
+   worker. Retain the original `sun` and the editable `sunrise` with zero writes.
+   Follow the [hosted copy rules](harness/keep.py). Show the wait reason
+   and [next check](protocols/progress.md) in both graphics and text.
+   Without a selected destination, show **RAM only**.
+2. **Guest recovery.** In KVM and TCG, restore the store after a minute.
+   Drop the reply after it writes. Replace the worker, then deliver an
+   obsolete proposal. Check for one write and read back the exact revision
+   from the chosen store. If readback fails, show uncertainty. If the
+   bytes differ, show a conflict. Neither case allows another write.
+   Keep the new edits marked unsaved.
+3. **Physical copy.** First check that typing survives a dropped link.
+   Try the [Bluetooth observer](bench/input_radio/README.md) as transport
+   for a separate revision service. It has no save operation today.
+   Use synthetic text on this unencrypted link. Repeat step 2 with an
+   explicitly selected temporary ThinkPad folder and reopen the copy
+   from a second process. Keep the Windows drive out of discovery,
+   storage, checks and recovery.
+
+**In parallel with step 1**, boot identical EFI and mouse driver files
+on both laptops without a peer. Use the [public kit](worlds/portable/README.md#try-it)
+for a clean test. The development stick also offers portable mode
+(**P** on the Predator) but contains laptop support. Type `sun`, refresh
+on the map, reopen the draft and append `rise`. Record screen, keyboard,
+caret and draft continuity. Score a click and replug with the same mouse
+separately. Record missing services and any per-machine edits. Repeat
+on the integrated build. The [learned mouse](bench/results/INPUT-RADIO.md#predator-repeat)
+and the ordinary mouse driver need separate evidence.
+
+### How the pieces fit
+
+| Part | Responsibility |
+| --- | --- |
+| [Workspace](worlds/portable/desktop.h) | Keep the draft and selection. Add ownership of the confirmed snapshot, destination, attempt and result. Check each proposed action. |
+| [Ganglion worker](harness/ganglion.py) | Choose one step from current evidence and available services, or wait for a change. Start with the small CPU planner. |
+| [Adapters and drivers](gate/x86/portable/main.c) | Keep input and drawing local. Offer communication and storage when available. Trace missing reports before trying to learn their meaning. |
+| [Hosted environments](#hosted-workspace) | Test the same behavior on Linux, Windows and the web with the capabilities each host grants. |
+| [Predator tools](bench/dev_cycle/README.md) | Deploy, observe and recover trials. Keep v0.13.4 for recovery. |
+
+**After the copy works**, recover the request and the verified revision
+across reboot on dedicated removable media. With the ThinkPad off, compare
+a local worker and a worker reached [directly over the Internet](gate/x86/ROADMAP.md#untethered-operation)
+on the same task. Current Wi-Fi reaches the ThinkPad. Add drivers, learning or
+bandwidth when a measured shortfall calls for them. HDMI, GPU inference
+and a fixed hierarchy of controllers can wait.
+
+### How to read the rest of the plan
+
+The work order above applies across guides. [Design](DESIGN.md) remains
+authoritative. Its [research milestones](#2-milestones) test control,
+workloads and replacement. Physical RV64 remains open at M6. The
+[E experiments](#external-operator-track) test continuity when an
+operator changes. The [R experiments](#r-track--embodied-north-star-beginning-alongside-m2)
+test deadlines and physical effects. These supply tests and constraints.
+The portable UEFI application runs independently of the [Rust gate](#shared-rust-gate)
+and inherits none of the RV64 gate's isolation guarantees.
+
+For research milestones, address the largest research risk first.
+Review each result against the [falsification criteria](DESIGN.md#13-falsification-criteria)
+before deciding whether to proceed or change the design.
 
 ## Portable POSITRON
 
@@ -37,7 +112,7 @@ contract and name any additional device or authority it needs.
   subsequent controller confirmation restored the earlier dashboard.
 - [ ] Repeat the update on hardware after verifying portable startup.
   Keep an explicit choice at each return to the portable map.
-- [ ] Repeat on an unfamiliar PC with spare media, then on both laptops.
+- [ ] Check [both laptops](#immediate-work), then an unfamiliar PC with spare media.
   Record the display and independently observed input before assuming
   the firmware exposes the same devices as OVMF. Use a test machine
   without an attached internal drive where disk isolation is required.
@@ -153,12 +228,12 @@ contract and name any additional device or authority it needs.
   check an issued revision before allowing another write.
 - [ ] Test a physical provider separately before claiming bare-metal portability.
 
-## Immediate work
+## Workspace and Ganglion evidence
 
-**Next milestone, 20 December 2026.** [One Ganglion, three ways to
-reason](bench/operator/AUTONOMY.md#where-ganglion-lives). The workspace
-keeps the request, conversation, wake conditions and evidence. Change
-where the next decision runs without changing what “here” means.
+The [autonomy proposal](bench/operator/AUTONOMY.md#where-ganglion-lives)
+compares three places to run a worker. The workspace keeps the request,
+conversation, wake conditions and evidence. Change where the next
+decision runs without changing what “here” means.
 
 An [experiment in sensing and control](bench/results/GANGLION.md#learning-the-effects-of-controls)
 reached 48 of 48 display goals in each guest. A visible cue also
@@ -172,9 +247,9 @@ preserved selection through simulated input loss. A [feedback test](bench/result
 reached all 48 supported goals, including eight via a second path.
 The [workspace test](bench/results/WORKSPACE.md#whose-copy-did-i-see)
 carried one predicted copy through a change of worker in each of 20
-cases. It settled 18 correctly and left two pending. Next, give the
-current dashboard the same distinction between a returned command,
-the observed effect and edits still in memory.
+cases. It settled 18 correctly and left two pending. The [portable
+test](#immediate-work) needs the same distinction between a returned
+command, the observed effect and edits still in memory.
 
 1. **Hosted continuity demonstrated.** The [native editor](worlds/native/README.md#ask-ganglion)
    asked a fresh process to count the selected workspace draft. A
@@ -192,21 +267,7 @@ the observed effect and edits still in memory.
    Keep explicit confirmation. An authorized online comparison on the
    same cases remains open. Use new held-out wording to test any change
    to the prompt or model.
-3. **Operate the Predator through the ThinkPad.** Port the notebook
-   to the current receiver with the small local worker. Rehearse both
-   laptop profiles. Keep [v0.13.4](bench/BOOT-CYCLE.md) for recovery.
-   Type `sun`, request a copy and continue to `sunrise` during a minute
-   offline. Replace the external worker, lose a write reply and verify
-   exactly one copy of `sun` in the chosen ThinkPad folder. Keep the
-   later edits visible and marked unsaved. Repeat during Wi-Fi traffic
-   with the keyboard, touchpad and mouse.
-4. **Remove the ThinkPad.** Boot without Bluetooth setup or a remote
-   folder. Test [direct Internet access](gate/x86/ROADMAP.md#untethered-operation)
-   to an inference service and an offline CPU worker independently.
-   Give both a new task requiring a live observation and a checked local
-   result. Repeat the save test using a dedicated removable store.
-   Recover the verified revision and outstanding work after restart.
-5. **Test local language understanding.** With all networking off, try
+3. **Local language understanding remains open.** With all networking off, try
    unfamiliar requests on the Predator. Compare a task-specific rule
    and an optional CPU model against the hosted results. Measure memory,
    load time and interference with input. Consider a GPU only after a
@@ -246,9 +307,10 @@ the link dropped inside the store.
    Check the storage lifetime against a fresh tab and a new RV64 boot.
 5. [x] In x86 QEMU, keep a draft editable for a minute without a peer,
    switch decision workers and check a retrieved revision.
-6. [ ] Run the [local keyboard trial](bench/operator/GANGLION.md#try-the-notebook-on-the-predator)
-   on the Predator. The ThinkPad controller passed two guest rehearsals
-   and a read-only check of the earlier station. Its installer currently
+6. [ ] Run the [portable copy test](#immediate-work) on the Predator.
+   The [earlier notebook controller](bench/operator/GANGLION.md#try-the-notebook-on-the-predator)
+   passed two guest rehearsals and a read-only check of the earlier
+   station. Its installer currently
    rejects v0.13.4. A [generation 16 cold boot](bench/results/WORKSPACE.md#booting-straight-into-the-notebook-dashboard)
    meets the 4,000-line target with the original wired mouse program.
    [Generation 17 in QEMU](bench/results/WORKSPACE.md#sharing-the-notebook-with-a-background-service)
@@ -272,12 +334,13 @@ the link dropped inside the store.
    later edits. Open an earlier revision from either editor.
 
 Pause Wi-Fi throughput tuning until a workspace task exposes a bottleneck.
-The first revision service uses the existing control link. Reaching an
-Internet service independently is a separate networking milestone.
+Repeat the copy test during Wi-Fi traffic once both services can run
+alongside the editor. Independent Internet access is a separate test.
 
 ## Hardware status and backlog
 
-For the laptops follow the [Predator driver roadmap](gate/x86/ROADMAP.md).
+The [Predator driver roadmap](gate/x86/ROADMAP.md) gives the individual
+hardware checks. Follow the [workspace test](#immediate-work) for order.
 The [radio probe and resumable staging](bench/WIFI.md#predator-bring-up)
 worked on one boot. [Buffer reuse after driver replacement](bench/WIFI.md#retiring-a-page-in-qemu)
 passed in QEMU. The [physical survey](bench/WIFI.md#placing-every-function)
@@ -382,8 +445,10 @@ control usable with no external monitor or a failed display probe. Check
 firmware monitor identification independently of active graphics modes
 before deciding whether native NVIDIA mode setting is needed.
 
-For controller research start with the [resident controller experiment](#resident-controller).
-The 17 December review recommends
+### Repair history
+
+For the [resident controller experiment](#resident-controller),
+the 17 December review recommended
 interrupting the host during an update while a local edit is open. Record
 which dashboard fields changed and what a replacement can verify.
 Use that experiment for order 3 below. Compare the revised supervisor
