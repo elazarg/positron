@@ -73,8 +73,17 @@ contract and name any additional device or authority it needs.
 - [x] Compare the relative services with and without the external mouse.
   Three became two and returned to three on replug. Every read was
   empty, including a repeat with the radio off.
-- [ ] Establish a working physical source. Test a reversible handoff of
-  just the boot mouse interface. Identify the pad using an explicit
+- [x] Rehearse a [local mouse handoff](bench/results/INPUT-RADIO.md#v01311-lab).
+  In both guests the previous driver received motion again. A driver
+  that declined to resume produced an explicit warning.
+- [x] [Try the handoff on the Predator](bench/results/INPUT-RADIO.md#the-occupied-mouse-on-the-predator).
+  The lab could not establish that the mouse had no children. The
+  original driver stayed in place. The observation ended before learning.
+- [ ] Distinguish a console consumer from missing records. Try a normal
+  driver binding on insertion with the lab already running. Verify raw reports,
+  a prediction on fresh movement, a map click and the driver's return
+  separately. Keep the Bluetooth observer outside the assignment.
+- [ ] Identify the built-in pad using an explicit
   firmware description before making any I²C transaction. A catalog
   address alone cannot establish the device type.
 - [ ] Repeat on an independent machine and with a new input implementation.

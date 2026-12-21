@@ -8,18 +8,19 @@ stopped before raw reports reached the learner. **v0.13.8-lab** added a
 assignment. The [ordinary portable build](../../worlds/portable/README.md)
 stays at v0.13.6.
 
-**v0.13.10-lab** is the two-file control for the
+**v0.13.11-lab** is the two-file control for the
 [Bluetooth experiment](../input_radio/README.md). A separate parent
 application supplies the optional radio. These instructions describe
 the control. The [assisted physical trials](../results/INPUT-RADIO.md#on-the-predator)
-identified two access failures and five silent trials. The screenshot
-below shows the earlier menu.
+identified two access failures and five silent trials. The new
+[mouse handoff](#borrow-a-usb-mouse) tests one way to get past a
+refused open. The screenshot below shows the earlier menu.
 
 ## Run it on a PC
 
 Leave external pointing devices unplugged. Choose the UEFI stick in
 the one-time boot menu (**F12** on the lab laptops). Leave the stick in.
-Look for **INPUT LAB / V0.13.10-LAB**. A regular map without the lab means
+Look for **INPUT LAB / V0.13.11-LAB**. A regular map without the lab means
 the experiment did not start. Open **D** to check the module status. The
 lab needs a keyboard and a working graphics service. It has no pairing,
 network or automatic handoff to a laptop dashboard.
@@ -48,8 +49,9 @@ network or automatic handoff to a laptop dashboard.
 4. After success, press **Enter** and try selecting **Processor** on the
    map using only that device. Record this separately. The ordinary map
    accepts firmware events too. It cannot attribute a selection on its own.
-   **Esc** in the lab cancels and opens the map. **R** on the map starts
-   discovery over. It preserves the scratchpad.
+   **Esc** in the lab cancels and opens the map. A borrowed mouse gets
+   a return result first. **R** on the map starts discovery over.
+   It preserves the scratchpad.
 5. Try **3** and **4** with the external mouse still disconnected if the
    firmware reports those controls. For a separate USB control, attach
    just one mouse, press **R**, then **2**. A USB or firmware pass cannot
@@ -62,6 +64,39 @@ It cannot operate the map. It is independent of the mouse under test.
 The application only reads a pinned file on its own volume. Firmware
 can independently [access other disks](../results/PORTABLE-BOOT.md#firmware-and-disk-activity).
 Use a diskless machine or the guest for a hard storage exclusion.
+
+## Borrow a USB mouse
+
+1. Attach just one standalone USB boot mouse with the stick. Choose
+   **2**. An available mouse goes straight to the first cue. If the
+   interface is already in use, read the status at the bottom. Save
+   that observation before starting a different trial.
+2. Only if **H Borrow this mouse** appears, press **H** locally to ask
+   firmware to stop the current mouse driver. The lab then tries
+   synchronous interrupt reads with a 20 ms timeout. To try callbacks
+   instead, choose **J** at the same offer in a separate trial.
+   **T** shows the actual path taken. Leave the mouse connected.
+3. Follow the prompts above. Before resetting, save the verdict.
+   **R** or **Esc** in the lab returns the mouse and shows the result.
+   **Enter** after a pass keeps the mouse for the map. Use **R** there
+   to return it. **Original mouse driver restored** means firmware
+   shows the previous owner again. Test movement separately.
+4. If the return is unconfirmed or the lab stops responding, power
+   off before the next trial. A firmware call can hang. The original
+   driver may be unavailable until reboot.
+
+![The local choice after a refused open in QEMU](../results/input-radio/v0.13.11/offer.png)
+
+The [handoff](handoff.c) checks the current [USB configuration](https://uefi.org/specs/UEFI/2.10/17_Protocols_USB_Support.html),
+interface and endpoint. It requires a single interface, one interrupt
+input, one ordinary driver on USB I/O, no exclusive open and no recorded
+child controllers on this handle. It checks again at the keypress.
+Only this mouse handle and the recorded driver are named in the
+[disconnect request](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html).
+There is no port reset or request to stop a parent, hub or storage
+driver. Firmware can consider other drivers during nonrecursive
+reconnection. The lab checks who actually owns the interface afterward.
+Matching handles and descriptors cannot prove physical identity.
 
 ## What the choices measure
 
@@ -88,13 +123,13 @@ and physical device still require independent identification.
 items](https://www.usb.org/sites/default/files/hid1_11.pdf). It needs a
 single touchpad input report, at most 64 bytes including the ID, and at
 most 80 candidate fields of 1–16 bits. Other report IDs are ignored.
-The USB alternative requires a free boot mouse with one interrupt IN
+The USB alternative requires a boot mouse with one interrupt IN
 endpoint and stable reports of 3–8 bytes. It [listens](source.c) in the
 existing protocol. If asynchronous interrupt setup fails, it tries a
-synchronous read with a 4 ms timeout. It never resets a port or
-displaces a bound driver. **BOUND** describes a driver recorded by
-firmware before the open. The accompanying status reports what
-happened on that attempt.
+synchronous read with a 4 ms timeout. Selecting **2** alone leaves
+an existing driver in place. **BOUND** describes the driver recorded
+before the attempt, even after a successful handoff. Check the operation
+and EFI status together.
 
 The decoded controls check up to 32 services with
 [firmware input events](https://uefi.org/specs/UEFI/2.10/12_Protocols_Console_Support.html).
@@ -128,8 +163,9 @@ The [builder](build.py) puts the two-file ZIP, manifest and guest image
 under `build/x86/input-lab/`. Use the two files from the ZIP together
 on a spare empty FAT32 volume. The module has the standard name
 `EFI/BOOT/MOUSE.DRV`. The ordinary v0.13.6 mouse driver cannot substitute
-for it. The [emulated touchpad](fixture.c) is confined to a separate
-disposable test image. Never copy that test image onto the stick.
+for it. The [emulated touchpad](fixture.c) and
+[restartable driver](fixture_mouse.c) are confined to disposable
+guest images. Never copy those test images onto the stick.
 
 ## Switch a paired lab stick
 

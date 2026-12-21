@@ -269,6 +269,7 @@ class Protocol(unittest.TestCase):
 
 RESULTS = ROOT / "bench/results/input-radio"
 FIRST = "59882da029cddf0f4a8adab0570380a2d0a665ee"
+SECOND = "8e5a0a30de8ce4c06643a14ca50c2f97162cb79b"
 
 
 def observation(folder, accel, name):
@@ -280,7 +281,7 @@ def observation(folder, accel, name):
 
 
 class Evidence(unittest.TestCase):
-    folder = RESULTS / "v0.13.10"
+    folder = RESULTS / "v0.13.11"
     version = lab.VERSION
     revision = None
 
@@ -305,6 +306,11 @@ class Evidence(unittest.TestCase):
             ("observer", lab.SHARED + build.RADIO),
             ("control", lab.INPUTS),
         ):
+            if self.revision in (FIRST, SECOND):
+                if name == "observer":
+                    paths = (*paths, "gate/x86/draw.h")
+                else:
+                    paths = tuple(p for p in paths if p != "bench/input_lab/handoff.c")
             expected = {p: lab.digest(self.source(p)) for p in paths}
             self.assertEqual(manifest[name]["inputs"], expected)
         self.assertEqual(
@@ -434,7 +440,97 @@ class FirstEvidence(Evidence):
     revision = FIRST
 
 
+class SecondEvidence(Evidence):
+    folder = RESULTS / "v0.13.10"
+    version = "v0.13.10-lab"
+    revision = SECOND
+
+
+class HandoffEvidence(unittest.TestCase):
+    folder = RESULTS / "v0.13.11"
+
+    def read(self, name):
+        return json.loads((self.folder / (name + ".json")).read_text())
+
+    def check_drives(self, row):
+        self.assertTrue(row["unchanged"])
+        self.assertEqual(row["initial"], row["drives"])
+        for name in ("stick", "internal"):
+            self.assertTrue(all(row["drives"][name][k] == 0 for k in WRITES))
+
+    def test_same_build_and_portable_controls(self):
+        manifest = self.read("rehearsal")["manifest"]
+        clean = self.read("portable")
+        self.assertEqual(self.read("handoff")["manifest"], manifest)
+        for key, value in manifest["control"].items():
+            self.assertEqual(clean["manifest"][key], value)
+        self.assertNotIn(
+            "bench/input_lab/fixture_mouse.c", manifest["control"]["inputs"]
+        )
+        self.assertEqual(set(clean["runs"]), {"kvm", "tcg"})
+        for rows in clean["runs"].values():
+            self.assertEqual(len(rows), 6)
+            for row in rows:
+                self.check_drives(row)
+            cases = {row["case"]: row["result"] for row in rows}
+            self.assertEqual(cases["usb"]["selected"], "PROCESSOR")
+            self.assertEqual(cases["synthetic-pad"]["owned_usb"], "open_denied")
+            self.assertEqual(cases["synthetic-pad"]["trace"]["replay"], "matched")
+            self.assertEqual(cases["controls"]["two_mice"], "rejected")
+            self.assertEqual(cases["absent"]["driver"], "Not installed")
+            self.assertEqual(cases["damaged"]["driver"], "File check failed")
+            self.assertEqual(cases["monitor"]["matched_bytes"], 670)
+
+    @unittest.skipUnless(shutil.which("cc"), "Native replay")
+    def test_local_handoff_and_verified_return(self):
+        runs = self.read("handoff")["runs"]
+        self.assertEqual(set(runs), {"kvm", "tcg"})
+        for accel, rows in runs.items():
+            self.assertEqual(set(rows), {"control", "monitor", "refused"})
+            for row in rows.values():
+                self.check_drives(row)
+            self.assertEqual(rows["refused"]["driver_return"], "unconfirmed")
+            self.assertNotIn("restored_reports", rows["refused"])
+            self.assertEqual(rows["control"]["selected"], "PROCESSOR")
+            observer = rows["monitor"]
+            self.assertEqual(observer["ignored_remote_keys"], 4)
+            self.assertTrue(observer["observed_after_return"])
+            callback = observation(self.folder, accel, "callback")
+            self.assertEqual(len(callback.contents()), observer["matching_bytes"])
+            self.assertEqual(
+                callback.contents(),
+                observation(self.folder, accel, "callback-radio").contents(),
+            )
+            baseline = replay(observation(self.folder, accel, "control"), reports=True)
+            for name, case, operation in (
+                ("poll", "control", "MOUSE POLLING"),
+                ("callback", "monitor", "MOUSE CALLBACK"),
+            ):
+                row = rows[case]
+                result = replay(observation(self.folder, accel, name), reports=True)
+                self.assertEqual(result["selected_by"], "keyboard")
+                self.assertEqual(result["reply"], row["access"])
+                self.assertEqual(result["reply"]["operation"], operation)
+                self.assertEqual(result["reply"]["owner"], "BOUND")
+                self.assertEqual(result["timing"], row["timing"])
+                self.assertEqual(result["verdict"], "passed")
+                self.assertEqual(row["restored_reports"], 5)
+                self.assertEqual(run.same_learning(result), run.same_learning(baseline))
+
+
 class PhysicalSummary(unittest.TestCase):
+    def test_handoff_was_not_offered(self):
+        record = json.loads((RESULTS / "v0.13.11/physical.json").read_text())
+        (trial,) = record["trials"]
+        self.assertIn("could not confirm", record["display"])
+        self.assertEqual(trial["selected_by"], "keyboard")
+        self.assertEqual(trial["found"]["USB mouse"], 1)
+        self.assertEqual(trial["reply"]["owner"], "BOUND")
+        self.assertEqual(trial["reply"]["operation"], "OPEN BY DRIVER")
+        self.assertEqual(trial["reply"]["efi"], "800000000000000F")
+        self.assertEqual(trial["replay"], "no assignment attempted")
+        self.assertNotIn("samples", trial)
+
     def test_no_reports_reached_the_learner(self):
         record = json.loads((RESULTS / "v0.13.10/physical.json").read_text())
         pad, attached, absolute, unplugged, usb, mouse, local = record["trials"]

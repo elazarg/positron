@@ -46,6 +46,7 @@ class Native(unittest.TestCase):
                     lab / "layout.c",
                     lab / "learn.c",
                     lab / "metadata.c",
+                    lab / "handoff.c",
                     lab / "optical.c",
                     portable.ADAPTER / "bus.c",
                     "-o",
@@ -61,6 +62,9 @@ class Native(unittest.TestCase):
     def test_firmware_controls_and_lost_edges(self):
         self.exercise("input_lab_source")
         self.exercise("input_lab_monitor")
+
+    def test_mouse_handoff_and_restoration(self):
+        self.exercise("input_lab_handoff")
 
     def test_firmware_radio_events(self):
         self.exercise("input_radio")
@@ -372,8 +376,9 @@ class Evidence(unittest.TestCase):
                 ["git", "cat-file", "blob", MONITORED + ":" + name], cwd=ROOT
             )
             for name in inputs
+            if name != "bench/input_lab/handoff.c"
         }
-        for name in ("learn.c", "layout.c", "trial.h", "source.c", "metadata.c"):
+        for name in ("learn.c", "layout.c", "trial.h"):
             path = "bench/input_lab/" + name
             self.assertEqual(inputs[path], original[path])
         self.check_evidence(CURRENT, "v0.13.8-lab", original)

@@ -23,6 +23,31 @@ struct companion {
 };
 static const struct guid companion_id = {
     0x0e72d356, 0xebe9, 0x492c, {0x92, 0x4e, 0x32, 0x31, 0xae, 0x8e, 0x11, 0xda}};
+enum source { MENU, TOUCH, USB_RAW, SIMPLE, ABSOLUTE, SOURCES };
+enum { ROUTES = 16 };
+struct route {
+    struct guid id;
+    const char *ownership;
+    u32 index, revision, bus, matches, addresses, address, configuration, available, pci;
+};
+struct survey {
+    struct route route[ROUTES];
+    unsigned catalogs, partial, shown;
+    unsigned found[SOURCES], candidates, incomplete, i2c;
+    u8 links[LINKS];
+};
+static const struct guid i2c_id = {
+    0xb60a3e6b, 0x18c4, 0x46e5, {0xa2, 0x9a, 0xc9, 0xa1, 0x06, 0x65, 0xa2, 0x8e}};
+struct opened {
+    void *agent, *controller;
+    u32 attributes, count;
+};
+typedef u64 (*info_fn)(void *, const struct guid *, struct opened **, u64 *);
+typedef u64 (*free_fn)(void *);
+const char *owner(struct services *, void *, const struct guid *);
+typedef const char *(*owner_fn)(struct services *, void *, const struct guid *);
+void describe_i2c(struct services *, struct survey *);
+struct screen;
 struct observer {
     void (*inventory)(u8 counts[LINKS]);
     void (*display)(const struct stream *, unsigned, u8[37][37]);
@@ -30,8 +55,15 @@ struct observer {
     int (*exchange)(const struct stream *);
     struct companion *peer;
     int (*service)(const struct stream *);
+    void (*details)(struct services *, struct survey *);
+    owner_fn owner;
+    const struct screen *(*surface)(u32 *, unsigned);
+    void (*rect)(const struct screen *, u32, u32, u32, u32, u32);
+    u32 (*label)(const struct screen *, u32, u32, u32, u32, const char *);
+    u32 (*digits)(const struct screen *, u32, u32, u64);
+    u32 (*min)(u32, u32);
 };
 static const struct guid observer_id = {
-    0x7a70802b, 0x2a4c, 0x4e55, {0x92, 0xc4, 0x19, 0x7b, 0x51, 0x1d, 0x73, 0x8f}};
+    0x7a70802c, 0x2a4c, 0x4e55, {0x92, 0xc4, 0x19, 0x7b, 0x51, 0x1d, 0x73, 0x8f}};
 void optical(const u8 *, u8[37][37]);
 #endif

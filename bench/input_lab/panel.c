@@ -1,12 +1,18 @@
 /* Same font and colours as the portable map. Only firmware BLT is
  * required. Draw on a bounded surface and present complete frames. */
 #include "input.h"
-#define BLE_BOOT
-#include "../../gate/x86/draw.h"
+enum {
+    BG = 0x071521,
+    LINE = 0x1c3446,
+    WHITE = 0xeff7ff,
+    DIM = 0x91aabf,
+    CYAN = 0x61ddeb,
+    GREEN = 0x60e6ad
+};
 
 enum { W = 640, H = 360, PANEL = 0x0b2131, FOCUS = 0x10374a, AMBER = 0xffca75 };
 static u32 canvas[H * W], previous[H * W], row[16384];
-static const struct screen view = {.origin = canvas, .stride = W, .scale = 1, .format = 1};
+static const struct screen *view;
 static const char *const sources[] = {"", "Touchpad", "USB mouse", "Relative", "Absolute"};
 static const char *const paths[] = {"", "HID I/O", "USB I/O", "FIRMWARE", "FIRMWARE"};
 static const char *const steps[] = {
@@ -34,16 +40,16 @@ static const char *const reasons[] = {
     "Too many reports in one step. Restart the trial."};
 
 static void rect(int x, int y, int w, int h, u32 color) {
-    box(&view, x, y, w, h, color);
+    sink->rect(view, x, y, w, h, color);
 }
 static int small(int x, int y, u32 ink, const char *s) {
-    return text(&view, x, y, 1, ink, s);
+    return sink->label(view, x, y, 1, ink, s);
 }
 static int big(int x, int y, u32 ink, const char *s) {
-    return text(&view, x, y, 2, ink, s);
+    return sink->label(view, x, y, 2, ink, s);
 }
 static int number(int x, int y, const char *name, unsigned n) {
-    return decimal(&view, small(x, y, DIM, name), y, n);
+    return sink->digits(view, small(x, y, DIM, name), y, n);
 }
 
 static int hex(int x, int y, u64 value, unsigned width) {
@@ -147,7 +153,7 @@ static void menu(const struct session *s) {
               s->survey.incomplete ? "PARTIAL INVENTORY" : "INTERFACES REPORTED BY FIRMWARE");
     }
     if (s->notice)
-        small(20, 291, AMBER, s->notice);
+        small(20, 291, handback == RETURNED ? GREEN : AMBER, s->notice);
     else if (!s->survey.found[TOUCH])
         small(20, 291, AMBER, "Raw pad unavailable. A firmware or USB result counts separately.");
     else
@@ -166,9 +172,9 @@ static void field(const struct trial *t, unsigned x, const char *label, int i, i
         return;
     }
     struct field f = t->layout.field[i];
-    x = decimal(&view, x, 199, f.bit);
+    x = sink->digits(view, x, 199, f.bit);
     x = small(x, 199, DIM, " / ");
-    x = decimal(&view, x, 199, f.width);
+    x = sink->digits(view, x, 199, f.width);
     if (sign < 0) small(x + 6, 199, CYAN, "INV");
 }
 
@@ -223,13 +229,13 @@ static void page(const struct session *s) {
         for (unsigned i = 0; i <= TARGET; ++i) {
             x = 40 + 70 * i;
             small(x, 244, p == i ? CYAN : DIM, names[i]);
-            decimal(&view, x, 268, t->samples[i]);
+            sink->digits(view, x, 268, t->samples[i]);
         }
     }
     if (p == STOPPED) info(307);
     if (p != TARGET && p != STOPPED)
         small(20, 332, CYAN, p == PASSED ? "ENTER  OPEN MAP" : "ENTER  WHEN DONE");
-    small(218, 332, WHITE, "R  NEW TRIAL");
+    small(218, 332, WHITE, borrowed() ? "R  RETURN MOUSE" : "R  NEW TRIAL");
     small(363, 332, CYAN, "T  TRACE");
     small(500, 332, WHITE, "ESC  CANCEL");
 }
@@ -297,7 +303,7 @@ static void monitor(const struct session *s) {
         x = small(x, 260, DIM, names[i]);
         unsigned count = s->survey.links[i];
         x = (count >= 10 ? small(x, 260, AMBER, count == 255 ? "?" : "+")
-                         : decimal(&view, x, 260, count)) +
+                         : sink->digits(view, x, 260, count)) +
             15;
     }
     small(264, 281, CYAN, "Control is limited to source, next cue and restart.");
@@ -323,7 +329,8 @@ int render(struct system *host, const struct session *s, int fresh) {
         return 0;
     unsigned w = g->mode->info->width, h = g->mode->info->height;
     if (w < W || h < H || w > 16384 || h > 16384) return 0;
-    unsigned k = lesser(w / W, h / H), left = (w - W * k) / 2, top = (h - H * k) / 2;
+    if (!sink || !(view = sink->surface(canvas, W))) return 0;
+    unsigned k = sink->min(w / W, h / H), left = (w - W * k) / 2, top = (h - H * k) / 2;
     u32 bg = BG;
     if (fresh && g->blt(g, &bg, 0, 0, 0, 0, 0, w, h, 0)) return 0;
     rect(0, 0, W, H, BG);

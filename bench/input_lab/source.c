@@ -23,10 +23,12 @@ OFFSET(hid, listen, 24);
 static const struct guid *const ids[] = {0, &hid_id, &usb_id, &simple_id, &absolute_id};
 
 static struct services *bs;
+static owner_fn describe_owner;
 static void *image, *attached, *requested, *port;
 static enum source selected;
 static struct layout *schema;
 static u8 endpoint, polling, maximum;
+static int prefer_sync;
 struct diagnostic diagnostic;
 struct candidate {
     void *handle;
@@ -110,9 +112,17 @@ static int listen(struct usb *u) {
         return note("USB FORMAT", 0, ep[4] + 256 * ep[5]);
     endpoint = ep[2];
     maximum = ep[4];
+    if (prefer_sync && u->transfer[0]) {
+        polling = 1;
+        note("MOUSE POLLING", 0, endpoint);
+        return 1;
+    }
     status = u->interrupt ? u->interrupt(u, endpoint, 1, 8, maximum, interrupt, 0) : UNSUPPORTED;
     polling = !!status;
-    note(polling ? "SYNC AFTER ASYNC" : "USB ASYNC", status, endpoint);
+    note(polling      ? "SYNC AFTER ASYNC"
+         : borrowed() ? "MOUSE CALLBACK"
+                      : "USB ASYNC",
+         status, endpoint);
     if (polling && !u->transfer[0]) return note("USB ASYNC FAILED", status, endpoint);
     return 1;
 }
@@ -125,7 +135,7 @@ static u64 supports(struct binding *d, void *device, void *path) {
 
 static u64 start(struct binding *d, void *device, void *path) {
     if (supports(d, device, path)) return UNSUPPORTED;
-    /* No exclusive opens. A driver that already owns the device wins. */
+    /* No exclusive opens. Even after a handoff, another claimant wins. */
     void *io = 0;
     u64 status = bs->open(device, ids[selected], &io, d->handle, device, 0x10);
     if (status) {
@@ -170,7 +180,8 @@ static u64 stop(struct binding *d, void *device, u64 count, void **children) {
     return status;
 }
 
-void setup(struct services *host, void *owner) {
+void setup(struct services *host, void *owner, owner_fn query) {
+    describe_owner = query;
     bs = host;
     image = owner;
 }
@@ -216,16 +227,22 @@ void inspect(struct survey *s) {
 }
 
 int detach(void) {
+    cancel_offer();
+    handback = UNCHANGED_OWNER;
     if (attached && (!bs->disconnect || bs->disconnect(attached, image, 0) || attached)) return 0;
+    handback = return_mouse(bs);
     selected = MENU;
     port = 0;
     return 1;
 }
 
-const char *begin(enum source kind, struct trial *t) {
+static const char *open_source(enum source kind, struct trial *t, int mode) {
     static struct binding driver = {
         .supported = supports, .start = start, .stop = stop, .version = 0x10};
     if (kind <= MENU || kind >= SOURCES || selected != MENU) return "Reset the source first.";
+    if (!mode) cancel_offer();
+    handback = UNCHANGED_OWNER;
+    prefer_sync = mode == 1;
     clear_diagnostic();
     unsigned n, partial = 0;
     void *device = scan(kind, &n, &partial);
@@ -251,7 +268,7 @@ const char *begin(enum source kind, struct trial *t) {
         note("SERVICES", 0, n);
         return 0;
     }
-    diagnostic.ownership = owner(bs, device, ids[kind]);
+    diagnostic.ownership = describe_owner(bs, device, ids[kind]);
     if (bs->install && bs->connect && bs->open && bs->release && bs->disconnect) {
         if (!driver.handle) {
             driver.image = driver.handle = image;
@@ -263,16 +280,43 @@ const char *begin(enum source kind, struct trial *t) {
         }
         if (driver.handle) {
             void *drivers[] = {image, 0};
+            if (mode && !borrow_mouse(bs, device, &diagnostic)) {
+                selected = MENU;
+                handback = return_mouse(bs);
+                return handback == UNCONFIRMED ? "Driver return unconfirmed. Restart the PC."
+                                               : "Mouse handoff declined. R to rescan.";
+            }
             requested = device;
-            u64 status = bs->connect(device, drivers, 0, 0);
+            u64 status = mode ? start(&driver, device, 0) : bs->connect(device, drivers, 0, 0);
             requested = 0;
             if (attached) return 0;
             if (!diagnostic.step) note("CONNECT CONTROLLER", status, 0);
+            if (mode) {
+                handback = return_mouse(bs);
+                selected = MENU;
+                return handback == RETURNED ? "Mouse did not start. Original driver restored."
+                                            : "Mouse unavailable. Driver return unconfirmed.";
+            }
+            if (kind == USB_RAW && diagnostic.status == 0x800000000000000fULL) {
+                selected = MENU;
+                return offer_mouse(bs, device, image);
+            }
         }
     } else
         note("NO BINDING API", UNSUPPORTED, 0);
     selected = MENU;
     return "Raw input did not start. Try 3 or 4. Press I for details.";
+}
+
+const char *begin(enum source kind, struct trial *t) {
+    return open_source(kind, t, 0);
+}
+
+const char *handoff(struct trial *t, int mode) {
+    if (!offered() || (mode != 1 && mode != 2)) return "Choose USB mouse first.";
+    const char *error = open_source(USB_RAW, t, mode);
+    cancel_offer();
+    return error;
 }
 
 int valid(void) {
@@ -375,7 +419,7 @@ static int sample(struct packet *pkt) {
     sync_fn read = (sync_fn)u->transfer[0];
     u64 n = maximum;
     u32 result = 0;
-    u64 status = read(u, endpoint, pkt->data, &n, 4, &result);
+    u64 status = read(u, endpoint, pkt->data, &n, prefer_sync ? 20 : 4, &result);
     if (status == 0x8000000000000012ULL || (status && (result == 0x40 || result == 0x10))) {
         ++diagnostic.waiting;
         return 0;

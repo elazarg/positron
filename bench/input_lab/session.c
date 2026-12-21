@@ -5,14 +5,19 @@
 static struct system *host;
 static struct session state;
 static int live, dropped;
+static int refresh_services, resume_map;
 
 static int reset(void) {
     live = 0;
+    if (borrowed()) refresh_services = 1;
     if (!detach()) return 0;
     forget(&state.trial);
     state.source = MENU;
     state.paused = state.watching = state.page = state.detail = 0;
-    state.notice = 0;
+    state.notice = handback == RETURNED  ? "Original mouse driver restored."
+                   : handback == REMOVED ? "Mouse removed. No driver was attached to a replacement."
+                   : handback == UNCONFIRMED ? "Driver return unconfirmed. Restart the PC."
+                                             : 0;
     return 1;
 }
 
@@ -48,6 +53,10 @@ static void repaint(void) {
 }
 
 static int practice(void) {
+    if (resume_map) {
+        resume_map = 0;
+        return live && state.source == USB_RAW;
+    }
     struct services *bs = host->bs;
     struct input *keys = host->in;
     struct trial *t = &state.trial;
@@ -102,13 +111,20 @@ static int practice(void) {
                 key = (struct key){0, code};
             }
         }
-        if (key.scan == 23 || key.code == 27) break;
+        if (key.scan == 23 || key.code == 27) {
+            if (!borrowed()) break;
+            key.code = 'r'; /* Show the handback result before leaving for the map. */
+        }
         if (state.watching && key.code == ' ') {
             if (state.paused && ++state.page * CHUNK >= trace.stream.size) state.page = 0;
             state.paused = 1;
         } else if (key.code == 'r' || key.code == 'R') {
-            if (!reset()) break;
-            rescan();
+            if (!reset()) {
+                state.source = MENU;
+                state.watching = state.detail = 0;
+                state.notice = "Mouse release failed. Press R to retry or restart the PC.";
+            } else
+                rescan();
         } else if (peer &&
                    (key.code == 'b' || key.code == 'B' || key.code == 'a' || key.code == 'A')) {
             if (state.linked) link_to_peer(0);
@@ -126,9 +142,20 @@ static int practice(void) {
             state.paused = state.detail = state.page = tick = 0;
         } else if (state.source == MENU && (key.code == 'i' || key.code == 'I')) {
             state.watching = 0;
-            if (!state.detail) describe_i2c(bs, &state.survey);
+            if (!state.detail) sink->details(bs, &state.survey);
             state.detail =
                 state.detail && state.detail * 2 >= state.survey.shown ? 0 : state.detail + 1;
+        } else if (!remote && state.source == MENU && !state.watching && !state.detail &&
+                   offered() &&
+                   (key.code == 'h' || key.code == 'H' || key.code == 'j' || key.code == 'J')) {
+            int mode = key.code == 'h' || key.code == 'H' ? 1 : 2;
+            refresh_services = 1;
+            state.notice = "Requesting the USB mouse from firmware...";
+            repaint();
+            trace_start(&state.survey, USB_RAW, 0);
+            state.notice = handoff(t, mode);
+            trace_access(t, !state.notice);
+            if (!state.notice) state.source = USB_RAW;
         } else if (state.source == MENU && key.code >= '1' && key.code <= '4') {
             enum source kind = key.code - '0';
             state.paused = state.detail = state.page = tick = 0;
@@ -182,6 +209,14 @@ static int read_motion(struct relative *r) {
 }
 
 static int changed(void) {
+    /* A class driver may have removed a pointer protocol cached by the
+     * map. Request a fresh inventory before its next pointer read. The
+     * resulting bind resumes the map instead of starting a new trial. */
+    if (refresh_services) {
+        refresh_services = 0;
+        resume_map = 1;
+        return 1;
+    }
     return dropped;
 }
 
@@ -191,7 +226,8 @@ u64 mouse_main(void *image, struct system *s) {
     host = s;
     struct loaded *child = interface(s->bs, image, &loaded_id);
     if (child) sink = interface(s->bs, child->parent, &observer_id);
-    setup(s->bs, image);
+    if (!sink) return UNSUPPORTED;
+    setup(s->bs, image, sink->owner);
     r->mouse = (struct mouse_api){practice, changed, read_motion, reset};
     r->result = PRESENT;
     return 0;

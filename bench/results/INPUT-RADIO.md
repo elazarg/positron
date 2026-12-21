@@ -4,6 +4,86 @@
 and advanced a real trial over Bluetooth. In QEMU the two configurations
 saw the same 30 mouse reports and made the same seven decisions.
 
+## v0.13.11-lab
+
+**Can the rule learn from a USB mouse already in use by firmware?**
+In QEMU a local handoff worked with polling and with callbacks. In
+each case the original driver also received input after the return.
+The learner, layout decoder and trial definition still match v0.13.7.
+The portable workspace now provides the lab's font, graphics primitives
+and firmware metadata inspection. The input module owns the handoff.
+
+The [six new handoff boots](input-radio/v0.13.11/handoff.json) use
+QEMU 10.2.1 and pending changes on `8e5a0a30`. In each guest **2**
+first showed a [refused open](input-radio/v0.13.11/offer.png).
+A [guest-only owner](../input_lab/fixture_mouse.c) consumed the
+emulated mouse interrupt stream before and after the successful trials.
+The lab did not know the owner's identity in advance.
+
+| Test on KVM and TCG | Result on each |
+| --- | --- |
+| **H** on the two-file lab | [Polling passed](input-radio/v0.13.11/passed.png). The guest selected Processor with the mouse on the map. After **R**, the [old driver returned](input-radio/v0.13.11/restored.png) and delivered five reports on a new stroke. |
+| **J** with the observer | All four attempts to request the handoff remotely were ignored. After a local key, [callbacks passed](input-radio/v0.13.11/observed.png). The trace matched all 678 bytes on the display. **Esc** restored the driver, five reports arrived, and the observer read another trial. |
+| Driver that requires an explicit bind | The return was [unconfirmed](input-radio/v0.13.11/warning.png). The lab did not claim recovery. |
+
+In [KVM](input-radio/v0.13.11/kvm/) and [TCG](input-radio/v0.13.11/tcg/)
+the two successful paths reproduced the same reports and decisions as
+the free mouse. X started at bit 8, Y at bit 16 and the button at bit 0.
+The two axes each occupied one byte. The original driver's five reports
+came through a separate test collection after the lab closed the
+USB interface. This checks more than seeing its handle again. The
+guest driver was built for this test. A physical driver could still
+decline, stall or reopen without delivering input.
+
+| Mean processing time per report in a 30-report trial | KVM | TCG |
+| --- | ---: | ---: |
+| Free mouse, two-file lab | 1.309 µs | 25.747 µs |
+| Previously occupied mouse, polling | 1.293 µs | 31.827 µs |
+| Previously occupied mouse, callbacks with Bluetooth | 1.528 µs | 32.118 µs |
+
+These are clock readings around the local rule. The handoff runs
+changed both transport and observer and used spaced strokes. They
+cannot isolate radio overhead or predict real sensor latency. In the
+faster free-mouse control, 256 scripted movement steps reached the
+rule as 65 reports on KVM and 66 on TCG. All 256 units of distance
+arrived. A faster loop need not get more independent observations.
+
+The [portable runs](input-radio/v0.13.11/portable.json) add 12 boots,
+the [radio comparison](input-radio/v0.13.11/rehearsal.json) adds 18
+and the [SanDisk readback](input-radio/v0.13.11/readback.json) adds
+two using fresh guest keys. All 38 boots used disposable media with
+unchanged images and zero recorded write operations. Firmware read
+4,096 bytes from the guest internal drive before the first measurement.
+The images record no physical drive activity. The 2,172,928-byte
+assisted loader embeds the 30,208-byte control application. Both use
+one 31,744-byte input module. An independent build of the two control
+files from 27 staged sources and generated pins matched both digests.
+The workspace, module and parent count 2,000, 1,990 and 1,419 lines.
+Only the assisted parent contains Intel radio support.
+
+[Reproduce the trials](../input_radio/README.md#reproduce-in-guests)
+and run `python3 -m unittest tests.test_input_radio.HandoffEvidence`
+to compare the archived decisions and drive counters.
+
+### The occupied mouse on the Predator
+
+The [physical attempt](input-radio/v0.13.11/physical.json) stopped
+before the handoff. The operator pressed **2** locally. The ThinkPad
+received a 54-byte observation with one USB mouse, three relative
+services, one absolute service and no raw pad. The mouse had a driver
+and the open returned `EFI_ACCESS_DENIED`. The operator saw the lab's
+warning that it could not confirm the interface had no child devices.
+No **H** or **J** was offered. The lab left the owner in place.
+
+That warning can also indicate an exclusive open, missing information
+or a failed query. The trace only identifies the original open failure.
+It cannot establish why the offer was withheld. A console consumer
+is plausible. For example, [EDK II's console splitter](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Console/ConSplitterDxe/ConSplitter.c)
+registers the virtual input console as a child of a pointer service.
+This example does not identify the Predator's firmware. The next
+experiment should record which check failed and try a normal binding
+when a mouse arrives after the lab starts.
+
 ## v0.13.10-lab
 
 The previous build tried to start the radio on entry and stalled on

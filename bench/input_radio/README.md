@@ -1,6 +1,6 @@
 # Watch the input trial over Bluetooth
 
-Input Lab v0.13.10 has two configurations. The [control](../input_lab/README.md)
+Input Lab v0.13.11 has two configurations. The [control](../input_lab/README.md)
 runs from two files with no radio software. The **assisted** stick adds
 an EFI parent and a private observer key. Its parent starts the entire
 control application from memory. Both configurations use the same
@@ -21,8 +21,10 @@ also used the ThinkPad to select sources and advance a cue.
    **BT ADVERTISING**. If the display stalls, note the last label and
    number. Power off before trying again. **A** starts the alternative
    event path from **BT OFF**. Either key stops a running link.
-   **Esc** leaves the lab and stops the link. After returning from the
-   map with **R**, use **B** to start it again.
+   **Esc** leaves the lab and stops the link. If the lab borrowed the
+   mouse, the first **Esc** shows the driver return result and leaves
+   the observer available. After returning from the map with **R**, use
+   **B** to start it again.
 2. On the ThinkPad, from the repository root, take one snapshot or keep
    following the session. The controller uses a separate key installed
    with this study. No audio, microphone or dashboard pairing is involved.
@@ -51,6 +53,11 @@ also used the ThinkPad to select sources and advance a cue.
    firmware services. A refused open should be captured before starting
    another trial. Try the external mouse separately. A working decoded
    pointer cannot establish that the rule learned raw contacts.
+   If **2** offers a [mouse handoff](../input_lab/README.md#borrow-a-usb-mouse),
+   only the keyboard can accept it with **H** or **J**. This starts a
+   new trial. The controller can read the outcome and advance cues.
+   A remote reset discards the trial and requests the mouse back for
+   firmware. Read the return result on the local menu.
 5. Use **T** for the local [trace and QR frames](../input_lab/MONITOR.md).
    The counts there are firmware protocols. **BT 0** and **BLE 0** can
    coexist with a live observer using the USB interface. A display
@@ -98,7 +105,15 @@ python3 -m unittest tests.test_input_lab tests.test_input_monitor tests.test_inp
 python3 -m bench.input_radio.run --output build/input-ready
 python3 -m bench.input_radio.run --firmware /lib/firmware/intel --output build/input-radio
 python3 -m bench.input_lab.monitor --frames build/input-radio/kvm/radio.frames --details
+python3 -m bench.input_radio.handoff --firmware /lib/firmware/intel --output build/input-handoff
+python3 -m bench.input_lab.monitor --frames build/input-handoff/kvm/monitor/radio.frames
 ```
+
+The [handoff exercise](handoff.py) starts with an occupied mouse in
+each guest. It tests polling with the two-file lab, callbacks with a
+live observer, then an unsuccessful driver return. The guest checks
+motion after return through a second interface fed by the old driver.
+The physical stick never carries this test driver.
 
 ## Switch an installed study
 

@@ -4,19 +4,6 @@
 #include "monitor.h"
 #include "trial.h"
 
-enum source { MENU, TOUCH, USB_RAW, SIMPLE, ABSOLUTE, SOURCES };
-enum { ROUTES = 16 };
-struct route {
-    struct guid id;
-    const char *ownership;
-    u32 index, revision, bus, matches, addresses, address, configuration, available, pci;
-};
-struct survey {
-    struct route route[ROUTES];
-    unsigned catalogs, partial, shown;
-    unsigned found[SOURCES], candidates, incomplete, i2c;
-    u8 links[LINKS];
-};
 struct diagnostic {
     const char *step, *ownership;
     u64 status;
@@ -52,12 +39,18 @@ void trace_access(const struct trial *, int);
 void trace_packet(const struct packet *);
 void trace_decision(const struct trial *, unsigned);
 
-extern const struct guid i2c_id;
-const char *owner(struct services *, void *, const struct guid *);
-void describe_i2c(struct services *, struct survey *);
-void setup(struct services *, void *);
+enum handback { UNCHANGED_OWNER, RETURNED, REMOVED, UNCONFIRMED };
+extern enum handback handback;
+const char *offer_mouse(struct services *, void *, void *);
+int offered(void);
+int borrowed(void);
+void cancel_offer(void);
+int borrow_mouse(struct services *, void *, struct diagnostic *);
+enum handback return_mouse(struct services *);
+void setup(struct services *, void *, owner_fn);
 void inspect(struct survey *);
 const char *begin(enum source, struct trial *);
+const char *handoff(struct trial *, int);
 int receive(struct packet *);
 int detach(void);
 int valid(void);

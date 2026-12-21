@@ -1,6 +1,16 @@
 /* One bounded recording. Display frames are one-way.
  * A local key may opt into a dedicated USB Debug Class serial link. */
 #include "monitor.h"
+#define BLE_BOOT
+#include "../../gate/x86/draw.h"
+
+/* The control workspace owns the font and provides the same primitives
+ * to its input module on a separate logical canvas. */
+static const struct screen *surface(u32 *data, unsigned stride) {
+    static struct screen view;
+    view = (struct screen){.origin = data, .stride = stride, .scale = 1, .format = 1};
+    return &view;
+}
 
 static struct services *bs;
 static const struct guid link_ids[] = {
@@ -196,7 +206,9 @@ OFFSET(services, other_handle, 136);
 u64 lab_main(void *image, struct system *s) {
     static const struct guid binding_id = {
         0x18a031ab, 0xb443, 0x4d1a, {0xa5, 0xc0, 12, 9, 0x26, 0x1e, 0x9f, 0x71}};
-    static struct observer observer = {inventory, display, connect, exchange, 0, service};
+    static struct observer observer = {inventory, display,      connect, exchange, 0,
+                                       service,   describe_i2c, owner,   surface,  box,
+                                       text,      decimal,      lesser};
     if (!image || !s || s->header.signature != 0x5453595320494249ULL ||
         s->header.size < sizeof(*s) || !s->bs || s->bs->header.signature != 0x56524553544f4f42ULL ||
         s->bs->header.size < sizeof(*s->bs))

@@ -9,12 +9,11 @@ from pathlib import Path
 
 from tools import build_x86, kloc, portable, x86_media
 
-VERSION = "v0.13.10-lab"
+VERSION = "v0.13.11-lab"
 OUT = build_x86.OUTPUT / "input-lab"
 ARCHIVE = f"positron-input-{VERSION}.zip"
 SHARED = (
     "gate/x86/boot.h",
-    "gate/x86/draw.h",
     "worlds/portable/desktop.h",
     "gate/x86/portable/platform.h",
     "gate/x86/portable/efi.h",
@@ -23,6 +22,8 @@ SHARED = (
     "bench/input_lab/monitor.h",
 )
 WORKSPACE = (
+    "gate/x86/draw.h",
+    "bench/input_lab/metadata.c",
     "worlds/portable/desktop.c",
     "gate/x86/portable/main.c",
     "gate/x86/portable/discover.c",
@@ -41,7 +42,7 @@ LAB = tuple(
         "layout.c",
         "learn.c",
         "source.c",
-        "metadata.c",
+        "handoff.c",
         "trace.c",
         "panel.c",
         "session.c",

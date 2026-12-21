@@ -36,16 +36,22 @@ the internal drive must stay out of reach. [Firmware itself can
 write to an EFI partition](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
 even without a boot application.
 
-**[Input Lab v0.13.10](bench/input_lab/README.md)** has an untrained
+**[Input Lab v0.13.11](bench/input_lab/README.md)** has an untrained
 portable control and an [optional Bluetooth observer](bench/input_radio/README.md).
 **I** shows firmware records. **T** opens the [trace](bench/input_lab/MONITOR.md).
 On the assisted stick, **B** starts or stops Bluetooth.
-**Esc** opens the map. The [guest comparison](bench/results/INPUT-RADIO.md)
+**Esc** opens the map after returning any borrowed mouse.
+The [guest comparison](bench/results/INPUT-RADIO.md)
 matched all 30 reports and seven decisions with and without the observer.
 The ThinkPad [observed seven Predator trials](bench/results/INPUT-RADIO.md#on-the-predator)
 and could select inputs and advance a cue. Bluetooth was intermittent.
-The raw pad was unavailable, firmware held the USB mouse and neither
-decoded source delivered motion. A physical pointer assignment is open.
+The raw pad was unavailable and neither decoded source delivered motion.
+If firmware holds the mouse, **2** can now offer a
+[local handoff](bench/input_lab/README.md#borrow-a-usb-mouse).
+Both guests learned the mouse, used it and returned it to its driver.
+The [Predator withheld the offer](bench/results/INPUT-RADIO.md#the-occupied-mouse-on-the-predator)
+because the lab could not rule out attached children. A physical
+pointer assignment is open.
 
 The ordinary v0.13.6 ZIP includes a mouse driver. The separate paired
 v0.13.6 kit is [backed up on the controller](bench/input_lab/README.md#switch-a-paired-lab-stick).

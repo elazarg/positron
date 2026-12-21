@@ -10,7 +10,9 @@ On a failed open, capture the evidence before trying another number.
 | Observation | What to check next |
 | --- | --- |
 | No HID I/O collection | Press **I** on the source menu for firmware endpoint metadata. Do not assume a device type from a bus address. |
-| `OPEN BY DRIVER`, `BOUND`, `800000000000000F` | An existing driver held the interface and firmware [denied the open](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html). Try **3** or **4** to listen through a decoded service. |
+| `OPEN BY DRIVER`, `BOUND`, `800000000000000F` | An existing driver held the interface and firmware [denied the open](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html). Try **3** or **4** for a decoded service. For a USB mouse, return with **T** and check for a [local handoff offer](README.md#borrow-a-usb-mouse). |
+| MOUSE POLLING or MOUSE CALLBACK | The lab obtained a previously occupied USB mouse. **BOUND** still records the original owner. Check whether reports arrive. |
+| STOP MOUSE DRIVER, CHECK RELEASE or MOUSE CHANGED | The handoff stopped before receiving reports. Read the EFI status and the local menu before retrying. |
 | Empty polls increase | The lab has no sample to give the rule on those polls. An empty queue and silent hardware can look alike. |
 | WAIT, STILL or ERRORS increase | The decoded service reported no new state, an initial or unchanged position, or a failed read. Several services can contribute during one poll. |
 | REPORTS increases but the rule declines | Replay the trial to identify the cue, response and refused prediction. |

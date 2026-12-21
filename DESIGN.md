@@ -260,6 +260,19 @@ Did it work for a user action? A missing transport leaves the second
 question open. Where firmware aggregates pointers, a visible cursor
 alone cannot establish which device produced the action.
 
+The [optional mouse handoff](bench/input_lab/handoff.c) separates
+permission to change drivers from the choice of input. A refused open
+can offer a local decision for one standalone boot mouse with a known
+driver and no children. Only the keyboard can accept. The lab rechecks
+the handle, interface, endpoint and owner before asking firmware to
+stop that driver. It listens in the existing USB protocol. The decision
+rule sees the same anonymous packet fields as for a free mouse.
+On reset the lab releases its own binding, asks for the original
+driver if the interface is free and verifies the recorded owner.
+Reconnection is best effort. A new service inventory replaces cached
+pointer handles before the map reads them. A return without reports
+would establish ownership alone.
+
 [Monitoring the input rule](bench/input_lab/MONITOR.md) is a separate
 service in the experimental workspace. The input module records the
 selected source, access result, anonymous layout, each report consumed

@@ -75,7 +75,7 @@ static void decoded(void) {
     struct trial t;
     struct survey state;
     struct packet pkt;
-    setup(&table, &table);
+    setup(&table, &table, owner);
     inspect(&state);
     assert(!state.found[TOUCH] && !state.found[USB_RAW] && !state.incomplete);
     assert(state.found[ABSOLUTE] == 1 && state.found[SIMPLE] == 1 && !reads);

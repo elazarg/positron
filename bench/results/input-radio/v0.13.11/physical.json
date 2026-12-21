@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-21",
+  "machine": "Predator",
+  "version": "v0.13.11-lab",
+  "medium": "readback.json",
+  "method": "One assisted boot. The ThinkPad read one authenticated 54-byte trial over Bluetooth. Only the summary is published. A previous trial still readable before reboot was excluded.",
+  "display": "Operator reported that the lab could not confirm the interface had no child devices.",
+  "limits": "The trace identifies the denied open. The screen message also covers missing records, an exclusive open or a failed query. The lab never offered the handoff. This does not establish whether the mouse had a child device. No driver was stopped by the handoff path. The trace does not attest the boot image or observe physical disk activity.",
+  "trials": [
+    {
+      "source": "USB mouse",
+      "selected_by": "keyboard",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "could not start",
+      "reply": {
+        "efi": "800000000000000F",
+        "detail": 0,
+        "operation": "OPEN BY DRIVER",
+        "owner": "BOUND"
+      },
+      "replay": "no assignment attempted"
+    }
+  ]
+}

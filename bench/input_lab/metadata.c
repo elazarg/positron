@@ -1,9 +1,7 @@
 /* Read firmware records only. The I2C transfer method is deliberately
  * opaque. Even a unique address match says nothing about the device class. */
-#include "input.h"
+#include "monitor.h"
 
-const struct guid i2c_id = {
-    0xb60a3e6b, 0x18c4, 0x46e5, {0xa2, 0x9a, 0xc9, 0xa1, 0x06, 0x65, 0xa2, 0x8e}};
 static const struct guid enumerate_id = {
     0xda8cd7c4, 0x1c00, 0x49e2, {0x80, 0x3e, 0x52, 0x14, 0xe7, 0x01, 0x89, 0x4c}};
 
@@ -26,15 +24,6 @@ static u32 last_pci(struct services *bs, void *dev) {
     }
     return 0;
 }
-
-struct opened {
-    void *agent, *controller;
-    u32 attributes, count;
-};
-typedef u64 (*info_fn)(void *, const struct guid *, struct opened **, u64 *);
-typedef u64 (*free_fn)(void *);
-OFFSET(services, maintenance, 296);
-OFFSET(services, pool, 64);
 
 const char *owner(struct services *bs, void *dev, const struct guid *type) {
     info_fn info = (info_fn)bs->maintenance[0];
