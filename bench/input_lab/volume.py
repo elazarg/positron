@@ -1,0 +1,199 @@
+"""Reversibly switch an existing paired, removable POSITRON FAT volume.
+
+Keep the private backup outside the checkout. Never copy its contents
+into the kit or the guest. No partition table, filesystem or boot entry
+is created here.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from tools import build_x86, portable, x86_media
+from tools import touch_media as media
+
+from . import build
+
+BOOT = x86_media.PATH
+PAIR = {
+    BOOT,
+    portable.MOUSE,
+    portable.NATIVE,
+    "POSBOOT.UPD",
+    "SHA256SUMS",
+    "START-HERE.TXT",
+    *(
+        f"EFI/POSITRON/{suffix}"
+        for suffix in (
+            "AUDIO.KEY",
+            "UPDATE.PUB",
+            "START.PIX",
+            "RESCUE.BIN",
+            "BT0.SFI",
+            "BT0.DDC",
+            "BT16.SFI",
+            "BT16.DDC",
+            "BTAX.SFI",
+            "BTAX.DDC",
+        )
+    ),
+}
+STUDY = {BOOT, portable.MOUSE}
+SEAL = ".input-lab.json"
+
+
+def paths(root, *, private=False):
+    result = {}
+    for p in root.rglob("*"):
+        name = p.relative_to(root)
+        if (
+            name.parts[0] == "System Volume Information"
+            or private
+            and str(name) == SEAL
+        ):
+            continue
+        if p.is_symlink():
+            raise ValueError("Unexpected link")
+        if p.is_dir():
+            continue
+        key = name.as_posix().upper()
+        if not p.is_file() or key in result or key not in PAIR:
+            raise ValueError("Unrecognized volume contents")
+        result[key] = p
+    return result
+
+
+def read_study(root, expected):
+    files = paths(root)
+    if set(files) != STUDY or set(expected) != STUDY:
+        raise ValueError("Expected only the two study boot files")
+    actual = {k: media.readback(p) for k, p in files.items()}
+    if actual != expected:
+        raise ValueError("Study files differ from this build")
+    return actual
+
+
+def volume_id(root):
+    if media.mounted(root):
+        raise ValueError("Read-only mount")
+    uuid = subprocess.check_output(
+        ["findmnt", "-nro", "UUID", "--mountpoint", root], text=True
+    ).strip()
+    if not uuid:
+        raise ValueError("Missing FAT identifier")
+    return uuid
+
+
+def sync(directory):
+    fd = os.open(directory, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def summary(files):
+    return {k: build.digest(v) for k, v in files.items()}
+
+
+def save(root, backup, ident, study):
+    installed = paths(root)
+    if set(installed) != PAIR:
+        raise ValueError("Expected the complete paired portable kit")
+    original = {key: media.readback(p) for key, p in installed.items()}
+    if not backup.exists():
+        backup.mkdir(mode=0o700, parents=True)
+        for k, p in installed.items():
+            dest = backup / p.relative_to(root)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with dest.open("xb") as f:
+                f.write(original[k])
+                f.flush()
+                os.fsync(f.fileno())
+            sync(dest.parent)
+    if backup.stat().st_mode & 0o077 or (backup / SEAL).exists():
+        raise ValueError("Use a new private backup directory")
+    if {k: p.read_bytes() for k, p in paths(backup, private=True).items()} != original:
+        raise ValueError("Private backup differs")
+    with (backup / SEAL).open("x") as f:
+        json.dump(
+            {"volume": ident, "original": summary(original), "study": summary(study)}, f
+        )
+        f.flush()
+        os.fsync(f.fileno())
+    sync(backup)
+    sync(backup.parent)
+
+
+def switch(root, backup, study=None):
+    if backup.is_relative_to(root) or backup.is_relative_to(build_x86.ROOT):
+        raise ValueError("Keep the private backup off the USB and outside the checkout")
+    ident = volume_id(root)
+    if study is not None:
+        if set(study) != STUDY:
+            raise ValueError("Unexpected study kit")
+        save(root, backup, ident, study)
+    seal = json.loads((backup / SEAL).read_text())
+    private = paths(backup, private=True)
+    old = {k: p.read_bytes() for k, p in private.items()}
+    if set(old) != PAIR or summary(old) != seal["original"] or seal["volume"] != ident:
+        raise ValueError("Backup or volume changed")
+    # Permit restoration following a partial switch, but never silently
+    # replace files added or edited after the study was installed.
+    current = paths(root)
+    for k, p in current.items():
+        if build.digest(media.readback(p)) not in (
+            seal["original"][k],
+            seal["study"].get(k),
+        ):
+            raise ValueError("Unrecognized change on volume")
+    wanted = old if study is None else study
+
+    def check():
+        if volume_id(root) != ident:
+            raise ValueError("Volume changed")
+
+    def write(k):
+        check()
+        p = root / private[k].relative_to(backup)
+        p.parent.mkdir(exist_ok=True, parents=True)
+        media.replace(p, wanted[k])
+        sync(p.parent)
+        if media.readback(p) != wanted[k]:
+            raise ValueError("Readback differs")
+
+    for k in sorted(set(wanted) - {BOOT}):
+        write(k)
+    write(BOOT)
+    for k in sorted(set(current) - set(wanted)):
+        check()
+        current[k].unlink()
+        sync(current[k].parent)
+    if study is not None:
+        check()
+        support = root / "EFI/POSITRON"
+        if support.exists():
+            support.rmdir()
+            sync(support.parent)
+    sync(root)
+    check()
+    if {k: media.readback(p) for k, p in paths(root).items()} != wanted:
+        raise ValueError("Incomplete switch")
+    print("Verified", len(wanted), "POSITRON files.")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("operation", choices=("install", "restore"))
+    ap.add_argument("mount", type=Path)
+    ap.add_argument("backup", type=Path)
+    args = ap.parse_args()
+    os.umask(0o077)
+    study = build.assemble(build.snapshot())[0] if args.operation == "install" else None
+    switch(args.mount.resolve(strict=True), args.backup.resolve(), study)
+
+
+if __name__ == "__main__":
+    main()

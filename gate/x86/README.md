@@ -11,7 +11,8 @@ Use the one-time USB boot option. **Tab** opens the portable inventory,
 **D** opens Drivers, **R** samples again and **Esc** opens a RAM-only note. Power-off clears it.
 
 **Using the prepared SanDisk?** Press F12 and select the UEFI USB entry.
-The portable map appears first. On the ThinkPad or Predator choose
+The [input lab](../../bench/input_lab/README.md) starts before the map.
+Only after restoring the paired setup can either laptop use
 **D**, **Enter**, **Y** for the optional
 [generation 13 dashboard](touch/README.md#dashboard-boot). Use a spare for
 the [Bluetooth console](ble/README.md), the [numeric operator](OPERATOR.md)
@@ -89,7 +90,7 @@ Philips gets priority for the second slot. Matching requires a valid
 128-byte EDID base block on the graphics handle. Missing EDID leaves
 the generic FIRMWARE label. There is no mode switch or hot-plug handling.
 
-Keep the prepared SanDisk on the dashboard boot image. For a standalone
+Keep the current lab kit intact. For a standalone
 display test use separate media. Save work and shut down the Predator.
 Turn on the Philips, select HDMI and connect it before power-on.
 Insert the test drive, press F12 at startup and select its UEFI entry.

@@ -72,7 +72,8 @@ coexistence, read the world profile and reset the device. Press **6**
 for the latest report. Bluetooth remains the control path.
 
 The [standalone portable workspace](../worlds/portable/README.md) reports
-network hardware and stays offline. The paired SanDisk now starts
+network hardware and stays offline. The [input lab](input_lab/README.md)
+on the SanDisk has no native networking. The restored paired setup starts
 portable v0.13.6. Open Drivers with **D**, then press **Enter** and
 **Y** to start the native v0.13.4 dashboard. The
 [guest checks](results/PORTABLE-BOOT.md) exercised Bluetooth startup

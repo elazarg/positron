@@ -1,6 +1,7 @@
 # Local keyboard and direct Bluetooth control
 
-The prepared SanDisk carries the [generation 13 dashboard](../touch/README.md#dashboard-boot).
+The [input lab](../../../bench/input_lab/README.md) on the SanDisk is offline.
+Restore the paired files to use the [generation 13 dashboard](../touch/README.md#dashboard-boot).
 For the following program and QR experiments, [prepare a separate stick](#prepare-a-spare-stick)
 with the ordinary Bluetooth image.
 

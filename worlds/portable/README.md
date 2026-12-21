@@ -7,6 +7,11 @@ The [workspace](desktop.c) contains no firmware calls or laptop profiles.
 
 ![Portable POSITRON in an emulated 1280 by 800 display](../../bench/results/portable-boot/v0.13.6/mouse-map.png)
 
+The [v0.13.7-lab study](../../bench/input_lab/README.md) on the SanDisk
+opens a separate input experiment before the map. Press **Esc** to skip
+it or **R** on the map to start over. The standard kit described here
+and the optional paired dashboard have separate boot files.
+
 ## Try it
 
 From the repository root, use Python, Clang and either the project Rust
@@ -35,7 +40,7 @@ It recognizes `clang-21` and `clang`. Where Rust is installed it uses
 the project's pinned linker by default. Without Rust it looks for
 `lld-link` or `lld-link-21` on the path. Set `CLANG` and `LLD_LINK`
 to override the executable paths. The [compiler comparison](../../bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)
-covers Clang 18 and 21. Use 21 to reproduce the prepared stick's bytes.
+covers Clang 18 and 21. Use 21 to reproduce the v0.13.6 measurements.
 It needs no signing key, radio firmware, paired computer or Git history.
 It creates these files under `build/x86/portable/`.
 
@@ -152,8 +157,9 @@ used here.
 
 ## Optional laptop package
 
-The [dedicated SanDisk](../../gate/x86/touch/README.md) also starts at
-the portable map. No countdown, pairing or second computer is needed.
+The [paired v0.13.6 kit](../../gate/x86/touch/README.md) starts at
+the portable map after [restoration](../../bench/input_lab/README.md#switch-a-paired-lab-stick).
+No countdown, pairing or second computer is needed.
 Keep the stick inserted. Press **D** or click **Drivers**. Look for the
 [laptop name and available services](../../bench/results/portable-boot/v0.13.6/native-drivers.png).
 

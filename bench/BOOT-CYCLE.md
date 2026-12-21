@@ -7,7 +7,11 @@ image in slot B. The previous working copy remains in A. Both use the
 generation 13 dashboard protocol. The version on the screen identifies
 the release. The protocol generation identifies the commands it understands.
 
-**21 December 2026.** The dedicated SanDisk now boots **portable
+**Current experiment.** The SanDisk carries [Input Lab](input_lab/README.md)
+without native services. [Restore the paired files](input_lab/README.md#switch-a-paired-lab-stick)
+before using the procedures below.
+
+**21 December 2026.** The paired setup boots **portable
 v0.13.6**. Its two confirmed slots still contain v0.13.4-rc.1 and
 v0.13.4. Press **D**, **Enter**, then **Y** on the portable map to
 start the native dashboard. Every reboot returns to the portable map.

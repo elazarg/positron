@@ -243,6 +243,23 @@ The [v0.13.5 experiment](bench/results/PORTABLE-BOOT.md#optional-laptop-package)
 put a timed board choice in the boot path. Its recorded inputs are
 pinned in Git for reproduction. v0.13.6 has no timed handoff.
 
+The [input experiment](bench/input_lab/README.md) reuses the portable
+map and its resident mouse interface. The lab replaces the usual
+mouse module and the native pin is empty. On binding, the user picks
+one stream. The module asks for movement and may request one longer
+press. A local rule sees anonymous field boundaries and
+values. It freezes its assignment before checking opposite strokes
+and a new click. Only a raw source that completes those checks can
+send inferred motion through the module. A refresh discards the
+assignment and preserves the note. Firmware-decoded input remains a
+separate control and can also reach the ordinary map.
+
+Record three questions independently. Did the environment provide
+a stream? Did a proposed interpretation predict what happened next?
+Did it work for a user action? A missing transport leaves the second
+question open. Where firmware aggregates pointers, a visible cursor
+alone cannot establish which device produced the action.
+
 ### Display surfaces
 
 The [shared Rust renderer](gate/x86/panel.rs) receives a writable surface,

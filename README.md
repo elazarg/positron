@@ -36,16 +36,21 @@ the internal drive must stay out of reach. [Firmware itself can
 write to an EFI partition](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
 even without a boot application.
 
-The **SanDisk now starts portable on every machine** that can run the
-application. A separate USB mouse driver loads from the stick. On a
-matching ThinkPad or Predator, press **D**, **Enter**, then **Y** for the
-[optional native dashboard](gate/x86/touch/README.md#dashboard-boot).
-This ends the portable session, including its note. Reboot to return.
-The public ZIP includes the mouse driver and omits the laptop package.
+**The lab SanDisk now starts [Input Lab v0.13.7-lab](bench/input_lab/README.md).**
+This experimental build pairs the same portable workspace with a local
+pointer experiment. It contains no laptop package or pretrained model.
+Use **F12** with external pointers disconnected, photograph the source
+menu and try **1** for the built-in pad. **Esc** opens the map. **R**
+restarts discovery. The [12 guest boots](bench/results/INPUT-LAB.md)
+include two using the files read back from the stick. Access to raw
+touchpad reports on the physical Predator is still unverified.
 
-The stick's [readback](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
-passed 12 guest boots. A physical boot of v0.13.6 is still due. The
-signed native dashboard remains v0.13.4, last seen on the Predator.
+The ordinary v0.13.6 ZIP includes a mouse driver. The separate paired
+v0.13.6 kit is [backed up on the controller](bench/input_lab/README.md#switch-a-paired-lab-stick).
+Restore that kit before using **D**, **Enter**, **Y** to start the
+[optional v0.13.4 dashboard](gate/x86/touch/README.md#dashboard-boot).
+It supports Bluetooth and signed updates. Its [earlier readback](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
+passed 12 guest boots.
 
 ## Workspace and operator experiments
 
@@ -114,7 +119,8 @@ three contacts also recovered all 28. We [generated](bench/hid/README.md)
 2.27 million reports with RV32 programs in QEMU. With cued motion,
 training on synthetic mice and a rule with no training each found three
 controls on 4,095 of 4,096 fresh simulated layouts. Both failed on
-misleading cues. The existing drivers still handle input.
+misleading cues. The [on-device experiment](bench/results/INPUT-LAB.md)
+now tests inferred controls against fresh strokes and a target click.
 
 In [20 Linux copy attempts](bench/results/WORKSPACE.md#whose-copy-did-i-see)
 the workspace carried its prediction through a change of worker.
@@ -155,12 +161,12 @@ has no NVIDIA HDMI driver.
 **The Predator [updated its SanDisk and rebooted](bench/BOOT-CYCLE.md)
 into [v0.13.4](gate/x86/touch/README.md#dashboard-boot).** The ThinkPad
 sent changes over Bluetooth, selected the same USB device for one boot,
-reconnected and confirmed the new copy. The prior image remains available.
+reconnected and confirmed the new copy. The backup preserves both images.
 The first firmware reset attempt stalled. Both subsequent restarts used
 the verified one-boot selection and ACPI reset. The dashboard retains
 the generation 13 protocol.
 
-For a manual start, select the UEFI USB entry with F12. Click a card
+With the paired kit restored, [start the dashboard](gate/x86/touch/README.md). Click a card
 or press **1–8** to see its details. **0** clears the selection. Click
 **MAP** or **STATS** to change views. Both pointers can reach the
 entire dashboard below the receiver's status strip. Only the selected
@@ -514,8 +520,8 @@ python3 -m bench.ble_typing --accel tcg
 python3 -m bench.ble_surface --accel tcg
 ```
 
-Use the **UEFI SanDisk** entry for the stick labeled `POSITRON`.
-Expect [RUNTIME V13](gate/x86/touch/README.md#dashboard-boot) on the
+With the paired files restored, choose **UEFI SanDisk** and launch
+the [v0.13.4 dashboard](gate/x86/touch/README.md#dashboard-boot) on the
 internal screen. On the Predator, leave only the stick and the usual
 wired mouse attached during discovery. The ThinkPad uses the keyboard.
 Tab changes views, Esc toggles local typing and **6** selects Wi-Fi.
@@ -524,8 +530,8 @@ at any time over Bluetooth. F2 opens the private recovery screen.
 Keep it off camera.
 
 The VM, QR and shell instructions below apply to the [separate Bluetooth
-image](gate/x86/ble/README.md#prepare-a-spare-stick). The dedicated
-dashboard stick has no alternate EFI copies or numeric operator kit.
+image](gate/x86/ble/README.md#prepare-a-spare-stick). The paired
+dashboard build has no alternate EFI copies or numeric operator kit.
 The ordinary Bluetooth loader repeats the [automatic pairing challenge](bench/results/X86-BLE.md#automatic-ultrasonic-pairing)
 while waiting for an operator. On a
 provisioned pair, look for **AUTO 12S**. The [Predator paired without a

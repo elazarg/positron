@@ -1,0 +1,135 @@
+# The first contact with a pointer
+
+**Question.** Can a fresh portable POSITRON session turn one unidentified
+stream of pointing reports into working input? The first physical target
+is the built-in pad on the Predator. The [rehearsals](../results/INPUT-LAB.md)
+used no physical pointer. This is a separate **v0.13.7-lab** kit. The
+[ordinary portable build](../../worlds/portable/README.md) stays at v0.13.6.
+
+## Run it on a PC
+
+Leave external pointing devices unplugged. Choose the UEFI stick in
+the one-time boot menu (**F12** on the lab laptops). Leave the stick in.
+Look for **INPUT LAB / V0.13.7-LAB**. A regular map without the lab means
+the experiment did not start. Open **D** to check the module status. The
+lab needs a keyboard and a working graphics service. It has no pairing,
+network or automatic handoff to a laptop dashboard.
+
+![Input choices in QEMU with a USB mouse](../results/input-lab/menu.png)
+
+1. Photograph the first screen. A reported interface can still be silent.
+   Press **1** for the raw touchpad. Record unavailable, multiple matches
+   or busy as an access result. In those cases the pad inference is untested.
+2. If a trial opens, follow **one prompt at a time**. Rest, move right,
+   move down, then click twice without moving. Use one long, straight
+   stroke per direction. Stop before pressing **Enter** to finish each
+   step. There is no wall-clock deadline. A step stops after 8,192 reports.
+   Use the physical primary button if there is one. If asked, hold it
+   for two seconds and release. The program checks the press and release edges.
+3. After the assignment freezes, move left, then up. At the target move
+   the dot into the box and press and release inside. The target runs
+   without an Enter press. Photograph **Check passed** or **No assignment**.
+   Record the source, report counts and any extra cue or error.
+4. After success, press **Enter** and try selecting **Processor** on the
+   map using only that device. Record this separately. The ordinary map
+   accepts firmware events too. It cannot attribute a selection on its own.
+   **Esc** in the lab cancels and opens the map. **R** on the map starts
+   discovery over. It preserves the scratchpad.
+5. Try **3** and **4** with the external mouse still disconnected if the
+   firmware reports those controls. For a separate USB control, attach
+   just one mouse, press **R**, then **2**. A USB or firmware pass cannot
+   count as a raw touchpad pass. Keep the first attempt even when retrying.
+
+The lab uses RAM. Powering off loses all observations and the note.
+The application only reads a pinned file on its own volume. Firmware
+can independently [access other disks](../results/PORTABLE-BOOT.md#firmware-and-disk-activity).
+Use a diskless machine or the guest for a hard storage exclusion.
+
+## What the choices measure
+
+| Key | What provides input | What the module knows before calibration |
+| --- | --- | --- |
+| 1 | A single touchpad application collection through [HID I/O](https://github.com/microsoft/mu_plus/blob/release/202511/HidPkg/Include/Protocol/HidIo.h) | Collection type, report framing, variable field boundaries, signedness and relative flags. Individual usage labels are hidden. |
+| 2 | One available USB HID boot mouse through firmware USB I/O | Boot protocol and packet length. Try every signed byte for motion and every bit for a switch. |
+| 3 | UEFI Simple Pointer | Firmware has decoded X, Y and left button. It can combine devices. |
+| 4 | UEFI Absolute Pointer | Firmware supplies coordinates, ranges and button flags. The control scales coordinates to 0–4095. |
+
+A generic [I²C I/O](https://uefi.org/specs/PI/1.8A/V5_I2C_Protocol_Stack.html)
+handle identifies an endpoint through platform-specific information.
+The lab counts these handles. It sends no I²C requests, guesses no
+addresses and performs no mode switch to enable raw contacts. HID I/O is
+an optional firmware protocol. A working pad in another OS may have no
+usable route here. A raw HID result identifies a collection. The transport
+and physical device still require independent identification.
+
+[Layout discovery](layout.c) accepts a bounded subset of [HID short
+items](https://www.usb.org/sites/default/files/hid1_11.pdf). It needs a
+single touchpad input report, at most 64 bytes including the ID, and at
+most 80 candidate fields of 1–16 bits. Other report IDs are ignored.
+The USB alternative requires a free boot mouse with one interrupt IN
+endpoint and stable reports of 3–8 bytes. It requests boot protocol and
+attempts to restore the old mode at detach. It never resets a port or
+displaces a bound driver.
+
+The [rule](learn.c) seeks selective motion with a consistent direction
+and a separate switch that stayed quiet during movement. There is no
+training corpus or stored calibration. A missing or ambiguous click gets
+one different cue. A change of packet size, overrun or source loss
+invalidates the attempt. The baseline firmware services already know the
+fields and remain in charge on returning to the map. Only the raw paths
+can deliver a newly inferred mapping to the workspace.
+
+## Reproduce
+
+Use the [portable prerequisites](../../worlds/portable/README.md#try-it).
+From the repository root, the following work with disposable files.
+Choose a new output directory on each run. Use `--accel tcg` for a
+single accelerator without KVM.
+
+```sh
+python3 -m bench.input_lab.build
+python3 -m unittest tests.test_input_lab
+python3 -m bench.input_lab.run --output build/input-guest
+```
+
+The [builder](build.py) puts the two-file ZIP, manifest and guest image
+under `build/x86/input-lab/`. Use the two files from the ZIP together
+on a spare empty FAT32 volume. The module has the standard name
+`EFI/BOOT/MOUSE.DRV`. The ordinary v0.13.6 mouse driver cannot substitute
+for it. The [emulated touchpad](fixture.c) is confined to a separate
+disposable test image. Never copy that test image onto the stick.
+
+## Switch a paired lab stick
+
+For the existing paired v0.13.6 kit only, the [file switch](volume.py)
+requires a mounted, writable removable USB FAT volume labeled
+`POSITRON`. Set `USB` to its actual mount point and `SAVE` to a new
+private directory on the controller outside the checkout. The backup
+contains private pairing material. Keep it local, outside Git and off
+the test medium. The example installation replaces the paired files,
+including both update slots. Skip installation if the lab is already on
+the stick.
+
+```sh
+python3 -m bench.input_lab.volume install "$USB" "$SAVE"
+python3 -m bench.input_lab.run --readback "$USB" --output build/input-copy
+```
+
+The switch compares all 16 POSITRON files with the private copy before
+writing. It leaves Windows volume metadata alone. The readback command
+checks the two files against a fresh build and reboots their contents in
+emulation. Safely eject before moving the stick.
+
+To restore the previous paired files, remount that same volume on the
+controller and use the same private backup. This also covers a partially
+completed switch where each surviving file matches one of the two known
+sets. Other changes stop restoration. An abrupt power loss may require
+filesystem recovery. The backup preserves file bytes. FAT allocation and disk sectors can change.
+
+```sh
+python3 -m bench.input_lab.volume restore "$USB" "$SAVE"
+```
+
+Restoration does not rebuild any image. It verifies the saved bytes,
+volume identity and final direct readback. The signed slots and the
+[dashboard guide](../BOOT-CYCLE.md) apply again after restoration.

@@ -20,7 +20,7 @@ passed with the six original commands. The [updated loader](../../bench/results/
 passed USB readback, virtual execution and [physical function replacement](../../bench/results/X86-LIVE.md#thinkpad-function-replacement).
 Native Wi-Fi and a direct USB data path remain open.
 
-**The prepared SanDisk starts the [generation 13 dashboard](touch/README.md).**
+The prepared SanDisk starts the [input lab](../../bench/input_lab/README.md).
 This guide covers the earlier numeric operator. Use the [rebuild instructions](#rebuild-the-kit)
 and a spare drive for this experiment. The dashboard stick no longer
 contains the numeric loader or Windows launcher.

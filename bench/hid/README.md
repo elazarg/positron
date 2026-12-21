@@ -6,6 +6,10 @@ a known movement? The [measurements](../results/HID-TRANSFER.md) keep
 the answers separate. All motion is synthetic. No physical input,
 probe, firmware installation or laptop-specific boot image is needed.
 
+The follow-up [input lab](../input_lab/README.md) runs a fresh rule in
+the portable workspace. Its build excludes every example and recording
+from this study.
+
 ## Reproduce
 
 Run from the project root with Python 3.13 or later. The archived

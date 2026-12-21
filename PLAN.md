@@ -25,7 +25,7 @@ contract and name any additional device or authority it needs.
 - [x] Boot the same portable workspace on both laptops and ordinary PCs
   in emulation. Load [optional driver files](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
   from the boot volume. Check the USB mouse independently of the native
-  dashboard, including missing and damaged files. The SanDisk carries
+  dashboard, including missing and damaged files. The paired kit has
   v0.13.6 with its signed v0.13.4 dashboard behind an explicit choice.
   Twelve guest boots used the files read back from the stick.
 - [x] Preserve the historical v0.13.5 trial and fallback as a separate
@@ -50,12 +50,22 @@ contract and name any additional device or authority it needs.
   compare cued motion with layout alone and check an independent USB
   model against the portable workspace. A simple rule tied the best
   trained models at finding the two axes and button.
-- [ ] Have the operator choose the next test for an uncertain input.
-  Compare a longer press or a new direction with repeating the original
-  cue. Check an independently observed movement before trusting an
-  assignment. Score wrong decisions, missing answers and extra probes
-  on a new implementation and on physical input with known ground truth.
-  Keep ordinary HID parsing and working drivers as baselines.
+- [x] Choose one follow-up for an uncertain switch on a fresh device.
+  In the [input lab](bench/results/INPUT-LAB.md) a held click succeeded
+  on the delayed switch where another quick pair failed. Reversed strokes
+  checked the mapping before the live map click. The two-file study
+  is on the SanDisk. The paired kit has a private controller backup.
+- [ ] Run the [first-contact trial](bench/input_lab/README.md#run-it-on-a-pc)
+  on the Predator with all external pointers unplugged. Record access,
+  mistakes, refusals, extra cues and verification separately. Compare
+  raw HID input, decoded firmware controls and a separate USB mouse.
+  If a raw collection is unavailable, resolve transport discovery before
+  interpreting any result as evidence about learning from that pad.
+- [ ] Repeat on an independent machine and with a new input implementation.
+  Compare the local rule with ordinary HID parsing and known drivers.
+  Test whether an extra direction resolves two plausible axes.
+- [ ] Restore the paired files and verify a physical v0.13.6 boot before
+  resuming native dashboard work.
 
 ## Shared Rust gate
 
@@ -300,15 +310,15 @@ passed on Windows and two virtual UEFI outputs. The [SanDisk readback](bench/res
 also passed in QEMU. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
 showed one framebuffer on the internal panel and no POSITRON output
 over HDMI. After [restoring the receiver](bench/results/DISPLAYS.md#receiver-restored),
-the Predator ran generation 13 from a Bluetooth upload. The SanDisk now
-includes a [bootable dashboard](bench/results/DISPLAYS.md#dashboard-boot).
+the Predator ran generation 13 from a Bluetooth upload. The next build
+included a [bootable dashboard](bench/results/DISPLAYS.md#dashboard-boot).
 KVM and TCG reached generation 13 without a peer. The [physical boot](bench/results/DISPLAYS.md#dashboard-on-the-predator)
 confirmed generation 13 after F2 pairing. The Intel panel was active,
 touchpad polling advanced and mouse discovery was waiting. The
 [Bluetooth pairing build](bench/results/DISPLAYS.md#bluetooth-pairing-on-the-dashboard)
 kept the map visible beyond 30 seconds and authenticated without audio
 in KVM and TCG. The [signed installation file](bench/results/DISPLAYS.md#signed-installation-file)
-repeated both runs. The SanDisk now holds the [dual-laptop build](bench/results/DISPLAYS.md#resident-station-on-usb)
+repeated both runs. The later SanDisk image was the [dual-laptop build](bench/results/DISPLAYS.md#resident-station-on-usb)
 with one EFI, Bluetooth pairing, the Predator firmware and the station. Both models
 passed KVM and TCG from the physical readback. Check the 1920 × 1200
 viewport and local typing on the ThinkPad. The earlier Predator boots confirmed

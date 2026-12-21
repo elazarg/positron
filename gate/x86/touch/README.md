@@ -4,7 +4,11 @@ For a general PC, start with [portable POSITRON](../../../worlds/portable/README
 This guide covers the optional laptop package. Only the managed package
 can start the Bluetooth dashboard or receive a signed USB update.
 
-The dedicated SanDisk starts **PORTABLE V0.13.6**. Press **F12** and
+The SanDisk currently carries [Input Lab](../../../bench/input_lab/README.md).
+It has no native dashboard, pairing material or update slots. The steps
+below apply after [restoring the paired kit](../../../bench/input_lab/README.md#switch-a-paired-lab-stick).
+
+The paired kit starts **PORTABLE V0.13.6**. Press **F12** and
 select the **UEFI SanDisk** entry. Keep the stick inserted. The map
 works offline. For the native services, press **D** and check that
 Drivers names the expected laptop. **Enter** asks for confirmation.
@@ -190,7 +194,7 @@ available there. No fallback opens the microphone on its own.
 ### Build and check the receiver
 
 Follow the [managed build procedure](../../../bench/BOOT-CYCLE.md#one-time-installation-on-the-controller)
-for the current SanDisk. The commands below reproduce the v0.13.2
+for the paired SanDisk. The commands below reproduce the v0.13.2
 direct-boot build used as input to the one-time conversion.
 
 Use a full checkout containing `db35776`, `7d0bbc6` and `d87a543`, the
