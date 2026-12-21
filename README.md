@@ -797,10 +797,13 @@ discover -s tests -t .` does.
 
 The [RV64 store tests](tests/test_gate_boot.py) wait for the guest to
 publish its result before parking the hart and checking the value.
+The [duplicate activation test](gate/README.md#recheck-the-transition-boundary)
+keeps the successor's first timer interrupt outside the provisional
+window so the actuator checks the phase on the first duplicate.
 The [live conformance tests](tests/test_conformance.py) run alone because
 a `BUSY` activation can leave a transition [undetermined](formal/README.md).
-That reply stays in the trace and still fails the test. Repeat both checks
-with `python3 -m tools.partest -k TestGatePmpCell -k LiveGateTests --require-complete`.
+That reply stays in the trace and still fails the test. Repeat these checks
+with `python3 -m tools.partest -k TestGatePmpCell -k test_reprepare_fences -k LiveGateTests --require-complete`.
 
 CI builds both guest families, the hosted operator, the Lean model,
 the Linux images and the DOS inputs before the full three-phase run.

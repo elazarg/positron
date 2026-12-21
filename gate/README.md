@@ -252,6 +252,21 @@ python3 -m unittest tests.test_gate_boot tests.test_m6_preflight
 ./positron kloc --stage stage2
 ```
 
+Run the duplicate activation check alone with
+`python3 -m unittest tests.test_gate_boot.TestGateTransition.test_reprepare_fences_old_identity_and_duplicate_activation`.
+The [CI log](https://github.com/elazarg/positron/actions/runs/50917933074/job/157179018567)
+shows `BUSY` but omits the detail word. A running hart can service a
+request in its timer trap. In that context [activation](src/transition.rs)
+returns `BUSY` before checking the phase. The log cannot identify the
+servicing hart.
+
+The test gives the successor its first watchdog tick at ten seconds,
+past its two-second provisional deadline. The [actuator](src/main.rs)
+continues to poll the deadline. The first duplicate must return
+`BAD_STATE` with phase 2 and leave the provisional generation in
+authority. The test then checks rollback and the next identity.
+Each transition test starts a fresh guest with the default timer.
+
 The live QEMU checks include four busy harts, a park followed by a mismatched
 cell hash, and a readback of the bottom KiB in each active stack slot. They
 also cover PLIC routes and exact PMP spans, refused device addresses in both

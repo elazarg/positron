@@ -418,6 +418,9 @@ earlier results.
   [zero result and an inconclusive activation](https://github.com/elazarg/positron/actions/runs/50815334845/job/156823734300),
   the store tests wait for publication and the live conformance tests run
   alone. The log does not establish the cause of either failure.
+  The [duplicate activation check](gate/README.md#recheck-the-transition-boundary)
+  now isolates the actuator from the successor's timer and verifies the
+  exact phase and surviving authority on the first duplicate.
   Still pending are a run on the
   BeagleV-Fire, a storm test of the PLIC drain loop, and DMA confinement.
 - **1b, done.** CI requires the gate boot suite, builds four EFI variants

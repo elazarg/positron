@@ -2312,7 +2312,7 @@ class TestGateTransition(GateCase):
     def test_reprepare_fences_old_identity_and_duplicate_activation(self):
         abandoned = self.rig.prepare()
         identity = self.rig.prepare()
-        descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=500_000)
+        descriptor, _ = self._stage(identity.generation, SPIN)
 
         with self.assertRaises(VerbError) as stale_capability:
             self.rig.activate(abandoned.capability, descriptor)
@@ -2323,10 +2323,16 @@ class TestGateTransition(GateCase):
             self.rig.activate(identity.capability, replayed)
         self.assertEqual(stale_descriptor.exception.reason, Nak.STALE)
 
+        # The successor's timer trap can serve the duplicate and return BUSY
+        # before the actuator checks the phase. Arm its first tick beyond
+        # the provisional window. The actuator still polls the deadline.
+        self.assertEqual(self.rig.tick(schema.TICK_MAX_US), schema.TICK_MAX_US)
         self.rig.activate(identity.capability, descriptor)
         with self.assertRaises(VerbError) as duplicate:
             self.rig.activate(identity.capability, descriptor)
-        self.assertEqual(duplicate.exception.reason, Nak.BAD_STATE)
+        self.assertEqual((duplicate.exception.reason, duplicate.exception.detail),
+                         (Nak.BAD_STATE, 2))
+        self.assertEqual(self.rig.sysreg("authority"), identity.generation)
 
         self._wait_rollback(2, 0)
         replacement = self.rig.prepare()
