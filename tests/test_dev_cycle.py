@@ -1,5 +1,6 @@
 """Paired development startup and one-shot lab lifecycle."""
 
+import io
 import json
 import platform
 import shutil
@@ -7,14 +8,17 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 
 from bench.boot_cycle import operator, ovmf
-from bench.dev_cycle import controller, dwell, guest, medium, protocol, startup
+from bench.dev_cycle import controller, dwell, guest, medium, protocol, startup, watch
 from bench.input_lab import monitor, volume
 from bench.input_lab.replay import replay
-from bench.input_lab.wire import FRAME, Frame, Trial
+from bench.input_lab.wire import FRAME, MAGIC, Frame, Trial, checksum
+from bench.input_radio import monitor as radio_monitor
 from bench.input_radio import run
 from tools import build_x86, portable, touch_media
 from tools.boot_cycle import build as slots
@@ -145,7 +149,7 @@ class PathMatching(unittest.TestCase):
                 controller.validate(state | {k: v}, image)
 
 
-class Receipt(unittest.IsolatedAsyncioTestCase):
+class ReceiptFrames:
     def raw(self, ack=0):
         return protocol.METADATA.pack(
             b"POSLAB01", 3, 0, 1, 512, bytes(range(32)), 42, 1, ack, 0, 0
@@ -158,6 +162,156 @@ class Receipt(unittest.IsolatedAsyncioTestCase):
         protocol.COUNTERS.pack_into(raw, 64, reports, 5, 64, 0)
         return bytes(raw)
 
+
+class Viewer(ReceiptFrames, unittest.IsolatedAsyncioTestCase):
+    async def test_map_watcher_resumes_only_reads_and_returns_to_frame_capture(self):
+        live = bytearray(self.active_map())
+        live[60] = 8
+        closed = bytearray(live)
+        struct.pack_into("<I", closed, 56, 43)
+        closed[60], closed[62], closed[73] = 10, 0, 1
+        replies = iter((live, live, None, live, closed))
+
+        async def answer(op, payload, parse):
+            self.assertEqual((op, payload), (protocol.IDENTIFY, b""))
+            data = next(replies)
+            if data is None:
+                raise ConnectionError("Interrupted map read")
+            return parse(bytes(data))
+
+        link = AsyncMock()
+        observer = watch.MapObserver(link, b"fixture", reconnects=1)
+        first, second = AsyncMock(), AsyncMock()
+        first.exchange.side_effect = second.exchange.side_effect = answer
+        second.read.return_value = b"new menu"
+        frame = Frame(42, 20, 0, 8, 1, 0, b"")
+        reader = SimpleNamespace(
+            finished=True, trial=SimpleNamespace(latest=frame), observe=Mock()
+        )
+        with (
+            patch.object(radio_monitor.Monitor, "open", side_effect=[first, second]),
+            redirect_stderr(io.StringIO()) as view,
+        ):
+            await observer.collect(reader)
+            await observer.collect(reader)
+            self.assertEqual(view.getvalue().count("Processor"), 1)
+            self.assertFalse(await observer.command(frame, "reset"))
+            await observer.collect(reader)
+            reader.observe.assert_not_called()
+            self.assertEqual(view.getvalue().count("Processor"), 2)
+            await observer.collect(reader)
+        reader.observe.assert_called_once_with(b"new menu")
+        self.assertIn("Last map closed", view.getvalue())
+        link.reconnect.assert_awaited_once()
+        first.read.assert_not_awaited()
+        first.command.assert_not_awaited()
+        second.command.assert_not_awaited()
+
+    async def test_watcher_rejects_a_different_trial_after_reconnecting(self):
+        original = protocol.Receipt.parse(self.active_map())
+        other = bytearray(self.active_map())
+        other[24] ^= 1
+        link = AsyncMock()
+        observer = watch.MapObserver(link, b"fixture", reconnects=2)
+        first, second = AsyncMock(), AsyncMock()
+        first.exchange.side_effect = [original, TimeoutError()]
+        second.exchange.return_value = protocol.Receipt.parse(other)
+        with (
+            patch.object(radio_monitor.Monitor, "open", side_effect=[first, second]),
+            redirect_stderr(io.StringIO()),
+        ):
+            self.assertEqual(await observer.status(), original)
+            with self.assertRaisesRegex(ValueError, "Unexpected trial"):
+                await observer.status()
+        link.reconnect.assert_awaited_once()
+        second.read.assert_not_awaited()
+
+    async def test_refresh_while_still_downloading_the_trace(self):
+        # An operator can press R before this observer has enough pages to replay.
+        active = bytearray(self.active_map())
+        active[60] = 8
+        closed = bytearray(active)
+        struct.pack_into("<I", closed, 56, 43)
+        closed[60], closed[62], closed[73] = 10, 0, 1
+        menu = (MAGIC + struct.pack("<IIIBBH", 43, 20, 0, 10, 0, 0)).ljust(
+            FRAME - 4, b"\0"
+        )
+        peer = AsyncMock()
+        peer.exchange.side_effect = [
+            protocol.Receipt.parse(x) for x in (active, closed)
+        ]
+        peer.read.return_value = menu + checksum(menu)
+        observer = watch.MapObserver(AsyncMock(), b"fixture", reconnects=0)
+        with (
+            patch.object(radio_monitor.Monitor, "open", return_value=peer),
+            redirect_stderr(io.StringIO()),
+        ):
+            frame = Frame.read(await observer.read())
+            self.assertEqual((frame.session, frame.cue), (43, 10))
+            self.assertFalse(observer.latest.on_map)
+            self.assertTrue(await observer.command(frame, "2"))
+        peer.command.assert_awaited_once_with(frame, "2")
+
+    async def test_no_late_reset_when_operator_entered_the_map(self):
+        active = bytearray(self.active_map())
+        active[60] = 8
+        waiting = bytearray(active)
+        waiting[62:] = bytes(FRAME - 62)
+        peer = AsyncMock()
+        peer.exchange.side_effect = [
+            protocol.Receipt.parse(x) for x in (waiting, active)
+        ]
+        observer = watch.MapObserver(AsyncMock(), b"fixture", reconnects=0)
+        with (
+            patch.object(radio_monitor.Monitor, "open", return_value=peer),
+            redirect_stderr(io.StringIO()),
+        ):
+            await observer.connect()
+            self.assertFalse(
+                await observer.command(Frame(42, 20, 0, 8, 1, 0, b""), "reset")
+            )
+        peer.command.assert_not_awaited()
+
+    @unittest.skipUnless(shutil.which("cc"), "Native replay")
+    async def test_continuous_viewer_preserves_replay_and_keeps_map_out_of_trace(self):
+        path = LONG_SESSION / "kvm/plug.frames"
+        frames = list(monitor.recorded(path))
+        final = Frame.read(frames[-1])
+        receipt = bytearray(self.active_map())
+        struct.pack_into("<I", receipt, 56, final.session)
+        receipt[60] = final.cue
+        peer = AsyncMock()
+        peer.read.side_effect = frames
+        peer.exchange.return_value = protocol.Receipt.parse(receipt)
+        output = io.BytesIO()
+        reader = monitor.Reader(output=output)
+        with (
+            patch.object(radio_monitor.Monitor, "open", return_value=peer),
+            patch.object(
+                radio_monitor.select,
+                "select",
+                side_effect=[([], [], []), ([1], [], [])],
+            ),
+            patch.object(radio_monitor.sys, "stdin", io.StringIO("quit\n")),
+            redirect_stderr(io.StringIO()) as view,
+            redirect_stdout(io.StringIO()),
+        ):
+            await radio_monitor.follow(
+                AsyncMock(),
+                b"fixture",
+                reader,
+                control=True,
+                observer=watch.MapObserver,
+            )
+        self.assertEqual(reader.result["replay"], "matched")
+        self.assertEqual(output.getvalue(), path.read_bytes())
+        self.assertEqual(view.getvalue().count("Map open"), 1)
+        self.assertEqual(peer.exchange.await_count, 2)
+        self.assertEqual(peer.read.await_count, len(frames))
+        peer.command.assert_not_awaited()
+
+
+class Receipt(ReceiptFrames, unittest.IsolatedAsyncioTestCase):
     def test_map_counters_are_versioned_and_bounded(self):
         self.assertNotIn("map", protocol.Receipt.parse(self.raw()).public())
         raw = self.active_map()
@@ -473,6 +627,31 @@ class Evidence(unittest.TestCase):
                 self.assertGreaterEqual(stats["frames"], 3)
                 self.assertEqual(stats["exit"], "none")
 
+    @unittest.skipUnless(shutil.which("cc"), "Native replay")
+    def test_continuous_viewer_through_an_interrupted_map_read(self):
+        for name in ("watch", "watch-full"):
+            with self.subTest(case=name):
+                self.check_watch(name)
+
+    def check_watch(self, name):
+        self.check_cycles(LONG_SESSION, "PLUG CALLBACK", name)
+        watch_run = read(LONG_SESSION, name)
+        self.assertEqual(watch_run["manifest"], read(LONG_SESSION, "cycle")["manifest"])
+        for row in watch_run["runs"]:
+            self.assertTrue(row["dropped_map_read"])
+            self.assertEqual(row["dropped_read"], name == "watch-full")
+            self.assertGreaterEqual(
+                row["observer_connections"], 2 + row["dropped_read"]
+            )
+            click = row["pointer"]["map"]
+            final = row["pointer"]["after_refresh"]
+            self.assertEqual(final["cue"], 10)
+            self.assertEqual(final["sha256"], row["trial"]["sha256"])
+            self.assertEqual((final["on_map"], final["last_card"]), (0, 2))
+            self.assertEqual(click["exit"], "none")
+            self.assertEqual(final["map"], click | {"exit": "refresh"})
+            self.assertNotIn("session", final)
+
     def test_map_keeps_screen_when_the_simulated_radio_disappears(self):
         rows = read(LONG_SESSION, "display")
         trials = {
@@ -564,14 +743,12 @@ class Evidence(unittest.TestCase):
             self.assertTrue(row["boot_order_unchanged"] and row["trial_consumed"])
             self.assertTrue(row["returned_without_reset"] and row["internal_identical"])
             self.assertEqual(row["internal_write_or_discard_attempts"], 0)
-            if test == "reconnect":
+            if test in ("reconnect", "watch-full"):
                 self.assertEqual(row["route"]["exact"], 1)
             else:
                 self.assertEqual(row["route"]["short_match"], 1)
                 self.assertEqual(row["route"]["extra_bytes"], 6)
-            data = recorded(
-                folder / accel, "reconnect" if test == "reconnect" else "plug"
-            )
+            data = recorded(folder / accel, "plug" if test == "cycle" else test)
             self.assertEqual(data["reply"]["operation"], operation)
             self.assertEqual(data["reply"], row["pointer"]["access"])
             self.assertEqual(data["selected_by"], "Bluetooth")

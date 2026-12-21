@@ -6,8 +6,9 @@ import json
 from pathlib import Path
 
 from bench.boot_cycle.physical import predator
+from bench.input_radio import monitor
 
-from . import controller, route
+from . import controller, route, watch
 
 
 async def main():
@@ -23,6 +24,10 @@ async def main():
         help="Private backup with development installation record",
     )
     commands.add_parser("status", help="Read this trial's identity and cue")
+    viewer = commands.add_parser(
+        "watch", help="Follow the trial, replay and live map on one observer connection"
+    )
+    monitor.options(viewer, continuous=True)
     commands.add_parser(
         "finish", help="Leave the current trial and verify the original dashboard"
     )
@@ -33,6 +38,9 @@ async def main():
         "inspect", help="Verify the current USB boot and check the confirmed slots"
     )
     args = parser.parse_args()
+    if args.command == "watch":
+        await monitor.run(viewer, args, watch.MapObserver)
+        return
     if args.command == "start":
         report = await controller.launch(args.backup)
     elif args.command == "inspect":
@@ -50,4 +58,7 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None

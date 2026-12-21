@@ -332,6 +332,15 @@ return to the menu until the next map starts. No coordinates, key values,
 text or screen contents travel in the receipt. A successful presentation
 does not establish what was visible on the panel.
 
+The [continuous viewer](bench/dev_cycle/watch.py) follows one signed
+image across input sessions. It checks the image digest, role, slot,
+sequence and length on each connection. After replaying a successful
+trace it switches from requesting trace pages to reading the map
+receipt. Refresh starts a new input session and resumes page reads.
+An interrupted read can be repeated after reconnecting. The viewer
+never repeats a control whose delivery is uncertain. The last clicked
+card is a snapshot. Intermediate clicks can be missed between reads.
+
 ### Display surfaces
 
 The [shared Rust renderer](gate/x86/panel.rs) receives a writable surface,

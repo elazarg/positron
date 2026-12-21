@@ -17,7 +17,9 @@ The [paired development stick](../dev_cycle/README.md) uses a third
 configuration for rapid experiments. It starts the observer automatically
 inside a signed one-use trial. With no mouse present, **2** can request
 a new plug. Only this configuration supports a return to the dashboard
-from the controller. The local handoff keys remain local.
+from the controller. Use [dev_cycle watch](../dev_cycle/README.md#follow-the-trial-onto-the-map)
+to follow the trial through the map and back to the menu. The local
+handoff keys remain local.
 
 ## On the two machines
 

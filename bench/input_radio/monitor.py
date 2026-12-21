@@ -56,17 +56,23 @@ class Observer:
         self.remaining -= 1
         print("Link interrupted. Reconnecting to read the trial.", file=sys.stderr)
 
-    async def read(self, trial):
+    async def connect(self):
+        if self.reopen:
+            await self.link.reconnect()
+            self.reopen = False
+        if self.monitor is None:
+            self.monitor = await Monitor.open(self.link, self.root)
+
+    async def read(self, trial=None):
         while True:
             try:
-                if self.reopen:
-                    await self.link.reconnect()
-                    self.reopen = False
-                if self.monitor is None:
-                    self.monitor = await Monitor.open(self.link, self.root)
+                await self.connect()
                 return await self.monitor.read(trial)
             except (ConnectionError, TimeoutError, EOFError) as exc:
                 self.lost(exc)
+
+    async def collect(self, reader):
+        reader.observe(await self.read(reader.trial))
 
     async def command(self, frame, choice):
         try:
@@ -86,9 +92,17 @@ async def snapshot(monitor, reader):
 
 
 async def follow(
-    link, root, reader, *, watch=False, action=None, control=False, reconnects=0
+    link,
+    root,
+    reader,
+    *,
+    watch=False,
+    action=None,
+    control=False,
+    reconnects=0,
+    observer=Observer,
 ):
-    monitor = Observer(link, root, reconnects)
+    monitor = observer(link, root, reconnects)
     # A complete authenticated page must precede any request to change a cue.
     frame = await snapshot(monitor, reader)
     if action:
@@ -119,14 +133,12 @@ async def follow(
             else:
                 if await monitor.command(last, choice):
                     print("Requested", choice, "in the current cue.", file=sys.stderr)
-        raw = await monitor.read(reader.trial)
-        reader.observe(raw)
+        await monitor.collect(reader)
         if reader.trial.complete():
             await asyncio.sleep(0.12)
 
 
-async def main():
-    ap = argparse.ArgumentParser(description=__doc__)
+def options(ap, *, continuous=False):
     ap.add_argument("--key-file", type=Path, default=default_key())
     ap.add_argument("--address", help="use a known POSITRON radio")
     ap.add_argument(
@@ -139,15 +151,20 @@ async def main():
         default=3,
         help="total reconnect attempts for interrupted reads (default 3)",
     )
-    ap.add_argument(
-        "--watch", action="store_true", help="continuously follow the trial"
-    )
     group = ap.add_mutually_exclusive_group()
-    group.add_argument("--action", choices=["1", "2", "3", "4", "next", "reset"])
+    if continuous:
+        ap.set_defaults(watch=True, action=None)
+    else:
+        ap.add_argument(
+            "--watch", action="store_true", help="continuously follow the trial"
+        )
+        group.add_argument("--action", choices=["1", "2", "3", "4", "next", "reset"])
     group.add_argument(
         "--control", action="store_true", help="accept cue requests from stdin"
     )
-    args = ap.parse_args()
+
+
+async def run(ap, args, observer=Observer):
     if args.reconnects < 0:
         ap.error("--reconnects must be nonnegative")
     root = controller_key(args.key_file)
@@ -168,9 +185,16 @@ async def main():
                 action=args.action,
                 control=args.control,
                 reconnects=args.reconnects,
+                observer=observer,
             )
         finally:
             await link.close()
+
+
+async def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    options(ap)
+    await run(ap, ap.parse_args())
 
 
 if __name__ == "__main__":

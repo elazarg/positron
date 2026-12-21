@@ -119,6 +119,29 @@ similar symptoms. There is no record of a USB disconnect or specific
 radio error during the original physical freeze. An interrupted
 Bluetooth read alone cannot establish either.
 
+### Following the map live
+
+The Predator run used separate trace and status commands. The new
+[controller viewer](../dev_cycle/README.md#follow-the-trial-onto-the-map)
+ran against the same image in [two guest cycles](input-radio/v0.13.14/watch.json).
+It replayed the [KVM](input-radio/v0.13.14/kvm/watch.frames) and
+[TCG](input-radio/v0.13.14/tcg/watch.frames) traces and switched to
+the map on the existing connection. A keyboard selection earned no
+click. After the mouse selected Processor the simulated peer lost
+the reply to the viewer's read.
+
+Both guests recovered the Processor receipt after reconnecting, with
+five reports and eight frames. **R** closed the map, preserved the
+last click and resumed input frames. Each lab then acknowledged a
+single request to return to B. KVM used three connections, including
+one extra reconnection before the map. TCG used two.
+
+A [second pair of cycles](input-radio/v0.13.14/watch-full.json) used
+the full firmware path and deliberately lost a read after insertion
+as well as the click receipt. Both recovered the same result. KVM
+used three observer connections and TCG used four. The viewer has
+yet to run through this transition on the Predator.
+
 ### Rehearsals
 
 Both [short-path cycles](input-radio/v0.13.14/cycle.json) and

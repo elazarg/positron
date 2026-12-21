@@ -16,7 +16,6 @@ from bench.ble_usb import Controller
 from bench.boot_cycle import media, operator, ovmf, rehearse, stall
 from bench.input_lab.wire import Frame, check
 from bench.input_radio import fixture
-from bench.input_radio.monitor import Observer
 from bench.portable_boot import drivers, managed
 from bench.portable_boot.guest import Guest
 from bench.x86_ble import Peer
@@ -24,6 +23,7 @@ from tools.boot_cycle import build as slots
 from tools.boot_cycle import release
 
 from . import build, guest, pointer, preview, protocol, route, startup
+from .watch import MapObserver
 
 
 async def dashboard(radio, capture):
@@ -79,7 +79,9 @@ def live_radio(radio):
         task.join(timeout=2)
 
 
-async def cycle(key, accel, kit, confirmed, image, output, *, short, drop_read=False):
+async def cycle(
+    key, accel, kit, confirmed, image, output, *, short, drop_read=False, drop_map=False
+):
     files, arena, fw = kit
     entry, _info = startup.profile(files)
     trace_key = secrets.token_bytes(16)
@@ -146,7 +148,7 @@ async def cycle(key, accel, kit, confirmed, image, output, *, short, drop_read=F
                 await asyncio.sleep(0.75)
                 peer = TrialPeer(radio)
                 peer.connect()
-                link = Observer(peer, trace_key, reconnects=2)
+                link = MapObserver(peer, trace_key, reconnects=3)
                 seen = Frame.read(await link.read(None))
                 current = await protocol.identify(
                     link.monitor,
@@ -162,7 +164,7 @@ async def cycle(key, accel, kit, confirmed, image, output, *, short, drop_read=F
                 screen.save(output / "trial.png")
                 print(accel, "plug", flush=True)
                 final, mouse = await pointer.exercise(
-                    screen, link, seen, output, drop_read=drop_read
+                    screen, link, seen, output, drop_read=drop_read, drop_map=drop_map
                 )
                 check(not drop_read or peer.connections > 1, "Missing reconnect")
                 print(accel, "finish", flush=True)
@@ -212,6 +214,7 @@ async def cycle(key, accel, kit, confirmed, image, output, *, short, drop_read=F
                     "trial": current.public(),
                     "pointer": mouse,
                     "dropped_read": drop_read,
+                    "dropped_map_read": drop_map,
                     "observer_connections": peer.connections,
                     "returned_without_reset": True,
                     "trial_consumed": True,
@@ -245,6 +248,11 @@ async def main():
     parser.add_argument(
         "--drop-read", action="store_true", help="Lose one observer read after hotplug"
     )
+    parser.add_argument(
+        "--drop-map-read",
+        action="store_true",
+        help="Lose the click receipt and follow R to the menu",
+    )
     args = parser.parse_args()
     dest = args.output
     dest.mkdir(parents=True)
@@ -266,6 +274,7 @@ async def main():
                     path,
                     short=not args.full_path,
                     drop_read=args.drop_read,
+                    drop_map=args.drop_map_read,
                 )
             )
     (dest / "checks.json").write_text(

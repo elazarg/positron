@@ -104,9 +104,12 @@ contract and name any additional device or authority it needs.
   Removing the simulated radio in both older guests overwrote the
   header. Both new guests kept the map. The original physical cause
   remains unconfirmed.
-- [ ] Keep observing through the handoff to the map. Recover an interrupted
-  read without resending a cue. Check a live map receipt before **R** on
-  the Predator and account for any gaps in Bluetooth coverage.
+- [x] [Follow the trial onto the map](bench/dev_cycle/README.md#follow-the-trial-onto-the-map)
+  in both guests. Recover a lost click receipt without repeating a cue
+  and return to reading the menu after **R**.
+- [ ] Check the continuous viewer on the Predator before **R**. Measure
+  any Bluetooth gaps and distinguish loss of the controller connection
+  from failure of the radio service inside the trial.
 - [ ] Identify the built-in pad using an explicit
   firmware description before making any I²C transaction. A catalog
   address alone cannot establish the device type.

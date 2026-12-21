@@ -59,6 +59,10 @@ from 572 new reports and handled two card clicks. The header stayed intact
 through rapid movement. Bluetooth status reads failed during the check.
 After **R** the controller verified the final click and returned the
 machine to v0.13.4 on request. The raw touchpad remains unavailable.
+The [continuous viewer](bench/dev_cycle/README.md#follow-the-trial-onto-the-map)
+now follows the trace through replay, map clicks and **R**. Both guests
+recovered a deliberately interrupted click read. The Predator repeat
+used separate trace and status commands.
 
 The ordinary v0.13.6 ZIP still includes a mouse driver. The original
 paired v0.13.6 kit is [backed up on the controller](bench/dev_cycle/README.md#prepare-or-restore-the-stick).

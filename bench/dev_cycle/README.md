@@ -56,16 +56,27 @@ alone as a successful restart.
 
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle status
-uv run --no-project --with bleak==3.1.0 python -m bench.input_radio.monitor --control
+uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle watch --control --reconnects 30
 ```
+
+## Follow the trial onto the map
+
+**watch** follows the paired trial until interrupted. Without **--control**
+it only reads. The optional **--save** takes a new path for private
+input frames. The map counters go to the terminal and stay out of the
+recording. Use **--details** for raw reports. Keep recordings and terminal
+logs on the controller. An ordinary assisted boot uses the
+[stand-alone monitor](../input_radio/README.md) instead.
 
 With zero USB mice in the inventory, send **2** from this controller.
 Wait for **Plug in one USB mouse** and connect just one standalone USB
 boot mouse. A local **W** starts the same wait. **R** cancels. The
 [cue guide](../input_lab/README.md#run-it-on-a-pc) covers the task.
 After a raw USB pass, press **Enter** and click **Processor** on the map.
-Leave it selected. Type **quit** in the controller terminal before asking
-for the receipt. Only a press and release through the inferred input
+Leave it selected until the viewer reports Processor. Move the mouse
+quickly, click Bluetooth, then press **R** to return to the input menu.
+The viewer displays changed map readings after replay and resumes
+input frames on refresh. Only a press and release through the inferred input
 on the same card can set the last-card field. The map records it after
 presenting the selection. The last click remains visible in **status**
 after **R** until the next map starts. Keyboard navigation does not earn
@@ -79,6 +90,12 @@ The exit field distinguishes **refresh** (R), **input_lost** and
 **display_failed**. A receipt can show input and drawing progress even
 if the panel looks stale. It cannot verify the pixels on the real screen.
 The controller also accepts older receipts that lack this object.
+
+If a read is interrupted, the viewer rechecks the image identity on
+reconnection. It can miss clicks during a gap. A changed image stops
+the viewer. A cue with an uncertain outcome is never sent again
+automatically. Type **quit** when running with **--control**, or press
+**Ctrl+C** in read-only mode, before using **status** or **finish**.
 
 The [first physical pass](../results/INPUT-RADIO.md#learning-from-a-physical-mouse)
 included a partial screen freeze and an unexpected return to the
@@ -186,9 +203,16 @@ per guest before reconnecting and asking the lab to finish.
 ```sh
 TMP=$(mktemp -d)
 python3 -m bench.dev_cycle.rehearse --full-path --drop-read --output "$TMP/reconnect"
+python3 -m bench.dev_cycle.rehearse --drop-map-read --output "$TMP/watch"
+python3 -m bench.dev_cycle.rehearse --full-path --drop-read --drop-map-read --output "$TMP/watch-full"
 python3 -m bench.dev_cycle.dwell --motion --seconds 2 --output "$TMP/motion"
 python3 -m bench.dev_cycle.dwell --output "$TMP/dwell"
 ```
+
+The [viewer rehearsal](../results/INPUT-RADIO.md#following-the-map-live)
+drops the read after the Processor click. It checks that the viewer
+recovers the card through a fresh connection and follows **R** back
+to the menu before requesting a return to the dashboard.
 
 For a paired control, rebuild the earlier source with the same toolchain.
 The harness checks the entire earlier build manifest before booting.

@@ -1,16 +1,15 @@
 """Exercise the signed trial through ordinary USB insertion, BLE cues and a map click."""
 
 import asyncio
+from io import BytesIO
 
 from bench.input_lab import build, check_link, run
-from bench.input_lab.replay import replay
-from bench.input_lab.wire import FRAME, Frame, Trial, check
+from bench.input_lab.monitor import Reader
+from bench.input_lab.wire import Frame, check
 from bench.portable_boot.observe import wait
 
-from . import protocol
 
-
-async def exercise(vm, link, menu, output, *, drop_read=False):
+async def exercise(vm, link, menu, output, *, drop_read=False, drop_map=False):
     check(await link.command(menu, "2"), "Plug request unconfirmed")
     pending = Frame.read(await link.read(None))
     check(
@@ -58,14 +57,15 @@ async def exercise(vm, link, menu, output, *, drop_read=False):
     run.click(vm)
     wait(vm.capture, lambda s: s.says(40, 104, "Check passed", run.GREEN, 2), "pass")
     vm.save(output / "pass.png")
-    t = Trial()
-    raw = bytearray()
-    while not t.complete() and len(raw) < 24 * FRAME:
-        block = await link.read(t)
-        t.accept(Frame.read(block))
-        raw.extend(block)
-    (output / "plug.frames").write_bytes(raw)
-    result = replay(t)
+    raw = BytesIO()
+    reader = Reader(output=raw)
+    for _ in range(24):
+        await link.collect(reader)
+        if reader.finished:
+            break
+    check(reader.finished, "Missing final replay")
+    (output / "plug.frames").write_bytes(raw.getvalue())
+    result = reader.result
     check(
         result["verdict"] == "passed"
         and result["samples"] == 30
@@ -75,23 +75,25 @@ async def exercise(vm, link, menu, output, *, drop_read=False):
     )
     vm.press("ret")
     wait(vm.capture, lambda s: s.home(build.VERSION), "learned map")
-    before = await protocol.identify(link.monitor)
+    await link.collect(reader)
+    before = link.latest
     check(before.on_map and not before.last_card, "Wrong map state")
     vm.press("2")
-    check(
-        not (await protocol.identify(link.monitor)).last_card,
-        "Keyboard was counted as a mouse",
-    )
+    await link.collect(reader)
+    check(not link.latest.last_card, "Keyboard was counted as a mouse")
     vm.press("0")
     for _ in range(3):
         vm.mouse(-20, -24)
     run.click(vm)
     wait(vm.capture, lambda s: s.selected("PROCESSOR"), "Processor click")
     vm.save(output / "processor.png")
-    current = await protocol.identify(link.monitor)
+    connections = link.link.connections
+    link.link.drop = drop_map
+    await link.collect(reader)
+    current = link.latest
     check(current.on_map and current.last_card == 2, "Click not reported")
     check(current.map and current.map.frames >= 3, "Missing presentation receipt")
-    return current, {
+    evidence = {
         **check_link.summary(result),
         "selected_by": result["selected_by"],
         "access": result["reply"],
@@ -100,3 +102,20 @@ async def exercise(vm, link, menu, output, *, drop_read=False):
         "map": current.public()["map"],
         "keyboard_counted": False,
     }
+    if drop_map:
+        check(link.link.connections > connections, "Map observation was not resumed")
+        vm.press("r")
+        wait(vm.capture, lambda s: s.says(20, 55, "Choose one input", size=2), "menu")
+        await link.collect(reader)
+        current = link.latest
+        check(
+            not reader.finished
+            and reader.trial.latest.cue == current.cue == 10
+            and reader.trial.latest.session == current.session
+            and not current.on_map
+            and current.last_card == 2
+            and current.map.exit == "refresh",
+            "Missing menu after map refresh",
+        )
+        evidence["after_refresh"] = current.public()
+    return current, evidence
