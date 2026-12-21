@@ -36,7 +36,7 @@ the internal drive must stay out of reach. [Firmware itself can
 write to an EFI partition](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
 even without a boot application.
 
-**[Input Lab v0.13.12](bench/input_lab/README.md)** tests a rule with
+**[Input Lab v0.13.13](bench/input_lab/README.md)** tests a rule with
 no training on the target. Its two-file control runs without pairing.
 **I** shows firmware records and **T** opens the [trace](bench/input_lab/MONITOR.md).
 The [separate observer](bench/input_radio/README.md) can read decisions
@@ -48,10 +48,12 @@ On the Predator it starts the paired v0.13.4 dashboard. Press **P** at
 startup for the portable map. Other machines start portable. The ThinkPad
 can send a one-use trial, restart the Predator, check its identity, read
 the result and return to the confirmed dashboard over Bluetooth.
-[The first cycle](bench/results/INPUT-RADIO.md#development-cycle) worked
-on the Predator. The lab acquired the Logitech at plug-in but firmware
-rejected the first read. The raw pad remains unavailable. Neither result
-tests the learner on physical motion.
+[On the Predator](bench/results/INPUT-RADIO.md#learning-from-a-physical-mouse),
+the lab learned the Logitech's two axes and primary button from cued
+movements. The ThinkPad reproduced all seven decisions from 919 reports.
+The owner clicked Processor using the learned input. **R** worked after
+a partial screen freeze. The confirmed dashboard returned without a
+recorded return request. The raw touchpad is still unavailable.
 
 The ordinary v0.13.6 ZIP still includes a mouse driver. The original
 paired v0.13.6 kit is [backed up on the controller](bench/dev_cycle/README.md#prepare-or-restore-the-stick).

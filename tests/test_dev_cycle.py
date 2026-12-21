@@ -21,6 +21,7 @@ from tools.boot_cycle import build as slots
 
 ROOT = build_x86.ROOT
 RESULTS = ROOT / "bench/results/input-radio/v0.13.12"
+CALLBACKS = RESULTS.with_name("v0.13.13")
 
 
 class PathMatching(unittest.TestCase):
@@ -324,14 +325,19 @@ def recorded(folder, name):
 
 class Evidence(unittest.TestCase):
     def test_same_controls_and_unchanged_input_rule(self):
-        cycle = read(RESULTS, "cycle")
+        for folder in (RESULTS, CALLBACKS):
+            with self.subTest(version=folder.name):
+                self.check_same_controls(folder)
+
+    def check_same_controls(self, folder):
+        cycle = read(folder, "cycle")
         baseline = read(ROOT / "bench/results/input-lab", "rehearsal")["manifest"]
         control = cycle["manifest"]["control"]
         for name in ("learn.c", "layout.c", "trial.h"):
             key = "bench/input_lab/" + name
             self.assertEqual(control["inputs"][key], baseline["inputs"][key])
         for name, count in (("rehearsal", 9), ("handoff", 3), ("portable", 6)):
-            doc = read(RESULTS, name)
+            doc = read(folder, name)
             manifest = doc["manifest"]
             if name != "portable":
                 manifest = manifest["control"]
@@ -359,6 +365,19 @@ class Evidence(unittest.TestCase):
     @unittest.skipUnless(shutil.which("cc"), "Native replay")
     def test_disposable_guests(self):
         self.check_cycles(RESULTS, "PLUG POLLING")
+
+    @unittest.skipUnless(shutil.which("cc"), "Native replay")
+    def test_same_learner_with_plug_callbacks(self):
+        folder = CALLBACKS
+        self.check_cycles(folder, "PLUG CALLBACK")
+        before, after = (read(p, "cycle")["manifest"] for p in (RESULTS, folder))
+        for role in ("trial", "host"):
+            self.assertEqual(before[role]["inputs"], after[role]["inputs"])
+        first, second = (v["control"]["inputs"] for v in (before, after))
+        self.assertEqual(set(first), set(second))
+        self.assertEqual(
+            {k for k in first if first[k] != second[k]}, {"bench/input_lab/source.c"}
+        )
 
     def check_cycles(self, folder, operation):
         cycles = read(folder, "cycle")
@@ -402,10 +421,17 @@ class Evidence(unittest.TestCase):
             data["publication"]["candidate_sha256"], data["trial"]["sha256"]
         )
         self.assertEqual(data["publication"]["done"], data["trial"]["length"])
-        self.assertEqual(data["publication"]["syncs"], 4)
-        for phase in ("observed", "finish"):
+        # The first trial also clears and flushes the old A record.
+        retire = int(bool(data["before"]["kind_a"]))
+        self.assertEqual(data["publication"]["syncs"], 3 + retire)
+        self.assertEqual(
+            data["publication"]["writes"],
+            (data["trial"]["length"] + 4095) // 4096 + 1 + retire,
+        )
+        last = "finish" if folder == RESULTS else "after_refresh"
+        for phase in ("observed", last):
             self.assertLessEqual(data["trial"].items(), data[phase].items())
-        self.assertTrue(data["restart_acknowledged"] and data["return_acknowledged"])
+        self.assertTrue(data["restart_acknowledged"])
         self.assertEqual(data["selection"]["selected"], 1)
         after = data["returned"]["boot"]
         self.assertEqual(after["sha256"], data["before"]["sha256"])
@@ -418,6 +444,7 @@ class Evidence(unittest.TestCase):
 
     def test_predator_first_read_failed_after_binding(self):
         data = self.check_physical(RESULTS)
+        self.assertTrue(data["return_acknowledged"])
         self.assertEqual(data["previous_reboot_blocked"], 4)
         self.assertEqual(data["route"]["short_match"], 1)
         self.assertEqual(data["route"]["option_port"], 0)
@@ -431,3 +458,42 @@ class Evidence(unittest.TestCase):
         (rest,) = plug["cues"]
         self.assertEqual(rest["reply"]["operation"], "USB READ")
         self.assertEqual(rest["reply"]["efi"], "8000000000000002")
+
+    def test_predator_callback_and_mouse_only_card(self):
+        data = self.check_physical(CALLBACKS)
+        self.assertEqual(data["before"], read(RESULTS, "physical")["returned"]["boot"])
+        (trial,) = data["attempts"]
+        self.assertEqual(trial["reply"]["operation"], "PLUG CALLBACK")
+        self.assertEqual(trial["reply"]["efi"], "0000000000000000")
+        self.assertEqual(trial["selected_by"], "Bluetooth")
+        self.assertEqual(trial["samples"], 919)
+        self.assertEqual(trial["fields"], [[8, 8, 1], [16, 8, 1], [0, 1, 1]])
+        self.assertEqual((trial["verdict"], trial["replay"]), ("passed", "matched"))
+        self.assertEqual(
+            [c["total"] for c in trial["cues"]], [0, 216, 472, 476, 665, 846, 919]
+        )
+        self.assertEqual(
+            [c["cause"] for c in trial["cues"]], ["keyboard"] * 6 + ["report"]
+        )
+        self.assertEqual(
+            [c["next"] for c in trial["cues"]],
+            ["right", "down", "click", "left", "up", "target", "passed"],
+        )
+        self.assertEqual(
+            data["after_refresh"]["last_card"], data["operator_confirmed_card"]
+        )
+        self.assertEqual(data["operator_confirmed_card"], 2)
+        self.assertFalse(data["after_refresh"]["on_map"])
+        self.assertTrue(data["operator_reported_partial_freeze"])
+        self.assertTrue(data["operator_reported_refresh_worked"])
+        self.assertFalse(data["finish_requested"])
+        self.assertEqual(data["return_cause"], "unobserved")
+        self.assertNotIn("return_acknowledged", data)
+        self.assertNotIn("reports", trial)
+        time = trial["timing"]
+        self.assertEqual(
+            time["mean_feed_us"],
+            round(
+                1000 * time["feed_ticks"] / (trial["samples"] * time["ticks_per_ms"]), 3
+            ),
+        )

@@ -196,9 +196,132 @@ static void synchronous(void) {
     assert(receive(&p) < 0 && !strcmp(diagnostic.step, "USB READ") && diagnostic.detail == 4);
 }
 
+/* Plug-in and teardown as seen from the firmware driver model. */
+static struct usb plugged;
+static int visible, opened, registered, decline;
+static interrupt_fn deliver;
+
+static u64 configuration(struct usb *u, u8 *out) {
+    assert(u == &plugged);
+    const u8 cfg[] = {9, 2, 34, 0, 1, 1, 0, 0x80, 50};
+    memcpy(out, cfg, sizeof(cfg));
+    return 0;
+}
+
+static u64 enumerate(u32 type, const struct guid *id, void *key, u64 *size, void **out) {
+    assert(type == 2 && id == &usb_id && !key && *size >= 2 * sizeof(void *));
+    if (!visible) return 0x800000000000000eULL;
+    *size = visible * sizeof(void *);
+    for (int i = 0; i < visible; ++i) out[i] = &plugged + i;
+    return 0;
+}
+
+static u64 resolve(void *dev, const struct guid *id, void **out) {
+    assert(visible && id == &usb_id);
+    *out = &plugged;
+    return dev == &plugged || visible == 2 ? 0 : UNSUPPORTED;
+}
+
+static u64 add_binding(void **h, const struct guid *id, u32 kind, void *object) {
+    assert(*h == image && id == &binding_id && !kind && object == &driver);
+    ++registered;
+    return 0;
+}
+
+static u64 acquire(void *dev, const struct guid *id, void **u, void *who, void *controller,
+                   u32 attributes) {
+    assert(dev == &plugged && controller == dev && who == image && attributes == 0x10 && !opened);
+    opened = 1;
+    return resolve(dev, id, u);
+}
+
+static u64 close_port(void *dev, const struct guid *id, void *who, void *controller) {
+    assert(dev == &plugged && controller == dev && who == image && id == &usb_id);
+    assert(opened && !deliver);
+    opened = 0;
+    return 0;
+}
+
+static u64 try_driver(void *dev, void **list, void *path, u8 recursive) {
+    assert(dev == &plugged && list[0] == image && !list[1] && !recursive && !path);
+    return start(&driver, dev, path);
+}
+
+static u64 end_driver(void *dev, void *who, void *child) {
+    assert(dev == &plugged && who == image && !child);
+    return stop(&driver, dev, 0, 0);
+}
+
+static u64 register_input(struct usb *u, u8 ep, u8 on, u64 interval, u64 size, interrupt_fn cb,
+                          void *context) {
+    assert(u == &plugged && opened && ep == 0x81 && !context);
+    if (on) {
+        assert(interval && size == 8 && cb && !deliver);
+        if (decline) return UNSUPPORTED;
+    } else
+        assert(!interval && !size && !cb && deliver);
+    deliver = cb;
+    return 0;
+}
+
+static void insertion(void) {
+    static struct services firmware = {.handle = resolve,
+                                       .locate = enumerate,
+                                       .install = add_binding,
+                                       .open = acquire,
+                                       .release = close_port,
+                                       .connect = try_driver,
+                                       .disconnect = end_driver};
+    plugged = (struct usb){.config = configuration,
+                           .interface = get_iface,
+                           .endpoint = endpoint_info,
+                           .interrupt = register_input,
+                           .transfer = {sync_read}};
+    setup(&firmware, &firmware, owner);
+    selected = MENU;
+    attached = port = 0;
+    struct layout l = {0};
+    unsigned n;
+    const char *error;
+    visible = 1;
+    assert(arm(&l) && !registered && !opened);
+    visible = 0;
+    assert(!arm(&l) && registered == 1 && !arrived(&n, &error) && !n);
+    assert(detach() && !waiting);
+    visible = 1;
+    assert(supports(&driver, &plugged, 0) == UNSUPPORTED);
+    visible = 0;
+    assert(!arm(&l));
+    visible = 2;
+    assert(arrived(&n, &error) < 0 && error && !opened && !deliver);
+    visible = 0;
+    assert(!arm(&l));
+    visible = 1;
+    assert(!start(&driver, &plugged, 0));
+    assert(arrived(&n, &error) == 1 && n == 1 && !error);
+    assert(!strcmp(diagnostic.step, "PLUG CALLBACK") && deliver && !polling);
+    struct packet p;
+    u8 data[] = {0, 40, 0, 0};
+    assert(!receive(&p));
+    assert(!deliver(data, sizeof(data), 0, 0));
+    assert(receive(&p) == 1 && p.bytes == 4 && !memcmp(data, p.data, 4));
+    assert(!deliver(0, 0, 0, 4));
+    assert(receive(&p) < 0 && diagnostic.detail == 4);
+    assert(detach() && !opened && !deliver && !valid());
+    visible = 0;
+    assert(!arm(&l));
+    decline = visible = 1;
+    assert(arrived(&n, &error) == 1 && polling && !deliver && diagnostic.status == UNSUPPORTED);
+    assert(!strcmp(diagnostic.step, "PLUG POLLING"));
+    reply = 0;
+    assert(receive(&p) == 1 && p.bytes == 4 && !memcmp(p.data, "abcd", 4));
+    assert(detach() && !opened && registered == 1);
+}
+
 int main(void) {
     decoded();
     raw();
     synchronous();
+    insertion();
     return 0;
 }

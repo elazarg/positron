@@ -4,6 +4,84 @@
 and advanced a real trial over Bluetooth. In QEMU the two configurations
 saw the same 30 mouse reports and made the same seven decisions.
 
+## Learning from a physical mouse
+
+**21–22 December 2026, v0.13.13-lab.** On the Predator a guided,
+untrained rule turned USB reports into a working pointer. The same
+wired Logitech that produced zero samples in [the polling run](#development-cycle)
+delivered **919 reports** with callbacks. After calibration the owner
+used the mouse to select **Processor**. The application independently
+recorded a press and release on card 2. The keyboard cannot set that
+field. The controller read the receipt after **R** returned to the menu.
+
+The [controller summary](input-radio/v0.13.13/physical.json) contains
+the USB update, observed image, access result, counts, final assignment,
+timing and the last selection. The ThinkPad put the new 80,896-byte
+trial in the empty A slot over Bluetooth. The SanDisk stayed in place.
+The operator sent 80,118 changed bytes, made 21 writes and three flushes,
+verified the copy, requested one boot and reconnected to the expected
+image. The controller armed the binding while no USB mouse was present.
+The owner then plugged it in. The [USB provider](../input_lab/source.c)
+requested callbacks on the single interrupt input endpoint. The owner
+ended the first six prompts with Enter. The target release ended the last.
+
+| Cue | New reports | What the rule did |
+| --- | ---: | --- |
+| Rest | 0 | Established a silent baseline |
+| Right | 216 | Collected horizontal evidence |
+| Down | 256 | Assigned X to bits 8–15 and Y to bits 16–23 |
+| Two clicks | 4 | Assigned bit 0 to the primary button |
+| Left | 189 | Checked the horizontal prediction without refitting |
+| Up | 181 | Checked the vertical prediction without refitting |
+| Target | 73 | Verified a press and release inside the target |
+
+The controller recovered a 5,147-byte trace across Bluetooth
+interruptions. A local re-execution of the same rule reproduced all
+seven decisions. Mean processing time was 0.447 µs per report and
+the maximum was 0.765 µs. These are counter-based measurements of
+the rule alone. The 0.376 µs shortest gap is between foreground
+deliveries from a queue. It cannot measure the mouse's report period,
+screen latency or the rate of independent physical experiments.
+The capture stops at the verdict. The later map click has its own
+receipt. The private recording and session identifiers stay off Git.
+
+**Limits.** The user reported a partial screen freeze and said **R**
+worked. The first return request stopped during the initial status
+check, before sending a finish command. The paired dashboard was
+already available and reported its original B digest, sequence 2,
+an empty slot A and no pending selection. Nobody witnessed a second
+reset. Its cause and the screen issue were unresolved in this run.
+
+The lab already knows how to recognize a standalone USB boot mouse,
+ask firmware for interrupt reports and propose candidate fields.
+No model was fitted on the Predator. The rule needed human cues. The
+Bluetooth and boot programs contain laptop-specific support. This
+does not demonstrate a driver-free boot, learning the USB protocol
+or access to the built-in pad. The experiment changed the request
+for a new plug to prefer callbacks. It did not decode the firmware's
+earlier parameter error or establish a success rate across boots.
+
+### Guest comparison
+
+Both [complete guest cycles](input-radio/v0.13.13/cycle.json) ran
+the same trial image as the Predator. [KVM](input-radio/v0.13.13/kvm/plug.frames)
+and [TCG](input-radio/v0.13.13/tcg/plug.frames) captured 30 reports,
+learned the same assignment, verified a mouse-only card selection and
+returned to B. Earlier rehearsals lost observer progress during or
+after calibration. In one such TCG run the guest still accepted a local
+keypress and recorded a mouse movement. The successful runs were made
+separately with additional host diagnostics. The KVM run used immediate
+insertion and TCG paused 350 ms before plugging in. No guest result
+establishes uninterrupted Bluetooth service.
+
+The [12 portable boots](input-radio/v0.13.13/portable.json),
+[18 observer boots](input-radio/v0.13.13/rehearsal.json) and
+[six handoff boots](input-radio/v0.13.13/handoff.json) ran the same
+input module. Compare their image manifests with the polling release.
+Only `source.c` changed among the input module's C and header inputs.
+The original [v0.13.7 learner](input-lab/rehearsal.json), layout
+and trial definition have identical source digests.
+
 ## Development cycle
 
 **Can an experiment give the machine back to the operator?** Yes.

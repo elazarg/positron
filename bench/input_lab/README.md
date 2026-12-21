@@ -8,7 +8,7 @@ stopped before raw reports reached the learner. **v0.13.8-lab** added a
 assignment. The [ordinary portable build](../../worlds/portable/README.md)
 stays at v0.13.6.
 
-**v0.13.12-lab** is the two-file control for the
+**v0.13.13-lab** is the two-file control for the
 [Bluetooth experiment](../input_radio/README.md). A separate parent
 application supplies the optional radio. These instructions describe
 the control. The [assisted physical trials](../results/INPUT-RADIO.md#on-the-predator)
@@ -25,7 +25,7 @@ guide for startup, return, recovery and restoration.
 
 Leave external pointing devices unplugged. Choose the UEFI stick in
 the one-time boot menu (**F12** on the lab laptops). Leave the stick in.
-Look for **INPUT LAB / V0.13.12-LAB**. A regular map without the lab means
+Look for **INPUT LAB / V0.13.13-LAB**. A regular map without the lab means
 the experiment did not start. Open **D** to check the module status. The
 lab needs a keyboard and a working graphics service. It has no pairing,
 network or automatic handoff to a laptop dashboard.
@@ -79,8 +79,14 @@ for this insertion. It checks the interface again after enumeration.
 already owns the mouse the lab cannot take it by this route.
 
 Follow the prompts from REST. **T** distinguishes an open from the
-first delivered report. The [first physical try](../results/INPUT-RADIO.md#development-cycle)
-opened the interface and failed on the first synchronous read.
+first delivered report. On a new plug the lab requests
+[asynchronous USB interrupt transfers](https://uefi.org/specs/UEFI/2.9_A/17_Protocols_USB_Support.html).
+If registration fails it tries synchronous polling. A delivery error
+after a successful registration invalidates the trial. On the Predator
+the [polling trial](../results/INPUT-RADIO.md#development-cycle) stopped
+at its first read and the [callback trial](../results/INPUT-RADIO.md#learning-from-a-physical-mouse)
+passed through a real map click. Those physical trials used the
+development profile.
 
 ## Borrow a USB mouse
 

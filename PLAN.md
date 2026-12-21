@@ -86,9 +86,13 @@ contract and name any additional device or authority it needs.
   Simple Pointer protocol on an occupied interface. The fresh plug
   [opened successfully](bench/results/INPUT-RADIO.md#development-cycle).
   Its first synchronous read failed before the learner saw any samples.
-- [ ] Try callbacks on the new connection. Score physical reports, a
-  prediction on reversed motion, a map click and subsequent driver
-  service separately. Keep the observer outside the assignment.
+- [x] [Learn from physical USB reports](bench/results/INPUT-RADIO.md#learning-from-a-physical-mouse).
+  Callbacks delivered 919 reports on the Predator. The rule passed
+  reverse movements and a target click. The user and the controller
+  independently confirmed a Processor selection through the learned input.
+- [ ] Explain the partial screen freeze and unrequested return. Check
+  sustained motion and a trial left idle beyond the firmware boot timeout.
+  Verify the return command after a long session.
 - [ ] Identify the built-in pad using an explicit
   firmware description before making any I²C transaction. A catalog
   address alone cannot establish the device type.

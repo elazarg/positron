@@ -6,7 +6,7 @@ at the two-second prompt for the ordinary portable map. Other machines
 start portable. Keep the SanDisk inserted during a session.
 
 The confirmed generation 13 dashboard is **v0.13.4** in slot B. The
-input lab is **v0.13.12-lab** in slot A for one boot. The controller
+input lab is **v0.13.13-lab** in slot A for one boot. The controller
 publishes a signed trial and requests one restart. Before execution the
 selector clears the trial record and verifies that it is empty. Returning
 from the trial starts B in the same boot. A full reboot after consumption
@@ -65,9 +65,13 @@ boot mouse. A local **W** starts the same wait. **R** cancels. The
 [cue guide](../input_lab/README.md#run-it-on-a-pc) covers the task.
 After a raw USB pass, press **Enter** and click **Processor** on the map.
 Leave it selected. Type **quit** in the controller terminal before asking
-for the receipt. The receipt reports a click on card 2 only after a press
-and release on that card through the inferred input. Keyboard navigation
-does not earn a pointer result.
+for the receipt. Only a press and release through the inferred input
+on the same card can set the last-card field. The last click remains
+visible in **status** after **R** until the next map starts.
+Keyboard navigation does not earn a pointer result.
+The [first physical pass](../results/INPUT-RADIO.md#learning-from-a-physical-mouse)
+included a partial screen freeze and an unexplained return to the
+dashboard. Read the trace before refreshing or ending the experiment.
 
 ```sh
 uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle status

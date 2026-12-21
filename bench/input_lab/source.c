@@ -289,7 +289,10 @@ static const char *arm(struct layout *layout) {
         return "Unplug the USB mouse, then press R and W.";
     }
     if (!install()) return "Driver binding unavailable.";
-    prefer_sync = 1;
+    /* Request asynchronous delivery on insertion. Some hosts accept a
+     * binding but reject the first synchronous interrupt transfer. Keep
+     * polling as the fallback when registration itself is unavailable. */
+    prefer_sync = 0;
     prepare(USB_RAW, layout);
     diagnostic.denied = 5;
     note("WAIT FOR PLUG", 0, 0);

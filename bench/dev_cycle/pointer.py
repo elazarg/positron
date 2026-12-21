@@ -1,5 +1,7 @@
 """Exercise the signed trial through ordinary USB insertion, BLE cues and a map click."""
 
+import asyncio
+
 from bench.input_lab import build, check_link, run
 from bench.input_lab.replay import replay
 from bench.input_lab.wire import FRAME, Frame, Trial, check
@@ -21,6 +23,9 @@ async def exercise(vm, link, menu, output):
         "plug request",
     )
     vm.save(output / "plug.png")
+    # Let the emulated controller deliver its last HCI completion before
+    # USB enumeration. A real user also needs time to insert the device.
+    await asyncio.sleep(0.35)
     vm.qmp.execute(
         "device_add", driver="usb-mouse", id="pointer", bus="xhci.0", port="3"
     )
@@ -63,7 +68,7 @@ async def exercise(vm, link, menu, output):
     check(
         result["verdict"] == "passed"
         and result["samples"] == 30
-        and result["reply"]["operation"] == "PLUG POLLING"
+        and result["reply"]["operation"] == "PLUG CALLBACK"
         and result["selected_by"] == "Bluetooth",
         "Unexpected USB input",
     )
