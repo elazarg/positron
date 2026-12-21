@@ -4,6 +4,28 @@ Execution plan for `DESIGN.md`. The design is the authority; where this plan and
 
 Ordering rule (from DESIGN.md §14): **research risk first, engineering risk last.** The mind is in the loop from day one; hypervisor-grade work comes at the end. Each milestone ends with a go/no-go review against the falsification criteria (DESIGN.md §13) it feeds.
 
+## Portable POSITRON
+
+Make the local workspace useful on the capabilities a machine supplies.
+Treat the ThinkPad and Predator as optional specializations. New work
+on interaction and decision-making should start with the portable
+contract and name any additional device or authority it needs.
+
+- [x] Start an offline [workspace](worlds/portable/README.md) from a
+  standalone x86-64 UEFI application. Retain edits through view changes
+  and discovery. [24 guest boots](bench/results/PORTABLE-BOOT.md) cover
+  a text console, multiple chipsets, single-input operation and mouse replacement.
+- [x] Offer laptop startup only in the optional managed package. Verify
+  that a mismatch stays local and an unconfirmed upgrade falls back.
+  The v0.13.5 results are from guests. The physical SanDisk is on v0.13.4.
+- [ ] Repeat on an unfamiliar PC with spare media, then on both laptops.
+  Record the display and independently observed input before assuming
+  the firmware exposes the same devices as OVMF.
+- [ ] Give the local operator the portable inventory and current draft.
+  Keep one task through a change of input, presenter or reasoning worker.
+  Reuse the existing workspace tests for stale results and missing stores.
+  Leave the internal Windows disk outside the storage plan.
+
 ## Shared Rust gate
 
 - [x] Use one allocation-free PXPT decoder and dispatcher for memory,

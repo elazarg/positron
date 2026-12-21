@@ -10,10 +10,19 @@ enum { SIGNED_HEADER=32768, PATCH, COMMIT, REBOOT, CLOSE, SELECT_USB };
 
 static int start(struct service *api) {
     const struct boot_info *screen=(void *)(base+0x120f0);
+    /* The new companion is bound to the portable package. Keep version
+     * 86 reproducible for the already deployed service and recovery. */
+#if POS_VERSION == 87
+    if (screen->image_size<0x8be008 ||
+        !same((const u8 *)(base+0x1206c),(const u8 *)"7d99ef0b660487db",16)) return fail(1);
+#elif POS_VERSION == 86
     if (screen->image_size<0x8be008 || (
         !same((const u8 *)(base+0x1206c),(const u8 *)"632dfacf4b6ffea4",16) &&
         !same((const u8 *)(base+0x1206c),(const u8 *)"73a917944334767b",16) &&
         !same((const u8 *)(base+0x1206c),(const u8 *)"d6a85b17e624fa29",16))) return fail(1);
+#else
+#error Missing USB service layout
+#endif
     ticket=*(struct ticket **)(base+0x8be000);
     if (!ticket || ticket->magic!=TICKET_MAGIC || !ticket->work || !ticket->running ||
         ticket->work==ticket->running || ticket->length<512 || ticket->length>WINDOW ||

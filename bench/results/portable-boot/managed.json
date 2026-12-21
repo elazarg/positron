@@ -1,0 +1,263 @@
+{
+  "version": "v0.13.5",
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "boots": [
+        {
+          "case": "ordinary",
+          "workspace": "portable",
+          "typed": true,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "Predator",
+          "workspace": "dashboard",
+          "receiver": "7d99ef0b660487db",
+          "generation": 13,
+          "version_in_pixels": "v0.13.5",
+          "retries": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "ThinkPad",
+          "workspace": "dashboard",
+          "receiver": "7d99ef0b660487db",
+          "generation": 13,
+          "version_in_pixels": "v0.13.5",
+          "retries": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "wrong-port",
+          "workspace": "portable",
+          "typed": true,
+          "radio_commands": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "wrong-display",
+          "workspace": "portable",
+          "typed": true,
+          "radio_commands": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "space",
+          "workspace": "portable",
+          "typed": true,
+          "radio_commands": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "missing-firmware",
+          "workspace": "recovery pad",
+          "typed": true,
+          "radio_commands": 2,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        }
+      ],
+      "upgrade": {
+        "boots": [
+          {
+            "version": "v0.13.4",
+            "service": 86,
+            "service_header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+            "slot": 1,
+            "kind": 2,
+            "operation": "stage",
+            "guest_reset": false,
+            "done": 1939968,
+            "writes": 476,
+            "syncs": 4,
+            "changed_bytes_sent": 49955
+          },
+          {
+            "version": "v0.13.5",
+            "service": 87,
+            "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+            "slot": 0,
+            "kind": 1,
+            "operation": "skip",
+            "guest_reset": true
+          },
+          {
+            "version": "v0.13.4",
+            "service": 86,
+            "service_header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+            "slot": 1,
+            "kind": 2,
+            "operation": "stage",
+            "guest_reset": true,
+            "done": 1939968,
+            "writes": 475,
+            "syncs": 3,
+            "changed_bytes_sent": 49955
+          },
+          {
+            "version": "v0.13.5",
+            "service": 87,
+            "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+            "slot": 0,
+            "kind": 1,
+            "operation": "confirm",
+            "guest_reset": true,
+            "done": 1939968,
+            "writes": 1,
+            "syncs": 1,
+            "changed_bytes_sent": 0
+          },
+          {
+            "version": "v0.13.5",
+            "service": 87,
+            "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+            "slot": 0,
+            "kind": 2,
+            "operation": "inspect",
+            "guest_reset": true
+          }
+        ],
+        "retries": 0,
+        "previous_preserved": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0
+      }
+    },
+    {
+      "accelerator": "tcg",
+      "boots": [
+        {
+          "case": "ordinary",
+          "workspace": "portable",
+          "typed": true,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "Predator",
+          "workspace": "dashboard",
+          "receiver": "7d99ef0b660487db",
+          "generation": 13,
+          "version_in_pixels": "v0.13.5",
+          "retries": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "ThinkPad",
+          "workspace": "dashboard",
+          "receiver": "7d99ef0b660487db",
+          "generation": 13,
+          "version_in_pixels": "v0.13.5",
+          "retries": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "wrong-port",
+          "workspace": "portable",
+          "typed": true,
+          "radio_commands": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "wrong-display",
+          "workspace": "portable",
+          "typed": true,
+          "radio_commands": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "space",
+          "workspace": "portable",
+          "typed": true,
+          "radio_commands": 0,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        },
+        {
+          "case": "missing-firmware",
+          "workspace": "recovery pad",
+          "typed": true,
+          "radio_commands": 2,
+          "usb_unchanged": true,
+          "nvme_unchanged": true
+        }
+      ],
+      "upgrade": {
+        "boots": [
+          {
+            "version": "v0.13.4",
+            "service": 86,
+            "service_header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+            "slot": 1,
+            "kind": 2,
+            "operation": "stage",
+            "guest_reset": false,
+            "done": 1939968,
+            "writes": 476,
+            "syncs": 4,
+            "changed_bytes_sent": 49955
+          },
+          {
+            "version": "v0.13.5",
+            "service": 87,
+            "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+            "slot": 0,
+            "kind": 1,
+            "operation": "skip",
+            "guest_reset": true
+          },
+          {
+            "version": "v0.13.4",
+            "service": 86,
+            "service_header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+            "slot": 1,
+            "kind": 2,
+            "operation": "stage",
+            "guest_reset": true,
+            "done": 1939968,
+            "writes": 475,
+            "syncs": 3,
+            "changed_bytes_sent": 49955
+          },
+          {
+            "version": "v0.13.5",
+            "service": 87,
+            "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+            "slot": 0,
+            "kind": 1,
+            "operation": "confirm",
+            "guest_reset": true,
+            "done": 1939968,
+            "writes": 1,
+            "syncs": 1,
+            "changed_bytes_sent": 0
+          },
+          {
+            "version": "v0.13.5",
+            "service": 87,
+            "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+            "slot": 0,
+            "kind": 2,
+            "operation": "inspect",
+            "guest_reset": true
+          }
+        ],
+        "retries": 0,
+        "previous_preserved": true,
+        "nvme_unchanged": true,
+        "nvme_write_or_discard_attempts": 0
+      }
+    }
+  ]
+}

@@ -19,6 +19,8 @@ from tools.boot_cycle import build
 HERE = Path(__file__).parent
 VERSION = 86
 PROGRAM = "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24"
+PORTABLE_VERSION = 87
+PORTABLE_PROGRAM = "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe"
 PROBE = "5d7432bcdfa1d64c5fb9f89bd601331a7b6932e2351851c1499c52814fce90cb"
 SIGNED_HEADER, PATCH, COMMIT, REBOOT, CLOSE, SELECT_USB = range(32768, 32774)
 READY, RECEIVING, WRITING, READING, FINISHED, RESTARTING, STOPPED, SELECTED = range(
@@ -64,6 +66,11 @@ REASONS = (
 
 def program(prior, key, *, inspect_only=False):
     source = "inspect" if inspect_only else "service"
+    version, digest = VERSION, PROGRAM
+    if inspect_only:
+        version, digest = 82, PROBE
+    elif prior["receiver"] == touch_observer.PORTABLE_SOURCE:
+        version, digest = PORTABLE_VERSION, PORTABLE_PROGRAM
     includes = [HERE / "usb.h", build.ROOT / "format.h"]
     if not inspect_only:
         includes.extend(
@@ -75,8 +82,8 @@ def program(prior, key, *, inspect_only=False):
         raw, meta = wifi_board.template(
             Path(tmp),
             HERE / f"{source}.c",
-            82 if inspect_only else VERSION,
-            PROBE if inspect_only else PROGRAM,
+            version,
+            digest,
             prior=prior,
             includes=includes,
         )
@@ -246,7 +253,7 @@ async def maintenance(op, key):
         state = await touch.active_revision(op)
         check(
             state["trial"] == 2
-            and state["generation"] == VERSION
+            and state["generation"] == meta["trial"]
             and state["digest"] == release[24:56].hex(),
             "Wrong maintenance program",
         )

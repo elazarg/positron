@@ -14,6 +14,7 @@ from tests.test_x86_media import loader
 from tools import (
     build_x86,
     kloc,
+    portable,
     touch_boot,
     touch_desktop,
     touch_observer,
@@ -31,11 +32,17 @@ class GateTests(unittest.TestCase):
         observer = set(touch_observer.observer_sources()) | set(touch_desktop.EXTRA)
         boot = {
             "touch/boot/" + name
-            for name in (*touch_boot.STUBS, "console.S", "handoff.h")
+            for name in (*touch_boot.STUBS, "console.S", "handoff.h", "portable.S",
+                         "local.h", "portable.h")
+        }
+        workspace = {
+            name.removeprefix("gate/x86/")
+            for name in portable.inputs(laptops=True) if name.startswith("gate/x86/")
         }
         self.assertEqual(
-            set(relative), set().union(*images, observer, touch_startup.STARTUP, boot)
+            set(relative), set().union(*images, observer, touch_startup.STARTUP, boot, workspace)
         )
+        self.assertLessEqual(portable.line_count(laptops=True), kloc.BUDGETS["stage1"])
         self.assertLessEqual(sum(relative[f] for f in set(images[-1]) | observer), kloc.BUDGETS["stage2"])
         for image in images[:-1]:
             self.assertLessEqual(sum(relative[f] for f in image), kloc.BUDGETS["stage1"])

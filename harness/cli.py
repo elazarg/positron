@@ -312,6 +312,10 @@ def cmd_demo(args) -> int:
 
 
 def cmd_world(args) -> int:
+    if args.which == "portable":
+        from harness.worlds.portable import main as portable_main
+
+        return portable_main(args.rest)
     if args.which == "native":
         from harness.worlds.native.__main__ import main as native_main
 
@@ -354,6 +358,7 @@ def cmd_bench(args) -> int:
         "records": "bench.records",
         "rehearse": "bench.operator.rehearse",
         "portable": "bench.portable",
+        "portable-boot": "bench.portable_boot",
         "federate": "bench.federate",
         "metal-preflight": "bench.m6_preflight",
         "x86-boot": "harness.x86_boot",
@@ -984,13 +989,13 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--keep", help="keep each test process's log in this directory")
     sp.set_defaults(func=cmd_test)
 
-    sp = sub.add_parser("build", help="build gate, recipes and workloads")
+    sp = sub.add_parser("build", help="build a gate, workspace, recipes or workloads")
     sp.add_argument("targets", nargs="*")
     sp.add_argument(
         "--platform",
         default="qemu-virt",
-        choices=["qemu-virt", "beaglev-fire", "x86-uefi", "x86-link", "x86-ble", "x86-touch"],
-        help="gate hardware profile",
+        choices=["qemu-virt", "beaglev-fire", "portable", "x86-uefi", "x86-link", "x86-ble", "x86-touch"],
+        help="hardware or workspace profile",
     )
     sp.set_defaults(func=cmd_build)
 
@@ -1053,7 +1058,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_demo)
 
     sp = sub.add_parser("world", help="install and enter a named starting world")
-    sp.add_argument("which", choices=["interactive", "doom", "servo", "unix", "dos", "records", "native", "tab"])
+    sp.add_argument("which", choices=["interactive", "doom", "servo", "unix", "dos", "records", "native", "tab", "portable"])
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(func=cmd_world)
 
@@ -1076,6 +1081,7 @@ def build_parser() -> argparse.ArgumentParser:
             "records",
             "rehearse",
             "portable",
+            "portable-boot",
             "federate",
             "metal-preflight",
             "x86-boot",

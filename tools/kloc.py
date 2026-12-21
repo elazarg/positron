@@ -281,7 +281,9 @@ def main(argv: list[str] | None = None) -> int:
         # translation units and included headers in each binary separately.
         if not __package__:
             sys.path.insert(0, REPO)
-        from tools import build_x86
+        from tools import build_x86, portable
+        images["portable"] = portable.line_count()
+        images["portable with laptop profiles"] = portable.line_count(laptops=True)
         for name, files in (("x86-uefi", build_x86.sources()),
                             ("x86-display", build_x86.sources(display=True)),
                             ("x86-link", build_x86.sources(link=True)),
@@ -297,6 +299,9 @@ def main(argv: list[str] | None = None) -> int:
             station = touch_startup.line_inventory()
             images["x86-dashboard boot"] = station["total"]
             images["x86-desktop boot"] = touch_desktop.line_count()["total"]
+            images["x86-laptop boot"] = touch_desktop.line_count(
+                managed=True, with_portable=True
+            )["total"]
             images["x86-touch + transition"] = combined
             runtime = set(touch_observer.observer_sources()) | set(touch_desktop.EXTRA)
             images["x86-touch + observer"] = combined + sum(

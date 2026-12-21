@@ -21,6 +21,7 @@ from tools import (
     build_x86,
     kloc,
     live_x86,
+    portable,
     touch_boot,
     touch_desktop,
     touch_media,
@@ -404,7 +405,12 @@ class Protocol(unittest.IsolatedAsyncioTestCase):
 class Evidence(unittest.TestCase):
     def managed_builds(self):
         builds = touch_observer.MANAGED_BUILDS
-        for receiver in (release.BASE, touch_observer.PREVIEW_SOURCE, release.TARGET):
+        for receiver in (
+            release.BASE,
+            touch_observer.PREVIEW_SOURCE,
+            release.TARGET,
+            release.PORTABLE,
+        ):
             self.assertIn(receiver, builds)
         return builds
 
@@ -419,16 +425,33 @@ class Evidence(unittest.TestCase):
             self.assertEqual(
                 record["programs"], measured(touch_observer.DESKTOP_SOURCE)["programs"]
             )
-            self.assertEqual(record["lines"], 3955)
-            self.assertEqual(
-                build.footprint(record),
-                {
-                    "dashboard": 3955,
-                    "selector": 566,
-                    "shared": 233,
-                    "distinct_boot": 4288,
-                },
-            )
+            if receiver == release.PORTABLE:
+                self.assertEqual(version, portable.VERSION)
+                self.assertEqual(record["lines"], 3995)
+                self.assertEqual(
+                    record["portable"]["efi_sha256"], record["inputs"]["portable"]
+                )
+                self.assertEqual(
+                    build.footprint(record),
+                    {
+                        "dashboard": 3995,
+                        "selector": 566,
+                        "portable": 1422,
+                        "shared": 258,
+                        "distinct_boot": 5725,
+                    },
+                )
+            else:
+                self.assertEqual(record["lines"], 3955)
+                self.assertEqual(
+                    build.footprint(record),
+                    {
+                        "dashboard": 3955,
+                        "selector": 566,
+                        "shared": 233,
+                        "distinct_boot": 4288,
+                    },
+                )
             self.assertLess(record["lines"], kloc.BUDGETS["stage2"])
             for name, pad, laptop in (
                 ("layout", False, False),
@@ -455,12 +478,16 @@ class Evidence(unittest.TestCase):
             tmp = Path(directory)
             touch_receiver.source_tree(tmp)
             touch_startup.configure(tmp, preload=True)
-            boot, app = touch_desktop.sources(tmp, managed=True)
+            sources = {
+                mode: touch_desktop.sources(tmp, managed=True, with_portable=mode)
+                for mode in (False, True)
+            }
 
         def digest(data):
             return build.digest(data).hex()
 
         for receiver in self.managed_builds():
+            boot, app = sources[receiver == release.PORTABLE]
             record = measured(receiver)
             self.assertEqual(
                 record["runtime_sources"], {k: digest(v) for k, v in app.items()}

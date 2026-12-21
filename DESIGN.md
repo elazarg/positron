@@ -177,6 +177,46 @@ it launches the gate on the same machine. The operator owns workload
 selection, verification and the decision to replace a program. The
 freestanding gate retains its privilege, protection and transition code.
 
+### Portable workspace and optional hardware
+
+The primary interaction contract belongs to the workspace. A platform
+adapter reports what is available and supplies observations of what
+worked. A laptop model can select a driver. It cannot establish that
+an input arrived or a network is usable. Keep selection, work in
+progress and interpretation of input independent of that choice.
+
+The [portable model](worlds/portable/desktop.h) takes a fresh inventory
+and a stream of actions. Both presenters use the same selection,
+visible device list and note layout. The model distinguishes no usable
+observation, a reported capability and a demonstrated effect. A refresh
+replaces old observations, including input evidence, while preserving
+the draft and the user's place. This first implementation covers local
+interaction. It has no persistent store or running Ganglion worker.
+
+In the [first adapter](gate/x86/portable/main.c), x86-64 UEFI retains
+the devices. This is a firmware-hosted application with firmware's
+authority and lifetime. It provides no gate isolation or program
+replacement. Its standalone build has no board matcher, boot selector,
+radio stack or disk operations. The [guest harness](bench/results/PORTABLE-BOOT.md)
+exercises the same image on different emulated PCs.
+
+Firmware notifications invalidate the sample. The foreground loop
+handles discovery and drawing. For one unclaimed USB boot mouse the
+adapter supplies a driver binding. A stop cancels the outstanding
+transfer before releasing the interface. An input overrun or a change
+of source cancels any incomplete click. The [replacement test](bench/results/PORTABLE-BOOT.md#keeping-a-note-while-replacing-the-mouse)
+checks both continuity of the user's work and fresh input evidence.
+
+The [optional managed package](gate/x86/touch/boot/portable.h) asks
+firmware to load a second EFI application built from the portable
+sources with a [profile matcher](gate/x86/touch/boot/profiles.c).
+Only positive evidence of one supported device topology and display
+can return control for native laptop startup. The user can stay in
+portable mode at that point. A native takeover ends boot services.
+After that boundary a failed link can offer only the resident local
+pad until a reboot. The laptop-specific USB update service belongs
+to this managed path.
+
 ### Display surfaces
 
 The [shared Rust renderer](gate/x86/panel.rs) receives a writable surface,
@@ -823,7 +863,7 @@ target polls the physical pad and paints the pointer and link locally.
 Only the device descriptor establishes which of the firmware names is
 active. Decoding a packet does not establish that someone moved a finger.
 
-The [dual-laptop boot](gate/x86/touch/README.md#dashboard-boot)
+The original [dual-laptop boot](gate/x86/touch/README.md#dashboard-boot)
 packages the signed dashboard and three initial scenes in one EFI.
 The desktop links the [small input probe](gate/x86/touch/boot/initial.c)
 from the same driver source the earlier build loaded as generation 6.
@@ -905,6 +945,13 @@ The v0.13.4 dashboard is 3,955 lines. The selector is 566, sharing
 gives **4,288 distinct boot lines**, above the 4,000-line target.
 The dashboard with the maintenance companion is 4,677 lines. The
 experiment leaves the combined size question open.
+
+For v0.13.5 the [standalone workspace](worlds/portable/README.md)
+counts 1,340 lines. Adding the optional matcher brings that application
+to 1,422 lines. The managed dashboard counts 3,995 and the selector
+566. The [distinct total](bench/results/PORTABLE-BOOT.md#optional-laptop-package)
+of 5,725 counts the shared headers and signature code once. Independent
+images keep their own checks. The combined target remains exceeded.
 
 The [dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)
 offers the existing public challenge over its Bluetooth characteristic.

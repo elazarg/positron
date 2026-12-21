@@ -10,6 +10,32 @@
 `DESIGN.md` is the design and the authority. `PLAN.md` is the execution plan. This file is the
 map of what exists in the tree today, and how to run it.
 
+## Start with portable POSITRON
+
+The [portable workspace](worlds/portable/README.md) is the starting
+point for PC bring-up. On an x86-64 UEFI machine it can display the
+hardware it sees, distinguish reported interfaces from working input,
+and let you type a note without a connection to another computer.
+The note lasts until power-off. **Tab** opens the device list.
+**Esc** opens or closes the scratchpad.
+
+On Linux with QEMU, OVMF and the [build tools](worlds/portable/README.md#try-it),
+try the same EFI application in a window, or add `--console` to use
+the terminal. The second command builds a kit for a spare FAT32 stick.
+
+```sh
+./positron world portable
+./positron build --platform portable
+```
+
+**v0.13.5 passed [24 standalone guest boots](bench/results/PORTABLE-BOOT.md).**
+Physical portability remains unverified. The [optional laptop package](gate/x86/touch/README.md)
+adds the ThinkPad and Predator dashboard. It also passed the simulated
+update and fallback cycle. The dedicated SanDisk last ran v0.13.4
+on hardware. Keep it separate from the standalone kit.
+
+## Workspace and operator experiments
+
 **Keep when ready** lets the [native editor](worlds/native/README.md#keep-when-ready)
 and the [browser tab](worlds/tab/README.md#keep-when-ready) hold one
 request while an attached store is unavailable.

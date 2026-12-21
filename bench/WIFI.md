@@ -71,6 +71,12 @@ paging, antenna selection, each record and PHY configuration. Two
 coexistence, read the world profile and reset the device. Press **6**
 for the latest report. Bluetooth remains the control path.
 
+The [standalone portable workspace](../worlds/portable/README.md) reports
+network hardware and stays offline. The optional managed v0.13.5 package
+keeps the generation 13 laptop dashboard and program catalog. The
+[guest checks](results/PORTABLE-BOOT.md) exercised Bluetooth startup
+and USB maintenance. They did not test a physical Wi-Fi connection.
+
 **20 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
 uses [v0.13.4](BOOT-CYCLE.md) receiver `d6a85b17e624fa29`.** The
 Wi-Fi runner checks the receiver and its matching dashboard digest.

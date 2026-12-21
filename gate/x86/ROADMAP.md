@@ -1,5 +1,12 @@
 # Making the Predator usable
 
+This is the hardware-specific part of the [portable plan](../../PLAN.md#portable-positron).
+Keep local interaction usable without a supported radio, companion computer
+or laptop driver. The [v0.13.5 tests](../../bench/results/PORTABLE-BOOT.md)
+cover portable boot, optional selection of native drivers and recovery
+in guests. The next laptop check is to observe the firmware's USB path
+and the input that actually works on each machine.
+
 **First goal — work on the Predator while the ThinkPad comes and goes.**
 Boot into a local workspace, open a file, type and save it, see power and
 link status, and recover the same work after a disconnect. Send large

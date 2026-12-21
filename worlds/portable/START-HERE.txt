@@ -1,0 +1,25 @@
+POSITRON portable
+=================
+
+Use a spare, empty FAT32 USB stick on an x86-64 PC whose UEFI firmware
+accepts this unsigned application. Keep the existing managed POSITRON
+stick intact. Copy the EFI directory to the root of the spare stick.
+The boot file should be EFI/BOOT/BOOTX64.EFI.
+
+Choose the USB stick in the firmware's one-time boot menu. The portable
+workspace stays local and uses firmware services. No pairing is needed.
+
+    1-8 or arrows      Inspect a card
+    0                  Clear selection
+    Tab                Switch between map and device list
+    PgUp / PgDn        Page through the list
+    R                  Refresh the hardware report
+    Esc                Open the scratchpad or return to your last view
+
+Try the mouse if your firmware supports one. The keyboard can do all
+navigation. The scratchpad accepts up to 4096 ASCII characters. Arrows,
+Home, End, Backspace and Delete edit the note. It lives only in RAM.
+
+There is no save, network connection or built-in shutdown command.
+Finish reading or copying your note before you power off the computer.
+Remove the USB stick before starting your usual operating system.

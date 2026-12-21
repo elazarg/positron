@@ -7,6 +7,21 @@ image in slot B. The previous working copy remains in A. Both use the
 generation 13 dashboard protocol. The version on the screen identifies
 the release. The protocol generation identifies the commands it understands.
 
+**21 December 2026.** The new `update` and `cycle` target is the optional
+[v0.13.5 package](results/PORTABLE-BOOT.md#optional-laptop-package).
+The last physical installation remains v0.13.4. The standalone
+[portable ZIP](../worlds/portable/README.md) is for spare media.
+It cannot replace a managed update slot.
+
+In v0.13.5, leave the laptop prompt alone for three seconds or press
+Enter to let the native dashboard start. Space requests a local-only
+session. The same local session opens if firmware does not expose
+the expected hardware. Without the dashboard the controller cannot
+confirm a trial. Use a normal USB reboot to return to the previous
+confirmed image. In either case the selector already consumed the
+one-shot record. The v0.13.5 receiver uses maintenance service 87.
+The older receivers retain 86.
+
 ## Operate the provisioned laptop
 
 Leave the SanDisk in the same direct SuperSpeed socket. It was port 17
@@ -139,6 +154,15 @@ requires a fresh boot challenge and the predicted role, sequence, slot
 and complete image digest on return.
 
 ## Reproduce without a laptop
+
+The current [portable rehearsal](results/PORTABLE-BOOT.md#reproduce)
+tests confirmed boots, an omitted confirmation and a complete upgrade
+from the v0.13.4 layout. It builds a disposable selector and guest
+signing key. The older commands below reproduce the earlier trials.
+
+```sh
+python3 -m bench.portable_boot.managed
+```
 
 On x86-64 with a C compiler and OpenSSL, run
 `python3 -m unittest tests.test_boot_manager`. The host test passes

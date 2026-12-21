@@ -200,7 +200,7 @@ async def managed(op, key, action, target, expected, countdown, result):
         )
 
 
-async def run(op, action, *, target=release.TARGET, expected=None, countdown=0):
+async def run(op, action, *, target=release.PORTABLE, expected=None, countdown=0):
     prior = await wifi_board.ready(op)
     result = {
         "receiver": prior["receiver"],
@@ -238,7 +238,7 @@ async def reconnect(previous, timeout=100):
             return
 
 
-async def execute(action, *, target=release.TARGET, countdown=0):
+async def execute(action, *, target=release.PORTABLE, countdown=0):
     async with predator() as previous:
         result = await run(previous, action, target=target, countdown=countdown)
     if action not in ("cycle", "reboot"):

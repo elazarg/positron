@@ -1,5 +1,15 @@
 # Boot the x86-64 gate self-test
 
+**Looking for the local workspace?** Start with
+[portable POSITRON](../../worlds/portable/README.md). Use
+`./positron world portable` to preview it or `./positron build --platform portable`
+for a spare USB stick. It retains firmware services and supports
+local interaction. The self-test below ends on its result screen.
+On an x64 UEFI PC that accepts unsigned applications, extract the ZIP
+under `build/x86/portable/` to the root of an empty FAT32 stick.
+Use the one-time USB boot option. **Tab** opens the portable inventory,
+**R** samples again and **Esc** opens a RAM-only note. Power-off clears it.
+
 **Using the prepared SanDisk?** Press F12 and select the UEFI USB entry
 for the [generation 13 dashboard](touch/README.md#dashboard-boot) on the
 ThinkPad or Predator. The stick has a single boot file. Use a spare for

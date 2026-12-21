@@ -5,6 +5,11 @@ ordinary POSITRON port. It declares which cargo owns each hart and device, the
 memory regions shared between components, and the contracts negotiated across
 those regions.
 
+Start with the [portable workspace](portable/README.md) on a PC.
+`./positron world portable` previews it in QEMU. The standalone USB
+build of the same application uses x86-64 firmware directly. The local
+model works without a radio, a persistent store or a particular laptop.
+
 The [native workspace](native/README.md) starts with a different grant.
 It runs in an ordinary Linux process and can attach the records world
 as one optional provider while the editor continues running.

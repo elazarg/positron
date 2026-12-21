@@ -423,12 +423,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="list packages and exit")
     parser.add_argument(
         "--platform",
-        choices=(*GATE_PLATFORMS, "x86-uefi", "x86-link", "x86-ble", "x86-touch"),
+        choices=(*GATE_PLATFORMS, "portable", "x86-uefi", "x86-link", "x86-ble", "x86-touch"),
         default="qemu-virt",
-        help="gate hardware profile (default: qemu-virt)",
+        help="hardware or workspace profile (default: qemu-virt)",
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="show every command")
     args = parser.parse_args(argv)
+
+    if args.platform == "portable":
+        if args.names not in ([], ["portable"]):
+            parser.error("The portable platform builds the local workspace")
+        if args.list:
+            print("portable\tworlds/portable")
+            return 0
+        return subprocess.call([sys.executable, "-m", "tools.portable"], cwd=REPO)
 
     if args.platform in ("x86-uefi", "x86-link", "x86-ble", "x86-touch"):
         if args.names not in ([], ["gate"]):

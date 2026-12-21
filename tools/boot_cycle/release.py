@@ -9,7 +9,9 @@ from tools.boot_cycle import build
 
 OUTPUT = build_x86.OUTPUT / "boot-cycle"
 BASE = touch_observer.RESCUE_SOURCE
+# Keep historical trials pinned to their recorded version.
 TARGET = touch_observer.MANAGED_SOURCE
+PORTABLE = touch_observer.PORTABLE_SOURCE
 check = touch_media.check
 
 

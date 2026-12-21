@@ -1,0 +1,273 @@
+/* Give the optional mouse and profile matchers the same synthetic firmware
+ * handles. Record every request to open, control or poll an interface. */
+#include <assert.h>
+#include <string.h>
+#include "profiles.c"
+
+static u8 type[9] = {9, 4, 0, 0, 1, 3, 1, 2, 0};
+static u8 device[18] = {18, 1, [8] = 0x87, 0x80, 0x33, 0};
+static u8 path[] = {1, 1, 6, 0, 0, 20, 3, 5, 6, 0, 9, 0, 127, 255, 4, 0};
+static u8 root[] = {1, 1, 6, 0, 0, 20, 127, 255, 4, 0};
+static int reserved, fail_interrupt, no_usb;
+static int fail_cancel;
+static unsigned opens, releases, requests, listeners, protocol = 1;
+static interrupt_fn notify;
+static u32 host_id = 0x7e7d8086;
+
+static u64 get_interface(struct usb *u, u8 *out) {
+    assert(u);
+    memcpy(out, type, sizeof(type));
+    return 0;
+}
+
+static u64 descriptor(struct usb *u, u8 *out) {
+    assert(u);
+    memcpy(out, device, sizeof(device));
+    return 0;
+}
+
+static u64 endpoint(struct usb *u, u8 number, u8 *out) {
+    assert(u && !number);
+    const u8 ep[] = {7, 5, 0x81, 3, 8, 0, 8};
+    memcpy(out, ep, sizeof(ep));
+    return 0;
+}
+
+static u64 control(struct usb *u, u8 *request, u32 direction, u32 timeout, void *data, u64 n,
+                   u32 *status) {
+    assert(u && timeout && timeout <= 100 && !request[4]);
+    ++requests;
+    *status = 0;
+    if (request[1] == 3) {
+        assert(request[0] == 0xa1 && direction == 0 && n == 1);
+        *(u8 *)data = protocol;
+    } else {
+        assert(request[0] == 0x21 && request[1] == 11 && direction == 2 && !n && !data);
+        protocol = request[2];
+    }
+    return 0;
+}
+
+static u64 start(struct usb *u, u8 ep, u8 create, u64 interval, u64 n, interrupt_fn fn,
+                 void *context) {
+    if (!create) {
+        assert(u && ep == 0x81 && !interval && !n && !fn && !context && notify);
+        if (fail_cancel) return UNSUPPORTED;
+        notify = 0;
+        return 0;
+    }
+    assert(u && ep == 0x81 && create && interval == 8 && n == 8 && fn && !context);
+    ++listeners;
+    if (fail_interrupt) return UNSUPPORTED;
+    notify = fn;
+    return 0;
+}
+
+static u64 location(struct pci *p, u64 *segment, u64 *bus, u64 *dev, u64 *fn) {
+    assert(p);
+    *segment = *bus = *fn = 0;
+    *dev = 20;
+    return 0;
+}
+
+static u64 read_pci(struct pci *p, u32 width, u32 offset, u64 count, void *out) {
+    assert(p && width == 2 && !offset && count == 3);
+    u32 data[] = {host_id, 0, 0x0c033000};
+    memcpy(out, data, sizeof(data));
+    return 0;
+}
+
+static struct usb hid = {.control = control,
+                         .interrupt = start,
+                         .descriptor = descriptor,
+                         .interface = get_interface,
+                         .endpoint = endpoint};
+static struct pci host = {.location = location, .read = read_pci};
+
+static u64 locate(u32 method, const struct guid *id, void *key, u64 *size, void **out) {
+    assert(method == 2 && !key && *size >= sizeof(*out));
+    assert(id == &usb_id || id == &pci_id);
+    *size = sizeof(*out);
+    if (id == &usb_id && no_usb) *size = 0;
+    *out = id == &usb_id ? (void *)&hid : (void *)&host;
+    return 0;
+}
+
+static u64 handle(void *dev, const struct guid *id, void **out) {
+    if (id == &path_id)
+        *out = dev == &hid ? path : root;
+    else if (id == &pci_id || id == &usb_id)
+        *out = dev;
+    else
+        return UNSUPPORTED;
+    return 0;
+}
+
+static u64 claim(void *dev, const struct guid *id, void **out, void *image, void *controller,
+                 u32 mode) {
+    assert(dev == &hid && id == &usb_id && image && controller == dev && mode == 0x10);
+    ++opens;
+    *out = dev;
+    return reserved ? UNSUPPORTED : 0;
+}
+
+static u64 release(void *dev, const struct guid *id, void *image, void *controller) {
+    assert(dev == &hid && id == &usb_id && image && controller == dev);
+    ++releases;
+    return 0;
+}
+
+static struct binding *driver;
+static u64 install(void **image, const struct guid *id, u32 kind, void *binding) {
+    assert(!driver && image && *image && !kind && id->a == 0x18a031ab);
+    driver = binding;
+    assert(driver->image == *image && driver->handle == *image);
+    return 0;
+}
+
+static u64 connect(void *dev, void **images, void *path, u8 recursive) {
+    assert(dev == &hid && images[0] == driver->image && !images[1] && !recursive && !path);
+    assert(driver->supported(driver, &host, 0) == UNSUPPORTED);
+    assert(!driver->supported(driver, dev, 0));
+    return driver->start(driver, dev, 0);
+}
+
+static void (*wake)(void *, void *);
+static u64 event(u32 flags, u64 level, void (*callback)(void *, void *), void *data, void **out) {
+    assert(flags == 0x200 && level == 8 && callback && !data);
+    wake = callback;
+    *out = &wake;
+    return 0;
+}
+
+static u64 registration(const struct guid *id, void *source, void **reg) {
+    assert(source == &wake && id == &usb_id);
+    *reg = &wake;
+    return 0;
+}
+
+static u64 close_event(void *source) {
+    assert(source == &wake);
+    wake = 0;
+    return 0;
+}
+
+static struct services bs = {.locate = locate,
+                             .handle = handle,
+                             .open = claim,
+                             .release = release,
+                             .install = install,
+                             .connect = connect,
+                             .event = event,
+                             .notify = registration,
+                             .close = close_event};
+
+static void profiles(void) {
+    struct mode_info info = {.stride = 1920};
+    struct graphics_mode mode = {.info = &info};
+    struct graphics g = {.mode = &mode};
+    struct machine m = {.screen = {.gop = &g, .width = 1920, .height = 1200, .direct = 1},
+                        .keyboard = 1,
+                        .random = 1};
+    struct system s = {.bs = &bs};
+    assert(!native_profile(&s, &m)); /* HID is not a radio */
+    type[5] = 0xe0;
+    type[7] = 1;
+    assert(native_profile(&s, &m));
+    m.random = 0;
+    assert(!native_profile(&s, &m));
+    m.random = 1;
+    m.keyboard = 0;
+    assert(!native_profile(&s, &m));
+    m.keyboard = 1;
+    path[10] = 13;
+    assert(!native_profile(&s, &m));
+    host_id = 0xa36d8086;
+    device[10] = 0xaa;
+    device[11] = 0x0a;
+    assert(!native_profile(&s, &m)); /* mismatched display */
+    m.screen.height = 1080;
+    assert(native_profile(&s, &m));
+    path[5] = 21;
+    assert(!native_profile(&s, &m)); /* a different parent with the same port */
+    path[5] = 20;
+    path[8] = 0;
+    assert(!native_profile(&s, &m));
+    path[8] = 6;
+    host_id = 0x99998086;
+    assert(!native_profile(&s, &m));
+    assert(!opens && !requests && !listeners);
+}
+
+static void inventory(void) {
+    struct system s = {.bs = &bs};
+    struct machine m = {0};
+    struct inventory f = {0};
+    discover(&s, &m, &f);
+    assert(!f.partial && f.count == 2);
+    assert(f.card[RADIO].state == REPORTED && f.card[USB].state == REPORTED);
+    assert(strstr(f.rows[0], "USB CONTROLLER") && strstr(f.rows[1], "BLUETOOTH"));
+    device[0] = 0;
+    host_id = 0xffffffff;
+    discover(&s, &m, &f);
+    assert(f.partial && !f.count && f.card[RADIO].state == UNKNOWN && f.card[USB].state == UNKNOWN);
+    device[0] = 18;
+    assert(!opens && !requests && !listeners);
+}
+
+static void mouse(void) {
+    watch_usb(&bs);
+    assert(wake && !usb_changed());
+    wake(&wake, 0);
+    wake(&wake, 0);
+    assert(usb_changed() && !usb_changed());
+    for (unsigned i = 0; i < 4; ++i) {
+        const u8 other[] = {8, 9, 0xe0, 3};
+        type[5] = other[i]; /* storage, hub, Bluetooth, boot keyboard */
+        assert(!boot_mouse(&bs, &bs));
+    }
+    type[7] = 2;
+    type[4] = 2;
+    assert(!boot_mouse(&bs, &bs));
+    assert(!opens && !requests && !listeners);
+    type[4] = 1;
+    reserved = 1;
+    assert(!boot_mouse(&bs, &bs));
+    assert(opens == 1 && !releases && !requests && !listeners);
+    reserved = 0;
+    fail_interrupt = 1;
+    assert(!boot_mouse(&bs, &bs));
+    assert(opens == 2 && releases == 1 && listeners == 1 && protocol == 1);
+    fail_interrupt = 0;
+    assert(boot_mouse(&bs, &bs) && opens == 3 && !protocol && listeners == 2 && notify);
+    struct relative r;
+    u8 buf[] = {1, 255, 4};
+    assert(!report(&r));
+    notify(buf, 3, 0, 0);
+    assert(report(&r) == 1 && r.x == -1 && r.y == 4 && r.left);
+    notify(buf, 2, 0, 0);
+    assert(report(&r) < 0 && !report(&r));
+    for (unsigned i = 0; i < 80; ++i)
+        notify(buf, 3, 0, 0);
+    assert(report(&r) < 0 && !report(&r));
+    notify(buf, 3, 0, 0);
+    assert(boot_mouse(&bs, &bs) && !report(&r) && opens == 3);
+    assert(driver->supported(driver, &hid, 0) == UNSUPPORTED);
+    assert(driver->stop(driver, &host, 0, 0) == UNSUPPORTED);
+    fail_cancel = 1;
+    assert(driver->stop(driver, &hid, 0, 0) == UNSUPPORTED && releases == 1 && notify);
+    fail_cancel = 0;
+    assert(!driver->stop(driver, &hid, 0, 0) && releases == 2 && !notify && protocol == 1);
+    assert(usb_changed() && !usb_changed() && report(&r) < 0);
+    no_usb = 1;
+    assert(!boot_mouse(&bs, &bs) && opens == 3);
+    no_usb = 0;
+    assert(boot_mouse(&bs, &bs) && opens == 4 && notify);
+    assert(!driver->stop(driver, &hid, 0, 0) && !notify && releases == 3);
+}
+
+int main(void) {
+    profiles();
+    inventory();
+    mouse();
+}

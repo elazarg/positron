@@ -74,7 +74,7 @@ def shared_sha():
 
 
 def footprint(manifest):
-    """Report both independent programs and the distinct boot source total."""
+    """Report each independent image and count shared sources only once."""
     shared = 0
     for name in ("boot.h", "ble/seed.h", "touch/verify.h", "ble/auth.c"):
         data = (build.SOURCE / name).read_bytes()
@@ -87,12 +87,28 @@ def footprint(manifest):
         len(kloc.strip_c((ROOT / name).read_text()))
         for name in ("manager.c", "efi.h", "format.h", "path.h")
     )
-    return {
+    report = {
         "dashboard": manifest["lines"],
         "selector": unique + shared,
         "shared": shared,
         "distinct_boot": manifest["lines"] + unique,
     }
+    if "portable" in manifest:
+        workspace = manifest["portable"]
+        if workspace["efi_sha256"] != manifest["inputs"]["portable"]:
+            raise ValueError("Embedded workspace differs from its manifest")
+        repeated = 0
+        for name, expected in workspace["inputs"].items():
+            local = name.removeprefix("gate/x86/")
+            if manifest["inputs"].get(local) == expected:
+                data = (build.SOURCE / local).read_bytes()
+                if digest(data).hex() != expected:
+                    raise ValueError(f"Shared workspace source changed: {local}")
+                repeated += kloc.native_lines([(local, data)])[local]
+        report["portable"] = workspace["lines"]
+        report["shared"] += repeated
+        report["distinct_boot"] += workspace["lines"] - repeated
+    return report
 
 
 def selector(recovery, public, seal):

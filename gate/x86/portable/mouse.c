@@ -1,0 +1,172 @@
+/* Some firmware provides a console pointer with no underlying driver.
+ * Offer one unclaimed HID boot mouse. Leave drivers, hubs, keyboards and
+ * disk interfaces alone. No port reset or controller ownership change. */
+#include "platform.h"
+
+enum { QUEUE = 32 };
+static struct relative events[QUEUE];
+static unsigned head, tail, lost, changed;
+static struct services *services;
+static struct usb *running;
+static void *attached, *requested;
+static u8 endpoint, number, restore;
+
+/* Delivery only invalidates the snapshot. Discovery and binding happen
+ * in the application loop after firmware finishes installing the device. */
+static void added(void *event, void *context) {
+    (void)event;
+    (void)context;
+    __atomic_store_n(&changed, 1, __ATOMIC_RELEASE);
+}
+
+void watch_usb(struct services *bs) {
+    void *event = 0, *registration = 0;
+    if (!bs->notify || !bs->event || !bs->close) return;
+    /* EVT_NOTIFY_SIGNAL, TPL_CALLBACK. Lifetime is the local session. */
+    if (bs->event(0x200, 8, added, 0, &event) || !event) return;
+    if (bs->notify(&usb_id, event, &registration)) bs->close(event);
+}
+
+int usb_changed(void) { return __atomic_exchange_n(&changed, 0, __ATOMIC_ACQ_REL); }
+
+/* Firmware calls at a higher TPL. Publish whole reports, including button
+ * edges, and never call the UI or use a firmware service in the callback. */
+static u64 received(void *data, u64 n, void *context, u32 error) {
+    (void)context;
+    if (error || !data || n < 3) {
+        __atomic_store_n(&lost, 1, __ATOMIC_RELEASE);
+        return 0;
+    }
+    unsigned pos = __atomic_load_n(&tail, __ATOMIC_RELAXED), next = (pos + 1) % QUEUE;
+    if (next == __atomic_load_n(&head, __ATOMIC_ACQUIRE)) {
+        __atomic_store_n(&lost, 1, __ATOMIC_RELEASE);
+        return 0;
+    }
+    const signed char *p = data;
+    events[pos] = (struct relative){p[1], p[2], 0, p[0] & 1, 0};
+    __atomic_store_n(&tail, next, __ATOMIC_RELEASE);
+    return 0;
+}
+
+static void discard(void) {
+    __atomic_store_n(&head, __atomic_load_n(&tail, __ATOMIC_ACQUIRE), __ATOMIC_RELEASE);
+}
+
+int report(struct relative *out) {
+    if (__atomic_exchange_n(&lost, 0, __ATOMIC_ACQ_REL)) {
+        /* An edge may be missing. Cancel the gesture without clicking. */
+        discard();
+        return -1;
+    }
+    unsigned pos = __atomic_load_n(&head, __ATOMIC_RELAXED);
+    if (pos == __atomic_load_n(&tail, __ATOMIC_ACQUIRE)) return 0;
+    *out = events[pos];
+    __atomic_store_n(&head, (pos + 1) % QUEUE, __ATOMIC_RELEASE);
+    return 1;
+}
+
+static int set_protocol(struct usb *u, u8 number, u8 mode) {
+    u8 request[8] = {0x21, 11, mode, 0, number, 0, 0, 0};
+    u32 status = 0;
+    return !u->control(u, request, 2, 100, 0, 0, &status) && !status;
+}
+
+static int listen(struct usb *u, const u8 *face) {
+    u8 ep[7], protocol = 255;
+    number = face[2];
+    if (!u->endpoint || !u->control || !u->interrupt || u->endpoint(u, 0, ep) || ep[0] != 7 ||
+        ep[1] != 5 || (ep[2] & 0xf0) != 0x80 || !(ep[2] & 15) || (ep[3] & 3) != 3 || ep[4] < 3 ||
+        ep[4] > 64 || ep[5] || !ep[6])
+        return 0;
+    u8 request[8] = {0xa1, 3, 0, 0, number, 0, 1, 0};
+    u32 status = 0;
+    if (u->control(u, request, 0, 100, &protocol, 1, &status) || status || protocol > 1) return 0;
+    if (protocol && !set_protocol(u, number, 0)) return 0;
+    if (!u->interrupt(u, ep[2], 1, 8, ep[4], received, 0)) {
+        endpoint = ep[2];
+        restore = protocol;
+        return 1;
+    }
+    if (protocol) set_protocol(u, number, 1);
+    return 0;
+}
+
+/* Publish a real driver binding so the firmware can ask us to stop before
+ * removing the interface. A bare BY_DRIVER open can pin a dead handle. */
+static const struct guid binding_id = {
+    0x18a031ab, 0xb443, 0x4d1a, {0xa5, 0xc0, 12, 9, 0x26, 0x1e, 0x9f, 0x71}};
+
+static int boot_interface(struct usb *u, u8 *face) {
+    return u && u->interface && !u->interface(u, face) && face[0] == 9 && face[1] == 4 &&
+           !face[3] && face[4] == 1 && face[5] == 3 && face[6] == 1 && face[7] == 2;
+}
+
+static u64 supports(struct binding *driver, void *device, void *path) {
+    (void)driver;
+    (void)path;
+    return device && device == requested && !attached ? 0 : UNSUPPORTED;
+}
+
+static u64 start(struct binding *driver, void *device, void *path) {
+    if (supports(driver, device, path)) return UNSUPPORTED;
+    void *claimed = 0;
+    u8 face[9];
+    /* BY_DRIVER, never EXCLUSIVE. An existing binding wins. */
+    u64 status = services->open(device, &usb_id, &claimed, driver->handle, device, 0x10);
+    if (status) return status;
+    if (boot_interface(claimed, face) && listen(claimed, face)) {
+        running = claimed;
+        attached = device;
+        return 0;
+    }
+    services->release(device, &usb_id, driver->handle, device);
+    return UNSUPPORTED;
+}
+
+static u64 stop(struct binding *driver, void *device, u64 count, void **children) {
+    (void)children;
+    if (!device || device != attached || count) return UNSUPPORTED;
+    if (endpoint) {
+        u64 status = running->interrupt(running, endpoint, 0, 0, 0, 0, 0);
+        if (status) return status;
+        endpoint = 0;
+        if (restore) set_protocol(running, number, 1);
+    }
+    u64 status = services->release(device, &usb_id, driver->handle, device);
+    if (status) return status;
+    running = 0;
+    attached = 0;
+    __atomic_store_n(&lost, 1, __ATOMIC_RELEASE);
+    __atomic_store_n(&changed, 1, __ATOMIC_RELEASE);
+    return 0;
+}
+
+int boot_mouse(struct services *bs, void *image) {
+    static struct binding driver = {
+        .supported = supports, .start = start, .stop = stop, .version = 0x10};
+    discard();
+    if (!bs->install || !bs->connect || !bs->open || !bs->release) return 0;
+    void *list[128];
+    unsigned partial = 0, n = handles(bs, &usb_id, list, 128, &partial);
+    for (unsigned i = 0; i < n; ++i) {
+        void *device = list[i];
+        if (!device) continue;
+        if (attached) {
+            if (device == attached) return endpoint != 0;
+            continue;
+        }
+        u8 face[9];
+        if (!boot_interface(interface(bs, device, &usb_id), face)) continue;
+        if (!services) {
+            driver.image = driver.handle = image;
+            if (bs->install(&driver.handle, &binding_id, 0, &driver)) return 0;
+            services = bs;
+        }
+        void *drivers[] = {image, 0};
+        requested = device;
+        bs->connect(device, drivers, 0, 0);
+        requested = 0;
+        if (attached) return 1;
+    }
+    return 0;
+}

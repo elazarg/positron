@@ -1,5 +1,9 @@
 # USB dashboard and live updates
 
+For a general PC, start with [portable POSITRON](../../../worlds/portable/README.md).
+This guide covers the optional laptop package. Only the managed package
+can start the Bluetooth dashboard or receive a signed USB update.
+
 The dedicated SanDisk carries **v0.13.4** for the Acer
 Predator PH315-52 and the ThinkPad X1 Carbon Gen 12. Press **F12**,
 select the **UEFI SanDisk** entry and look for **RUNTIME V0.13.4** on
@@ -20,6 +24,22 @@ The dashboard does not drive NVIDIA HDMI. Keep the [display probe](../README.md#
 and older loaders on separate test media.
 
 ## Dashboard boot
+
+**v0.13.5, verified in [guests](../../../bench/results/PORTABLE-BOOT.md).**
+The new receiver `7d99ef0b660487db` first runs the portable application.
+If the display, keyboard service, CPU support, USB host, direct port
+and radio match, the laptop prompt offers **Space** for portable mode or
+**Enter** for the dashboard. It waits three seconds before continuing
+to the dashboard. On a mismatch the offline workspace stays open.
+A limited firmware USB inventory may cause this on a supported laptop.
+Portable mode has no Bluetooth control session. After a native startup
+failure the local pad can accept typing. Reboot and press Space at the
+laptop prompt for the full portable view.
+
+The [matcher](boot/profiles.c) checks Intel host `8086:A36D` and port
+14 for the Predator, or `8086:7E7D` and port 10 for the ThinkPad. It
+also accepts the modeled xHCI host in the guest rehearsals. The
+following table describes the native paths.
 
 | Laptop | Boot profile | Local input |
 |---|---|---|

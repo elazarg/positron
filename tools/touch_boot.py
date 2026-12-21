@@ -92,7 +92,9 @@ def line_count(boot, app):
     }
 
 
-def link(tmp, key, base, boot, app, generation, *, scene, unit, entry, mouse):
+def link(
+    tmp, key, base, boot, app, generation, *, scene, unit, entry, mouse, extra=None
+):
     lines = line_count(boot, app)
     layout = {}
     raw = touch_observer.link_dashboard(
@@ -107,6 +109,7 @@ def link(tmp, key, base, boot, app, generation, *, scene, unit, entry, mouse):
         "thinkpad": scene(False, thinkpad=True),
         "catalog": (tmp / "catalog").read_bytes(),
         "firmware": (tmp / "firmware").read_bytes(),
+        **(extra or {}),
     }
     # Identify the unsigned content independently of the signing key.
     inputs = {

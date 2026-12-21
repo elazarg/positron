@@ -5,7 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import build_x86
+from tools import build_x86, portable
 
 
 def build_twice(name, flags):
@@ -23,6 +23,11 @@ def build_twice(name, flags):
 
 
 if __name__ == "__main__":
+    first = portable.distribution()
+    if first != portable.distribution():
+        raise ValueError("Portable builds differ")
+    print("portable", first[-1]["media"]["image_sha256"], flush=True)
+    del first
     for mode in ("uefi", "link", "ble", "touch"):
         print(
             mode, build_twice(mode, {} if mode == "uefi" else {mode: True}), flush=True
