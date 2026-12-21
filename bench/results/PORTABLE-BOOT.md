@@ -1,24 +1,105 @@
 # A local workspace before laptop drivers
 
-**21 December 2026 · v0.13.5.** In 52 standalone QEMU boots POSITRON
-drew a map or text view, accepted local input and kept working without
-a radio. Six firmware controls ran separately. The laptop package passed 14 cold boots and two
-five-boot upgrade sequences. All observations here come from emulation
-or native tests. The physical SanDisk last booted v0.13.4.
+**21 December 2026 · v0.13.6.** The paired SanDisk starts the portable
+workspace. Its driver files and boot entry passed a read-only remount
+check and **12 guest boots using files read back from the stick**. No
+physical boot of this entry has been observed. The last Predator
+dashboard seen on hardware is still v0.13.4.
+
+## Portable startup and driver files
+
+The [installer](../../tools/boot_cycle/drivers.py) changed five files
+on the existing FAT partition. It wrote `MOUSE.DRV`, `NATIVE.DRV`,
+`START-HERE.txt` and `SHA256SUMS` before `EFI/BOOT/BOOTX64.EFI`.
+The [procedure](../BOOT-CYCLE.md#portable-startup-on-a-provisioned-stick)
+verified all 14 public files, checked provisioning separately, and
+compared all 8,388,608 bytes of `POSBOOT.UPD` with the original.
+Both confirmed records and payloads matched. The older candidate in A,
+the v0.13.4 dashboard in B and the rescue image are unchanged.
+
+The [rehearsal](../portable_boot/drivers.py) built disposable FAT32
+volumes from the proposed files, then repeated with public readback
+bytes and a synthetic pairing file. [The six cases](portable-boot/v0.13.6/readback.json)
+matched the preview on both KVM and TCG. Each boot had a second,
+writable virtual disk. Both disks finished byte-identical to their
+starting images. The physical USB device was never attached to QEMU.
+
+| Guest | Observation on both accelerators |
+| --- | --- |
+| Predator and ThinkPad | The portable map remained after 3.2 seconds idle. Drivers named the right model. Enter twice stayed at confirmation. Cancelling preserved `d42`. Only after **Y** did the simulated radio see a command. The generation 13 dashboard showed v0.13.4 and switched views twice. Zero operator retries. |
+| Right radio on the wrong port | No hardware match. Enter and Y left the note and local input usable. |
+| Ordinary PC without the radio or RDRAND | The USB driver was available. The native package found no match. |
+| Boot file alone | Both drivers were absent. Keyboard input and the note worked. |
+| Damaged files | Appending a byte to the mouse driver and changing one byte in the native package each produced `File check failed`. The map and note still worked. |
+
+The [synthetic run](portable-boot/v0.13.6/drivers.json) repeated the six
+cases with freshly generated guest keys. Two extra boots per accelerator
+tested the transition. With an [active mouse](portable-boot/v0.13.6/native-drivers.png),
+clicks on two different buttons launched the native dashboard. With no
+signed slots and a damaged recovery image, the application reported
+`Could not start` and retained the note. Failure after a native program
+has ended firmware boot services still requires a reboot to get back
+to portable.
+
+The [reader tests](../../tests/native/portable_media.c) reject a different
+device or parent, a broken path, partial reads, a wrong digest and
+firmware rejection of the image. The [installer tests](../../tests/test_touch_media.py)
+interrupt copying before the switch, resume it and change a staged
+driver. They cannot establish flash durability across power loss.
+
+## Signed updates through portable startup
+
+On both KVM and TCG a [five-boot sequence](portable-boot/v0.13.6/cycle.json)
+started with the same two confirmed dashboard releases as the SanDisk,
+signed with a temporary guest key. Each boot reached the portable map,
+waited past the retired timer, cancelled a dashboard switch, reopened
+the note and verified that the entire simulated USB was unchanged
+at the second confirmation screen. The guest pressed **Y** to hand
+over to the selector. No modeled radio commands arrived during the
+local session.
+
+1. From v0.13.4 in B, stage the historical v0.13.5 trial in A.
+2. Start A once and withhold the controller's confirmation.
+3. Return to B and stage the same trial again.
+4. Start A again and confirm it from the controller.
+5. Boot once more. Choosing the dashboard starts confirmed A.
+
+All four restarts per accelerator were guest requests. There were no
+operator retries or virtual NVMe writes or discards. At each trial,
+the selector cleared the 512-byte header for A. A first whole-disk
+comparison found six additional changed bytes. They were offsets 18–19
+and 22–25 of the `POSBOOT.UPD` directory entry, the access date and
+last-write time and date in [Microsoft's FAT specification](https://www.cs.uni.edu/~diesburg/courses/cs3430_sp15/recitations/r07/fatspec.pdf#page=23).
+The [test](../portable_boot/upgrade.py) now checks that the dates agree
+and form a valid timestamp. It compares every other byte, including
+the two cluster bytes between those fields. Confirmed startup permits
+no disk changes. Dashboard maintenance writes were checked separately
+against the requested record and payload.
+
+The user choice at the map and the controller's later decision to keep
+a trial are independent. [Repeat in guests](#reproduce) before planning
+a hardware update. No physical dashboard trial was staged in this run.
 
 ## Portable image
 
-The [record](portable-boot/portable.json) identifies the sources, EFI
-application, removable disk and ZIP. The application was 20,992 bytes.
-Two builds of the application, kit and disk were byte-identical.
-A third build in a temporary tree without Git history, laptop code,
-firmware or signing keys also matched, including the manifest.
-In a clean source archive with only Python, Clang 21 and Ubuntu LLD
-21.1.8 on the path, all four outputs also matched. The original build
-required an explicit linker path on that setup. The [regression test](../../tests/test_x86_gate.py)
-checks automatic linker selection when Rust is absent.
-The [map](portable-boot/mouse-map.png) and [list](portable-boot/mouse-devices.png)
-are unedited KVM captures from the 1280 × 800 USB keyboard and mouse test.
+The [public build](portable-boot/v0.13.6/portable.json) contains a
+24,064-byte EFI application and a 5,120-byte mouse driver. The kit
+has 1,695 distinct source lines including generated data. The app
+and driver share 332 lines. The 8,704-byte native launcher on the
+paired stick is separate. The two boot applications differ in the
+expected native file fingerprint. Only the launcher contains the
+laptop match and signed selector.
+
+Two builds matched. A separate build without Git history, laptop
+code, radio files or keys reproduced the EFI application, mouse
+driver, ZIP, disk and manifest byte for byte. The
+[map](portable-boot/v0.13.6/mouse-map.png),
+[list](portable-boot/v0.13.6/mouse-devices.png) and
+[driver status](portable-boot/v0.13.6/mouse-drivers.png)
+are unedited captures from the 1280 × 800 KVM mouse case.
+**52 standalone boots** comprise 24 disk-image boots below, four
+ZIP copies and 24 firmware comparison boots. Six further controls
+did not start the workspace.
 
 | QEMU hardware | Display | Local interaction | KVM | TCG |
 | --- | --- | --- | --- | --- |
@@ -75,11 +156,11 @@ the expected services.
 ### Copying the ZIP to FAT32
 
 The [kit test](../portable_boot/kit.py) starts with the actual ZIP on
-disk and checks it against a separate build. It copies both files
+disk and checks it against a separate build. It copies all three files
 using mtools, reads them back and boots from the copy. The project
 disk builder does not participate in this test.
 
-The [four boots](portable-boot/kit.json) cover two 64 MiB virtual
+The [four boots](portable-boot/v0.13.6/kit.json) cover two 64 MiB virtual
 USB layouts under KVM and TCG. One has FAT32 starting at sector zero.
 The other has a single MBR partition starting at sector 2,048. All
 four reached the 1024 × 768 map, accepted the same USB keyboard edits
@@ -90,8 +171,8 @@ copying took place before each pair of boots.
 
 ## Firmware and disk activity
 
-**The portable application makes no disk requests. Booting it cannot
-guarantee a write-free machine.** A particular U-Boot build created
+**The portable entry reads optional files on its own volume. Firmware
+can write to other disks.** A particular U-Boot build created
 `ubootefi.var` on a simulated internal EFI system partition (ESP), even
 when both disks had no boot application. The disposable preview excludes
 the internal disk. No physical computer or Windows installation took
@@ -101,7 +182,7 @@ The [comparison](../portable_boot/firmware.py) used the same 256 MiB
 i440FX PC with VGA, EHCI and a USB keyboard on KVM and TCG. Both disks
 were writable temporary files. A simulated NVMe contained either test
 bytes or a GPT with an empty FAT32 ESP. Each [firmware and accelerator
-pair](portable-boot/firmware.json) booted all three USB layouts with
+pair](portable-boot/v0.13.6/firmware.json) booted all three USB layouts with
 both NVMe configurations. The same USB bytes went to each pair.
 
 All 24 application boots reached the 1280 × 1024 map. The USB keyboard
@@ -132,6 +213,13 @@ OVMF's earlier serial-only boot shows why a text presenter helps only
 if firmware reaches it.
 
 ## Optional laptop package
+
+This section records the earlier v0.13.5 timed choice. Its
+[standalone image](portable-boot/portable.json), [kit](portable-boot/kit.json)
+and [firmware trials](portable-boot/firmware.json) are archived separately.
+The v0.13.6 launcher has no countdown. The historical build reads the
+sources from `e60b056d`. The earlier guest upgrade result reproduced
+byte for byte after this change.
 
 The [managed build](x86-touch/managed-v0.13.5.json) contains the portable
 application with [a laptop matcher](../../gate/x86/touch/boot/profiles.c).
@@ -186,6 +274,8 @@ the laptop firmware inputs and OpenSSL. It generates its own test keys.
 ./positron bench portable-boot --screens build/x86/portable/screens
 ./positron bench portable-boot --kit
 python3 -m bench.portable_boot.firmware
+python3 -m bench.portable_boot.drivers --screens build/x86/portable/laptops
+python3 -m bench.portable_boot.drivers --cycle
 python3 -m bench.portable_boot.managed
 python3 -m unittest tests.test_portable_boot tests.test_boot_cycle
 python3 -m tools.kloc --root gate/x86 --stage stage1
@@ -211,11 +301,11 @@ python3 -m bench.portable_boot.firmware \
 
 Run `python3 -m tools.ci_images` for the two-build comparison, which
 also checks the four x86 gate images. To repeat the isolated build,
-copy the paths listed under [inputs](portable-boot/portable.json),
+copy the paths listed under [inputs](portable-boot/v0.13.6/portable.json),
 `worlds/portable/START-HERE.txt` and
 `tools/{portable,build_x86,live_x86,kloc,x86_media}.py` into an empty
 directory, keeping their relative paths. With the same Clang and LLD,
-run `python3 -m tools.portable` there. Compare the four outputs in
+run `python3 -m tools.portable` there. Compare the five outputs in
 `build/x86/portable/` with those from the full tree.
 
 To repeat the standalone LLVM check on Linux with Clang 21 and LLD 21

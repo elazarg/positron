@@ -5,10 +5,11 @@
 
 enum { RADIO, CPU, POINTER, KEYBOARD, DISPLAY, NETWORK, USB, MEMORY, CARDS };
 enum { UNKNOWN, REPORTED, WORKING };
-enum { MAP, DEVICES, NOTE };
+enum { MAP, DEVICES, NOTE, DRIVERS };
 enum { UP = 256, DOWN, LEFT, RIGHT, HOME, END, DEL, PAGE_UP, PAGE_DOWN };
 enum { ROWS = 12, COLS = 48, MAX_TEXT = 4096, MAX_DEVICES = 128 };
-enum { UNCHANGED, REDRAW, REFRESH };
+enum { UNCHANGED, REDRAW, REFRESH, INSPECT, START };
+enum { ABSENT, PRESENT, IN_USE, INCOMPATIBLE, DAMAGED, REFUSED, NO_GRAPHICS };
 
 struct card {
     unsigned state;
@@ -31,7 +32,11 @@ struct desktop {
     struct inventory facts;
     struct note draft;
     unsigned view, previous, selected, first, key_seen, pointer_seen;
+    unsigned mouse_driver, pack, confirm;
+    char hardware[32], support[64];
 };
+const char *driver_status(unsigned);
+const char *driver_action(const struct desktop *);
 extern const char *const titles[CARDS];
 extern const char *const states[3];
 /* Adapters report a complete sample, including any disappeared services. */

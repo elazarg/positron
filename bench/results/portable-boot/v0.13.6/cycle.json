@@ -1,0 +1,168 @@
+{
+  "version": "v0.13.6",
+  "source": "synthetic cycle",
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "boots": [
+        {
+          "version": "v0.13.4",
+          "service": 86,
+          "service_header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+          "slot": 1,
+          "kind": 2,
+          "operation": "stage",
+          "guest_reset": false,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": false,
+          "done": 1939968,
+          "writes": 476,
+          "syncs": 4,
+          "changed_bytes_sent": 49955
+        },
+        {
+          "version": "v0.13.5",
+          "service": 87,
+          "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+          "slot": 0,
+          "kind": 1,
+          "operation": "skip",
+          "guest_reset": true,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": true
+        },
+        {
+          "version": "v0.13.4",
+          "service": 86,
+          "service_header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+          "slot": 1,
+          "kind": 2,
+          "operation": "stage",
+          "guest_reset": true,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": false,
+          "done": 1939968,
+          "writes": 475,
+          "syncs": 3,
+          "changed_bytes_sent": 49955
+        },
+        {
+          "version": "v0.13.5",
+          "service": 87,
+          "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+          "slot": 0,
+          "kind": 1,
+          "operation": "confirm",
+          "guest_reset": true,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": true,
+          "done": 1939968,
+          "writes": 1,
+          "syncs": 1,
+          "changed_bytes_sent": 0
+        },
+        {
+          "version": "v0.13.5",
+          "service": 87,
+          "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+          "slot": 0,
+          "kind": 2,
+          "operation": "inspect",
+          "guest_reset": true,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": false
+        }
+      ],
+      "retries": 0,
+      "previous_preserved": true,
+      "nvme_unchanged": true,
+      "nvme_write_or_discard_attempts": 0
+    },
+    {
+      "accelerator": "tcg",
+      "boots": [
+        {
+          "version": "v0.13.4",
+          "service": 86,
+          "service_header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+          "slot": 1,
+          "kind": 2,
+          "operation": "stage",
+          "guest_reset": false,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": false,
+          "done": 1939968,
+          "writes": 476,
+          "syncs": 4,
+          "changed_bytes_sent": 49955
+        },
+        {
+          "version": "v0.13.5",
+          "service": 87,
+          "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+          "slot": 0,
+          "kind": 1,
+          "operation": "skip",
+          "guest_reset": true,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": true
+        },
+        {
+          "version": "v0.13.4",
+          "service": 86,
+          "service_header_sha256": "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24",
+          "slot": 1,
+          "kind": 2,
+          "operation": "stage",
+          "guest_reset": true,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": false,
+          "done": 1939968,
+          "writes": 475,
+          "syncs": 3,
+          "changed_bytes_sent": 49955
+        },
+        {
+          "version": "v0.13.5",
+          "service": 87,
+          "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+          "slot": 0,
+          "kind": 1,
+          "operation": "confirm",
+          "guest_reset": true,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": true,
+          "done": 1939968,
+          "writes": 1,
+          "syncs": 1,
+          "changed_bytes_sent": 0
+        },
+        {
+          "version": "v0.13.5",
+          "service": 87,
+          "service_header_sha256": "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe",
+          "slot": 0,
+          "kind": 2,
+          "operation": "inspect",
+          "guest_reset": true,
+          "portable_first": true,
+          "unchanged_until_switch": true,
+          "trial_consumed": false
+        }
+      ],
+      "retries": 0,
+      "previous_preserved": true,
+      "nvme_unchanged": true,
+      "nvme_write_or_discard_attempts": 0
+    }
+  ]
+}

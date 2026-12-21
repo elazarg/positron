@@ -11,6 +11,7 @@ from bench.portable_boot import kit
 from bench.portable_boot.guest import INTERNAL, WRITES, guest
 from bench.portable_boot.observe import DIM, Screen, wait
 from harness.x86_boot import OVMF
+from tools import portable
 from tools import x86_media as media
 
 PC = ("pc", "usb-ehci", "VGA")
@@ -170,7 +171,9 @@ def experiment(accels, rom):
         firmwares["U-Boot"] = rom
         record["uboot_sha256"] = UBOOT
     # Use identical FAT metadata across firmware and accelerator comparisons.
-    gpt = media.build(files[media.PATH])
+    gpt = media.build(
+        files[media.PATH], drivers=((portable.MOUSE_FILE, files[portable.MOUSE]),)
+    )
     record["gpt_sha256"] = sha256(gpt).hexdigest()
     cases = {(name, accel): [] for name in firmwares for accel in accels}
     for layout in (*kit.LAYOUTS, "gpt"):

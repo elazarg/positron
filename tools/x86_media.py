@@ -8,11 +8,10 @@ loader for repeatable comparisons. Authenticity requires an external hash.
 
 from __future__ import annotations
 
-from hashlib import sha256
 import struct
+from hashlib import sha256
 from uuid import UUID, uuid5
 from zlib import crc32
-
 
 SECTOR = 512
 IMAGE_BYTES = 40 << 20
@@ -39,7 +38,7 @@ def _check(condition, message):
         raise ValueError(message)
 
 
-def _check_loader(efi):
+def _check_loader(efi, *, boot_driver=False):
     """Verify the PE envelopes and a file-backed executable entry point."""
     _check(64 <= len(efi) <= (CLUSTERS - 3) * SECTOR, "EFI payload size outside bounds")
     pe, = struct.unpack_from("<I", efi, 60)
@@ -52,7 +51,8 @@ def _check_loader(efi):
     _check(opt_len >= 112 and sections + 40 * count <= len(efi), "Truncated PE headers")
     magic, = struct.unpack_from("<H", efi, opt)
     subsystem, = struct.unpack_from("<H", efi, opt + 68)
-    _check(magic == 0x20b and subsystem == 10, "Expected a PE32+ EFI application")
+    _check(magic == 0x20b and subsystem == (11 if boot_driver else 10),
+           "Expected a PE32+ EFI boot driver" if boot_driver else "Expected a PE32+ EFI application")
     entry, = struct.unpack_from("<I", efi, opt + 16)
     virtual_align, raw_align = struct.unpack_from("<II", efi, opt + 32)
     mapped, headers = struct.unpack_from("<II", efi, opt + 56)
@@ -101,7 +101,7 @@ def _gpt(image, disk_id, partition_id):
         image[offset:offset+len(record)] = record
 
 
-def _fat32(image, disk_id, occupied):
+def _fat32(image, disk_id, occupied, ends=()):
     # The FAT32 three-sector boot record and its backup include FSInfo.
     boot = bytearray(3 * SECTOR)
     struct.pack_into("<3s8sHBHBHHBHHHII", boot, 0, b"\xeb\x58\x90", b"POSITRON", SECTOR,
@@ -124,6 +124,8 @@ def _fat32(image, disk_id, occupied):
     for cluster in range(FILE_CLUSTER, occupied + 1):
         struct.pack_into("<I", fat, 4 * cluster, cluster + 1)
     struct.pack_into("<I", fat, 4 * (occupied + 1), EOC)
+    for end in ends:
+        struct.pack_into("<I", fat, 4 * end, EOC)
     for lba in (ESP_FIRST + RESERVED, ESP_FIRST + RESERVED + FAT_SECTORS):
         image[lba*SECTOR:(lba+FAT_SECTORS)*SECTOR] = fat
 
@@ -135,24 +137,36 @@ def _entry(name, flags, cluster, size=0):
                        0x21, cluster, size)
 
 
-def build(efi: bytes) -> bytes:
+def build(efi: bytes, *, drivers=()) -> bytes:
     """Package one x64 EFI application in a read-only-by-convention image."""
     _check_loader(efi)
     disk_id = uuid5(ESP_TYPE, "positron:" + sha256(efi).hexdigest())
     image = bytearray(IMAGE_BYTES)
     _gpt(image, disk_id, uuid5(disk_id, PATH))
-    _fat32(image, disk_id, 3 + (len(efi) + SECTOR - 1) // SECTOR)
+    _check(len(drivers) <= 2 and len({name for name, _ in drivers}) == len(drivers),
+           "Duplicate or excessive driver files")
+    for name, data in drivers:
+        _check(name in (b"MOUSE   DRV", b"NATIVE  DRV") and 0 < len(data) <= 65536,
+               "Unexpected driver file")
     root = ROOT_LBA * SECTOR
     directories = [
         [_entry(b"POSITRON", 8, 0), _entry(b"EFI", 16, 3)],
         [_entry(b".", 16, 3), _entry(b"..", 16, 0), _entry(b"BOOT", 16, 4)],
-        [_entry(b".", 16, 4), _entry(b"..", 16, 3), _entry(b"BOOTX64 EFI", 32, 5, len(efi))],
+        [_entry(b".", 16, 4), _entry(b"..", 16, 3)],
     ]
+    cluster, ends = FILE_CLUSTER, []
+    for name, data in ((b"BOOTX64 EFI", efi), *drivers):
+        _check(cluster <= 65535, "Driver outside short FAT profile")
+        directories[2].append(_entry(name, 32, cluster, len(data)))
+        start = root + (cluster - 2) * SECTOR
+        cluster += (len(data) + SECTOR - 1) // SECTOR
+        _check(cluster <= CLUSTERS + 2, "EFI files outside ESP")
+        ends.append(cluster - 1)
+        image[start:start + len(data)] = data
+    _fat32(image, disk_id, cluster - 2, ends)
     for index, entries in enumerate(directories):
         start = root + index * SECTOR
         image[start:start+32*len(entries)] = b"".join(entries)
-    start = root + 3 * SECTOR
-    image[start:start+len(efi)] = efi
     return bytes(image)
 
 
@@ -208,15 +222,22 @@ def _read_loader(image):
     return image[offset:offset+size]
 
 
-def verify(image: bytes) -> dict:
+def verify(image: bytes, *, drivers=()) -> dict:
     """Read back the disk. Reject any variation from the canonical profile."""
     _check(len(image) == IMAGE_BYTES, "Wrong disk image size")
     disk_id, partition_id = _read_gpt(image)
     efi = _read_loader(image)
     # Also checks the PE envelope and digest-derived IDs. Check unused bytes,
     # secondary fields and filesystem padding rather than ignoring slack.
-    _check(build(efi) == image, "Image does not match its canonical loader or metadata")
-    return dict(image_bytes=len(image), image_sha256=sha256(image).hexdigest(),
-                efi_bytes=len(efi), efi_sha256=sha256(efi).hexdigest(), path=PATH,
-                disk_guid=str(UUID(bytes_le=disk_id)), partition_guid=str(UUID(bytes_le=partition_id)),
-                esp_first_lba=ESP_FIRST, esp_sectors=ESP_SECTORS)
+    _check(build(efi, drivers=drivers) == image, "Image does not match its canonical loader or metadata")
+    return {
+        "image_bytes": len(image),
+        "image_sha256": sha256(image).hexdigest(),
+        "efi_bytes": len(efi),
+        "efi_sha256": sha256(efi).hexdigest(),
+        "path": PATH,
+        "disk_guid": str(UUID(bytes_le=disk_id)),
+        "partition_guid": str(UUID(bytes_le=partition_id)),
+        "esp_first_lba": ESP_FIRST,
+        "esp_sectors": ESP_SECTORS,
+    }

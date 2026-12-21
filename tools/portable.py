@@ -11,14 +11,20 @@ from pathlib import Path
 from tools import build_x86 as build
 from tools import kloc, x86_media
 
-VERSION = "v0.13.5"
+VERSION = "v0.13.6"
+LEGACY = "v0.13.5"
+LEGACY_TREE = "e60b056d1d1e3c1dada08628344f1021cfb6095d"
+MOUSE = "EFI/BOOT/MOUSE.DRV"
+NATIVE = "EFI/BOOT/NATIVE.DRV"
+MOUSE_FILE = b"MOUSE   DRV"
+NATIVE_FILE = b"NATIVE  DRV"
 OUT = build.OUTPUT / "portable"
 CORE = build.ROOT / "worlds/portable"
 ADAPTER = build.SOURCE / "portable"
 ARCHIVE = f"positron-portable-{VERSION}.zip"
 
 
-def inputs(*, laptops=False):
+def inputs(*, laptops=False, legacy=False):
     units = [
         CORE / "desktop.h",
         CORE / "desktop.c",
@@ -39,18 +45,67 @@ def inputs(*, laptops=False):
     ]
     if laptops:
         units.append(build.SOURCE / "touch/boot/profiles.c")
+    if laptops or legacy:
+        # Historical signed receivers embed the old three-second handoff.
+        # Rebuild those exact bytes without importing that policy into the kit.
+        names = (p.relative_to(build.ROOT).as_posix() for p in units)
+        return {
+            name: subprocess.check_output(
+                ["git", "show", f"{LEGACY_TREE}:{name}"], cwd=build.ROOT
+            )
+            for name in names
+        }
+    units += [ADAPTER / name for name in ("bus.c", "driver.h", "media.c", "checksum.c")]
     return {p.relative_to(build.ROOT).as_posix(): p.read_bytes() for p in units}
 
 
-def line_count(*, laptops=False):
-    return sum(kloc.native_lines(inputs(laptops=laptops).items()).values())
+def _pin(name, data):
+    if len(data) > 65536:
+        raise ValueError("Driver exceeds the in-memory limit")
+    digest = ",".join(str(n) for n in sha256(data).digest())
+    return f"const struct fingerprint {name}_pin = {{{len(data)}, {{{digest}}}}};\n"
 
 
-def assemble(*, laptops=False):
-    files = inputs(laptops=laptops)
-    counts = kloc.native_lines(files.items())
-    if sum(counts.values()) > kloc.BUDGETS["stage1"]:
-        raise ValueError("Portable image exceeds the stage I budget")
+def _pins(mouse, pack):
+    return (
+        '#include "driver.h"\n' + _pin("mouse", mouse) + _pin("pack", pack)
+    ).encode()
+
+
+def _mouse_units(files):
+    return {
+        name: data
+        for name, data in files.items()
+        if (name.endswith(".h") and not name.endswith("/draw.h"))
+        or name.endswith(("/bus.c", "/mouse.c"))
+    }
+
+
+def footprint(files):
+    """Count the two images, their common source and the generated data unit."""
+    sizes = kloc.native_lines(files.items())
+    common = _mouse_units(files)
+    mouse = sum(sizes[name] for name in common)
+    mouse_only = sizes["gate/x86/portable/mouse.c"]
+    generated = len(kloc.strip_c(_pins(b"", b"").decode()))
+    distinct = sum(sizes.values()) + generated
+    return {
+        "workspace": distinct - mouse_only,
+        "mouse": mouse,
+        "shared": mouse - mouse_only,
+        "generated": generated,
+        "distinct": distinct,
+    }
+
+
+def line_count(*, laptops=False, legacy=False):
+    files = inputs(laptops=laptops, legacy=legacy)
+    if legacy or laptops:
+        return sum(kloc.native_lines(files.items()).values())
+    return footprint(files)["distinct"]
+
+
+def _compile(files, *, version=VERSION, laptops=False, driver=False):
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         # Compile only the declared snapshot. Accidental dependencies on
@@ -74,7 +129,7 @@ def assemble(*, laptops=False):
                     CORE.relative_to(build.ROOT),
                     "-I",
                     ADAPTER.relative_to(build.ROOT),
-                    f'-DPORTABLE_VERSION="{VERSION.upper()}"',
+                    f'-DPORTABLE_VERSION="{version.upper()}"',
                     *(["-DWITH_LAPTOPS"] if laptops else []),
                     "-c",
                     name,
@@ -87,8 +142,10 @@ def assemble(*, laptops=False):
         subprocess.run(
             [
                 *build.linker(),
-                "/subsystem:efi_application",
-                "/entry:efi_main",
+                "/subsystem:efi_boot_service_driver"
+                if driver
+                else "/subsystem:efi_application",
+                "/entry:mouse_main" if driver else "/entry:efi_main",
                 "/nodefaultlib",
                 "/machine:x64",
                 "/timestamp:0",
@@ -99,23 +156,65 @@ def assemble(*, laptops=False):
             check=True,
         )
         app = (tmp / "portable.efi").read_bytes()
-    x86_media._check_loader(app)
+    x86_media._check_loader(app, boot_driver=driver)
+    return app
+
+
+def bundle(*, pack=b""):
+    """Use an identical workspace on every board. Only file digests vary."""
+    files = inputs()
+    mouse = _compile(_mouse_units(files), driver=True)
+    if pack:
+        x86_media._check_loader(pack)
+    units = {k: v for k, v in files.items() if not k.endswith("/mouse.c")}
+    units["pins.c"] = _pins(mouse, pack)
+    app = _compile(units)
+    record = _record(files, app, False)
+    record["line_counts"] = footprint(files)
+    drivers = {MOUSE: mouse}
+    if pack:
+        drivers[NATIVE] = pack
+    record["drivers"] = {
+        name: {"bytes": len(data), "sha256": sha256(data).hexdigest()}
+        for name, data in drivers.items()
+    }
+    return {x86_media.PATH: app, **drivers}, record
+
+
+def assemble(*, laptops=False):
+    if not laptops:
+        files, record = bundle()
+        return files[x86_media.PATH], record
+    files = inputs(laptops=True)
+    app = _compile(files, version=LEGACY, laptops=True)
+    return app, _record(files, app, True)
+
+
+def _record(files, app, laptops):
+    lines = (
+        sum(kloc.native_lines(files.items()).values())
+        if laptops
+        else footprint(files)["distinct"]
+    )
+    if lines > kloc.BUDGETS["stage1"]:
+        raise ValueError("Portable image exceeds the stage I budget")
     if files != inputs(laptops=laptops):
         raise ValueError("Portable inputs changed during the build")
-    return app, {
-        "version": VERSION,
+    return {
+        "version": LEGACY if laptops else VERSION,
         "laptop_handoff": laptops,
         "inputs": {name: sha256(data).hexdigest() for name, data in files.items()},
-        "lines": sum(counts.values()),
+        "lines": lines,
         "efi_bytes": len(app),
         "efi_sha256": sha256(app).hexdigest(),
     }
 
 
-def archive(app):
-    """A reproducible copy-to-FAT32 kit. Only the workspace and its guide."""
+def archive(app, mouse):
+    """A reproducible copy-to-FAT32 kit with the optional mouse file."""
     content = {
         x86_media.PATH: app,
+        MOUSE: mouse,
         "START-HERE.txt": (CORE / "START-HERE.txt").read_bytes(),
     }
     buffer = BytesIO()
@@ -132,12 +231,14 @@ def archive(app):
 
 
 def distribution():
-    app, record = assemble()
-    image = x86_media.build(app)
-    record["media"] = x86_media.verify(image)
+    files, record = bundle()
+    app, mouse = files[x86_media.PATH], files[MOUSE]
+    drivers = ((MOUSE_FILE, mouse),)
+    image = x86_media.build(app, drivers=drivers)
+    record["media"] = x86_media.verify(image, drivers=drivers)
     if record["media"]["efi_sha256"] != record["efi_sha256"]:
         raise ValueError("Removable image readback differs")
-    kit = archive(app)
+    kit = archive(app, mouse)
     record["kit"] = {
         "name": ARCHIVE,
         "bytes": len(kit),
@@ -150,8 +251,11 @@ def main():
     app, image, kit, record = distribution()
     dest = OUT / x86_media.PATH
     dest.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(BytesIO(kit)) as archive_file:
+        mouse = archive_file.read(MOUSE)
     with tempfile.TemporaryDirectory(dir=OUT) as directory:
         for path, data in (
+            (OUT / MOUSE, mouse),
             (dest, app),
             (OUT / ARCHIVE, kit),
             (OUT / "positron.img", image),

@@ -426,7 +426,7 @@ class Evidence(unittest.TestCase):
                 record["programs"], measured(touch_observer.DESKTOP_SOURCE)["programs"]
             )
             if receiver == release.PORTABLE:
-                self.assertEqual(version, portable.VERSION)
+                self.assertEqual(version, portable.LEGACY)
                 self.assertEqual(record["lines"], 3995)
                 self.assertEqual(
                     record["portable"]["efi_sha256"], record["inputs"]["portable"]
@@ -435,10 +435,10 @@ class Evidence(unittest.TestCase):
                     build.footprint(record),
                     {
                         "dashboard": 3995,
-                        "selector": 566,
+                        "selector": 570,
                         "portable": 1422,
                         "shared": 258,
-                        "distinct_boot": 5725,
+                        "distinct_boot": 5729,
                     },
                 )
             else:
@@ -447,9 +447,9 @@ class Evidence(unittest.TestCase):
                     build.footprint(record),
                     {
                         "dashboard": 3955,
-                        "selector": 566,
+                        "selector": 570,
                         "shared": 233,
-                        "distinct_boot": 4288,
+                        "distinct_boot": 4292,
                     },
                 )
             self.assertLess(record["lines"], kloc.BUDGETS["stage2"])

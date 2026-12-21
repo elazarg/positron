@@ -13,12 +13,16 @@ workspace stays local and uses firmware services. No pairing is needed.
     0                  Clear selection
     Tab                Switch between map and device list
     PgUp / PgDn        Page through the list
+    D                  Check drivers on this boot volume
     R                  Refresh the hardware report
     Esc                Open the scratchpad or return to your last view
 
-Try the mouse if your firmware supports one. The keyboard can do all
-navigation. The scratchpad accepts up to 4096 ASCII characters. Arrows,
-Home, End, Backspace and Delete edit the note. It lives only in RAM.
+EFI/BOOT/MOUSE.DRV adds one unclaimed USB boot mouse. Firmware pointers
+can still work without the file. The keyboard can do all navigation.
+The public kit includes no native laptop package.
+
+The scratchpad accepts up to 4096 ASCII characters. Use arrows, Home,
+End, Backspace and Delete to edit the note. It lives only in RAM.
 
 There is no save, network connection or built-in shutdown command.
 Finish reading or copying your note before you power off the computer.

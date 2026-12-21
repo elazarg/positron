@@ -4,6 +4,11 @@
 #include <string.h>
 #include "profiles.c"
 
+u64 efi_main(void *image, struct system_table *s) {
+    assert(image && s);
+    return UNSUPPORTED;
+}
+
 static u8 type[9] = {9, 4, 0, 0, 1, 3, 1, 2, 0};
 static u8 device[18] = {18, 1, [8] = 0x87, 0x80, 0x33, 0};
 static u8 path[] = {1, 1, 6, 0, 0, 20, 3, 5, 6, 0, 9, 0, 127, 255, 4, 0};

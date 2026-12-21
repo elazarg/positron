@@ -8,7 +8,10 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
+from tools import portable
 from tools import touch_media as media
+from tools.boot_cycle import __main__ as boot
+from tools.boot_cycle import build, drivers, release
 
 
 class Media(unittest.TestCase):
@@ -53,6 +56,85 @@ class Media(unittest.TestCase):
             for f in self.root.rglob("*")
             if f.is_file()
         }
+
+    def driver_fixture(self):
+        self.enterContext(patch.object(media, "mounted", return_value=False))
+        media.install(self.root, self.files)
+        arena = b"confirmed"
+        (self.root / build.UPDATE).write_bytes(arena)
+        wanted = self.files | {name: name.encode() for name in drivers.CHANGES}
+        return wanted, arena
+
+    def test_static_verifier_recognizes_both_boot_layouts(self):
+        files, arena = self.driver_fixture()
+        with (
+            patch.object(release, "current_seal", return_value=b"marker"),
+            patch.object(release, "contents", return_value=self.files),
+            patch.object(release, "verify", return_value={"original": True}) as legacy,
+            patch.object(drivers, "contents", return_value=files),
+        ):
+            self.assertEqual(boot.verify(self.root), {"original": True})
+            drivers.install(self.root, self.files, files, arena)
+            self.assertEqual(boot.verify(self.root)["portable"], portable.VERSION)
+            legacy.assert_called_once()
+            (self.root / portable.MOUSE).write_bytes(b"bad")
+            with self.assertRaises(ValueError):
+                boot.verify(self.root)
+
+    def test_portable_switch_is_last_and_can_resume(self):
+        files, arena = self.driver_fixture()
+        original = self.snapshot()
+        replace = media.replace
+        attempted = []
+
+        def interrupt(path, data):
+            attempted.append(path.name)
+            if path == self.root / media.BOOT:
+                raise OSError("Interrupted before switching")
+            replace(path, data)
+
+        with patch.object(media, "replace", interrupt), self.assertRaises(OSError):
+            drivers.install(self.root, self.files, files, arena)
+        self.assertEqual(attempted, [Path(name).name for name in drivers.CHANGES])
+        self.assertEqual(media.readback(self.root / media.BOOT), self.files[media.BOOT])
+        for _ in range(2):
+            drivers.install(self.root, self.files, files, arena)
+            self.assertEqual(drivers.verify(self.root, files, arena)["efi_files"], 1)
+            self.assertEqual(self.snapshot(), original | files)
+
+    def test_portable_rejects_changed_inputs_before_writing(self):
+        files, arena = self.driver_fixture()
+        for name in (*drivers.CHANGES, build.UPDATE, media.PRIVATE, media.PUBLIC):
+            with self.subTest(file=name):
+                path = self.root / name
+                previous = path.read_bytes() if path.exists() else None
+                path.write_bytes(b"unrecognized")
+                before = self.snapshot()
+                with self.assertRaises(ValueError):
+                    drivers.install(self.root, self.files, files, arena)
+                self.assertEqual(self.snapshot(), before)
+                if previous is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(previous)
+        with (
+            patch.object(media, "mounted", return_value=True),
+            self.assertRaises(ValueError),
+        ):
+            drivers.install(self.root, self.files, files, arena)
+
+    def test_portable_checks_staged_files_again_before_switch(self):
+        files, arena = self.driver_fixture()
+        replace = media.replace
+
+        def change(path, data):
+            replace(path, data)
+            if path == self.root / drivers.SUMS:
+                (self.root / portable.NATIVE).write_bytes(b"changed")
+
+        with patch.object(media, "replace", change), self.assertRaises(ValueError):
+            drivers.install(self.root, self.files, files, arena)
+        self.assertEqual(media.readback(self.root / media.BOOT), self.files[media.BOOT])
 
     def test_install_retires_old_kit_and_keeps_provisioning(self):
         prior = (self.root / media.PRIVATE).stat().st_ino

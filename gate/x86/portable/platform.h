@@ -33,12 +33,4 @@ unsigned hit(const struct desktop *, const struct display *, int, int);
 void *interface(struct services *, void *, const struct guid *);
 unsigned handles(struct services *, const struct guid *, void **, unsigned, unsigned *);
 extern const struct guid pci_id, usb_id;
-int boot_mouse(struct services *, void *image);
-void watch_usb(struct services *);
-int usb_changed(void);
-int report(struct relative *);
-
-#ifdef WITH_LAPTOPS
-int specialized(struct system *, const struct machine *);
-#endif
 #endif

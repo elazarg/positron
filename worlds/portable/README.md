@@ -5,7 +5,7 @@ the hardware the firmware presents, see which inputs actually worked, and
 write a short note. The first adapter runs as an x86-64 UEFI application.
 The [workspace](desktop.c) contains no firmware calls or laptop profiles.
 
-![Portable POSITRON in an emulated 1280 by 800 display](../../bench/results/portable-boot/mouse-map.png)
+![Portable POSITRON in an emulated 1280 by 800 display](../../bench/results/portable-boot/v0.13.6/mouse-map.png)
 
 ## Try it
 
@@ -40,14 +40,16 @@ It creates these files under `build/x86/portable/`.
 
 | File | Use |
 | --- | --- |
-| `positron-portable-v0.13.5.zip` | Copy the contents to a spare, empty FAT32 USB stick. |
-| `EFI/BOOT/BOOTX64.EFI` | The standalone boot application in the ZIP. |
+| `positron-portable-v0.13.6.zip` | Copy the contents to a spare, empty FAT32 USB stick. |
+| `EFI/BOOT/BOOTX64.EFI` | The portable workspace. Can start on its own. |
+| `EFI/BOOT/MOUSE.DRV` | Optional driver for one USB boot mouse. |
 | `positron.img` | A 40 MiB GPT/FAT32 disk image for a virtual machine. |
 | `manifest.json` | Source hashes, source count, image readback and kit hash. |
 
 **If the internal disk must stay out of reach, use the preview above**
-or a test PC without an attached internal disk. The application has no
-disk operations. In a [firmware comparison](../../bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity),
+or a test PC without an attached internal disk. The portable application
+reads its optional files from its own boot volume. It has no file writes.
+In a [firmware comparison](../../bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity),
 one firmware wrote a variable file to an emulated internal EFI system
 partition even with no application present. USB boot alone cannot
 guarantee an untouched internal drive.
@@ -60,16 +62,17 @@ applications. If firmware declines the application, use the emulated
 test below. There is no need to change the boot order, security settings
 or internal disk.
 
-A successful graphical boot says **POSITRON · PORTABLE / V0.13.5**
+A successful graphical boot says **POSITRON · PORTABLE / V0.13.6**
 and **Ready offline**. A text console shows **THIS COMPUTER**.
 No radio or other computer is needed to get past startup.
 
 | Key | Action |
 | --- | --- |
 | **1–8**, arrows | Inspect a card on the map. **0** clears the selection. |
-| **Tab** | Switch between the map and [device list](../../bench/results/portable-boot/mouse-devices.png). |
+| **Tab** | Switch between the map and [device list](../../bench/results/portable-boot/v0.13.6/mouse-devices.png). |
 | **Arrows**, **PgUp**, **PgDn**, **Home**, **End** | Navigate the device list. |
-| **R** | Take a new sample on the map or list. Keep the view, selection and draft. |
+| **D** | Open [Drivers](../../bench/results/portable-boot/v0.13.6/mouse-drivers.png) from the map or list. **Esc** or **D** returns. |
+| **R** | Refresh the map, list or drivers. Keep the view, selection and draft. |
 | **Esc** | Open the scratchpad or return to the previous view. |
 | **Arrows**, **Home**, **End**, **Backspace**, **Delete** | Move and edit in the scratchpad. **Tab** inserts spaces. |
 
@@ -80,8 +83,9 @@ can do all navigation. A pointer alone can inspect the hardware.
 **The note lives only in RAM.** It holds up to 4,096 printable ASCII
 characters including spaces and line breaks. Typing at capacity has no
 effect until you delete something. Esc keeps the note for this session.
-Copy anything important before powering off. The standalone application
-has no file service, network session, shell or shutdown command.
+Copy anything important before switching to the native dashboard or
+powering off. The portable workspace has no save command, network
+session, shell or shutdown command.
 
 ## Reading the map
 
@@ -105,9 +109,18 @@ or a USB Bluetooth interface does not establish a connection.
 navigation, selections, the note and text layout. Two presenters consume
 that same state. The [UEFI adapter](../../gate/x86/portable/main.c)
 retains boot services. It reads PCI identification and USB descriptors,
-checks display geometry and polls input. It has no storage, network
-traffic, firmware-variable or reset operations. Firmware itself loads
-the boot file and can enumerate other disks.
+checks display geometry and polls input. It has no storage provider,
+network traffic, firmware-variable or reset operations. Firmware
+itself loads the boot file and can enumerate other disks.
+
+The [driver reader](../../gate/x86/portable/media.c) uses the boot
+application's device handle. It opens only `MOUSE.DRV` and `NATIVE.DRV`
+under `EFI/BOOT`, read-only. The expected length and digest are part of
+the application. The public kit accepts only its own mouse file. The
+paired SanDisk uses the same code with an additional fingerprint for
+its native file. Keep files from each build together. Firmware still
+decides whether to run the checked bytes. A driver runs with the same
+authority as the workspace.
 
 The graphical presenter uses the current output at 640 × 360 or larger.
 It handles RGB and BGR framebuffers with a row pitch. For other pixel
@@ -138,19 +151,34 @@ used here.
 
 ## Optional laptop package
 
-Only the [managed build](../../bench/BOOT-CYCLE.md) adds a
-[profile matcher](../../gate/x86/touch/boot/profiles.c). It runs the
-portable application first. A match offers **Space** to stay portable
-or **Enter** to start the laptop dashboard immediately. After three
-seconds the laptop dashboard starts automatically. The earlier **Esc**
-prompt belongs to the USB selector and chooses the old rescue image.
+The [dedicated SanDisk](../../gate/x86/touch/README.md) also starts at
+the portable map. No countdown, pairing or second computer is needed.
+Keep the stick inserted. Press **D** or click **Drivers**. Look for the
+[laptop name and available services](../../bench/results/portable-boot/v0.13.6/native-drivers.png).
 
-An unmatched machine stays in the portable workspace. A failure after
-a matched machine leaves firmware boot services has a smaller recovery
-path. The local pad accepts keyboard input when the native keyboard
-works. Restart and choose Space at the laptop prompt for the full
-workspace. The [dedicated SanDisk](../../gate/x86/touch/README.md)
-last ran v0.13.4 on hardware. These choices first appear in v0.13.5.
+| What you see | What it means |
+| --- | --- |
+| USB mouse · Active | The driver has bound a mouse. The map marks the input working after an actual report. |
+| USB mouse · Available | The driver loaded and is waiting for a usable free interface. Firmware input may already work. |
+| Native dashboard · Available | The [matcher](../../gate/x86/touch/boot/profiles.c) recognized the display, CPU, keyboard service, controller and radio path. |
+| No hardware match | The required interfaces were missing, incomplete or ambiguous. Stay local or try **R**. |
+| Not installed | This build has no such driver or its file is missing. |
+| File check failed | The file length or contents differ from the expected build. |
+| Could not start | The file, firmware service or handoff failed. Try **R** with the stick inserted. |
+
+Press **Enter** and then **Y** to open the native dashboard. With a
+mouse click **Open dashboard** on the right, then **Confirm switch**
+on the left. **Esc** cancels and keeps your work. A refresh also cancels
+the pending confirmation. The package rechecks the hardware before
+starting the [signed selector](../../bench/BOOT-CYCLE.md).
+
+The native dashboard takes over the machine. **This ends the portable
+session and discards its note.** It can run the Bluetooth operator link
+and, on the Predator, the native touchpad and wired Logitech drivers.
+These services still run together. A failure after native takeover can
+leave just the local typing pad. Reboot from the USB stick to return to
+portable. The last hardware run used the native v0.13.4 dashboard. The
+new portable entry has been tested in guests.
 
 ## Reproduce
 
@@ -164,7 +192,7 @@ python3 -m unittest tests.test_portable_boot
 
 To check your built ZIP before using a real stick, install mtools and run
 the following from the same checkout and toolchain. The test copies
-the two files to temporary FAT32 volumes with and without a partition
+the three files to temporary FAT32 volumes with and without a partition
 table, checks their contents, boots each and exercises the keyboard.
 It accepts no physical drive path.
 
@@ -176,6 +204,8 @@ It accepts no physical drive path.
 If you already have the project's cached copy of mtools, you can
 prefix the second command with `PATH="$PWD/build/dos-dev/mtools/usr/bin:$PATH"`.
 
+For the paired media procedure and the synthetic laptop tests, see
+[portable startup on a provisioned stick](../../bench/BOOT-CYCLE.md#portable-startup-on-a-provisioned-stick).
 The [boot report](../../bench/results/PORTABLE-BOOT.md) describes the
 recorded checks and their limits. Physical boot, non-x86 systems, legacy
 BIOS, firmware signature acceptance and real peripheral compatibility

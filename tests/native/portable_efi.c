@@ -2,6 +2,9 @@
 #include <assert.h>
 #include <string.h>
 #include "main.c"
+#include "media.c"
+
+const struct fingerprint mouse_pin = {0}, pack_pin = {0};
 
 static void empty_host(void) {
     struct services bs = {0};
@@ -82,7 +85,7 @@ static void console(void) {
     assert(f->card[MEMORY].state == UNKNOWN && !desktop.key_seen);
     for (unsigned i = 0; i < MAX_DEVICES; ++i)
         add_device(f, "Interface");
-    for (unsigned v = 0; v <= NOTE; ++v) {
+    for (unsigned v = 0; v <= DRIVERS; ++v) {
         desktop.view = v;
         lines = 0;
         text_view(&out, &desktop);
@@ -125,6 +128,12 @@ static void video(void) {
         action(&d, 27);
         assert(graphics_view(&screen, &d, &mouse, 0));
         action(&d, 27);
+        assert(action(&d, 'D') == INSPECT);
+        d.pack = PRESENT;
+        assert(graphics_view(&screen, &d, &mouse, 0));
+        assert(action(&d, '\n') == REDRAW && d.confirm);
+        assert(graphics_view(&screen, &d, &mouse, 0));
+        assert(action(&d, 27) == REDRAW);
         assert(buffer[1] == (fmt ? 0x071521 : 0x211507));
         assert(buffer[0] == SENTINEL && buffer[1 + H * PITCH] == SENTINEL);
         for (unsigned i = 0; i < H; ++i)
@@ -191,6 +200,14 @@ static void gestures(void) {
     assert(d.selected == 2);
     assert(hit(&d, &g, 610, 50) == 27 && hit(&d, &g, 450, 50) == '\t');
     assert(hit(&d, &g, 340, 50) == 'r');
+    assert(hit(&d, &g, 240, 50) == 'd');
+    assert(action(&d, 'D') == INSPECT);
+    assert(!hit(&d, &g, 460, 311));
+    d.pack = PRESENT;
+    assert(hit(&d, &g, 460, 311) == '\n');
+    assert(action(&d, '\n') == REDRAW);
+    assert(!hit(&d, &g, 460, 311) && hit(&d, &g, 60, 311) == 'y');
+    assert(action(&d, 27) == REDRAW);
     action(&d, '\t');
     assert(hit(&d, &g, 590, 370) == PAGE_DOWN);
     action(&d, 27);

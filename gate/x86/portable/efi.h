@@ -1,5 +1,5 @@
 /* UEFI x64 protocol prefixes used while firmware still owns the devices.
- * No block, filesystem, network traffic, variable or reset interfaces. */
+ * File reads for optional drivers are confined to the loaded volume. */
 #ifndef POSITRON_PORTABLE_EFI_H
 #define POSITRON_PORTABLE_EFI_H
 #include "../boot.h"
@@ -53,11 +53,16 @@ struct services {
     void *reserved;
     u64 (*notify)(const struct guid *, void *, void **);
     u64 (*locate)(u32, const struct guid *, void *, u64 *, void **);
-    void *images[8];
+    void *path, *configuration;
+    u64 (*load)(u8, void *, const u8 *, void *, u64, void **);
+    u64 (*start)(void *, u64 *, u16 **);
+    void *exit;
+    u64 (*unload)(void *);
+    void *leave, *count;
     u64 (*stall)(u64);
     u64 (*watchdog)(u64, u64, u64, u16 *);
     u64 (*connect)(void *, void **, void *, u8);
-    void *disconnect;
+    u64 (*disconnect)(void *, void *, void *);
     u64 (*open)(void *, const struct guid *, void **, void *, void *, u32);
     u64 (*release)(void *, const struct guid *, void *, void *);
     void *maintenance[3];
@@ -132,7 +137,11 @@ OFFSET(services, install, 128);
 OFFSET(services, handle, 152);
 OFFSET(services, notify, 168);
 OFFSET(services, locate, 176);
+OFFSET(services, load, 200);
+OFFSET(services, start, 208);
+OFFSET(services, unload, 224);
 OFFSET(services, stall, 248);
+OFFSET(services, disconnect, 272);
 OFFSET(services, watchdog, 256);
 OFFSET(services, connect, 264);
 OFFSET(binding, handle, 40);

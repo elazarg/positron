@@ -1,0 +1,526 @@
+{
+  "version": "v0.13.6",
+  "efi_sha256": "26493e67ca2075f1e1f2dbfd91e445c918d6cd6a18e9e0d320b36936a0a0520e",
+  "kit": {
+    "name": "positron-portable-v0.13.6.zip",
+    "bytes": 30870,
+    "sha256": "7799384c4bce8e434b94d037374a63300b6fb743b8256105512dd5470109d7a4"
+  },
+  "files": [
+    "EFI/BOOT/BOOTX64.EFI",
+    "EFI/BOOT/MOUSE.DRV",
+    "START-HERE.txt"
+  ],
+  "board": [
+    "pc",
+    "usb-ehci",
+    "VGA"
+  ],
+  "ovmf_sha256": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+  "empty_efi_sha256": {
+    "internal": "c33ae5691e35c383b65df524add5913f2d77c02154e0ae4681fa5fa4b47cc1c7",
+    "usb": "18207dadcad7f9938ad6b1319283bf16a2ff43a953be3f915d9f13d415a6996a"
+  },
+  "uboot_sha256": "0688bb7686ca0260024eb3e4bb4982f66e3554c8513be4117f38173d28fcfdf2",
+  "gpt_sha256": "15a88276ad466372174fa7d5b7e4026e3bd9b6b0438c8c74a191dc04e1178acd",
+  "runs": [
+    {
+      "firmware": "OVMF",
+      "accelerator": "kvm",
+      "cases": [
+        {
+          "usb": "whole",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "whole",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "mbr",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "mbr",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        }
+      ]
+    },
+    {
+      "firmware": "OVMF",
+      "accelerator": "tcg",
+      "cases": [
+        {
+          "usb": "whole",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "whole",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "mbr",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "mbr",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "PCI",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        }
+      ]
+    },
+    {
+      "firmware": "U-Boot",
+      "accelerator": "kvm",
+      "cases": [
+        {
+          "usb": "whole",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "whole",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "ubootefi.var": {
+            "drive": "internal",
+            "file_bytes": 528,
+            "written_bytes": 17408,
+            "writes": 14
+          },
+          "unchanged": [
+            "stick"
+          ]
+        },
+        {
+          "usb": "mbr",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "mbr",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "ubootefi.var": {
+            "drive": "internal",
+            "file_bytes": 528,
+            "written_bytes": 17408,
+            "writes": 14
+          },
+          "unchanged": [
+            "stick"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "ubootefi.var": {
+            "drive": "stick",
+            "file_bytes": 528,
+            "written_bytes": 9216,
+            "writes": 8
+          },
+          "unchanged": [
+            "internal"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "ubootefi.var": {
+            "drive": "internal",
+            "file_bytes": 528,
+            "written_bytes": 17408,
+            "writes": 14
+          },
+          "unchanged": [
+            "stick"
+          ]
+        },
+        {
+          "usb": "empty",
+          "nvme_esp": false,
+          "firmware_stop": "(0 bootflows, 0 valid)",
+          "ubootefi.var": {
+            "drive": "stick",
+            "file_bytes": 528,
+            "written_bytes": 9216,
+            "writes": 8
+          },
+          "unchanged": [
+            "internal"
+          ]
+        },
+        {
+          "usb": "empty",
+          "nvme_esp": true,
+          "firmware_stop": "(0 bootflows, 0 valid)",
+          "ubootefi.var": {
+            "drive": "internal",
+            "file_bytes": 528,
+            "written_bytes": 17408,
+            "writes": 14
+          },
+          "unchanged": [
+            "stick"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": true,
+          "firmware_stop": "Failed to set up video",
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        }
+      ]
+    },
+    {
+      "firmware": "U-Boot",
+      "accelerator": "tcg",
+      "cases": [
+        {
+          "usb": "whole",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "whole",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "ubootefi.var": {
+            "drive": "internal",
+            "file_bytes": 528,
+            "written_bytes": 17408,
+            "writes": 14
+          },
+          "unchanged": [
+            "stick"
+          ]
+        },
+        {
+          "usb": "mbr",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        },
+        {
+          "usb": "mbr",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "ubootefi.var": {
+            "drive": "internal",
+            "file_bytes": 528,
+            "written_bytes": 17408,
+            "writes": 14
+          },
+          "unchanged": [
+            "stick"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": false,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "ubootefi.var": {
+            "drive": "stick",
+            "file_bytes": 528,
+            "written_bytes": 9216,
+            "writes": 8
+          },
+          "unchanged": [
+            "internal"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": true,
+          "map": [
+            1280,
+            1024
+          ],
+          "list": "no records",
+          "edit_and_selection_retained": true,
+          "writes_or_discards_after_map": 0,
+          "ubootefi.var": {
+            "drive": "internal",
+            "file_bytes": 528,
+            "written_bytes": 17408,
+            "writes": 14
+          },
+          "unchanged": [
+            "stick"
+          ]
+        },
+        {
+          "usb": "empty",
+          "nvme_esp": false,
+          "firmware_stop": "(0 bootflows, 0 valid)",
+          "ubootefi.var": {
+            "drive": "stick",
+            "file_bytes": 528,
+            "written_bytes": 9216,
+            "writes": 8
+          },
+          "unchanged": [
+            "internal"
+          ]
+        },
+        {
+          "usb": "empty",
+          "nvme_esp": true,
+          "firmware_stop": "(0 bootflows, 0 valid)",
+          "ubootefi.var": {
+            "drive": "internal",
+            "file_bytes": 528,
+            "written_bytes": 17408,
+            "writes": 14
+          },
+          "unchanged": [
+            "stick"
+          ]
+        },
+        {
+          "usb": "gpt",
+          "nvme_esp": true,
+          "firmware_stop": "Failed to set up video",
+          "unchanged": [
+            "stick",
+            "internal"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -49,8 +49,10 @@ class GateTests(unittest.TestCase):
         }
         workspace = {
             name.removeprefix("gate/x86/")
-            for name in portable.inputs(laptops=True) if name.startswith("gate/x86/")
+            for name in portable.inputs() if name.startswith("gate/x86/")
         }
+        workspace.add("touch/boot/profiles.c")
+        self.assertLessEqual(portable.line_count(), kloc.BUDGETS["stage1"])
         self.assertEqual(
             set(relative), set().union(*images, observer, touch_startup.STARTUP, boot, workspace)
         )

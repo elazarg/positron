@@ -1,25 +1,60 @@
 """Move from the existing slot B layout to the portable release in a guest."""
 
+from datetime import datetime
+from struct import unpack_from
+
 from bench import touch_startup as startup
 from bench.boot_cycle import media, operator, physical, recovery, rehearse
 from bench.x86_ble import check
-from tools import live_x86
+from tools import live_x86, x86_media
 from tools.boot_cycle import build, release
 
 
-async def upgrade(accel, key, images, files, dashboard):
+def consumed(previous, current, start):
+    """OVMF timestamps its FAT write. Verify the rest of the whole disk."""
+    # The model has a volume label, EFI directory, then POSBOOT.UPD.
+    entry = x86_media.ROOT_LBA * x86_media.SECTOR + 2 * 32
+    check(
+        previous[entry : entry + 11] == b"POSBOOT UPD", "Missing update directory entry"
+    )
+    check(previous[start + 512 : start + 520] == b"POSBOOT1", "No pending record")
+    expected = bytearray(previous)
+    expected[start + 512 : start + 1024] = bytes(512)
+    # FAT last-access date (18), write time (22) and write date (24).
+    # Bytes 20-21 are part of the first cluster and must stay exact.
+    read_date, clock, date = unpack_from("<H2xHH", current, entry + 18)
+    check(date == read_date, "Inconsistent FAT dates")
+    datetime(
+        1980 + (date >> 9),
+        (date >> 5) & 15,
+        date & 31,
+        clock >> 11,
+        (clock >> 5) & 63,
+        2 * (clock & 31),
+    )
+    for start_field, end_field in ((18, 20), (22, 26)):
+        field = slice(entry + start_field, entry + end_field)
+        expected[field] = current[field]
+    check(current == expected, "Unexpected disk change while consuming trial")
+
+
+async def upgrade(accel, key, images, files, dashboard, *, entry=None):
     rescue, older, previous, candidate = images
     public = live_x86.public(key)
     seal = build.marker(public, bytes(range(32)))
-    selector = build.selector(rescue, public, seal)
-    arena = recovery.published(seal, key, older, previous, trial=False)
-    raw, start = media.image(selector, rescue, public, arena, files=files)
+    if entry:
+        raw, start, choose = entry
+    else:
+        selector = build.selector(rescue, public, seal)
+        arena = recovery.published(seal, key, older, previous, trial=False)
+        raw, start = media.image(selector, rescue, public, arena, files=files)
+    expected_disk = bytearray(raw)
     history = []
     retries = 0
     with media.guest(accel, raw, files=files, revision=startup.PREDATOR.revision) as (
         radio,
         capture,
-        _press,
+        press,
         usb,
         internal,
     ):
@@ -34,6 +69,14 @@ async def upgrade(accel, key, images, files, dashboard):
             (release.PORTABLE, build.TRIAL, "confirm"),
             (release.PORTABLE, build.KEEP, "inspect"),
         ):
+            if entry:
+                choose(
+                    radio,
+                    capture,
+                    press,
+                    startup.PREDATOR.name,
+                    unchanged=(usb, expected_disk),
+                )
             op = await dashboard(radio, capture, startup.PREDATOR, receiver)
             writes, reads = rehearse.stats(radio)
             resets = [
@@ -48,6 +91,13 @@ async def upgrade(accel, key, images, files, dashboard):
                     "No guest-initiated reset",
                 )
             before = usb.read_bytes()
+            if entry:
+                if kind == build.TRIAL:
+                    consumed(expected_disk, before, start)
+                else:
+                    check(
+                        before == expected_disk, "Unexpected change on confirmed boot"
+                    )
             slot = int(receiver == release.TARGET)
             current = previous if slot else candidate
             async with operator.maintenance(op, key) as job:
@@ -76,6 +126,12 @@ async def upgrade(accel, key, images, files, dashboard):
                     "operation": operation,
                     "guest_reset": bool(history),
                 }
+                if entry:
+                    row.update(
+                        portable_first=True,
+                        unchanged_until_switch=True,
+                        trial_consumed=kind == build.TRIAL,
+                    )
                 history.append(row)
                 expected_disk = bytearray(before)
                 if operation in ("stage", "confirm"):

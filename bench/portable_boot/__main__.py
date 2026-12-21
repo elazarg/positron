@@ -7,7 +7,7 @@ from pathlib import Path
 
 from bench.portable_boot import kit
 from bench.portable_boot.guest import BOARDS, guest
-from bench.portable_boot.observe import Screen, wait
+from bench.portable_boot.observe import CYAN, DIM, GREEN, Screen, wait
 from tools import portable
 
 # No radios or network. Vary display, keyboard, mouse and CPU features.
@@ -41,6 +41,11 @@ def text_console(vm, image):
         raise ValueError("No visible response on the text console")
 
     shown(b"TEXT CONSOLE", 35)
+    vm.press("d")
+    shown(b"Needs graphics")
+    shown(b"Not installed")
+    vm.press("esc")
+    shown(b"TEXT CONSOLE")
     vm.press("2")
     shown(b"PROCESSOR   x86-64")
     vm.press("esc", "r", "a", "m")
@@ -54,6 +59,7 @@ def text_console(vm, image):
         "profile": "text",
         "keyboard": "usb",
         "vga": False,
+        "drivers_view": True,
         "edit_retained": True,
         "nvme_unchanged": True,
         "usb_unchanged": True,
@@ -73,6 +79,33 @@ def exercise(vm, name, image, screens=None):
     if screens:
         screens.mkdir(parents=True, exist_ok=True)
         vm.save(screens / f"{name}-map.png")
+    if keyboard:
+        vm.press("d")
+    else:
+        vm.click(ready.w - 375, 55)
+    y = 82 + (ready.h - 360) // 5
+    wait(
+        vm.capture,
+        lambda s: (
+            s.says(16, 52, "Drivers", size=2)
+            and s.says(
+                268,
+                y + 15,
+                "Active" if mouse else "Available",
+                GREEN if mouse else CYAN,
+                2,
+            )
+            and s.says(268, y + 80, "Not installed", DIM, 2)
+        ),
+        "driver files",
+    )
+    if screens:
+        vm.save(screens / f"{name}-drivers.png")
+    if keyboard:
+        vm.press("esc")
+    else:
+        vm.click(ready.w - 35, 55)
+    wait(vm.capture, Screen.home, "back from drivers")
     if mouse:
         vm.click(90, 110)
         wait(
@@ -118,6 +151,7 @@ def exercise(vm, name, image, screens=None):
                 "offline_map": True,
                 "list": True,
                 "paged": True,
+                "drivers_view": True,
                 "selection_retained": True,
                 "nvme_unchanged": True,
                 "usb_unchanged": True,
@@ -166,6 +200,7 @@ def exercise(vm, name, image, screens=None):
         "keyboard": keyboard,
         "rdrand": rdrand,
         "usb_click": mouse,
+        "drivers_view": True,
         "offline_map": True,
         "list": True,
         "edit_retained": True,

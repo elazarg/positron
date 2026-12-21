@@ -72,10 +72,12 @@ coexistence, read the world profile and reset the device. Press **6**
 for the latest report. Bluetooth remains the control path.
 
 The [standalone portable workspace](../worlds/portable/README.md) reports
-network hardware and stays offline. The optional managed v0.13.5 package
-keeps the generation 13 laptop dashboard and program catalog. The
+network hardware and stays offline. The paired SanDisk now starts
+portable v0.13.6. Open Drivers with **D**, then press **Enter** and
+**Y** to start the native v0.13.4 dashboard. The
 [guest checks](results/PORTABLE-BOOT.md) exercised Bluetooth startup
-and USB maintenance. They did not test a physical Wi-Fi connection.
+and USB maintenance. A physical Wi-Fi connection remains unverified on
+this boot path.
 
 **20 December 2026. The [dedicated USB build](#starting-from-the-dedicated-usb)
 uses [v0.13.4](BOOT-CYCLE.md) receiver `d6a85b17e624fa29`.** The
@@ -509,8 +511,9 @@ bridges, so agreement cannot rule out devices invisible to both.
 
 ### Starting from the dedicated USB
 
-Use the [F12 dashboard and Bluetooth pairing procedure](../gate/x86/touch/README.md#pair-on-the-dashboard)
-with the SanDisk in the Predator. Keep the ThinkPad in Linux to act as
+Boot the SanDisk in the Predator. From the portable map choose
+**D**, **Enter**, **Y**. Wait for **RUNTIME V0.13.4** before
+[pairing on the dashboard](../gate/x86/touch/README.md#pair-on-the-dashboard). Keep the ThinkPad in Linux to act as
 controller. Use the new session file created there. Before starting a
 radio trial, check what the Predator already has.
 

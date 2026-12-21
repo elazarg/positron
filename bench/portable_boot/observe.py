@@ -59,12 +59,12 @@ class Screen:
                             return False
         return True
 
-    def home(self):
+    def home(self, version=VERSION):
         # The presenter paints top to bottom. Wait for both ends so a
         # screendump in the middle of the first paint isn't a full sample.
         return (
             self.says(57, 12, "POSITRON", size=2)
-            and self.says(184, 16, "PORTABLE   /   " + VERSION.upper(), CYAN)
+            and self.says(184, 16, "PORTABLE   /   " + version.upper(), CYAN)
             and self.says(16, 52, "This computer", size=2)
             and self.says(self.w - 92, self.h - 28, "WORKING", GREEN)
         )

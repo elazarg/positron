@@ -73,12 +73,12 @@ def shared_sha():
     return sha
 
 
-def footprint(manifest):
-    """Report each independent image and count shared sources only once."""
+def selector_lines(manifest=None):
+    """Account for the common selector and the optional hardware matcher."""
     shared = 0
     for name in ("boot.h", "ble/seed.h", "touch/verify.h", "ble/auth.c"):
         data = (build.SOURCE / name).read_bytes()
-        if digest(data).hex() != manifest["inputs"][name]:
+        if manifest and digest(data).hex() != manifest["inputs"][name]:
             raise ValueError(f"Selector and receiver disagree on {name}")
         shared += len(
             kloc.strip_c(shared_sha() if name == "ble/auth.c" else data.decode())
@@ -87,6 +87,25 @@ def footprint(manifest):
         len(kloc.strip_c((ROOT / name).read_text()))
         for name in ("manager.c", "efi.h", "format.h", "path.h")
     )
+    return shared, unique
+
+
+def driver_lines():
+    shared, unique = selector_lines()
+    units = [
+        build.ROOT / "worlds/portable/desktop.h",
+        build.SOURCE / "touch/boot/profiles.c",
+        *(
+            build.SOURCE / "portable" / name
+            for name in ("driver.h", "efi.h", "platform.h", "bus.c")
+        ),
+    ]
+    return shared + unique + sum(len(kloc.strip_c(p.read_text())) for p in units)
+
+
+def footprint(manifest):
+    """Report each independent image and count shared sources only once."""
+    shared, unique = selector_lines(manifest)
     report = {
         "dashboard": manifest["lines"],
         "selector": unique + shared,
@@ -111,8 +130,10 @@ def footprint(manifest):
     return report
 
 
-def selector(recovery, public, seal):
+def selector(recovery, public, seal, *, driver=False):
     """Pin the recovery image, volume label and owner key at provisioning."""
+    if driver and driver_lines() > kloc.BUDGETS["stage1"]:
+        raise ValueError("Native driver exceeds the stage I budget")
     x86_media._check_loader(recovery)
     if len(recovery) > WINDOW or marker(public, seal[16:48]) != seal:
         raise ValueError("Invalid recovery media")
@@ -122,7 +143,21 @@ def selector(recovery, public, seal):
         (tmp / "pins.S").write_text(PINS)
         (tmp / "sha.c").write_text(shared_sha())
         objects = []
-        for unit in (ROOT / "manager.c", tmp / "sha.c", tmp / "pins.S"):
+        units = [ROOT / "manager.c", tmp / "sha.c", tmp / "pins.S"]
+        flags = []
+        if driver:
+            units += [
+                build.SOURCE / "touch/boot/profiles.c",
+                build.SOURCE / "portable/bus.c",
+            ]
+            flags = [
+                "-DPOSITRON_DRIVER",
+                "-I",
+                build.SOURCE / "portable",
+                "-I",
+                build.ROOT / "worlds/portable",
+            ]
+        for unit in units:
             obj = unit.name + ".obj"
             subprocess.run(
                 [
@@ -133,6 +168,7 @@ def selector(recovery, public, seal):
                     build.SOURCE,
                     "-I",
                     build.SOURCE / "ble",
+                    *flags,
                     f"-DRESCUE_BYTES={len(recovery)}",
                     "-c",
                     unit,
@@ -147,7 +183,7 @@ def selector(recovery, public, seal):
             [
                 *build.linker(),
                 "/subsystem:efi_application",
-                "/entry:efi_main",
+                "/entry:pack_main" if driver else "/entry:efi_main",
                 "/nodefaultlib",
                 "/machine:x64",
                 "/timestamp:0",

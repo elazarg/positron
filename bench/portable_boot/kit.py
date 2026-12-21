@@ -13,11 +13,11 @@ from tools import portable, x86_media
 
 SECTORS = 131072  # 64 MiB, 512-byte sectors
 LAYOUTS = {"whole": 0, "mbr": 2048}
-NAMES = (x86_media.PATH, "START-HERE.txt")
+NAMES = (x86_media.PATH, portable.MOUSE, "START-HERE.txt")
 
 
-def contents(archive, expected):
-    if archive != portable.archive(expected):
+def contents(archive, expected, mouse):
+    if archive != portable.archive(expected, mouse):
         raise ValueError(
             "Kit differs from this build. Run ./positron build --platform portable"
         )
@@ -32,8 +32,8 @@ def read():
     if not path.is_file():
         raise ValueError("Missing kit. Run ./positron build --platform portable")
     archive = path.read_bytes()
-    app, info = portable.assemble()
-    files = contents(archive, app)
+    built, info = portable.bundle()
+    files = contents(archive, built[x86_media.PATH], built[portable.MOUSE])
     return files, {
         "version": info["version"],
         "efi_sha256": info["efi_sha256"],

@@ -20,9 +20,21 @@ contract and name any additional device or authority it needs.
   in 24 more application boots and six controls. Distinguish a working
   input from an inventory listing, and firmware writes from activity
   during local interaction.
-- [x] Offer laptop startup only in the optional managed package. Verify
-  that a mismatch stays local and an unconfirmed upgrade falls back.
-  The v0.13.5 results are from guests. The physical SanDisk is on v0.13.4.
+- [x] Boot the same portable workspace on both laptops and ordinary PCs
+  in emulation. Load [optional driver files](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
+  from the boot volume. Check the USB mouse independently of the native
+  dashboard, including missing and damaged files. The SanDisk carries
+  v0.13.6 with its signed v0.13.4 dashboard behind an explicit choice.
+  Twelve guest boots used the files read back from the stick.
+- [x] Preserve the historical v0.13.5 trial and fallback as a separate
+  [guest experiment](bench/results/PORTABLE-BOOT.md#optional-laptop-package).
+  That trial tested the earlier selector at startup.
+- [x] Test a signed dashboard update through the portable entry on
+  [KVM and TCG](bench/results/PORTABLE-BOOT.md#signed-updates-through-portable-startup).
+  The trial stayed pending until native confirmation. Skipping the
+  subsequent controller confirmation restored the earlier dashboard.
+- [ ] Repeat the update on hardware after verifying portable startup.
+  Keep an explicit choice at each return to the portable map.
 - [ ] Repeat on an unfamiliar PC with spare media, then on both laptops.
   Record the display and independently observed input before assuming
   the firmware exposes the same devices as OVMF. Use a test machine

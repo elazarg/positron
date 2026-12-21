@@ -1,6 +1,8 @@
-/* A local user session with no firmware handoff and no storage provider.
- * Boot services own the keyboard, pointers, display and timer throughout. */
-#include "platform.h"
+/* Boot services own the local session. Only a confirmed driver action
+ * can transfer control. The optional mouse stays resident across refreshes. */
+#include "driver.h"
+
+static struct request pointer_driver = {.operation = MOUSE};
 
 static unsigned translate(struct key k) {
     static const unsigned scan[] = {0,   UP, DOWN, RIGHT,   LEFT,     HOME,
@@ -80,8 +82,8 @@ static unsigned pointer(struct machine *m, struct desktop *d, struct cursor *c) 
     if (p && p->read && !p->read(p, &r) && (r.x || r.y || r.left || c->source == 2))
         change = move(d, g, c, limit((long long)c->x + r.x, g->w),
                       limit((long long)c->y + r.y, g->h), !!r.left, 2);
-    for (unsigned i = 0; i < 32 && change != REFRESH; ++i) {
-        int status = report(&r);
+    for (unsigned i = 0; pointer_driver.mouse.report && i < 32 && change < REFRESH; ++i) {
+        int status = pointer_driver.mouse.report(&r);
         if (!status) break;
         if (status < 0) {
             if (c->source == 3) {
@@ -118,6 +120,34 @@ static void refresh(struct system *s) {
     cursor = (struct cursor){.x = (int)machine.screen.w / 2, .y = (int)machine.screen.h / 2};
 }
 
+static void bind_pointer(struct services *bs, void *image) {
+    if (!machine.screen.gop) {
+        desktop.mouse_driver = NO_GRAPHICS;
+        return;
+    }
+    struct mouse_api *api = &pointer_driver.mouse;
+    if (!api->bind) {
+        desktop.mouse_driver = run_driver(bs, image, &pointer_driver);
+        if (desktop.mouse_driver != PRESENT) {
+            *api = (struct mouse_api){0};
+            return;
+        }
+    }
+    desktop.mouse_driver = api->bind() ? IN_USE : PRESENT;
+    if (desktop.mouse_driver == IN_USE)
+        describe(&desktop.facts.card[POINTER], REPORTED, "USB BOOT MOUSE",
+                 "Waiting for a pointer report.");
+}
+
+static void dashboard(struct services *bs, void *image, unsigned operation) {
+    struct request r = {.operation = operation, .machine = &machine};
+    desktop.pack = run_driver(bs, image, &r);
+    for (unsigned i = 0; i < sizeof(r.hardware); ++i)
+        desktop.hardware[i] = r.hardware[i];
+    for (unsigned i = 0; i < sizeof(r.support); ++i)
+        desktop.support[i] = r.support[i];
+}
+
 u64 efi_main(void *image, struct system *s) {
     if (!image || !s || s->header.signature != 0x5453595320494249ULL ||
         s->header.size < sizeof(*s) || !s->bs || s->bs->header.signature != 0x56524553544f4f42ULL ||
@@ -125,14 +155,11 @@ u64 efi_main(void *image, struct system *s) {
         return UNSUPPORTED;
     struct services *bs = s->bs;
     refresh(s);
-#ifdef WITH_LAPTOPS
-    if (specialized(s, &machine)) return 0;
-#endif
     if (!machine.screen.gop && (!s->out || !s->out->show)) return UNSUPPORTED;
     if (bs->watchdog && bs->watchdog(0, 0x10000, 0, 0)) return UNSUPPORTED;
     if (s->out && s->out->cursor) s->out->cursor(s->out, 0);
     void *timer = clock_event(bs);
-    watch_usb(bs);
+    struct mouse_api *api = &pointer_driver.mouse;
     int fresh = 1;
     unsigned change = REDRAW;
     for (;;) {
@@ -140,12 +167,26 @@ u64 efi_main(void *image, struct system *s) {
             refresh(s);
             fresh = 1;
         }
-        if (fresh && machine.screen.gop && boot_mouse(bs, image))
-            describe(&desktop.facts.card[POINTER], REPORTED, "USB BOOT MOUSE",
-                     "Waiting for a pointer report.");
+        if (fresh) bind_pointer(bs, image);
+        if (change == INSPECT || (fresh && desktop.view == DRIVERS)) dashboard(bs, image, PROBE);
+        if (change == START) {
+            /* The second program owns its devices. Stop any live interrupt
+             * transfer first. If it returns, rebuild the local view. */
+            if (!api->stop || api->stop())
+                dashboard(bs, image, SWITCH);
+            else
+                desktop.pack = REFUSED;
+            unsigned result = desktop.pack;
+            if (api->changed) api->changed();
+            refresh(s);
+            desktop.pack = result;
+            bind_pointer(bs, image);
+            fresh = 1;
+        }
         if (change) {
             if (machine.screen.gop && !graphics_view(&machine.screen, &desktop, &cursor, fresh)) {
                 machine.screen.gop = 0;
+                desktop.mouse_driver = NO_GRAPHICS;
                 describe(&desktop.facts.card[DISPLAY], WORKING, "TEXT CONSOLE",
                          "Graphics transfer failed.");
             }
@@ -158,9 +199,9 @@ u64 efi_main(void *image, struct system *s) {
             timer = 0;
         }
         if (!timer && bs->stall) bs->stall(16000);
-        change = usb_changed() ? REFRESH : keyboard(s, &desktop);
+        change = api->changed && api->changed() ? REFRESH : keyboard(s, &desktop);
         if (change) cursor.pressed = 0;
-        if (change != REFRESH && machine.screen.gop) {
+        if (change < REFRESH && machine.screen.gop) {
             unsigned mouse = pointer(&machine, &desktop, &cursor);
             if (mouse > change) change = mouse;
         }

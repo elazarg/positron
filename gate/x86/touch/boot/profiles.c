@@ -1,7 +1,7 @@
 /* Optional handoff policy. Never part of the portable-only image.
  * Match actual USB topology below the exact PCI function, not a DMI name
  * or just the vendor ID. The native driver repeats its own checks. */
-#include "platform.h"
+#include "driver.h"
 
 static const struct guid path_id = {
     0x09576e91, 0x6d3f, 0x11d2, {0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b}};
@@ -38,7 +38,8 @@ static unsigned radio_product(struct services *bs, void *device, const u8 *paren
 
 static int native_profile(struct system *s, const struct machine *m) {
     const struct display *screen = &m->screen;
-    if (!m->keyboard || !m->random || !screen->direct || screen->width != 1920 ||
+    if (!m->keyboard || !m->random || !screen->direct || !screen->gop || !screen->gop->mode ||
+        !screen->gop->mode->info || screen->width != 1920 ||
         (screen->height != 1080 && screen->height != 1200) || (screen->gop->mode->base & 7) ||
         (screen->gop->mode->info->stride & 1))
         return 0;
@@ -59,32 +60,45 @@ static int native_profile(struct system *s, const struct machine *m) {
     const u8 *path = interface(bs, host, &path_id);
     unsigned length = path_prefix(path);
     n = handles(bs, &usb_id, list, 512, &partial);
-    unsigned found = 0;
+    unsigned found = 0, selected = 0;
     for (unsigned i = 0; i < n; ++i) {
         unsigned port = 0;
         if (!list[i]) continue;
         unsigned product = radio_product(bs, list[i], path, length, &port);
         int modeled = id[0] == 0x000d1b36;
-        if (product == 0x0033 && port == 10 && (id[0] == 0x7e7d8086 || modeled)) ++found;
-        if (product == 0x0aaa && port == 14 && screen->height == 1080 &&
-            (id[0] == 0xa36d8086 || modeled))
+        int thinkpad = product == 0x0033 && port == 10 && (id[0] == 0x7e7d8086 || modeled);
+        int predator = product == 0x0aaa && port == 14 && screen->height == 1080 &&
+                       (id[0] == 0xa36d8086 || modeled);
+        if (thinkpad || predator) {
+            selected = product;
             ++found;
+        }
     }
-    return !partial && found == 1;
+    return !partial && found == 1 ? selected : 0;
 }
 
-int specialized(struct system *s, const struct machine *m) {
-    if (!native_profile(s, m) || !s->bs->stall || !s->out || !s->out->show) return 0;
-    if (s->out->show(s->out,
-                     u"POSITRON   Space for portable mode   Enter for laptop mode (3s)\r\n"))
+/* Probing the package only identifies the hardware. Recheck it on a
+ * separate invocation before entering the existing signed selector. */
+struct system_table;
+u64 efi_main(void *, struct system_table *);
+
+u64 pack_main(void *image, struct system *s) {
+    struct request *r = request(image, s);
+    if (!r || !r->machine || (r->operation != PROBE && r->operation != SWITCH))
+        return UNSUPPORTED;
+    int product = native_profile(s, r->machine);
+    if (!product) {
+        r->result = INCOMPATIBLE;
         return 0;
-    for (unsigned i = 0; i < 150; ++i) {
-        struct key key;
-        if (!s->in->read(s->in, &key)) {
-            if (key.code == ' ') return 0;
-            if (key.code == '\r') return 1;
-        }
-        if (s->bs->stall(20000)) return 0;
     }
-    return 1;
+    if (r->operation == SWITCH) return efi_main(image, (struct system_table *)s);
+    const char *name = product == 0x0033 ? "ThinkPad" : "Predator";
+    const char *services = product == 0x0033 ? "Bluetooth operator link"
+                                            : "Bluetooth operator link, touchpad and USB mouse";
+    for (unsigned i = 0; i < sizeof(r->hardware) - 1 && name[i]; ++i)
+        r->hardware[i] = name[i];
+    for (unsigned i = 0; i < sizeof(r->support) - 1 && services[i]; ++i)
+        r->support[i] = services[i];
+    r->result = PRESENT;
+    return 0;
 }

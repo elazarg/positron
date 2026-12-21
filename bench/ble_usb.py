@@ -321,6 +321,7 @@ def boot(accel="tcg", image=None, revision=None, files=None, *, trace=None, spea
                 QmpClient.wait_for_socket(str(work / "qmp.sock"), time.monotonic() + 8)
                 with QmpClient(str(work / "qmp.sock"), timeout=4) as monitor:
                     radio.monitor = monitor
+                    radio.work = work
 
                     def capture():
                         monitor.execute("screendump", filename="screen.ppm")

@@ -23,7 +23,12 @@ from tools.boot_cycle import build, release
 def ordinary(raw, accel):
     """A signed managed stick on a machine with no radio and only a USB keyboard."""
     with guest(raw, accel, 1280, 800, keyboard="usb", rdrand=False) as vm:
-        wait(vm.capture, Screen.home, "portable from managed USB", 40)
+        wait(
+            vm.capture,
+            lambda s: s.home(portable.LEGACY),
+            "portable from managed USB",
+            40,
+        )
         vm.press("esc", "4", "2")
         wait(vm.capture, lambda s: s.note("42"), "local input")
         vm.no_writes(raw)
@@ -56,7 +61,7 @@ def local(radio, capture, press, case):
                 screen = Screen(raw)
             except ValueError:  # firmware hasn't set the graphics mode yet
                 continue
-            if screen.home() and screen.card(0, "USB RADIO"):
+            if screen.home(portable.LEGACY) and screen.card(0, "USB RADIO"):
                 break
     else:
         raise ValueError(f"Missing local screen for {case}")
@@ -137,7 +142,7 @@ async def cases(accel, key, images, files):
                     "workspace": "dashboard",
                     "receiver": release.PORTABLE,
                     "generation": 13,
-                    "version_in_pixels": portable.VERSION,
+                    "version_in_pixels": portable.LEGACY,
                     "retries": op.retries,
                 }
             else:
@@ -177,7 +182,7 @@ async def main():
         ]
         files = x86_ble_kit.inputs(Path("/lib/firmware/intel"))
         runs = [await cases(accel, key, images, files) for accel in accels]
-    print(json.dumps({"version": portable.VERSION, "runs": runs}, indent=2))
+    print(json.dumps({"version": portable.LEGACY, "runs": runs}, indent=2))
 
 
 if __name__ == "__main__":

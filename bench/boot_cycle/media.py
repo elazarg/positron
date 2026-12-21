@@ -13,7 +13,7 @@ from tools import x86_media as fat
 from tools.boot_cycle import build
 
 
-def image(boot, recovery, public, arena, *, files=None):
+def image(boot, recovery, public, arena, *, files=None, drivers=()):
     """Model partition 1 at LBA 2048, 512-byte blocks and two FATs."""
     if len(arena) != build.FILE_SIZE:
         raise ValueError("Wrong test volume")
@@ -55,6 +55,8 @@ def image(boot, recovery, public, arena, *, files=None):
         return start
 
     add(default, b"BOOTX64 EFI", boot)
+    for name, data in drivers:
+        add(default, name, data)
     add(support, b"AUDIO   KEY", bytes(range(16)))
     add(support, b"UPDATE  PUB", public)
     add(support, b"RESCUE  BIN", recovery)
@@ -85,6 +87,7 @@ def guest(
     files=None,
     height=1080,
     witness=False,
+    mouse=False,
 ):
     """The only writable drives and EFI variables live in TemporaryDirectory."""
     with tempfile.TemporaryDirectory() as d:
@@ -115,6 +118,8 @@ def guest(
             args[args.index(old)] = (
                 f"if=none,id=stick,format=raw,readonly={'on' if readonly else 'off'},file={usb}"
             )
+            if mouse:
+                args += ["-device", "usb-mouse,bus=xhci.0,port=3"]
             if witness:
                 old = "if=pflash,unit=1,format=raw,file=vars.fd"
                 args[args.index(old)] = old.replace("vars.fd", str(variables))

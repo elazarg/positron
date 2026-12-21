@@ -7,20 +7,58 @@ image in slot B. The previous working copy remains in A. Both use the
 generation 13 dashboard protocol. The version on the screen identifies
 the release. The protocol generation identifies the commands it understands.
 
-**21 December 2026.** The new `update` and `cycle` target is the optional
-[v0.13.5 package](results/PORTABLE-BOOT.md#optional-laptop-package).
-The last physical installation remains v0.13.4. The standalone
-[portable ZIP](../worlds/portable/README.md) is for spare media.
-It cannot replace a managed update slot.
+**21 December 2026.** The dedicated SanDisk now boots **portable
+v0.13.6**. Its two confirmed slots still contain v0.13.4-rc.1 and
+v0.13.4. Press **D**, **Enter**, then **Y** on the portable map to
+start the native dashboard. Every reboot returns to the portable map.
+This includes a restart requested by the controller. Choose the
+dashboard again to run a pending trial. A machine left at the map
+cannot reconnect to the controller or confirm a trial.
 
-In v0.13.5, leave the laptop prompt alone for three seconds or press
-Enter to let the native dashboard start. Space requests a local-only
-session. The same local session opens if firmware does not expose
-the expected hardware. Without the dashboard the controller cannot
-confirm a trial. Use a normal USB reboot to return to the previous
-confirmed image. In either case the selector already consumed the
-one-shot record. The v0.13.5 receiver uses maintenance service 87.
-The older receivers retain 86.
+The `update` and `cycle` commands still target the historical signed
+[v0.13.5 receiver](results/PORTABLE-BOOT.md#optional-laptop-package).
+That trial runs its own three-second prompt *after* the dashboard is
+chosen. Its maintenance service is 87. Older receivers use 86.
+The [portable ZIP](../worlds/portable/README.md) is for spare media.
+It cannot replace a signed dashboard slot.
+
+## Portable startup on a provisioned stick
+
+The [file installer](../tools/boot_cycle/drivers.py) upgrades the reviewed
+v0.13.4 layout only. It checks the removable FAT mount, pairing, public
+files and both confirmed records. It can resume a partial copy of the
+same build. It never repartitions a disk, changes the boot order or
+rewrites the update file. Have the existing paired checkout and cached
+firmware on the controller. Set `USB` to the verified mount point of the
+dedicated POSITRON stick. Run the preview before installation.
+
+```sh
+python3 -m tools.touch_desktop
+python3 -m tools.boot_cycle --build
+lsblk -o NAME,MODEL,SIZE,TRAN,RM,FSTYPE,LABEL,MOUNTPOINTS
+python3 -m bench.portable_boot.drivers --preview "$USB"
+python3 -m tools.boot_cycle.drivers --install "$USB"
+sync -f "$USB"
+```
+
+Unmount and remount that same partition read-only. Verify the files and
+boot the readback in disposable guests before ejecting. The rehearsal
+copies public files into a new FAT volume with a synthetic pairing file.
+It never passes a physical disk to QEMU.
+
+```sh
+python3 -m tools.boot_cycle.drivers --verify "$USB"
+(cd "$USB" && sha256sum --check SHA256SUMS)
+python3 -m bench.portable_boot.drivers --readback "$USB"
+```
+
+The [recorded results](results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
+cover the stick before a physical boot. The strict driver verification
+command expects the original pair of confirmed slots. After a later
+native update, `python3 -m tools.boot_cycle --verify "$USB"` checks
+the static files and volume markers independently of the mutable slots.
+For an ordinary spare stick use the public ZIP. Keep the paired volume
+private.
 
 ## Operate the provisioned laptop
 
@@ -64,7 +102,10 @@ uv run --no-project --with bleak==3.1.0 python -m bench.boot_cycle --predator cy
 ```
 
 `cycle` stages the release, reads it back, requests one USB boot,
-restarts, checks the return and confirms the copy. It refuses a
+restarts, checks the return and confirms the copy. **Choose the native
+dashboard again after the reboot.** If the controller times out while
+the portable map is open, select the dashboard, inspect the running
+trial and confirm it separately. The updater refuses a
 byte-identical candidate. For separate steps substitute `update`,
 `reboot`, `inspect` and `confirm` in that order. `confirm` accepts only
 a known, running one-shot image whose record was consumed. The controller
@@ -82,8 +123,9 @@ identifiers.
   Rebooting without confirmation normally returns to the previous
   confirmed image, or to recovery if no confirmed image exists.
 - If a trial hangs, a person at the laptop may need to power it off.
-  Select the SanDisk with F12. Press **Esc** at the early POSITRON prompt
-  to use the base dashboard for this boot. This prompt lasts about a
+  Select the SanDisk with F12. Choose the native dashboard, then press
+  **Esc** at the selector prompt to use the base dashboard for this
+  boot. This prompt lasts about a
   second. Esc on the later dashboard opens local typing.
 - Leave the stick inserted if the firmware selection was acknowledged
   but the reset was cancelled. The one-time selection may still be set.
@@ -108,11 +150,15 @@ The [UEFI selector](../tools/boot_cycle/manager.c) opens files through
 the device that loaded it. Both the selector and its pinned recovery
 image stay fixed during remote updates. The selector gives firmware
 the source device and path for [LoadImage and StartImage](https://uefi.org/specs/UEFI/2.10_A/07_Services_Boot_Services.html).
-A failure to launch any valid dashboard stops at the selector.
+If the selector cannot launch any dashboard before native takeover,
+it returns to the portable session. The earlier standalone selector
+stops at its error message.
 
 | Object | Purpose |
 |---|---|
-| `EFI/BOOT/BOOTX64.EFI` | 7,168-byte selector bound to the provisioning public key, recovery digest and volume markers |
+| `EFI/BOOT/BOOTX64.EFI` | 24,064-byte portable entry with the two expected file fingerprints |
+| `EFI/BOOT/MOUSE.DRV` | 5,120-byte EFI boot service driver for an unclaimed USB boot mouse |
+| `EFI/BOOT/NATIVE.DRV` | 8,704-byte EFI application combining the hardware matcher and selector bound to the public key, recovery digest and volume markers |
 | `EFI/POSITRON/RESCUE.BIN` | [v0.13.3 base](results/x86-touch/managed-v0.13.3.json), displayed as V13.3 by that archived image |
 | `POSBOOT.UPD` | Preallocated 8 MiB file with two matching 512-byte markers, two signed records and two 4,190,208-byte payload windows |
 | `SHA256SUMS` | Static public files only. Excludes the evolving update file and private pairing material |
@@ -155,14 +201,20 @@ and complete image digest on return.
 
 ## Reproduce without a laptop
 
-The current [portable rehearsal](results/PORTABLE-BOOT.md#reproduce)
+The [portable rehearsal](results/PORTABLE-BOOT.md#signed-updates-through-portable-startup)
 tests confirmed boots, an omitted confirmation and a complete upgrade
-from the v0.13.4 layout. It builds a disposable selector and guest
+from the v0.13.4 layout. The pending record survives the portable
+session. Only the native selector consumes it. It builds a disposable selector and guest
 signing key. The older commands below reproduce the earlier trials.
 
 ```sh
+python3 -m bench.portable_boot.drivers
+python3 -m bench.portable_boot.drivers --cycle
 python3 -m bench.portable_boot.managed
 ```
+
+The first two commands exercise the current portable entry. The last
+repeats the earlier direct-selector experiment.
 
 On x86-64 with a C compiler and OpenSSL, run
 `python3 -m unittest tests.test_boot_manager`. The host test passes

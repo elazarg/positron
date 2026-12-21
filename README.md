@@ -16,8 +16,8 @@ The [portable workspace](worlds/portable/README.md) is the starting
 point for PC bring-up. On an x86-64 UEFI machine it can display the
 hardware it sees, distinguish reported interfaces from working input,
 and let you type a note without a connection to another computer.
-The note lasts until power-off. **Tab** opens the device list.
-**Esc** opens or closes the scratchpad.
+**Tab** opens the device list. **Esc** opens or closes the scratchpad.
+**D** shows available drivers. A note lives only in the current session.
 
 On Linux with QEMU, OVMF and the [build tools](worlds/portable/README.md#try-it),
 try the same EFI application in a window, or add `--console` to use
@@ -28,17 +28,23 @@ the terminal. The second command builds a kit for a spare FAT32 stick.
 ./positron build --platform portable
 ```
 
-**v0.13.5 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
+**v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. The workspace remained usable even when
 firmware returned no device records. Use the disposable preview when
 the internal drive must stay out of reach. [Firmware itself can
 write to an EFI partition](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
 even without a boot application.
 
-Physical portability remains unverified. The [optional laptop package](gate/x86/touch/README.md)
-adds the ThinkPad and Predator dashboard. It also passed the simulated
-update and fallback cycle. The dedicated SanDisk last ran v0.13.4
-on hardware. Keep it separate from the standalone kit.
+The **SanDisk now starts portable on every machine** that can run the
+application. A separate USB mouse driver loads from the stick. On a
+matching ThinkPad or Predator, press **D**, **Enter**, then **Y** for the
+[optional native dashboard](gate/x86/touch/README.md#dashboard-boot).
+This ends the portable session, including its note. Reboot to return.
+The public ZIP includes the mouse driver and omits the laptop package.
+
+The stick's [readback](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
+passed 12 guest boots. A physical boot of v0.13.6 is still due. The
+signed native dashboard remains v0.13.4, last seen on the Predator.
 
 ## Workspace and operator experiments
 

@@ -36,6 +36,18 @@ void text_view(struct output *out, const struct desktop *d) {
         if (out->position && out->cursor && !out->position(out, p.x, 4 + p.y)) out->cursor(out, 1);
         return;
     }
+    if (d->view == DRIVERS) {
+        line(out, "DRIVERS     Esc  Back     R  Refresh     Boot volume only", 0, 0);
+        line(out, "", 0, 0);
+        line(out, "MOUSE.DRV    USB mouse           ", driver_status(d->mouse_driver), 0);
+        line(out, "NATIVE.DRV   Native dashboard    ", driver_status(d->pack), 0);
+        if (d->pack == PRESENT) {
+            line(out, d->hardware, "   ", d->support);
+            line(out, "Switching clears this session and its note. Reboot to return.", 0, 0);
+            line(out, driver_action(d), "     Esc  Cancel", 0);
+        }
+        return;
+    }
     if (d->view == DEVICES) {
         line(out, "DEVICE LIST     Arrows / PgUp / PgDn     Tab  Map", 0, 0);
         line(out, d->facts.partial ? "Partial inventory" : "Firmware inventory", 0, 0);
@@ -63,5 +75,5 @@ void text_view(struct output *out, const struct desktop *d) {
             line(out, titles[d->selected - 1], "   ", d->facts.card[d->selected - 1].detail);
     }
     line(out, "", 0, 0);
-    line(out, "R  Refresh     Esc  Note     All changes stay in memory.", 0, 0);
+    line(out, "D  Drivers     R  Refresh     Esc  Note     All changes stay in memory.", 0, 0);
 }

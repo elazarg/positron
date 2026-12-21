@@ -162,7 +162,12 @@ u64 efi_main(void *image,struct system_table *st) {
             break;
         }
     }
+#ifdef POSITRON_DRIVER
+    /* A local workspace is still running if the dashboard could not start. */
+    return 0x8000000000000001ULL;
+#else
     say(u"POSITRON   Cannot load the base dashboard. Check USB media.\r\n");
     /* Do not return to firmware to try another disk after a media error. */
     for (;;) __asm__ volatile("hlt");
+#endif
 }

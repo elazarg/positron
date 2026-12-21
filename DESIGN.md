@@ -196,8 +196,10 @@ interaction. It has no persistent store or running Ganglion worker.
 In the [first adapter](gate/x86/portable/main.c), x86-64 UEFI retains
 the devices. This is a firmware-hosted application with firmware's
 authority and lifetime. It provides no gate isolation or program
-replacement. Its standalone build has no board matcher, boot selector,
-radio stack or disk operations. The [guest harness](bench/results/PORTABLE-BOOT.md)
+replacement. Its standalone build has no board matcher, boot selector
+or radio stack. The [file reader](gate/x86/portable/media.c) can open
+two named drivers read-only on the boot application's own volume.
+It never searches other volumes. The [guest harness](bench/results/PORTABLE-BOOT.md)
 exercises the same image on different emulated PCs.
 
 Storage authority also belongs to the environment. The portable
@@ -208,22 +210,38 @@ disk is absent. The [firmware comparison](bench/results/PORTABLE-BOOT.md#firmwar
 measures disk counters at the first map and after local work, with
 separate controls that contain no boot application.
 
-Firmware notifications invalidate the sample. The foreground loop
-handles discovery and drawing. For one unclaimed USB boot mouse the
-adapter supplies a driver binding. A stop cancels the outstanding
-transfer before releasing the interface. An input overrun or a change
-of source cancels any incomplete click. The [replacement test](bench/results/PORTABLE-BOOT.md#keeping-a-note-while-replacing-the-mouse)
-checks both continuity of the user's work and fresh input evidence.
+The portable entry starts the workspace on every board. Driver files
+are optional. Each [build](tools/portable.py) binds an exact length
+and SHA-256 digest to each installed file. The public kit leaves the
+native entry empty. The dedicated stick pins its own package, so its
+application differs in data. The application passes the checked bytes
+to firmware and checks the parent and device of the loaded image.
+These checks assume a trusted boot file. They provide neither an
+independent trust anchor nor isolation between EFI images.
 
-The [optional managed package](gate/x86/touch/boot/portable.h) asks
-firmware to load a second EFI application built from the portable
-sources with a [profile matcher](gate/x86/touch/boot/profiles.c).
-Only positive evidence of one supported device topology and display
-can return control for native laptop startup. The user can stay in
-portable mode at that point. A native takeover ends boot services.
-After that boundary a failed link can offer only the resident local
-pad until a reboot. The laptop-specific USB update service belongs
-to this managed path.
+The [driver contract](gate/x86/portable/driver.h) separates two lifetimes.
+
+- `MOUSE.DRV` is a resident EFI boot service driver. It offers a binding
+  for one unclaimed USB boot mouse. Firmware notifications invalidate the
+  sample. The foreground loop handles discovery and drawing. A stop
+  cancels the outstanding transfer before releasing the interface.
+  An overrun or a change of source cancels an incomplete click. The
+  [replacement test](bench/results/PORTABLE-BOOT.md#keeping-a-note-while-replacing-the-mouse)
+  checks continuity of work and fresh input evidence.
+- `NATIVE.DRV` is an optional EFI application. Opening Drivers requests
+  a [hardware match](gate/x86/touch/boot/profiles.c) and copies a
+  description into the workspace. A separate confirmed action stops
+  the mouse, loads and checks the package again, repeats the match and
+  invokes the [signed selector](tools/boot_cycle/manager.c). Returning
+  before takeover leaves the draft intact. Successful takeover ends
+  firmware services and the workspace. The native program starts its
+  own input and radio services. A later failed link can offer only
+  the resident local pad until reboot. Only this path can consume a
+  pending dashboard trial.
+
+The [v0.13.5 experiment](bench/results/PORTABLE-BOOT.md#optional-laptop-package)
+put a timed board choice in the boot path. Its recorded inputs are
+pinned in Git for reproduction. v0.13.6 has no timed handoff.
 
 ### Display surfaces
 
@@ -960,6 +978,14 @@ to 1,422 lines. The managed dashboard counts 3,995 and the selector
 566. The [distinct total](bench/results/PORTABLE-BOOT.md#optional-laptop-package)
 of 5,725 counts the shared headers and signature code once. Independent
 images keep their own checks. The combined target remains exceeded.
+
+In v0.13.6 the portable application counts 1,533 lines including three
+generated lines for file fingerprints. The mouse driver counts 494,
+with 332 shared, giving 1,695 distinct lines. The optional native
+launcher counts 970 including its matcher and selector. The native
+dashboard remains 3,955 lines. These are separate image counts with
+overlap. The selector source now has four additional conditional
+lines to return to a live workspace if both the slots and rescue fail.
 
 The [dashboard receiver](gate/x86/touch/README.md#pair-on-the-dashboard)
 offers the existing public challenge over its Bluetooth characteristic.

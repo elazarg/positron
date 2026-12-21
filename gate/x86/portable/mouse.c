@@ -1,7 +1,7 @@
 /* Some firmware provides a console pointer with no underlying driver.
  * Offer one unclaimed HID boot mouse. Leave drivers, hubs, keyboards and
  * disk interfaces alone. No port reset or controller ownership change. */
-#include "platform.h"
+#include "driver.h"
 
 enum { QUEUE = 32 };
 static struct relative events[QUEUE];
@@ -168,5 +168,26 @@ int boot_mouse(struct services *bs, void *image) {
         requested = 0;
         if (attached) return 1;
     }
+    return 0;
+}
+
+static struct services *host;
+static void *owner;
+
+static int bind_mouse(void) { return boot_mouse(host, owner); }
+
+static int stop_mouse(void) {
+    return !attached ||
+           (host->disconnect && !host->disconnect(attached, owner, 0) && !attached);
+}
+
+u64 mouse_main(void *image, struct system *s) {
+    struct request *r = request(image, s);
+    if (!r || r->operation != MOUSE || owner) return UNSUPPORTED;
+    owner = image;
+    host = s->bs;
+    watch_usb(host);
+    r->mouse = (struct mouse_api){bind_mouse, usb_changed, report, stop_mouse};
+    r->result = PRESENT;
     return 0;
 }

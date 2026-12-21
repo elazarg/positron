@@ -76,6 +76,13 @@ unsigned hit(const struct desktop *d, const struct display *g, int x, int y) {
     struct layout l = geometry(g);
     if (d->view == NOTE) return inside(x, y, l.w - 104, 47, 88, 24) ? 27 : 0;
     if (inside(x, y, l.w - 104, 47, 88, 24)) return 27;
+    if (d->view == DRIVERS) {
+        if (inside(x, y, l.w - 204, 47, 94, 24)) return 'r';
+        if (d->pack != PRESENT) return 0;
+        if (d->confirm) return inside(x, y, 32, l.h - 95, 166, 24) ? 'y' : 0;
+        return inside(x, y, l.w - 198, l.h - 95, 166, 24) ? '\n' : 0;
+    }
+    if (inside(x, y, l.w - 404, 47, 94, 24)) return 'd';
     if (inside(x, y, l.w - 204, 47, 94, 24)) return '\t';
     if (inside(x, y, l.w - 304, 47, 94, 24)) return 'r';
     if (d->view == DEVICES) {
@@ -105,14 +112,17 @@ static void header(const struct desktop *d, struct layout l) {
     label(l.w - 73, 16, GREEN, "RAM ONLY");
     rect(16, 37, l.w - 32, 1, EDGE);
     const char *name = d->view == NOTE      ? "Scratchpad"
+                       : d->view == DRIVERS ? "Drivers"
                        : d->view == DEVICES ? "Device list"
                                             : "This computer";
     text(&s, 16, 52, 2, WHITE, name);
-    if (d->view != NOTE) {
+    if (d->view == DRIVERS) button(l.w - 204, 47, 94, "R  REFRESH");
+    if (d->view == MAP || d->view == DEVICES) {
+        button(l.w - 404, 47, 94, "D  DRIVERS");
         button(l.w - 304, 47, 94, "R  REFRESH");
         button(l.w - 204, 47, 94, d->view == MAP ? "TAB  DEVICES" : "TAB  MAP");
     }
-    button(l.w - 104, 47, 88, d->view == NOTE ? "ESC  BACK" : "ESC  NOTE");
+    button(l.w - 104, 47, 88, d->view == NOTE || d->view == DRIVERS ? "ESC  BACK" : "ESC  NOTE");
 }
 
 static const char *const hints[CARDS] = {
@@ -194,6 +204,29 @@ static void devices(const struct desktop *d, struct layout l) {
           d->facts.partial ? "PARTIAL LIST" : "FIRMWARE INVENTORY");
     button(l.w - 156, l.h - 41, 64, "PG UP");
     button(l.w - 84, l.h - 41, 68, "PG DOWN");
+}
+
+static void drivers(const struct desktop *d, struct layout l) {
+    unsigned y = 82 + (l.h - 360) / 5;
+    frame(16, 82, l.w - 32, l.h - 137, EDGE, PANEL);
+    text(&s, 32, y + 15, 2, WHITE, "USB mouse");
+    text(&s, 268, y + 15, 2, d->mouse_driver == IN_USE ? GREEN : CYAN,
+         driver_status(d->mouse_driver));
+    label(32, y + 41, SOFT, "MOUSE.DRV   /   Adds one USB boot mouse if firmware leaves it free");
+    rect(32, y + 63, l.w - 64, 1, EDGE);
+    text(&s, 32, y + 80, 2, WHITE, "Native dashboard");
+    text(&s, 268, y + 80, 2, d->pack == PRESENT ? GREEN : SOFT, driver_status(d->pack));
+    label(32, y + 108, SOFT, "NATIVE.DRV");
+    if (d->pack == PRESENT) {
+        label(118, y + 108, CYAN, d->hardware);
+        label(32, y + 127, WHITE, d->support);
+        label(32, l.h - 122, AMBER, "Switching clears this session and its note. Reboot to return.");
+        button(d->confirm ? 32 : l.w - 198, l.h - 95, 166, driver_action(d));
+        if (d->confirm) label(216, l.h - 86, AMBER, "ESC   CANCEL");
+    } else {
+        label(32, y + 135, WHITE, "The portable workspace is still available.");
+    }
+    label(16, l.h - 32, SOFT, "Driver files come from this boot volume only.");
 }
 
 static void notebook(const struct desktop *d, struct layout l) {
@@ -279,6 +312,7 @@ int graphics_view(const struct display *g, const struct desktop *d, const struct
     if (d->view == MAP) overview(d, l);
     if (d->view == DEVICES) devices(d, l);
     if (d->view == NOTE) notebook(d, l);
+    if (d->view == DRIVERS) drivers(d, l);
     arrow(c, l);
     return present(g, fresh);
 }

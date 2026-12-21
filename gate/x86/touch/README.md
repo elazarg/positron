@@ -4,11 +4,14 @@ For a general PC, start with [portable POSITRON](../../../worlds/portable/README
 This guide covers the optional laptop package. Only the managed package
 can start the Bluetooth dashboard or receive a signed USB update.
 
-The dedicated SanDisk carries **v0.13.4** for the Acer
-Predator PH315-52 and the ThinkPad X1 Carbon Gen 12. Press **F12**,
-select the **UEFI SanDisk** entry and look for **RUNTIME V0.13.4** on
-the built-in display. The map works offline. A provisioned controller
-can pair on the map over Bluetooth without a keypress or microphone.
+The dedicated SanDisk starts **PORTABLE V0.13.6**. Press **F12** and
+select the **UEFI SanDisk** entry. Keep the stick inserted. The map
+works offline. For the native services, press **D** and check that
+Drivers names the expected laptop. **Enter** asks for confirmation.
+**Y** closes the portable session, including its note, and starts the
+native dashboard. **Esc** cancels. Look for **RUNTIME V0.13.4** on
+the built-in display. Only then can the provisioned controller pair
+over Bluetooth without a keypress or microphone.
 
 The [USB update and restart guide](../../../bench/BOOT-CYCLE.md)
 describes the signed trial, automatic fallback, early Esc recovery
@@ -25,16 +28,15 @@ and older loaders on separate test media.
 
 ## Dashboard boot
 
-**v0.13.5, verified in [guests](../../../bench/results/PORTABLE-BOOT.md).**
-The new receiver `7d99ef0b660487db` first runs the portable application.
-If the display, keyboard service, CPU support, USB host, direct port
-and radio match, the laptop prompt offers **Space** for portable mode or
-**Enter** for the dashboard. It waits three seconds before continuing
-to the dashboard. On a mismatch the offline workspace stays open.
-A limited firmware USB inventory may cause this on a supported laptop.
-Portable mode has no Bluetooth control session. After a native startup
-failure the local pad can accept typing. Reboot and press Space at the
-laptop prompt for the full portable view.
+The [v0.13.6 portable entry](../../../bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
+loads `MOUSE.DRV` for an unclaimed USB boot mouse. Opening Drivers
+loads `NATIVE.DRV` to identify supported hardware. Incomplete firmware
+inventory can prevent a match on a supported laptop. Try **R** to
+refresh. If the driver cannot start, the portable workspace remains
+available until native takeover. After takeover, the local pad can
+accept typing when the native keyboard works. Reboot to return to
+portable. The earlier v0.13.5 guest build alone had a three-second
+laptop prompt. There is no automatic transition on the prepared stick.
 
 The [matcher](boot/profiles.c) checks Intel host `8086:A36D` and port
 14 for the Predator, or `8086:7E7D` and port 10 for the ThinkPad. It

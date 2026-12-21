@@ -2,10 +2,11 @@
 
 This is the hardware-specific part of the [portable plan](../../PLAN.md#portable-positron).
 Keep local interaction usable without a supported radio, companion computer
-or laptop driver. The [v0.13.5 tests](../../bench/results/PORTABLE-BOOT.md)
+or laptop driver. The [v0.13.6 tests](../../bench/results/PORTABLE-BOOT.md)
 cover portable boot, optional selection of native drivers and recovery
-in guests. The next laptop check is to observe the firmware's USB path
-and the input that actually works on each machine.
+in guests. The SanDisk boots the portable map first. The next laptop
+check is to observe the firmware's USB path, check actual input and
+choose the signed dashboard through **D**, **Enter**, **Y**.
 
 **First goal — work on the Predator while the ThinkPad comes and goes.**
 Boot into a local workspace, open a file, type and save it, see power and

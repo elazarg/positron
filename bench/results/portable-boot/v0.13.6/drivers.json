@@ -1,0 +1,156 @@
+{
+  "version": "v0.13.6",
+  "source": "synthetic",
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "boots": [
+        {
+          "case": "Predator",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "version": "v0.13.4",
+          "tab": true,
+          "generation": 13,
+          "retries": 0,
+          "disks_unchanged": true
+        },
+        {
+          "case": "ThinkPad",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "version": "v0.13.4",
+          "tab": true,
+          "generation": 13,
+          "retries": 0,
+          "disks_unchanged": true
+        },
+        {
+          "case": "wrong-port",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "disks_unchanged": true
+        },
+        {
+          "case": "ordinary",
+          "pack": "No hardware match",
+          "mouse": "Available",
+          "note_retained": true,
+          "disks_unchanged": true
+        },
+        {
+          "case": "no-files",
+          "pack": "Not installed",
+          "mouse": "Not installed",
+          "note_retained": true,
+          "disks_unchanged": true
+        },
+        {
+          "case": "damaged",
+          "pack": "File check failed",
+          "mouse": "File check failed",
+          "note_retained": true,
+          "disks_unchanged": true
+        },
+        {
+          "case": "active-mouse",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "click_confirmed": true,
+          "version": "v0.13.4",
+          "tab": true,
+          "generation": 13,
+          "retries": 0,
+          "disks_unchanged": true
+        },
+        {
+          "case": "missing-dashboard",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "failed_switch_retained_note": true,
+          "disks_unchanged": true
+        }
+      ]
+    },
+    {
+      "accelerator": "tcg",
+      "boots": [
+        {
+          "case": "Predator",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "version": "v0.13.4",
+          "tab": true,
+          "generation": 13,
+          "retries": 0,
+          "disks_unchanged": true
+        },
+        {
+          "case": "ThinkPad",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "version": "v0.13.4",
+          "tab": true,
+          "generation": 13,
+          "retries": 0,
+          "disks_unchanged": true
+        },
+        {
+          "case": "wrong-port",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "disks_unchanged": true
+        },
+        {
+          "case": "ordinary",
+          "pack": "No hardware match",
+          "mouse": "Available",
+          "note_retained": true,
+          "disks_unchanged": true
+        },
+        {
+          "case": "no-files",
+          "pack": "Not installed",
+          "mouse": "Not installed",
+          "note_retained": true,
+          "disks_unchanged": true
+        },
+        {
+          "case": "damaged",
+          "pack": "File check failed",
+          "mouse": "File check failed",
+          "note_retained": true,
+          "disks_unchanged": true
+        },
+        {
+          "case": "active-mouse",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "click_confirmed": true,
+          "version": "v0.13.4",
+          "tab": true,
+          "generation": 13,
+          "retries": 0,
+          "disks_unchanged": true
+        },
+        {
+          "case": "missing-dashboard",
+          "idle_portable": true,
+          "cancel_retained_note": true,
+          "radio_commands_before_switch": 0,
+          "failed_switch_retained_note": true,
+          "disks_unchanged": true
+        }
+      ]
+    }
+  ]
+}

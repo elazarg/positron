@@ -42,6 +42,8 @@ void observe(struct desktop *d, const struct inventory *facts) {
     for (unsigned i = 0; i < d->facts.count; ++i)
         copy(d->facts.rows[i], sizeof(d->facts.rows[i]), facts->rows[i]);
     d->key_seen = d->pointer_seen = 0;
+    d->pack = ABSENT;
+    d->confirm = 0;
     if (d->first > last_page(d)) d->first = last_page(d);
 }
 
@@ -126,7 +128,41 @@ static unsigned edit(struct note *n, unsigned key) {
     return REDRAW;
 }
 
+const char *driver_status(unsigned status) {
+    static const char *const messages[] = {
+        "Not installed", "Available", "Active", "No hardware match",
+        "File check failed", "Could not start", "Needs graphics"};
+    return messages[status <= NO_GRAPHICS ? status : REFUSED];
+}
+
+const char *driver_action(const struct desktop *d) {
+    return d->confirm ? "Y   CONFIRM SWITCH" : "ENTER   OPEN DASHBOARD";
+}
+
 unsigned action(struct desktop *d, unsigned key) {
+    if (d->view != NOTE && (key == 'd' || key == 'D' || (d->view == DRIVERS && key == 27))) {
+        d->confirm = 0;
+        if (d->view == DRIVERS) {
+            d->view = d->previous;
+            return REDRAW;
+        }
+        d->previous = d->view;
+        d->view = DRIVERS;
+        return INSPECT;
+    }
+    if (d->view == DRIVERS) {
+        if (key == 'r' || key == 'R') return REFRESH;
+        if (d->pack != PRESENT) return UNCHANGED;
+        if (key == '\n' && !d->confirm) {
+            d->confirm = 1;
+            return REDRAW;
+        }
+        if (d->confirm && (key == 'y' || key == 'Y')) {
+            d->confirm = 0;
+            return START;
+        }
+        return UNCHANGED;
+    }
     if (key == 27) {
         if (d->view == NOTE)
             d->view = d->previous;

@@ -3,6 +3,7 @@
 import json
 import platform
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -18,7 +19,9 @@ from bench.portable_boot import kit as copied
 from bench.portable_boot.__main__ import PROFILES
 from bench.portable_boot.guest import BOARDS, WRITES
 from bench.portable_boot.observe import Screen
+from bench.portable_boot.upgrade import consumed
 from harness.worlds import portable as preview
+from tests.test_x86_media import loader
 from tools import build_x86, kloc, portable, usb_programs, x86_media
 from tools.boot_cycle import build, release
 
@@ -51,7 +54,14 @@ class Native(unittest.TestCase):
                 f'-DPORTABLE_VERSION="{portable.VERSION.upper()}"',
                 *(
                     portable.ADAPTER / (unit + ".c")
-                    for unit in ("discover", "graphics", "text", "mouse")
+                    for unit in (
+                        "discover",
+                        "graphics",
+                        "text",
+                        "mouse",
+                        "bus",
+                        "checksum",
+                    )
                 ),
             ]
         with tempfile.TemporaryDirectory() as tmp:
@@ -65,6 +75,10 @@ class Native(unittest.TestCase):
     @unittest.skipUnless(X64, "x86-64 CPUID")
     def test_discovery_input_routing_and_display_backends(self):
         self.exercise("portable_efi", firmware=True)
+
+    @unittest.skipUnless(X64, "x86-64 CPUID")
+    def test_driver_reader_uses_only_its_own_volume_and_matching_images(self):
+        self.exercise("portable_media", firmware=True)
 
     @unittest.skipUnless(X64, "x86-64 CPUID")
     def test_optional_mouse_and_laptop_profile_decisions(self):
@@ -87,24 +101,25 @@ class Kit(unittest.TestCase):
             )
             self.assertEqual("stdio" in command, console)
 
-    def test_kit_contains_only_application_and_guide(self):
+    def test_kit_contains_only_application_mouse_and_guide(self):
         app = b"A synthetic program for the archive test"
-        kit = portable.archive(app)
-        self.assertEqual(kit, portable.archive(app))
+        kit = portable.archive(app, b"mouse")
+        self.assertEqual(kit, portable.archive(app, b"mouse"))
         with zipfile.ZipFile(BytesIO(kit)) as data:
             self.assertEqual(
-                data.namelist(), ["EFI/BOOT/BOOTX64.EFI", "START-HERE.txt"]
+                data.namelist(),
+                ["EFI/BOOT/BOOTX64.EFI", "EFI/BOOT/MOUSE.DRV", "START-HERE.txt"],
             )
             self.assertEqual(data.read(x86_media.PATH), app)
             self.assertIn(b"RAM", data.read("START-HERE.txt"))
 
     def test_copy_requires_current_intact_archive(self):
         app = b"Example"
-        kit = portable.archive(app)
-        self.assertEqual(copied.contents(kit, app)[x86_media.PATH], app)
-        for other in (kit[:-1], kit + b"extra", portable.archive(b"Older")):
+        kit = portable.archive(app, b"mouse")
+        self.assertEqual(copied.contents(kit, app, b"mouse")[x86_media.PATH], app)
+        for other in (kit[:-1], kit + b"extra", portable.archive(b"Older", b"mouse")):
             with self.subTest(size=len(other)), self.assertRaises(ValueError):
-                copied.contents(other, app)
+                copied.contents(other, app, b"mouse")
 
     def test_screen_rejects_incomplete_frames_and_unknown_glyphs(self):
         with self.assertRaises(ValueError):
@@ -126,20 +141,24 @@ class Kit(unittest.TestCase):
         )
         for mode, record in ((False, plain), (True, extra)):
             self.assertEqual(record["laptop_handoff"], mode)
-            self.assertEqual(record["version"], portable.VERSION)
+            self.assertEqual(record["version"], portable.LEGACY)
             self.assertEqual(
                 record["inputs"],
                 {
                     path: sha256(data).hexdigest()
-                    for path, data in portable.inputs(laptops=mode).items()
+                    for path, data in portable.inputs(laptops=mode, legacy=True).items()
                 },
             )
-            self.assertEqual(record["lines"], portable.line_count(laptops=mode))
+            self.assertEqual(
+                record["lines"], portable.line_count(laptops=mode, legacy=True)
+            )
             self.assertLessEqual(record["lines"], kloc.BUDGETS["stage1"])
         self.assertFalse(
             any("/touch/" in name or "/ble/" in name for name in plain["inputs"])
         )
-        self.assertEqual(plain["kit"]["name"], portable.ARCHIVE)
+        self.assertEqual(
+            plain["kit"]["name"], f"positron-portable-{portable.LEGACY}.zip"
+        )
         self.assertEqual(plain["media"]["path"], x86_media.PATH)
         for name in ("efi_sha256", "efi_bytes"):
             self.assertEqual(plain[name], plain["media"][name])
@@ -150,6 +169,63 @@ class Kit(unittest.TestCase):
 
 
 class Storage(unittest.TestCase):
+    def test_only_the_trial_header_and_fat_timestamps_may_change(self):
+        entry = x86_media.ROOT_LBA * x86_media.SECTOR + 64
+        start = entry + 2048
+        previous = bytearray(start + 4096)
+        previous[entry : entry + 11] = b"POSBOOT UPD"
+        previous[start + 512 : start + 520] = b"POSBOOT1"
+        after = bytearray(previous)
+        after[start + 512 : start + 1024] = bytes(512)
+        today = ((2026 - 1980) << 9) | (12 << 5) | 21
+        struct.pack_into("<H2xHH", after, entry + 18, today, 10 << 11, today)
+        consumed(previous, after, start)
+        for offset in (
+            entry + 18,
+            entry + 20,
+            entry + 21,
+            entry + 24,
+            entry + 26,
+            entry + 29,
+            start + 512,
+            start + 1024,
+        ):
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                bad = bytearray(after)
+                bad[offset] ^= 1
+                consumed(previous, bad, start)
+        struct.pack_into("<H", after, entry + 22, 25 << 11)
+        with self.assertRaises(ValueError):
+            consumed(previous, after, start)
+
+    def test_separate_driver_file_is_covered_by_disk_verification(self):
+        app = loader()
+        driver = bytearray(app)
+        struct.pack_into("<H", driver, 152 + 68, 11)
+        x86_media._check_loader(driver, boot_driver=True)
+        with self.assertRaises(ValueError):
+            x86_media._check_loader(driver)
+        with self.assertRaises(ValueError):
+            x86_media._check_loader(app, boot_driver=True)
+        drivers = [(portable.MOUSE_FILE, bytes(driver))]
+        disk = x86_media.build(app, drivers=drivers)
+        self.assertEqual(
+            x86_media.verify(disk, drivers=drivers)["efi_sha256"],
+            sha256(app).hexdigest(),
+        )
+        with self.assertRaises(ValueError):
+            x86_media.verify(disk)
+        driver[-1] ^= 1
+        with self.assertRaises(ValueError):
+            x86_media.verify(disk, drivers=[(portable.MOUSE_FILE, driver)])
+        for entries in (
+            drivers * 2,
+            [(b"OTHER   DRV", app)],
+            [(portable.NATIVE_FILE, b"")],
+        ):
+            with self.assertRaises(ValueError):
+                x86_media.build(app, drivers=entries)
+
     def test_control_disk_has_an_esp_but_no_boot_file(self):
         disk = firmware.empty_esp("internal")
         x86_media._read_gpt(disk)
@@ -183,10 +259,14 @@ class Storage(unittest.TestCase):
                     firmware.writes(fake, before, originals, "stick")
 
 
-class Recorded(unittest.TestCase):
+class Standalone:
+    path = RESULTS
+    version = portable.LEGACY
+    kit_files = (x86_media.PATH, "START-HERE.txt")
+
     def test_firmware_activity_and_empty_disk_controls(self):
-        data = json.loads((RESULTS / "firmware.json").read_text())
-        original = json.loads((RESULTS / "portable.json").read_text())
+        data = json.loads((self.path / "firmware.json").read_text())
+        original = json.loads((self.path / "portable.json").read_text())
         for name in ("kit", "version", "efi_sha256"):
             self.assertEqual(data[name], original[name])
         self.assertEqual(data["gpt_sha256"], original["media"]["image_sha256"])
@@ -241,11 +321,11 @@ class Recorded(unittest.TestCase):
                 self.assertEqual(rows[8]["firmware_stop"], "Failed to set up video")
 
     def test_fat32_copies_booted_the_recorded_kit(self):
-        copy = json.loads((RESULTS / "kit.json").read_text())
-        original = json.loads((RESULTS / "portable.json").read_text())
+        copy = json.loads((self.path / "kit.json").read_text())
+        original = json.loads((self.path / "portable.json").read_text())
         for field in ("version", "kit", "efi_sha256"):
             self.assertEqual(copy[field], original[field])
-        self.assertEqual(copy["files"], ["EFI/BOOT/BOOTX64.EFI", "START-HERE.txt"])
+        self.assertEqual(tuple(copy["files"]), self.kit_files)
         self.assertEqual(
             [
                 (r["layout"], r["fat32_first_sector"], r["accelerator"])
@@ -271,8 +351,8 @@ class Recorded(unittest.TestCase):
                 self.assertIs(row[key], True, key)
 
     def runs(self, name):
-        data = json.loads((RESULTS / f"{name}.json").read_text())
-        self.assertEqual(data["version"], portable.VERSION)
+        data = json.loads((self.path / f"{name}.json").read_text())
+        self.assertEqual(data["version"], self.version)
         self.assertEqual([r["accelerator"] for r in data["runs"]], ["kvm", "tcg"])
         for run in data["runs"]:
             for row in run["boots"]:
@@ -325,6 +405,8 @@ class Recorded(unittest.TestCase):
                 self.assertTrue(row["nvme_unchanged"] and row["usb_unchanged"])
                 self.assertEqual(row["write_or_discard_attempts"], 0)
 
+
+class Recorded(Standalone, unittest.TestCase):
     def test_compatible_laptops_are_optional(self):
         for run in self.runs("managed"):
             self.assertEqual(
@@ -342,7 +424,7 @@ class Recorded(unittest.TestCase):
             for row in run["boots"]:
                 if row["case"] in ("Predator", "ThinkPad"):
                     self.assertEqual(row["workspace"], "dashboard")
-                    self.assertEqual(row["version_in_pixels"], portable.VERSION)
+                    self.assertEqual(row["version_in_pixels"], portable.LEGACY)
                     self.assertEqual(row["receiver"], release.PORTABLE)
                     self.assertEqual(row["generation"], 13)
                     self.assertEqual(row["retries"], 0)
@@ -358,7 +440,7 @@ class Recorded(unittest.TestCase):
 
     def test_signed_upgrade_skip_then_confirmation(self):
         old = release.version(release.TARGET)
-        current = portable.VERSION
+        current = portable.LEGACY
         for run in self.runs("managed"):
             cycle = run["upgrade"]
             self.assertTrue(cycle["previous_preserved"] and cycle["nvme_unchanged"])
@@ -390,3 +472,108 @@ class Recorded(unittest.TestCase):
                     self.assertLess(row["changed_bytes_sent"], row["done"])
                 if row["operation"] == "confirm":
                     self.assertEqual(row["changed_bytes_sent"], 0)
+
+
+class DriverFiles(Standalone, unittest.TestCase):
+    path = RESULTS / portable.VERSION
+    version = portable.VERSION
+    kit_files = copied.NAMES
+
+    def load(self, name):
+        record = json.loads((self.path / f"{name}.json").read_text())
+        self.assertEqual(record["version"], self.version)
+        self.assertEqual([r["accelerator"] for r in record["runs"]], ["kvm", "tcg"])
+        return record
+
+    def test_current_inputs_budget_and_no_board_or_pairing_files(self):
+        record = self.load("portable")
+        files = portable.inputs()
+        self.assertEqual(
+            record["inputs"], {n: sha256(b).hexdigest() for n, b in files.items()}
+        )
+        self.assertFalse(any("/touch/" in name or "/ble/" in name for name in files))
+        self.assertFalse(record["laptop_handoff"])
+        self.assertEqual(list(record["drivers"]), [portable.MOUSE])
+        self.assertEqual(record["kit"]["name"], portable.ARCHIVE)
+        self.assertEqual(record["efi_sha256"], record["media"]["efi_sha256"])
+        counts = portable.footprint(files)
+        self.assertEqual(counts, record["line_counts"])
+        self.assertEqual(
+            counts["workspace"] + counts["mouse"] - counts["shared"], record["lines"]
+        )
+        self.assertEqual(counts["distinct"], portable.line_count())
+        for size in (counts["distinct"], build.driver_lines()):
+            self.assertLessEqual(size, kloc.BUDGETS["stage1"])
+        for run in record["runs"]:
+            for boot in run["boots"]:
+                self.assertIs(boot["drivers_view"], True)
+
+    def test_checksum_is_the_frozen_receiver_implementation(self):
+        source = (portable.ADAPTER / "checksum.c").read_text()
+        self.assertEqual(
+            source[source.index("static u32 rotate") :].strip(),
+            build.shared_sha()[build.shared_sha().index("static u32 rotate") :].strip(),
+        )
+
+    def test_stick_readback_and_disposable_signed_package(self):
+        readback = self.load("readback")
+        synthetic = self.load("drivers")
+        self.assertEqual(readback["source"], "readback")
+        self.assertEqual(synthetic["source"], "synthetic")
+        names = [
+            "Predator",
+            "ThinkPad",
+            "wrong-port",
+            "ordinary",
+            "no-files",
+            "damaged",
+            "active-mouse",
+            "missing-dashboard",
+        ]
+        for actual, simulated in zip(readback["runs"], synthetic["runs"], strict=True):
+            rows = simulated["boots"]
+            self.assertEqual([r["case"] for r in rows], names)
+            self.assertEqual(actual["boots"], rows[:6])
+            for row in rows:
+                self.assertIs(row["disks_unchanged"], True)
+                if row["case"] in names[3:6]:
+                    self.assertTrue(row["note_retained"])
+                else:
+                    self.assertTrue(
+                        row["idle_portable"] and row["cancel_retained_note"]
+                    )
+                    self.assertEqual(row["radio_commands_before_switch"], 0)
+                if row["case"] in ("Predator", "ThinkPad", "active-mouse"):
+                    self.assertEqual(row["generation"], 13)
+                    self.assertEqual(row["version"], release.version(release.TARGET))
+                    self.assertTrue(row["tab"])
+                    self.assertEqual(row["retries"], 0)
+                else:
+                    self.assertNotIn("version", row)
+            self.assertEqual(
+                [r["pack"] for r in rows[3:6]],
+                ["No hardware match", "Not installed", "File check failed"],
+            )
+            self.assertEqual(
+                [r["mouse"] for r in rows[3:6]],
+                ["Available", "Not installed", "File check failed"],
+            )
+            self.assertTrue(rows[6]["click_confirmed"])
+            self.assertTrue(rows[7]["failed_switch_retained_note"])
+
+    def test_trial_survives_until_explicit_native_switch(self):
+        current = self.load("cycle")
+        self.assertEqual(current["source"], "synthetic cycle")
+        original = json.loads((RESULTS / "managed.json").read_text())
+        for run, previous in zip(current["runs"], original["runs"], strict=True):
+            self.assertEqual(run["accelerator"], previous["accelerator"])
+            self.assertTrue(run["previous_preserved"] and run["nvme_unchanged"])
+            self.assertEqual(run["retries"], 0)
+            self.assertEqual(run["nvme_write_or_discard_attempts"], 0)
+            old = previous["upgrade"]["boots"]
+            self.assertEqual(len(run["boots"]), 5)
+            for row, expected in zip(run["boots"], old, strict=True):
+                self.assertIs(row["portable_first"], True)
+                self.assertIs(row["unchanged_until_switch"], True)
+                self.assertIs(row["trial_consumed"], row["kind"] == build.TRIAL)
+                self.assertEqual({key: row[key] for key in expected}, expected)

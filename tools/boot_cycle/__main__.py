@@ -5,8 +5,19 @@ import json
 import subprocess
 from pathlib import Path
 
-from tools import touch_media
-from tools.boot_cycle import build, release
+from tools import portable, touch_media
+from tools.boot_cycle import build, drivers, release
+
+
+def verify(root):
+    """Recognize the dedicated stick before or after portable conversion."""
+    touch_media.mounted(root)
+    seal = release.current_seal(root)
+    old = release.contents(seal)
+    if touch_media.readback(root / touch_media.BOOT) == old[touch_media.BOOT]:
+        return release.verify(root, old)
+    touch_media.check((root / portable.NATIVE).is_file(), "Unknown boot entry")
+    return drivers.verify_public(root, drivers.contents(old, seal))
 
 
 def main():
@@ -34,7 +45,7 @@ def main():
             result = release.install(root, seal)
             subprocess.run(["sync", "-f", root], check=True)
         else:
-            result = release.verify(root, release.contents(release.current_seal(root)))
+            result = verify(root)
         result["read_only"] = readonly
     print(json.dumps(result, indent=2))
 

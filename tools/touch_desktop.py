@@ -121,7 +121,7 @@ def line_count(*, managed=False, with_portable=False):
 def assemble(tmp, key, *, managed_version=None):
     touch_receiver.rebuild(tmp)
     touch_startup.configure(tmp, preload=True)
-    with_portable = managed_version == portable.VERSION
+    with_portable = managed_version == portable.LEGACY
     boot, app = sources(
         tmp,
         managed=managed_version is not None,

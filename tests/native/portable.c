@@ -108,7 +108,36 @@ static void changes(void) {
     assert(d.facts.rows[0][0] == '?' && d.facts.rows[0][63] == 0);
 }
 
+static void drivers(void) {
+    struct desktop d = {0};
+    struct inventory f = {0};
+    type(&d, "\t\033drY\033");
+    assert(d.view == DEVICES && d.draft.size == 3);
+    assert(action(&d, 'D') == INSPECT && d.view == DRIVERS);
+    for (unsigned i = ABSENT; i <= NO_GRAPHICS; ++i) {
+        if (i == PRESENT) continue;
+        d.pack = i;
+        assert(action(&d, '\n') == UNCHANGED && action(&d, 'y') == UNCHANGED);
+    }
+    d.pack = PRESENT;
+    assert(action(&d, 'Y') == UNCHANGED);
+    assert(action(&d, '\n') == REDRAW && d.confirm);
+    assert(action(&d, '\n') == UNCHANGED && d.confirm);
+    assert(action(&d, 'R') == REFRESH);
+    observe(&d, &f);
+    assert(!d.confirm && d.pack == ABSENT && action(&d, 'y') == UNCHANGED);
+    d.pack = PRESENT;
+    assert(action(&d, '\n') == REDRAW);
+    assert(action(&d, 'D') == REDRAW && d.view == DEVICES && !d.confirm);
+    assert(!memcmp(d.draft.text, "drY", 3));
+    assert(action(&d, 'd') == INSPECT);
+    d.pack = PRESENT;
+    assert(action(&d, '\n') == REDRAW && action(&d, 'y') == START);
+    assert(!d.confirm && action(&d, 'Y') == UNCHANGED);
+}
+
 int main(void) {
+    drivers();
     edit();
     changes();
     full_buffer();

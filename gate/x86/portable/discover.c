@@ -8,10 +8,6 @@ static const struct guid relative_id = {
     0x31878c87, 0x0b75, 0x11d5, {0x9a, 0x4f, 0, 0x90, 0x27, 0x3f, 0xc1, 0x4d}};
 static const struct guid absolute_id = {
     0x8d59d32b, 0xc655, 0x4ae9, {0x9b, 0x15, 0xf2, 0x59, 0x04, 0x99, 0x2a, 0x43}};
-const struct guid pci_id = {
-    0x4cf5b200, 0x68b8, 0x4ca5, {0x9e, 0xec, 0xb2, 0x3e, 0x3f, 0x50, 2, 0x9a}};
-const struct guid usb_id = {
-    0x2b2f68d6, 0x0cd2, 0x44cf, {0x8e, 0x8b, 0xbb, 0xa2, 0x0b, 0x1b, 0x5b, 0x75}};
 
 void append(struct line *s, const char *p) {
     while (*p && s->size < sizeof(s->text) - 1)
@@ -29,29 +25,6 @@ void digits(struct line *s, u64 value, unsigned width) {
         value /= base;
     } while (i && (value || i + width > 20));
     append(s, out + i);
-}
-
-void *interface(struct services *bs, void *handle, const struct guid *id) {
-    void *p = 0;
-    if (handle && bs->handle && !bs->handle(handle, id, &p)) return p;
-    if (!handle && bs->protocol && !bs->protocol(id, 0, &p)) return p;
-    return 0;
-}
-
-unsigned handles(struct services *bs, const struct guid *id, void **out, unsigned n,
-                 unsigned *partial) {
-    u64 size = n * sizeof(*out);
-    if (!bs->locate) {
-        *partial = 1;
-        return 0;
-    }
-    u64 status = bs->locate(2, id, 0, &size, out);
-    if (status == 0x800000000000000eULL) return 0; /* EFI_NOT_FOUND */
-    if (status || size > n * sizeof(*out) || size % sizeof(*out)) {
-        *partial = 1;
-        return 0;
-    }
-    return (unsigned)(size / sizeof(*out));
 }
 
 static void memory(struct services *bs, struct card *c) {

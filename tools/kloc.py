@@ -282,8 +282,12 @@ def main(argv: list[str] | None = None) -> int:
         if not __package__:
             sys.path.insert(0, REPO)
         from tools import build_x86, portable
-        images["portable"] = portable.line_count()
-        images["portable with laptop profiles"] = portable.line_count(laptops=True)
+        from tools.boot_cycle import build as boot_cycle
+        package = portable.footprint(portable.inputs())
+        images["portable"] = package["workspace"]
+        images["portable USB mouse"] = package["mouse"]
+        images["portable kit (distinct)"] = package["distinct"]
+        images["optional native dashboard launcher"] = boot_cycle.driver_lines()
         for name, files in (("x86-uefi", build_x86.sources()),
                             ("x86-display", build_x86.sources(display=True)),
                             ("x86-link", build_x86.sources(link=True)),
