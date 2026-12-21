@@ -9,7 +9,7 @@ from pathlib import Path
 
 from tools import build_x86, kloc, portable, x86_media
 
-VERSION = "v0.13.11-lab"
+VERSION = "v0.13.12-lab"
 OUT = build_x86.OUTPUT / "input-lab"
 ARCHIVE = f"positron-input-{VERSION}.zip"
 SHARED = (
@@ -34,21 +34,22 @@ WORKSPACE = (
     "bench/input_lab/optical.c",
     "bench/input_lab/observer.c",
 )
+INTERFACE = ("bench/input_lab/access.h", "bench/input_lab/trial.h")
+PROVIDER = tuple(
+    "bench/input_lab/" + name for name in ("layout.c", "source.c", "handoff.c")
+)
 LAB = tuple(
     "bench/input_lab/" + name
     for name in (
         "input.h",
-        "trial.h",
-        "layout.c",
+        "attach.c",
         "learn.c",
-        "source.c",
-        "handoff.c",
         "trace.c",
         "panel.c",
         "session.c",
     )
 )
-INPUTS = SHARED + WORKSPACE + LAB
+INPUTS = SHARED + WORKSPACE + INTERFACE + PROVIDER + LAB
 
 
 def snapshot(root=build_x86.ROOT):
@@ -59,30 +60,53 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
+def embedded(name, data):
+    if not name.isidentifier() or not name.isascii():
+        raise ValueError("Invalid embedded image name")
+    source = (
+        f"const unsigned {name}_bytes = {len(data)};\n"
+        f'__asm__(".section .rdata,\\"dr\\"\\n.globl {name}\\n{name}:\\n.incbin \\"{name}\\"\\n.text");\n'
+    )
+    return {name: data, f"{name}_data.c": source.encode()}
+
+
 def assemble(files):
     if set(files) != set(INPUTS):
         raise ValueError("Unexpected input to the study")
-    driver = portable._compile(
-        {p: files[p] for p in SHARED + LAB}, version=VERSION, driver=True
+    common = SHARED + INTERFACE
+    transport = {p: files[p] for p in common + PROVIDER}
+    provider = portable._compile(
+        transport, version=VERSION, driver=True, entry="source_main"
     )
+    trial = {p: files[p] for p in common + LAB}
+    trial.update(embedded("provider", provider))
+    driver = portable._compile(trial, version=VERSION, driver=True)
+    if driver.count(provider) != 1:
+        raise ValueError("Embedded provider differs")
     workspace = {p: files[p] for p in SHARED + WORKSPACE}
     # A zero-length native pin makes run_driver return before opening files.
     workspace["pins.c"] = portable._pins(driver, b"")
     app = portable._compile(workspace, version=VERSION, entry="lab_main")
     counts = kloc.native_lines(files.items())
     pins = len(kloc.strip_c(workspace["pins.c"].decode()))
+    embedded_lines = len(kloc.strip_c(trial["provider_data.c"].decode()))
     lines = {
         "workspace": sum(counts[p] for p in SHARED + WORKSPACE) + pins,
-        "lab": sum(counts[p] for p in SHARED + LAB),
+        "lab": sum(counts[p] for p in common + LAB) + embedded_lines,
+        "provider": sum(counts[p] for p in common + PROVIDER),
         "shared": sum(counts[p] for p in SHARED),
-        "distinct": sum(counts.values()) + pins,
+        "distinct": sum(counts.values()) + pins + embedded_lines,
     }
-    if max(lines["workspace"], lines["lab"]) > kloc.BUDGETS["stage1"]:
+    if (
+        max(lines["workspace"], lines["lab"], lines["provider"])
+        > kloc.BUDGETS["stage1"]
+    ):
         raise ValueError("Oversized study image")
     return {x86_media.PATH: app, portable.MOUSE: driver}, {
         "version": VERSION,
         "inputs": {p: digest(files[p]) for p in INPUTS},
         "lines": lines,
+        "provider": {"bytes": len(provider), "sha256": digest(provider)},
         "pins": {"mouse": digest(driver), "native_bytes": 0},
         "files": {
             p: {"bytes": len(data), "sha256": digest(data)}

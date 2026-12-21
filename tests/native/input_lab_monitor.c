@@ -5,6 +5,8 @@
 #include "trace.c"
 
 struct diagnostic diagnostic;
+static const struct access provider = {.reply = &diagnostic};
+const struct access *io = &provider;
 u64 efi_main(void *image, struct system *s) {
     (void)image;
     (void)s;

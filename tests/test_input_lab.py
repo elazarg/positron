@@ -131,7 +131,7 @@ class Kit(unittest.TestCase):
         self.assertEqual(record["pins"]["mouse"], build.digest(files[portable.MOUSE]))
         self.assertIn(bytes.fromhex(record["pins"]["mouse"]), files[x86_media.PATH])
         self.assertNotIn(b"NATIVE  DRV", image)
-        for k in ("workspace", "lab"):
+        for k in ("workspace", "lab", "provider"):
             self.assertLessEqual(record["lines"][k], kloc.BUDGETS["stage1"])
         with self.assertRaises(ValueError):
             build.media({**files, portable.NATIVE: b"another app"})
@@ -291,6 +291,10 @@ class Switch(unittest.TestCase):
         (self.backup / volume.NEXT).write_text("incomplete journal")
         self.restore()
         self.check_original()
+        self.assertFalse((self.backup / volume.NEXT).exists())
+        restored = json.loads((self.backup / volume.SEAL).read_text())
+        self.assertNotIn("pending", restored)
+        self.assertEqual(restored["original"], restored["study"])
 
     def test_cannot_overwrite_an_unknown_volume_or_an_existing_backup(self):
         stray = self.disk / "ELSE.DRV"
@@ -376,7 +380,7 @@ class Evidence(unittest.TestCase):
                 ["git", "cat-file", "blob", MONITORED + ":" + name], cwd=ROOT
             )
             for name in inputs
-            if name != "bench/input_lab/handoff.c"
+            if Path(name).name not in {"handoff.c", "attach.c", "access.h"}
         }
         for name in ("learn.c", "layout.c", "trial.h"):
             path = "bench/input_lab/" + name

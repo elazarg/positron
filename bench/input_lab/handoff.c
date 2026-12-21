@@ -1,7 +1,7 @@
 /* One local, reversible change of USB mouse driver. The ordinary open
  * never calls DisconnectController on another driver. No port reset,
  * parent traversal, recursive connect, exclusive open or class request. */
-#include "input.h"
+#include "access.h"
 
 static const struct guid driver_id = {
     0x18a031ab, 0xb443, 0x4d1a, {0xa5, 0xc0, 12, 9, 0x26, 0x1e, 0x9f, 0x71}};
@@ -35,18 +35,37 @@ static int pointing(struct services *bs, struct mouse_owner *m) {
     return 1;
 }
 
+int standalone(struct services *bs, void *dev, struct usb *match) {
+    struct mouse_owner m = {.device = dev};
+    return match && pointing(bs, &m) && m.io == match;
+}
+
+static int blocked(struct diagnostic *diag, const char *what, u64 status, const struct guid *id) {
+    if (diag) {
+        diag->step = what;
+        if (status) diag->status = status;
+        diag->detail = id ? id->a : 0;
+    }
+    return 0;
+}
+
 /* DisconnectController can remove child controllers. Check every
  * protocol on this one handle before asking the named driver to stop. */
-static int inspect_opens(struct services *bs, void *dev, const struct guid *id, void **driver) {
+static int inspect_opens(struct services *bs, void *dev, const struct guid *id, void **driver,
+                         struct diagnostic *diag) {
     info_fn info = (info_fn)bs->maintenance[0];
     free_fn release = (free_fn)bs->pool[1];
     struct opened *list = 0;
     u64 n = 0;
-    if (!id || !info || !release || info(dev, id, &list, &n)) return 0;
+    u64 status = id && info && release ? info(dev, id, &list, &n) : UNSUPPORTED;
+    if (status) return blocked(diag, "OPEN INFO", status, id);
     int ok = (!n || list) && n <= 256;
     for (u64 i = 0; ok && i < n; ++i) {
         const struct opened *p = list + i;
-        if (p->attributes & (8 | 32)) ok = 0; /* BY_CHILD_CONTROLLER or EXCLUSIVE */
+        if (p->attributes & 32)
+            ok = blocked(diag, "EXCLUSIVE OPEN", 0, id);
+        else if (p->attributes & 8)
+            ok = blocked(diag, "CHILD CONTROLLER", 0, id);
         if (driver && (p->attributes & 16)) {
             if (*driver || p->attributes != 16 || !p->agent || p->controller != dev ||
                 p->count != 1)
@@ -58,14 +77,15 @@ static int inspect_opens(struct services *bs, void *dev, const struct guid *id, 
     return ok;
 }
 
-static int childless(struct services *bs, void *dev) {
+static int childless(struct services *bs, void *dev, struct diagnostic *diag) {
     protocols_fn protocols = (protocols_fn)bs->maintenance[1];
     free_fn release = (free_fn)bs->pool[1];
     struct guid **ids = 0;
     u64 n = 0;
-    if (!protocols || !release || protocols(dev, &ids, &n)) return 0;
+    u64 status = protocols && release ? protocols(dev, &ids, &n) : UNSUPPORTED;
+    if (status) return blocked(diag, "LIST PROTOCOLS", status, 0);
     int ok = ids && n && n <= 64;
-    for (u64 i = 0; ok && i < n; ++i) ok = inspect_opens(bs, dev, ids[i], 0);
+    for (u64 i = 0; ok && i < n; ++i) ok = inspect_opens(bs, dev, ids[i], 0, diag);
     if (ids && release(ids)) ok = 0;
     return ok;
 }
@@ -92,14 +112,15 @@ void cancel_offer(void) {
     proposal.device = 0;
 }
 
-const char *offer_mouse(struct services *bs, void *dev, void *our_image) {
+const char *offer_mouse(struct services *bs, void *dev, void *our_image, struct diagnostic *diag) {
     cancel_offer();
     struct mouse_owner m = {.device = dev};
     if (!dev || borrowed() || !bs->connect || !bs->disconnect)
         return "Handoff unavailable. Try 3 for a firmware pointer.";
     if (!pointing(bs, &m)) return "Handoff needs a standalone boot mouse.";
-    if (!childless(bs, dev)) return "Cannot confirm this interface has no child devices.";
-    if (!inspect_opens(bs, dev, &usb_id, &m.agent) || !m.agent || m.agent == our_image)
+    if (!childless(bs, dev, diag))
+        return "Mouse in use. Unplug it, press R then W, then plug it back in.";
+    if (!inspect_opens(bs, dev, &usb_id, &m.agent, diag) || !m.agent || m.agent == our_image)
         return "Cannot identify one ordinary mouse driver.";
     m.binding = interface(bs, m.agent, &driver_id);
     if (!m.binding || m.binding->handle != m.agent || !m.binding->start || !m.binding->stop)
@@ -112,8 +133,8 @@ int borrow_mouse(struct services *bs, void *dev, struct diagnostic *diag) {
     struct mouse_owner prior = proposal;
     cancel_offer();
     void *agent = 0;
-    if (borrowed() || !same_mouse(bs, dev, &prior) || !childless(bs, dev) ||
-        !inspect_opens(bs, dev, &usb_id, &agent) || agent != prior.agent) {
+    if (borrowed() || !same_mouse(bs, dev, &prior) || !childless(bs, dev, diag) ||
+        !inspect_opens(bs, dev, &usb_id, &agent, 0) || agent != prior.agent) {
         diag->step = "MOUSE CHANGED";
         return 0;
     }
@@ -123,7 +144,7 @@ int borrow_mouse(struct services *bs, void *dev, struct diagnostic *diag) {
     if (diag->status) return 0;
     agent = 0;
     diag->step = "CHECK RELEASE";
-    return same_mouse(bs, dev, &loan) && inspect_opens(bs, dev, &usb_id, &agent) && !agent;
+    return same_mouse(bs, dev, &loan) && inspect_opens(bs, dev, &usb_id, &agent, 0) && !agent;
 }
 
 /* Never reconnect an old binding to a replacement or displace another
@@ -134,11 +155,12 @@ enum handback return_mouse(struct services *bs) {
     loan.device = 0;
     void *dev = old.device, *agent = 0;
     if (!interface(bs, dev, &usb_id)) return REMOVED;
-    if (!same_mouse(bs, dev, &old) || !inspect_opens(bs, dev, &usb_id, &agent)) return UNCONFIRMED;
+    if (!same_mouse(bs, dev, &old) || !inspect_opens(bs, dev, &usb_id, &agent, 0))
+        return UNCONFIRMED;
     if (!agent) {
         void *drivers[] = {old.agent, 0};
         bs->connect(dev, drivers, 0, 0);
-        if (!same_mouse(bs, dev, &old) || !inspect_opens(bs, dev, &usb_id, &agent))
+        if (!same_mouse(bs, dev, &old) || !inspect_opens(bs, dev, &usb_id, &agent, 0))
             return UNCONFIRMED;
     }
     return agent == old.agent ? RETURNED : UNCONFIRMED;

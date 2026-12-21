@@ -3,13 +3,16 @@
 **20 December 2026.** The [physical run](results/BOOT-CYCLE.md)
 installed **v0.13.4** on the SanDisk without moving it. The owner watched
 the restart. The ThinkPad reconnected over Bluetooth and confirmed the
-image in slot B. The previous working copy remains in A. Both use the
+image in slot B. At that point the previous working copy remained in A. Both use the
 generation 13 dashboard protocol. The version on the screen identifies
 the release. The protocol generation identifies the commands it understands.
 
-**Current experiment.** The SanDisk carries [Input Lab](input_lab/README.md)
-without native services. [Restore the paired files](input_lab/README.md#switch-a-paired-lab-stick)
-before using the procedures below.
+**Current SanDisk.** Use the [development cycle](dev_cycle/README.md).
+The Predator starts the confirmed dashboard automatically and **P**
+selects portable mode. Companion 89 accepts the verified short partition
+path as well as a full device path. A disposable trial uses slot A.
+The original two-slot backup stays on the controller. The procedures
+below describe other profiles, including the original paired kit.
 
 **21 December 2026.** The paired setup boots **portable
 v0.13.6**. Its two confirmed slots still contain v0.13.4-rc.1 and

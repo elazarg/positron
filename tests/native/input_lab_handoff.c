@@ -106,7 +106,7 @@ static struct services bs = {.handle = lookup,
                              .connect = connect,
                              .disconnect = disconnect};
 static void offer(void) {
-    assert(!borrowed() && offer_mouse(&bs, &mouse, &image) && offered() && !allocated);
+    assert(!borrowed() && offer_mouse(&bs, &mouse, &image, &diag) && offered() && !allocated);
 }
 static void take(void) {
     offer();
@@ -114,7 +114,7 @@ static void take(void) {
     assert(borrowed() && !offered() && !opens && !allocated);
 }
 static void reject(void) {
-    assert(offer_mouse(&bs, &mouse, &image) && !borrowed() && !offered() && !allocated);
+    assert(offer_mouse(&bs, &mouse, &image, &diag) && !borrowed() && !offered() && !allocated);
 }
 int main(void) {
     device = (struct usb){.config = configuration, .interface = details, .endpoint = endpoint};
@@ -139,9 +139,12 @@ int main(void) {
     ep[2] = 0x81;
     no_info = 1;
     reject();
+    assert(!strcmp(diag.step, "OPEN INFO") && diag.status == UNSUPPORTED);
     no_info = 0;
+    extra.a = 0x31878c87;
     child = 1;
     reject();
+    assert(!strcmp(diag.step, "CHILD CONTROLLER") && diag.detail == extra.a);
     child = 0;
     opens = 0;
     reject();
@@ -153,6 +156,7 @@ int main(void) {
     one.count = 1;
     one.attributes = 48;
     reject();
+    assert(!strcmp(diag.step, "EXCLUSIVE OPEN") && diag.detail == usb_id.a);
     one.attributes = 16;
     one.controller = &hub;
     reject();

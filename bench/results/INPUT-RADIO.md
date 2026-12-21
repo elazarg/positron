@@ -4,6 +4,83 @@
 and advanced a real trial over Bluetooth. In QEMU the two configurations
 saw the same 30 mouse reports and made the same seven decisions.
 
+## Development cycle
+
+**Can an experiment give the machine back to the operator?** Yes.
+The ThinkPad [launched and ended](../dev_cycle/README.md) a signed,
+single-use v0.13.12-lab on the Predator. It checked the running image
+and the returned v0.13.4 dashboard. No physical intervention was
+required for the update, restart or return. The person supplied the
+mouse. The USB interface opened but delivered **zero reports**.
+
+### One Predator cycle
+
+The [physical summary](input-radio/v0.13.12/physical.json) covers
+the entry check, installation, receipts and three input attempts.
+The earlier maintenance companion stopped at check 4 before a write.
+The loaded path included the USB port. The active boot option began
+with the same partition and named the removable loader, with six
+bytes after the path. It contained **no port number**. The owner's
+USB-C socket had not changed. The [development companion](../dev_cycle/partition.h)
+checks this short form and binds the full option for the restart.
+The controller observed logical port 18 on this boot.
+
+1. B held v0.13.4, sequence 2. A held the earlier release candidate.
+   The operator sent 80,120 changed bytes for an 80,896-byte trial,
+   recorded 22 writes and four flushes, checked it and selected one boot.
+   After the restart the radio reported the expected digest, slot A,
+   sequence 3, trial kind and length.
+2. The occupied mouse refused the open. The lab found a child consumer
+   on a protocol starting with `31878c87`, consistent with
+   [Simple Pointer](https://uefi.org/specs/UEFI/2.10/12_Protocols_Console_Support.html).
+   The lab did not disconnect the driver. Unplugging the mouse removed
+   one of three relative services.
+3. With zero mice present the controller armed a new connection.
+   [Normal binding](../input_lab/source.c) succeeded on insertion with
+   endpoint 0x81. The first synchronous interrupt read returned
+   `8000000000000002` (invalid parameter). No decision about axes or
+   buttons was possible. After release the same bound condition was
+   observed again. This does not prove motion through the other driver.
+4. The trial acknowledged the return. The ThinkPad reconnected to the
+   same confirmed B digest and verified an empty A record and no pending
+   selection. It issued no second restart. Both dashboard transactions
+   reported zero retries. Observer connections could still time out.
+
+These are controller observations and self-reports. No independent
+instrument watched the physical reset or the internal drive. Only the
+SanDisk update file was targeted. Private sessions, identifiers, pairing
+data and raw physical traces are omitted. The original paired installation
+has a separate controller backup. The experiment never promotes A.
+
+### Guest controls for v0.13.12
+
+Run the [guest commands](../dev_cycle/README.md#rehearse-without-the-laptops)
+on this revision. A [preview](input-radio/v0.13.12/preview.json) and a
+[readback](input-radio/v0.13.12/readback.json) each passed five starts
+under KVM and five under TCG, using test pairings. The matched Predator
+profile opened the dashboard, the override and ThinkPad opened the
+portable map and other guests covered an unknown machine and absent files.
+
+Both [complete cycles](input-radio/v0.13.12/cycle.json) used the same
+trial bytes as the Predator. Each guest consumed BootNext, reset once
+and consumed A. The central requested a [new connection](input-radio/v0.13.12/plug.png).
+The rule saw 30 reports, passed the [target check](input-radio/v0.13.12/pass.png)
+and selected [Processor](input-radio/v0.13.12/processor.png) through the
+inferred pointer. A keyboard selection did not count. The controller
+reproduced the decisions from the [KVM](input-radio/v0.13.12/kvm/plug.frames)
+and [TCG](input-radio/v0.13.12/tcg/plug.frames) recordings. Each guest
+returned to B without another reset and preserved BootOrder. QEMU
+measured 82,944 USB bytes written and 111,616 internal bytes read in
+each cycle. It reported zero internal write or discard attempts and
+the writable internal fixture remained byte-identical.
+
+The [12 portable boots](input-radio/v0.13.12/portable.json),
+[18 observer boots](input-radio/v0.13.12/rehearsal.json) and
+[six handoff boots](input-radio/v0.13.12/handoff.json) exercised the same
+input module. The layout, learner and trial definition still match
+v0.13.7. The development profile includes laptop-specific code outside
+this module. Only the portable control omits it across the entire boot.
+
 ## v0.13.11-lab
 
 **Can the rule learn from a USB mouse already in use by firmware?**

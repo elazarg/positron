@@ -64,7 +64,7 @@ def device_path(entry):
     raise ValueError("Invalid active option")
 
 
-def selection(raw):
+def selection(raw, *, expected_path=USB_PATH):
     active = variables(raw)
     order = active.get("BootOrder", b"")
     pending = active.get("BootNext")
@@ -72,7 +72,9 @@ def selection(raw):
         raise ValueError("Invalid BootOrder or BootNext")
     entries = [x for (x,) in struct.iter_unpack("<H", order)]
     usb = [
-        i for i in entries if device_path(active.get(f"Boot{i:04X}", b"")) == USB_PATH
+        i
+        for i in entries
+        if device_path(active.get(f"Boot{i:04X}", b"")) == expected_path
     ]
     if len(usb) != 1 or len(set(entries)) != len(entries):
         raise ValueError("Expected one exact USB option")

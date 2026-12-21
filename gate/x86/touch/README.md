@@ -4,9 +4,11 @@ For a general PC, start with [portable POSITRON](../../../worlds/portable/README
 This guide covers the optional laptop package. Only the managed package
 can start the Bluetooth dashboard or receive a signed USB update.
 
-The SanDisk currently carries [Input Lab](../../../bench/input_lab/README.md).
-It has no native dashboard, pairing material or update slots. The steps
-below apply after [restoring the paired kit](../../../bench/input_lab/README.md#switch-a-paired-lab-stick).
+The SanDisk currently uses the [development profile](../../../bench/dev_cycle/README.md).
+It starts this dashboard automatically on the Predator. Press **P** at
+the two-second prompt for portable mode. Use the development controller
+for a disposable lab and a return to the same dashboard. The manual
+selection below applies to the original paired kit.
 
 The paired kit starts **PORTABLE V0.13.6**. Press **F12** and
 select the **UEFI SanDisk** entry. Keep the stick inserted. The map

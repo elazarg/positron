@@ -120,10 +120,13 @@ void usb_install(void *image) {
     driver.image = driver.handle = image;
     if (services->install(&driver.handle, &binding_id, 0, &driver)) driver.handle = 0;
 }
-void usb_uninstall(void) {
+int usb_uninstall(void) {
     typedef u64 (*remove_fn)(void *, const struct guid *, void *);
     remove_fn remove = (remove_fn)services->other_handle[1];
-    if (driver.handle && !held) remove(driver.handle, &binding_id, &driver);
+    if (held || (driver.handle && (!remove || remove(driver.handle, &binding_id, &driver))))
+        return 0;
+    driver.handle = 0;
+    return 1;
 }
 int present(void) {
     return device && polling;

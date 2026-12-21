@@ -59,12 +59,19 @@ static int hex(int x, int y, u64 value, unsigned width) {
     return small(x, y, WHITE, digits);
 }
 
+static int managed(void) {
+    return sink && sink->peer && sink->peer->development;
+}
+static const char *exit_label(void) {
+    if (io->borrowed()) return "ESC  RETURN MOUSE";
+    return managed() ? "ESC  DASHBOARD" : "ESC  OPEN MAP";
+}
 static void info(int y) {
-    if (!diagnostic.step) return;
-    int x = small(20, y, AMBER, diagnostic.step);
-    if (diagnostic.ownership) x = small(x + 14, y, CYAN, diagnostic.ownership);
-    x = hex(small(x + 14, y, DIM, "EFI "), y, diagnostic.status, 16);
-    hex(small(x + 14, y, DIM, "DETAIL "), y, diagnostic.detail, 8);
+    if (!io->reply->step) return;
+    int x = small(20, y, AMBER, io->reply->step);
+    if (io->reply->ownership) x = small(x + 14, y, CYAN, io->reply->ownership);
+    x = hex(small(x + 14, y, DIM, "EFI "), y, io->reply->status, 16);
+    hex(small(x + 14, y, DIM, "DETAIL "), y, io->reply->detail, 8);
 }
 
 static void route(const struct route *r, unsigned i, int y) {
@@ -122,10 +129,23 @@ static void details(const struct session *s) {
     info(293);
     small(20, 332, CYAN, first + 2 < f->shown ? "I  MORE" : "I  BACK");
     small(137, 332, WHITE, "R  RESCAN");
-    small(500, 332, WHITE, "ESC  OPEN MAP");
+    small(500, 332, WHITE, exit_label());
 }
 
 static void menu(const struct session *s) {
+    if (s->plug) {
+        big(20, 55, WHITE, "Plug in one USB mouse");
+        small(20, 81, DIM, "Keep it still. The trial starts at REST when a new mouse is ready.");
+        rect(20, 115, 600, 114, PANEL);
+        rect(20, 115, 3, 114, CYAN);
+        big(40, 139, CYAN, "Waiting for a new connection");
+        small(40, 180, WHITE, "Firmware may keep the mouse. No other driver will be stopped.");
+        small(20, 291, DIM, "This request expires. Press W to try again after it closes.");
+        small(20, 332, CYAN, "R  CANCEL");
+        small(340, 332, CYAN, "T  TRACE");
+        small(500, 332, WHITE, exit_label());
+        return;
+    }
     big(20, 55, WHITE, "Choose one input");
     small(20, 81, DIM,
           "Try the built-in pad with external pointers unplugged. Press a number to start.");
@@ -144,7 +164,7 @@ static void menu(const struct session *s) {
                                                         : "REPORTED";
         small(x + 211, y + 41, ink, state);
     }
-    if (diagnostic.step && s->notice)
+    if (io->reply->step && s->notice)
         info(267);
     else {
         int x = number(20, 267, "HID I/O  ", s->survey.candidates);
@@ -153,16 +173,17 @@ static void menu(const struct session *s) {
               s->survey.incomplete ? "PARTIAL INVENTORY" : "INTERFACES REPORTED BY FIRMWARE");
     }
     if (s->notice)
-        small(20, 291, handback == RETURNED ? GREEN : AMBER, s->notice);
+        small(20, 291, *io->returned == RETURNED ? GREEN : AMBER, s->notice);
     else if (!s->survey.found[TOUCH])
         small(20, 291, AMBER, "Raw pad unavailable. A firmware or USB result counts separately.");
     else
         small(20, 291, GREEN, "Touchpad descriptor found. Motion still needs checking.");
     small(20, 332, CYAN, "1-4  CHOOSE");
     small(235, 332, WHITE, "I  INFO");
+    if (!s->survey.found[USB_RAW]) small(409, 332, CYAN, "W  PLUG IN");
     small(340, 332, CYAN, "T  TRACE");
     small(137, 332, WHITE, "R  RESCAN");
-    small(500, 332, WHITE, "ESC  OPEN MAP");
+    small(500, 332, WHITE, exit_label());
 }
 
 static void field(const struct trial *t, unsigned x, const char *label, int i, int sign) {
@@ -235,9 +256,9 @@ static void page(const struct session *s) {
     if (p == STOPPED) info(307);
     if (p != TARGET && p != STOPPED)
         small(20, 332, CYAN, p == PASSED ? "ENTER  OPEN MAP" : "ENTER  WHEN DONE");
-    small(218, 332, WHITE, borrowed() ? "R  RETURN MOUSE" : "R  NEW TRIAL");
+    small(218, 332, WHITE, io->borrowed() ? "R  RETURN MOUSE" : "R  NEW TRIAL");
     small(363, 332, CYAN, "T  TRACE");
-    small(500, 332, WHITE, "ESC  CANCEL");
+    small(500, 332, WHITE, managed() ? exit_label() : "ESC  CANCEL");
 }
 
 static void monitor(const struct session *s) {
@@ -260,16 +281,17 @@ static void monitor(const struct session *s) {
     big(264, 57, WHITE, "Input trace");
     hex(small(476, 62, DIM, "TRIAL  "), 62, a->id, 8);
     x = small(264, 88, CYAN, trace.source ? sources[trace.source] : "Discovery");
-    const char *action = s->source      ? steps[s->trial.stage]
+    const char *action = s->plug        ? "Waiting for plug"
+                         : s->source    ? steps[s->trial.stage]
                          : trace.source ? "Could not start"
                                         : "Choose 1-4";
     small(x + 14, 88, s->notice || a->cue == STOPPED ? AMBER : WHITE, action);
     rect(264, 108, 356, 102, PANEL);
-    if (diagnostic.step) {
-        x = small(274, 120, CYAN, diagnostic.step);
-        if (diagnostic.ownership) small(x + 14, 120, WHITE, diagnostic.ownership);
-        x = hex(small(274, 142, DIM, "EFI  "), 142, diagnostic.status, 16);
-        hex(small(x + 14, 142, DIM, "DETAIL  "), 142, diagnostic.detail, 8);
+    if (io->reply->step) {
+        x = small(274, 120, CYAN, io->reply->step);
+        if (io->reply->ownership) small(x + 14, 120, WHITE, io->reply->ownership);
+        x = hex(small(274, 142, DIM, "EFI  "), 142, io->reply->status, 16);
+        hex(small(x + 14, 142, DIM, "DETAIL  "), 142, io->reply->detail, 8);
     } else {
         x = number(274, 120, "HID I/O  ", s->survey.candidates);
         x = number(x + 20, 120, "I2C I/O  ", s->survey.i2c);
@@ -291,9 +313,9 @@ static void monitor(const struct session *s) {
               !s->trial.total ? "No samples reached the rule."
                               : "T  See why this attempt stopped.");
     else if (s->source >= SIMPLE) {
-        x = number(264, 223, "WAIT  ", diagnostic.waiting);
-        x = number(x + 10, 223, "STILL  ", diagnostic.still);
-        number(x + 10, 223, "ERRORS  ", diagnostic.errors);
+        x = number(264, 223, "WAIT  ", io->reply->waiting);
+        x = number(x + 10, 223, "STILL  ", io->reply->still);
+        number(x + 10, 223, "ERRORS  ", io->reply->errors);
     } else
         small(264, 223, DIM, "Received bytes after report ID removal. T for the task.");
     rect(264, 245, 356, 1, LINE);
@@ -314,8 +336,9 @@ static void monitor(const struct session *s) {
               : "Leave USB off unless a trusted peer is connected.");
     small(20, 332, CYAN, "T  BACK");
     small(112, 332, WHITE, s->paused ? "SPACE  NEXT FRAME" : "SPACE  HOLD FRAME");
-    small(264, 332, s->linked ? AMBER : CYAN, s->linked ? "L  END USB" : "L  ENABLE USB");
-    small(500, 332, WHITE, "ESC  OPEN MAP");
+    if (!managed())
+        small(264, 332, s->linked ? AMBER : CYAN, s->linked ? "L  END USB" : "L  ENABLE USB");
+    small(500, 332, WHITE, exit_label());
 }
 
 int render(struct system *host, const struct session *s, int fresh) {

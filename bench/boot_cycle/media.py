@@ -87,6 +87,7 @@ def guest(
     files=None,
     height=1080,
     witness=False,
+    variable_store=None,
     mouse=False,
 ):
     """The only writable drives and EFI variables live in TemporaryDirectory."""
@@ -107,7 +108,11 @@ def guest(
             # Only the stall fixture needs a test port and an independent
             # host view of the writable OVMF variables.
             variables = work / "vars.fd"
-            variables.write_bytes((x86_boot.OVMF / "OVMF_VARS_4M.fd").read_bytes())
+            variables.write_bytes(
+                variable_store
+                if variable_store is not None
+                else (x86_boot.OVMF / "OVMF_VARS_4M.fd").read_bytes()
+            )
             signal = work / "trial.log"
 
         def argv(*args, **kwargs):

@@ -23,10 +23,10 @@ static void label(const char *p) {
     byte(0);
 }
 static void detail(void) {
-    word(diagnostic.status, 8);
-    word(diagnostic.detail, 4);
-    label(diagnostic.step);
-    label(diagnostic.ownership);
+    word(io->reply->status, 8);
+    word(io->reply->detail, 4);
+    label(io->reply->step);
+    label(io->reply->ownership);
 }
 
 /* Relative costs, never a deadline or a model input. Spacing is measured
@@ -78,10 +78,10 @@ void trace_start(const struct survey *survey, enum source source, int remote) {
 }
 
 void trace_access(const struct trial *t, int ok) {
-    byte(ok ? 0 : diagnostic.denied ? diagnostic.denied : 4);
+    byte(ok ? 0 : io->reply->denied ? io->reply->denied : 4);
     detail();
     if (!ok) {
-        trace.stream.done = 1;
+        trace.stream.done = io->reply->denied != 5;
         return;
     }
     trace.stream.cue = QUIET;
@@ -119,9 +119,9 @@ void trace_decision(const struct trial *t, unsigned cause) {
     byte(t->extra);
     word(t->total, 4);
     word(trace.stream.idle, 4);
-    word(diagnostic.waiting, 4);
-    word(diagnostic.still, 4);
-    word(diagnostic.errors, 4);
+    word(io->reply->waiting, 4);
+    word(io->reply->still, 4);
+    word(io->reply->errors, 4);
     detail();
     trace.stream.cue = t->stage;
     if (t->stage >= PASSED && !trace.stream.done) {

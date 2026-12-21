@@ -8,21 +8,22 @@ static int live, dropped;
 static int refresh_services, resume_map;
 
 static int reset(void) {
-    live = 0;
-    if (borrowed()) refresh_services = 1;
-    if (!detach()) return 0;
+    state.plug = live = 0;
+    if (io->borrowed()) refresh_services = 1;
+    if (!io->detach()) return 0;
     forget(&state.trial);
     state.source = MENU;
     state.paused = state.watching = state.page = state.detail = 0;
-    state.notice = handback == RETURNED  ? "Original mouse driver restored."
-                   : handback == REMOVED ? "Mouse removed. No driver was attached to a replacement."
-                   : handback == UNCONFIRMED ? "Driver return unconfirmed. Restart the PC."
-                                             : 0;
+    state.notice = *io->returned == RETURNED ? "Original mouse driver restored."
+                   : *io->returned == REMOVED
+                       ? "Mouse removed. No driver was attached to a replacement."
+                   : *io->returned == UNCONFIRMED ? "Driver return unconfirmed. Restart the PC."
+                                                  : 0;
     return 1;
 }
 
 static void rescan(void) {
-    inspect(&state.survey);
+    io->inspect(&state.survey);
     if (sink) sink->inventory(state.survey.links);
     trace_start(&state.survey, MENU, 0);
 }
@@ -34,7 +35,7 @@ static void link_to_peer(int on) {
 
 static int poll(struct motion *m) {
     struct packet p;
-    int status = receive(&p);
+    int status = io->receive(&p);
     if (status < 0) refuse(&state.trial, CHANGED);
     int recording = !live && !trace.stream.done;
     if (recording && status == 0) ++trace.stream.idle;
@@ -52,6 +53,27 @@ static void repaint(void) {
     render(host, &state, 0);
 }
 
+/* Only a one-use trial has a caller to return to. The response may
+ * still be draining in ATT fragments. Do not start another cue. */
+static void finish_trial(struct companion *peer) {
+    if (peer->development == 2)
+        for (int i = 0; peer->active && i < 60; ++i) {
+            sink->service(&trace.stream);
+            host->bs->stall(12000);
+        }
+    if (state.linked) link_to_peer(0);
+    if (peer->active) peer->power(0);
+    if (state.linked || !io->finish()) {
+        state.source = MENU;
+        state.watching = state.detail = 0;
+        state.notice = "Input release failed. Restart the PC.";
+        repaint();
+        for (;;) host->bs->stall(100000);
+    }
+    live = 0;
+    peer->repaint = 0;
+}
+
 static int practice(void) {
     if (resume_map) {
         resume_map = 0;
@@ -61,17 +83,33 @@ static int practice(void) {
     struct input *keys = host->in;
     struct trial *t = &state.trial;
     dropped = 0;
-    if (!reset() || !keys || !keys->read || !bs->stall) return 0;
+    struct companion *peer = sink ? sink->peer : 0;
+    int managed = peer && peer->development;
+    if (managed && peer->development == 2) {
+        finish_trial(peer);
+        return 0;
+    }
+    if (!reset() || !keys || !keys->read || !bs->stall) {
+        if (managed && bs->stall) finish_trial(peer);
+        return 0;
+    }
     state.link_error = 0;
     clock_rate(bs);
     rescan();
-    struct companion *peer = sink ? sink->peer : 0;
     if (peer) peer->repaint = repaint;
-    unsigned tick = 0;
+    int autostart = managed && !peer->active;
+    unsigned tick = 0, turns = 0;
     int paint = 1, fresh = 1;
     for (;;) {
+        if (managed && peer->development == 2) break;
         if (paint && !render(host, &state, fresh)) break;
         paint = fresh = 0;
+        if (autostart) {
+            autostart = 0;
+            peer->power(1);
+            paint = 1;
+            continue;
+        }
         bs->stall(12000);
         if (state.source && t->stage != STOPPED) {
             for (unsigned i = 0; i < 64; ++i) {
@@ -84,6 +122,23 @@ static int practice(void) {
             }
         }
         ++tick;
+        if (state.plug && !(++turns % 6)) {
+            int status = io->arrived(&state.survey.found[USB_RAW], &state.notice);
+            if (status) {
+                trace_start(&state.survey, USB_RAW, state.plug - 1);
+                trace_access(t, status > 0);
+                if (status > 0) state.source = USB_RAW;
+                state.plug = state.page = state.paused = 0;
+                paint = 1;
+            } else if (turns >= 6000) {
+                if (reset()) {
+                    rescan();
+                    state.notice = "No mouse arrived. Press W to try again.";
+                } else
+                    state.notice = "Mouse release failed. Press R to retry.";
+                paint = 1;
+            }
+        }
         if (state.watching && !state.paused && tick % 12 == 0) {
             if (++state.page * CHUNK >= trace.stream.size) state.page = 0;
             paint = 1;
@@ -112,7 +167,7 @@ static int practice(void) {
             }
         }
         if (key.scan == 23 || key.code == 27) {
-            if (!borrowed()) break;
+            if (!io->borrowed()) break;
             key.code = 'r'; /* Show the handback result before leaving for the map. */
         }
         if (state.watching && key.code == ' ') {
@@ -130,7 +185,7 @@ static int practice(void) {
             if (state.linked) link_to_peer(0);
             state.link_error = 0;
             peer->power(peer->active ? 0 : key.code == 'a' || key.code == 'A' ? 2 : 1);
-        } else if (key.code == 'l' || key.code == 'L') {
+        } else if (!managed && (key.code == 'l' || key.code == 'L')) {
             if (peer && peer->active && state.watching) peer->power(0);
             if (state.linked || state.watching)
                 link_to_peer(!state.linked);
@@ -140,27 +195,43 @@ static int practice(void) {
             state.link_error = 0;
             state.watching = !state.watching;
             state.paused = state.detail = state.page = tick = 0;
+        } else if (state.plug) {
+            continue;
         } else if (state.source == MENU && (key.code == 'i' || key.code == 'I')) {
             state.watching = 0;
             if (!state.detail) sink->details(bs, &state.survey);
             state.detail =
                 state.detail && state.detail * 2 >= state.survey.shown ? 0 : state.detail + 1;
+        } else if (state.source == MENU &&
+                   ((!remote && (key.code == 'w' || key.code == 'W')) ||
+                    (managed && key.code == '2' && !state.survey.found[USB_RAW]))) {
+            state.watching = state.paused = state.detail = state.page = turns = 0;
+            forget(t);
+            state.notice = io->arm(&t->layout);
+            if (!state.notice) {
+                state.survey.found[USB_RAW] = 0;
+                state.plug = remote + 1;
+            }
+            trace_start(&state.survey, USB_RAW, remote);
+            trace_access(t, 0);
         } else if (!remote && state.source == MENU && !state.watching && !state.detail &&
-                   offered() &&
+                   io->offered() &&
                    (key.code == 'h' || key.code == 'H' || key.code == 'j' || key.code == 'J')) {
             int mode = key.code == 'h' || key.code == 'H' ? 1 : 2;
             refresh_services = 1;
             state.notice = "Requesting the USB mouse from firmware...";
             repaint();
             trace_start(&state.survey, USB_RAW, 0);
-            state.notice = handoff(t, mode);
+            forget(t);
+            state.notice = io->handoff(&t->layout, mode);
             trace_access(t, !state.notice);
             if (!state.notice) state.source = USB_RAW;
         } else if (state.source == MENU && key.code >= '1' && key.code <= '4') {
             enum source kind = key.code - '0';
             state.paused = state.detail = state.page = tick = 0;
             trace_start(&state.survey, kind, remote);
-            state.notice = begin(kind, t);
+            forget(t);
+            state.notice = io->begin(kind, &t->layout);
             trace_access(t, !state.notice);
             if (!state.notice) state.source = kind;
         } else if (state.source && key.code == '\r') {
@@ -168,14 +239,14 @@ static int practice(void) {
                 if (paint || state.watching)
                     continue;                      /* Show the verdict before allowing handoff. */
                 if (state.source >= SIMPLE) break; /* Firmware owns this pointer. */
-                if (!valid() || t->records[t->button].last)
+                if (!io->valid() || t->records[t->button].last)
                     refuse(t, CHANGED);
                 else {
                     if (state.linked) link_to_peer(0);
-                    if (peer && peer->active) peer->power(0);
+                    if (!managed && peer && peer->active) peer->power(0);
                     live = 1;
                     t->fresh = 1;
-                    return state.source == USB_RAW;
+                    return managed || state.source == USB_RAW;
                 }
             } else if (t->stage < TARGET) {
                 u64 start = stamp();
@@ -188,6 +259,10 @@ static int practice(void) {
             continue;
         paint = 1;
     }
+    if (managed) {
+        finish_trial(peer);
+        return 0;
+    }
     if (state.linked) link_to_peer(0);
     if (peer && peer->active) peer->power(0);
     reset();
@@ -196,10 +271,15 @@ static int practice(void) {
 
 static int read_motion(struct relative *r) {
     if (!live) return 0;
+    struct companion *peer = sink->peer;
+    if (peer && peer->development && peer->active) {
+        sink->service(&trace.stream);
+        if (peer->development == 2) return -1;
+    }
     struct motion m;
     int status = poll(&m);
     if (!status) return 0;
-    if (status == 2 && valid()) {
+    if (status == 2 && io->valid()) {
         *r = (struct relative){m.x, m.y, 0, m.down, 0};
         return 1;
     }
@@ -227,7 +307,7 @@ u64 mouse_main(void *image, struct system *s) {
     struct loaded *child = interface(s->bs, image, &loaded_id);
     if (child) sink = interface(s->bs, child->parent, &observer_id);
     if (!sink) return UNSUPPORTED;
-    setup(s->bs, image, sink->owner);
+    if (!load_provider(image, s->bs, child, sink->owner)) return UNSUPPORTED;
     r->mouse = (struct mouse_api){practice, changed, read_motion, reset};
     r->result = PRESENT;
     return 0;

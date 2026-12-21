@@ -1,7 +1,7 @@
 /* One source per attempt. Firmware pointer services are already decoded
  * and may combine devices. Only an identified HID collection or an
  * unclaimed USB boot mouse can supply a raw trial. */
-#include "input.h"
+#include "access.h"
 
 static const struct guid hid_id = {
     0x3ea93936, 0x6bf4, 0x49d6, {0xaa, 0x50, 0xd9, 0xf5, 0xb9, 0xad, 0x8c, 0xff}};
@@ -29,6 +29,9 @@ static enum source selected;
 static struct layout *schema;
 static u8 endpoint, polling, maximum;
 static int prefer_sync;
+/* A one-use request made while no USB mouse was present. Only normal
+ * driver binding is allowed here. Never detach another driver on arrival. */
+static unsigned waiting;
 struct diagnostic diagnostic;
 struct candidate {
     void *handle;
@@ -130,11 +133,18 @@ static int listen(struct usb *u) {
 static u64 supports(struct binding *d, void *device, void *path) {
     (void)d;
     (void)path;
-    return device && device == requested && !attached ? 0 : UNSUPPORTED;
+    if (!device || attached) return UNSUPPORTED;
+    if (device == requested) return 0;
+    if (!__atomic_load_n(&waiting, __ATOMIC_ACQUIRE) || selected != USB_RAW) return UNSUPPORTED;
+    struct usb *u = interface(bs, device, &usb_id);
+    u8 face[9];
+    return mouse(u, face) && standalone(bs, device, u) ? 0 : UNSUPPORTED;
 }
 
 static u64 start(struct binding *d, void *device, void *path) {
     if (supports(d, device, path)) return UNSUPPORTED;
+    int new_mouse = device != requested;
+    if (new_mouse && !__atomic_exchange_n(&waiting, 0, __ATOMIC_ACQ_REL)) return UNSUPPORTED;
     /* No exclusive opens. Even after a handoff, another claimant wins. */
     void *io = 0;
     u64 status = bs->open(device, ids[selected], &io, d->handle, device, 0x10);
@@ -145,7 +155,7 @@ static u64 start(struct binding *d, void *device, void *path) {
     struct hid *h = io;
     int active;
     if (selected == USB_RAW)
-        active = listen(io);
+        active = (!new_mouse || standalone(bs, device, io)) && listen(io);
     else if (!touch(h, schema))
         active = note("HID DESCRIPTOR", 0, 0);
     else {
@@ -156,6 +166,11 @@ static u64 start(struct binding *d, void *device, void *path) {
     if (active) {
         port = io;
         attached = device;
+        if (new_mouse) {
+            diagnostic.step = polling ? "PLUG POLLING" : "PLUG CALLBACK";
+            diagnostic.ownership = "NEW MOUSE";
+            diagnostic.denied = 0;
+        }
         return 0;
     }
     bs->release(device, ids[selected], d->handle, device);
@@ -227,6 +242,7 @@ void inspect(struct survey *s) {
 }
 
 int detach(void) {
+    __atomic_store_n(&waiting, 0, __ATOMIC_RELEASE);
     cancel_offer();
     handback = UNCHANGED_OWNER;
     if (attached && (!bs->disconnect || bs->disconnect(attached, image, 0) || attached)) return 0;
@@ -236,9 +252,90 @@ int detach(void) {
     return 1;
 }
 
-static const char *open_source(enum source kind, struct trial *t, int mode) {
-    static struct binding driver = {
-        .supported = supports, .start = start, .stop = stop, .version = 0x10};
+static struct binding driver = {
+    .supported = supports, .start = start, .stop = stop, .version = 0x10000};
+
+static int install(void) {
+    if (!bs->install || !bs->connect || !bs->open || !bs->release || !bs->disconnect)
+        return note("NO BINDING API", UNSUPPORTED, 0);
+    if (driver.handle) return 1;
+    driver.image = driver.handle = image;
+    u64 status = bs->install(&driver.handle, &binding_id, 0, &driver);
+    if (!status) return 1;
+    driver.handle = 0;
+    return note("INSTALL BINDING", status, 0);
+}
+
+static void prepare(enum source kind, struct layout *layout) {
+    schema = layout;
+    selected = kind;
+    __atomic_store_n(&callback_error, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&lost, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&head, __atomic_load_n(&tail, __ATOMIC_ACQUIRE), __ATOMIC_RELEASE);
+}
+
+/* W registers for the next ordinary connection. Complete enumeration
+ * before arming and require one matching handle afterward. The source
+ * cannot follow a replacement or mix reports from multiple mice. */
+static const char *arm(struct layout *layout) {
+    if (selected != MENU || attached || borrowed()) return "Press R first.";
+    cancel_offer();
+    clear_diagnostic();
+    unsigned n, partial = 0;
+    scan(USB_RAW, &n, &partial);
+    if (partial || n) {
+        diagnostic.denied = partial ? 3 : 2;
+        note("CHECK UNPLUG", 0, n);
+        return "Unplug the USB mouse, then press R and W.";
+    }
+    if (!install()) return "Driver binding unavailable.";
+    prefer_sync = 1;
+    prepare(USB_RAW, layout);
+    diagnostic.denied = 5;
+    note("WAIT FOR PLUG", 0, 0);
+    __atomic_store_n(&waiting, 1, __ATOMIC_RELEASE);
+    return 0;
+}
+
+static int arrived(unsigned *n, const char **error) {
+    unsigned partial = 0;
+    void *device = scan(USB_RAW, n, &partial);
+    *error = 0;
+    if (!partial && !*n && __atomic_load_n(&waiting, __ATOMIC_ACQUIRE)) return 0;
+    if (!partial && *n == 1 && device && !attached && __atomic_load_n(&waiting, __ATOMIC_ACQUIRE)) {
+        /* Some firmware publishes USB I/O without trying every binding. */
+        void *drivers[] = {image, 0};
+        bs->connect(device, drivers, 0, 0);
+    }
+    __atomic_store_n(&waiting, 0, __ATOMIC_RELEASE);
+    if (!partial && *n == 1 && device && device == attached && valid() &&
+        interface(bs, device, &usb_id) == port)
+        return 1;
+    if (partial || *n != 1) {
+        diagnostic.denied = partial ? 3 : *n ? 2 : 1;
+        note("PLUG INVENTORY", 0, *n);
+        *error = "Plug in just one USB mouse. R to rescan.";
+    } else {
+        diagnostic.denied = 0;
+        diagnostic.ownership = describe_owner(bs, device, &usb_id);
+        *error = "Could not start the new mouse. T shows details.";
+        if (!attached && !__atomic_load_n(&lost, __ATOMIC_ACQUIRE)) {
+            struct usb *u = interface(bs, device, &usb_id);
+            if (!standalone(bs, device, u))
+                note("NOT STANDALONE", 0, 0);
+            else if (!diagnostic.status)
+                note("PLUG UNAVAILABLE", 0, 0);
+            else if (diagnostic.status == 0x800000000000000fULL)
+                *error = offer_mouse(bs, device, image, &diagnostic);
+        } else
+            note("MOUSE CHANGED", 0, 0);
+    }
+    if (attached && !detach()) *error = "Mouse release failed. Restart the PC.";
+    if (!attached) selected = MENU;
+    return -1;
+}
+
+static const char *open_source(enum source kind, struct layout *layout, int mode) {
     if (kind <= MENU || kind >= SOURCES || selected != MENU) return "Reset the source first.";
     if (!mode) cancel_offer();
     handback = UNCHANGED_OWNER;
@@ -250,12 +347,7 @@ static const char *open_source(enum source kind, struct trial *t, int mode) {
     if (partial) return "Incomplete list. Press R to rescan.";
     if (!n) return "Unavailable. Try another source or rescan.";
     if (kind <= USB_RAW && n != 1) return "Multiple matches. Leave one connected.";
-    forget(t);
-    schema = &t->layout;
-    selected = kind;
-    __atomic_store_n(&callback_error, 0, __ATOMIC_RELEASE);
-    __atomic_store_n(&lost, 0, __ATOMIC_RELEASE);
-    __atomic_store_n(&head, __atomic_load_n(&tail, __ATOMIC_ACQUIRE), __ATOMIC_RELEASE);
+    prepare(kind, layout);
     if (kind >= SIMPLE) {
         services = n;
         locked = 0;
@@ -269,52 +361,41 @@ static const char *open_source(enum source kind, struct trial *t, int mode) {
         return 0;
     }
     diagnostic.ownership = describe_owner(bs, device, ids[kind]);
-    if (bs->install && bs->connect && bs->open && bs->release && bs->disconnect) {
-        if (!driver.handle) {
-            driver.image = driver.handle = image;
-            u64 status = bs->install(&driver.handle, &binding_id, 0, &driver);
-            if (status) {
-                driver.handle = 0;
-                note("INSTALL BINDING", status, 0);
-            }
+    if (install()) {
+        void *drivers[] = {image, 0};
+        if (mode && !borrow_mouse(bs, device, &diagnostic)) {
+            selected = MENU;
+            handback = return_mouse(bs);
+            return handback == UNCONFIRMED ? "Driver return unconfirmed. Restart the PC."
+                                           : "Mouse handoff declined. R to rescan.";
         }
-        if (driver.handle) {
-            void *drivers[] = {image, 0};
-            if (mode && !borrow_mouse(bs, device, &diagnostic)) {
-                selected = MENU;
-                handback = return_mouse(bs);
-                return handback == UNCONFIRMED ? "Driver return unconfirmed. Restart the PC."
-                                               : "Mouse handoff declined. R to rescan.";
-            }
-            requested = device;
-            u64 status = mode ? start(&driver, device, 0) : bs->connect(device, drivers, 0, 0);
-            requested = 0;
-            if (attached) return 0;
-            if (!diagnostic.step) note("CONNECT CONTROLLER", status, 0);
-            if (mode) {
-                handback = return_mouse(bs);
-                selected = MENU;
-                return handback == RETURNED ? "Mouse did not start. Original driver restored."
-                                            : "Mouse unavailable. Driver return unconfirmed.";
-            }
-            if (kind == USB_RAW && diagnostic.status == 0x800000000000000fULL) {
-                selected = MENU;
-                return offer_mouse(bs, device, image);
-            }
+        requested = device;
+        u64 status = mode ? start(&driver, device, 0) : bs->connect(device, drivers, 0, 0);
+        requested = 0;
+        if (attached) return 0;
+        if (!diagnostic.step) note("CONNECT CONTROLLER", status, 0);
+        if (mode) {
+            handback = return_mouse(bs);
+            selected = MENU;
+            return handback == RETURNED ? "Mouse did not start. Original driver restored."
+                                        : "Mouse unavailable. Driver return unconfirmed.";
         }
-    } else
-        note("NO BINDING API", UNSUPPORTED, 0);
+        if (kind == USB_RAW && diagnostic.status == 0x800000000000000fULL) {
+            selected = MENU;
+            return offer_mouse(bs, device, image, &diagnostic);
+        }
+    }
     selected = MENU;
     return "Raw input did not start. Try 3 or 4. Press I for details.";
 }
 
-const char *begin(enum source kind, struct trial *t) {
-    return open_source(kind, t, 0);
+const char *begin(enum source kind, struct layout *layout) {
+    return open_source(kind, layout, 0);
 }
 
-const char *handoff(struct trial *t, int mode) {
+const char *handoff(struct layout *layout, int mode) {
     if (!offered() || (mode != 1 && mode != 2)) return "Choose USB mouse first.";
-    const char *error = open_source(USB_RAW, t, mode);
+    const char *error = open_source(USB_RAW, layout, mode);
     cancel_offer();
     return error;
 }
@@ -455,4 +536,30 @@ int receive(struct packet *pkt) {
     }
     if (!valid()) return -1;
     return 1;
+}
+
+static int finish(void) {
+    typedef u64 (*remove_fn)(void *, const struct guid *, void *);
+    remove_fn remove = (remove_fn)bs->other_handle[1];
+    if (!detach()) return 0;
+    if (driver.handle && (!remove || remove(driver.handle, &binding_id, &driver))) return 0;
+    driver.handle = 0;
+    describe_owner = 0;
+    return 1;
+}
+
+u64 source_main(void *self, struct system *system) {
+    static const struct access api = {&diagnostic, &handback, inspect, begin, offered,
+                                      handoff,     borrowed,  receive, valid, detach,
+                                      finish,      arm,       arrived};
+    if (!self || !system || !system->bs || bs) return UNSUPPORTED;
+    struct loaded *child = interface(system->bs, self, &loaded_id);
+    if (!child || !child->parent || !child->device ||
+        child->options_size != sizeof(struct access_request) || ((u64)child->options & 7))
+        return UNSUPPORTED;
+    struct access_request *r = child->options;
+    if (!r || r->abi != ACCESS_ABI || !r->query || r->result) return UNSUPPORTED;
+    setup(system->bs, self, r->query);
+    r->result = &api;
+    return 0;
 }

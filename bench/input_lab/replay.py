@@ -25,6 +25,7 @@ ACCESS = (
     "multiple matches",
     "partial scan",
     "could not start",
+    "waiting for plug",
 )
 
 
@@ -103,6 +104,18 @@ def parse(data, cue, *, reports=False, final=True):
     denied = number()
     check(denied < len(ACCESS), "Unexpected access status")
     result.update(access=ACCESS[denied], reply=status())
+    if denied == 5:
+        check(
+            source == 2
+            and not result["found"][SOURCES[2]]
+            and not final
+            and cue == 10
+            and pos == len(data)
+            and result["reply"]["operation"] == "WAIT FOR PLUG",
+            "Invalid plug request",
+        )
+        result["replay"] = "waiting for one USB mouse"
+        return result
     if denied:
         check(
             final and pos == len(data) and cue == 10, "Unexpected events after refusal"

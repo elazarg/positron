@@ -5,6 +5,13 @@ Read the selected source, the current prompt and the response. **T**
 returns to the task. Press **R** to discard this trial and rescan.
 On a failed open, capture the evidence before trying another number.
 
+On the [development stick](../dev_cycle/README.md), **WAIT FOR PLUG**
+means the binding is armed. **PLUG POLLING** or **PLUG CALLBACK** means
+the interface opened. Check the report count separately. **USB READ**
+and **USB CALLBACK** identify failures during delivery. Save the trial
+before requesting a dashboard return. The controller can check a map
+click separately from the trace, which ends at the trial verdict.
+
 ![An open refused in a guest](../results/input-lab/v0.13.8/bound-trace.png)
 
 | Observation | What to check next |

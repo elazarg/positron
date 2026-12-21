@@ -7,11 +7,11 @@ The [workspace](desktop.c) contains no firmware calls or laptop profiles.
 
 ![Portable POSITRON in an emulated 1280 by 800 display](../../bench/results/portable-boot/v0.13.6/mouse-map.png)
 
-The [v0.13.8-lab study](../../bench/input_lab/README.md) on the SanDisk
-opens a separate input experiment before the map. Use **T** for the
-[trial trace](../../bench/input_lab/MONITOR.md). Press **Esc** to skip
-it or **R** on the map to start over. The standard kit described here
-and the optional paired dashboard have separate boot files.
+The [input experiment](../../bench/input_lab/README.md) uses a separate
+two-file control. On the lab's [development stick](../../bench/dev_cycle/README.md)
+the Predator starts its dashboard unless you press **P** at startup.
+Other machines start the portable map. Neither the published ZIP nor
+the two-file control needs a controller.
 
 ## Try it
 

@@ -36,28 +36,27 @@ the internal drive must stay out of reach. [Firmware itself can
 write to an EFI partition](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
 even without a boot application.
 
-**[Input Lab v0.13.11](bench/input_lab/README.md)** has an untrained
-portable control and an [optional Bluetooth observer](bench/input_radio/README.md).
-**I** shows firmware records. **T** opens the [trace](bench/input_lab/MONITOR.md).
-On the assisted stick, **B** starts or stops Bluetooth.
-**Esc** opens the map after returning any borrowed mouse.
-The [guest comparison](bench/results/INPUT-RADIO.md)
-matched all 30 reports and seven decisions with and without the observer.
-The ThinkPad [observed seven Predator trials](bench/results/INPUT-RADIO.md#on-the-predator)
-and could select inputs and advance a cue. Bluetooth was intermittent.
-The raw pad was unavailable and neither decoded source delivered motion.
-If firmware holds the mouse, **2** can now offer a
-[local handoff](bench/input_lab/README.md#borrow-a-usb-mouse).
-Both guests learned the mouse, used it and returned it to its driver.
-The [Predator withheld the offer](bench/results/INPUT-RADIO.md#the-occupied-mouse-on-the-predator)
-because the lab could not rule out attached children. A physical
-pointer assignment is open.
+**[Input Lab v0.13.12](bench/input_lab/README.md)** tests a rule with
+no training on the target. Its two-file control runs without pairing.
+**I** shows firmware records and **T** opens the [trace](bench/input_lab/MONITOR.md).
+The [separate observer](bench/input_radio/README.md) can read decisions
+and advance prompts over Bluetooth. The two guests agreed on all 30
+reports and seven decisions with and without the observer.
 
-The ordinary v0.13.6 ZIP includes a mouse driver. The separate paired
-v0.13.6 kit is [backed up on the controller](bench/input_lab/README.md#switch-a-paired-lab-stick).
-Restore that kit before using **D**, **Enter**, **Y** to start the
-[optional v0.13.4 dashboard](gate/x86/touch/README.md#dashboard-boot).
-It supports Bluetooth and signed updates. Its [earlier readback](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
+The SanDisk now has a [development profile](bench/dev_cycle/README.md).
+On the Predator it starts the paired v0.13.4 dashboard. Press **P** at
+startup for the portable map. Other machines start portable. The ThinkPad
+can send a one-use trial, restart the Predator, check its identity, read
+the result and return to the confirmed dashboard over Bluetooth.
+[The first cycle](bench/results/INPUT-RADIO.md#development-cycle) worked
+on the Predator. The lab acquired the Logitech at plug-in but firmware
+rejected the first read. The raw pad remains unavailable. Neither result
+tests the learner on physical motion.
+
+The ordinary v0.13.6 ZIP still includes a mouse driver. The original
+paired v0.13.6 kit is [backed up on the controller](bench/dev_cycle/README.md#prepare-or-restore-the-stick).
+It offers the [optional dashboard](gate/x86/touch/README.md#dashboard-boot)
+through **D**, **Enter**, **Y**. Its [readback](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
 passed 12 guest boots.
 
 ## Workspace and operator experiments
@@ -174,7 +173,7 @@ The first firmware reset attempt stalled. Both subsequent restarts used
 the verified one-boot selection and ACPI reset. The dashboard retains
 the generation 13 protocol.
 
-With the paired kit restored, [start the dashboard](gate/x86/touch/README.md). Click a card
+On the Predator, [start the dashboard](gate/x86/touch/README.md). Click a card
 or press **1–8** to see its details. **0** clears the selection. Click
 **MAP** or **STATS** to change views. Both pointers can reach the
 entire dashboard below the receiver's status strip. Only the selected
@@ -528,7 +527,7 @@ python3 -m bench.ble_typing --accel tcg
 python3 -m bench.ble_surface --accel tcg
 ```
 
-With the paired files restored, choose **UEFI SanDisk** and launch
+On the development stick choose **UEFI SanDisk** to start
 the [v0.13.4 dashboard](gate/x86/touch/README.md#dashboard-boot) on the
 internal screen. On the Predator, leave only the stick and the usual
 wired mouse attached during discovery. The ThinkPad uses the keyboard.

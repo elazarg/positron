@@ -282,8 +282,8 @@ def observation(folder, accel, name):
 
 class Evidence(unittest.TestCase):
     folder = RESULTS / "v0.13.11"
-    version = lab.VERSION
-    revision = None
+    version = "v0.13.11-lab"
+    revision = "638692d3970009fa0367806980fca80484c6ace8"
 
     def source(self, path):
         if not self.revision:
@@ -311,6 +311,10 @@ class Evidence(unittest.TestCase):
                     paths = (*paths, "gate/x86/draw.h")
                 else:
                     paths = tuple(p for p in paths if p != "bench/input_lab/handoff.c")
+            if self.revision:
+                paths = tuple(
+                    p for p in paths if Path(p).name not in ("access.h", "attach.c")
+                )
             expected = {p: lab.digest(self.source(p)) for p in paths}
             self.assertEqual(manifest[name]["inputs"], expected)
         self.assertEqual(

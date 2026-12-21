@@ -43,6 +43,7 @@ PAIR = {
 STUDY = {BOOT, portable.MOUSE}
 TRACE_KEY = "EFI/BOOT/TRACE.KEY"
 ASSISTED = STUDY | {TRACE_KEY}
+DEVELOPMENT = PAIR | {TRACE_KEY}
 SEAL = ".input-lab.json"
 NEXT = SEAL + ".next"
 
@@ -151,7 +152,7 @@ def switch(root, backup, study=None, *, update=False):
     if update and study is None:
         raise ValueError("Missing update")
     if study is not None:
-        if set(study) not in (STUDY, ASSISTED):
+        if set(study) not in (STUDY, ASSISTED, DEVELOPMENT):
             raise ValueError("Unexpected study kit")
         if TRACE_KEY in study and not (
             update and len(study[TRACE_KEY]) == 16 and any(study[TRACE_KEY])
@@ -164,6 +165,10 @@ def switch(root, backup, study=None, *, update=False):
     old = {k: p.read_bytes() for k, p in private.items()}
     if set(old) != PAIR or summary(old) != seal["original"] or seal["volume"] != ident:
         raise ValueError("Backup or volume changed")
+    if study is not None and set(study) == DEVELOPMENT:
+        allowed = {BOOT, TRACE_KEY, "SHA256SUMS", "START-HERE.TXT"}
+        if not update or any(study[k] != old[k] for k in PAIR - allowed):
+            raise ValueError("Development entry must preserve the paired drivers and slots")
     if (
         study is not None
         and TRACE_KEY in study
@@ -212,7 +217,7 @@ def switch(root, backup, study=None, *, update=False):
         check()
         current[k].unlink()
         sync(current[k].parent)
-    if study is not None:
+    if study is not None and set(study) != DEVELOPMENT:
         check()
         support = root / "EFI/POSITRON"
         if support.exists():
@@ -224,6 +229,14 @@ def switch(root, backup, study=None, *, update=False):
         raise ValueError("Incomplete switch")
     if update:
         seal["study"] = seal.pop("pending")
+        reseal(backup, seal)
+    elif study is None:
+        # A restored stick no longer contains the development entry, even
+        # when the one-use slot was never consumed.
+        seal.pop("pending", None)
+        seal["study"] = seal["original"]
+        # Only discard an unfinished journal after verified restoration.
+        (backup / NEXT).unlink(missing_ok=True)
         reseal(backup, seal)
     print("Verified", len(wanted), "POSITRON files.")
 

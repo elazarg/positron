@@ -7,8 +7,14 @@
 
 extern struct services *services;
 extern struct companion observer;
+/* Optional signed-trial profile. Ordinary observers have no such service. */
+struct development_api {
+    int (*prepare)(struct loaded *);
+    int (*request)(const u8 *, u32, u8 *);
+};
+extern const struct development_api *development;
 void usb_install(void *);
-void usb_uninstall(void);
+int usb_uninstall(void);
 int present(void);
 const char *attach(int);
 int release(void);

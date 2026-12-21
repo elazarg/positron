@@ -1,0 +1,159 @@
+# One trial between two dashboard sessions
+
+The development stick has a permanent way back to the paired operator.
+On the Predator it starts the signed selector automatically. Hold **P**
+at the two-second prompt for the ordinary portable map. Other machines
+start portable. Keep the SanDisk inserted during a session.
+
+The confirmed generation 13 dashboard is **v0.13.4** in slot B. The
+input lab is **v0.13.12-lab** in slot A for one boot. The controller
+publishes a signed trial and requests one restart. Before execution the
+selector clears the trial record and verifies that it is empty. Returning
+from the trial starts B in the same boot. A full reboot after consumption
+also selects B. The trial never becomes the confirmed version. Its bytes
+can remain in the reusable window until overwritten.
+
+This is the [paired development profile](../results/INPUT-RADIO.md#development-cycle).
+The [two-file control](../input_lab/README.md) remains the right experiment
+when the entire boot must exclude laptop-specific code. Both execute the
+same input module. In development the USB selector, Intel Bluetooth
+support and laptop dashboard are outside that module. The dashboard
+does not continue running underneath it.
+
+## Run a cycle
+
+Use the paired ThinkPad, its existing provisioning files and signing key.
+Use the same private backup directory as at installation. Run from the
+repository root with the EFI build toolchain on PATH. Leave the Predator
+on the dashboard with the mouse and other USB accessories unplugged.
+The USB stick stays connected.
+
+```sh
+SAVE="$HOME/.local/share/positron/sandisk-v0.13.6-before-input"
+python3 -m bench.dev_cycle.build
+uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle route
+uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle inspect
+uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle start --backup "$SAVE"
+```
+
+**route** reads the loaded path and the single active firmware entry.
+It reports comparisons and counts, excluding disk identifiers and load
+options. **inspect** also checks the USB volume, signed records, reset
+method and eligibility for a one-time boot. Neither requests a disk write.
+**start** builds the lab from this checkout. It checks the installation
+record, running image, inactive slot and boot eligibility again. It writes
+the inactive slot on the SanDisk, reads it back and selects the current
+firmware entry once. Watch the 15-second countdown. Wait for the controller
+to verify the new image digest, slot, sequence and trial cue over the
+separate observer connection.
+
+If a command is interrupted, check what is running before sending anything
+else. On the input screen use **status**. On the dashboard use **route**
+and **inspect**. A pending trial prevents an overwrite. The ordinary
+[boot-cycle inspection](../BOOT-CYCLE.md) can also show both slot records
+without selecting a boot. Do not treat a countdown or restart receipt
+alone as a successful restart.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle status
+uv run --no-project --with bleak==3.1.0 python -m bench.input_radio.monitor --control
+```
+
+With zero USB mice in the inventory, send **2** from this controller.
+Wait for **Plug in one USB mouse** and connect just one standalone USB
+boot mouse. A local **W** starts the same wait. **R** cancels. The
+[cue guide](../input_lab/README.md#run-it-on-a-pc) covers the task.
+After a raw USB pass, press **Enter** and click **Processor** on the map.
+Leave it selected. Type **quit** in the controller terminal before asking
+for the receipt. The receipt reports a click on card 2 only after a press
+and release on that card through the inferred input. Keyboard navigation
+does not earn a pointer result.
+
+```sh
+uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle status
+uv run --no-project --with bleak==3.1.0 python -m bench.dev_cycle finish
+```
+
+**finish** reads the current trial, names the image, trial identifier
+and cue in a single authenticated return request, then checks the original
+dashboard and consumed slot over the paired link. It can also return from
+an unsuccessful trial. Locally press **Esc** in the lab. If a driver is
+borrowed, first check its return status. From the map use **R** first.
+A stopped radio can be restarted with **B** from the lab. A hung trial
+cannot service commands. Power off and select the SanDisk with F12 for
+recovery. The selector's **Esc** prompt remains available for the rescue
+dashboard.
+
+## Why the firmware path matters
+
+[UEFI boot options](https://uefi.org/specs/UEFI/2.10/03_Boot_Manager.html)
+can name the USB controller and port directly or start at a partition.
+The latter form omits the socket number. The development companion
+compares the entire MBR partition node against the partition actually
+loaded over USB and requires the exact removable loader
+`\EFI\BOOT\BOOTX64.EFI` and one end node. Bytes after the declared
+path list are optional image data. The entry ignores them. The companion
+binds the complete option, including those bytes, and BootOrder into the
+comparison before selection, after it and just before reset. It never
+rewrites BootOrder or creates an option. The older companions continue
+to expect their full paths.
+
+The existing maintenance service also checks the live stick, partition,
+volume markers and signed slots. Only that stick's reserved file can be
+updated. Firmware resolves a short MBR path by disk signature and partition
+number. Keep clones disconnected. Firmware can choose arbitrarily if
+several drives match. The operator does not inspect Windows storage to
+look for duplicates. Firmware itself can enumerate other drives, and boot
+failure or removal of the stick can lead to the next firmware boot choice.
+
+## Prepare or restore the stick
+
+This installer is specific to the existing paired lab SanDisk. It expects
+the [assisted files](../input_radio/README.md), the original v0.13.6
+backup and both private pairings on the ThinkPad. Its one-time setup
+changes the startup program and guide, restores the signed selector and
+preserves both original confirmed images. Use a fresh output directory
+for each rehearsal. Set `USB` to the mounted POSITRON SanDisk on the
+controller and `SAVE` as above. Do not point this at a system volume.
+
+```sh
+TMP=$(mktemp -d)
+python3 -m bench.dev_cycle.preview --preview "$USB" --backup "$SAVE" --output "$TMP/preview"
+python3 -m bench.dev_cycle.medium install "$USB" "$SAVE"
+python3 -m bench.dev_cycle.medium check "$USB" "$SAVE"
+python3 -m bench.dev_cycle.preview --readback "$USB" --backup "$SAVE" --output "$TMP/readback"
+sync -f "$USB"
+```
+
+Safely unmount the volume before moving it. Choose the UEFI SanDisk
+with **F12** on the Predator. Leave it in the same socket. Run later
+trials from the controller without remounting the volume there.
+
+To restore the original paired files, return the stick to the controller
+and use the same private backup. A consumed trial can leave bytes in the
+reusable A window. The restore checks for an empty A record and unchanged
+B, header, footer and surrounding files, or accepts the original unmodified
+slots. An outstanding trial, new confirmation or unrelated edit stops it.
+The original backup never contains the observer key.
+
+```sh
+python3 -m bench.dev_cycle.medium check "$USB" "$SAVE"
+python3 -m bench.dev_cycle.medium restore "$USB" "$SAVE"
+sync -f "$USB"
+```
+
+## Rehearse without the laptops
+
+Use the [boot cycle prerequisites](../BOOT-CYCLE.md). These commands
+create disposable disks, firmware variables and test pairings. The first
+checks five startup cases per accelerator. The second exercises the USB
+update, guest reset, hotplug, input replay, map click and return. It
+constructs a short firmware path with six bytes of optional data.
+Add `--full-path` to exercise the original full-path form.
+
+```sh
+python3 -m unittest tests.test_dev_cycle tests.test_boot_cycle tests.test_input_lab tests.test_input_monitor tests.test_input_radio
+python3 -m bench.dev_cycle.preview --accel both --output build/dev-preview
+python3 -m bench.dev_cycle.rehearse --accel both --output build/dev-cycle
+python3 -m bench.input_lab.monitor --frames build/dev-cycle/kvm/plug.frames --details
+```

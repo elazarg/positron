@@ -301,6 +301,23 @@ can be combined or delayed before reaching it. Measure local evaluation,
 input delivery and independent physical actions separately. Logging a
 thousand interpretations of one observation adds no new sensor data.
 
+In the [development profile](bench/dev_cycle/README.md) the operator
+and the experiment take turns. A signed, one-use image borrows the
+inactive USB slot. The selector consumes the record before starting
+the experiment. Its observer starts automatically. The observer can
+report the image digest and current cue, arm a normal mouse binding
+while no mouse is present and request return to the confirmed image.
+The request names the observed image, trial and cue. The controller
+checks the confirmed image and empty slot after reconnecting.
+A hung application still needs a reset.
+
+The input module loads a small firmware driver from embedded bytes.
+It accepts one standalone USB boot mouse on insertion, without
+disconnecting an existing driver. On return it closes its input and
+unregisters the binding before the experiment can exit. Only a click
+through the inferred input can set the map receipt. The operator checks
+that result separately from fitting and testing the fields.
+
 ### Display surfaces
 
 The [shared Rust renderer](gate/x86/panel.rs) receives a writable surface,

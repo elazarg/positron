@@ -23,7 +23,7 @@ class Monitor:
         check(key is not None, "Wrong observer key")
         return cls(link, key)
 
-    async def request(self, op, data):
+    async def exchange(self, op, data, validate):
         packet = ble.encode(self.key, self.seq, op, data=data)
         reply = await self.link.transfer(packet)
         check(len(reply) == 5 + FRAME + 16, "Incomplete monitor response")
@@ -36,9 +36,16 @@ class Monitor:
             struct.unpack_from("<IB", body) == (self.seq + 1, 0),
             "Wrong response sequence",
         )
-        Frame.read(body[5:])
+        result = validate(body[5:])
         self.seq += 1
-        return body[5:]
+        return result
+
+    async def request(self, op, data):
+        def validated(raw):
+            Frame.read(raw)
+            return raw
+
+        return await self.exchange(op, data, validated)
 
     async def read(self, trial=None):
         last = trial and trial.latest

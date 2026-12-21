@@ -212,7 +212,13 @@ class Reader:
         if not state.done and self.trial.complete() and version != self.observed:
             self.observed = version
             now_seen = parse(self.trial.contents(), state.cue, final=False)
-            if now_seen.get("reply"):
+            if now_seen["access"] == "waiting for plug":
+                print(
+                    "  Waiting for one new USB mouse. Plug it in and keep it still.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            elif now_seen.get("reply"):
                 answer = now_seen["reply"]
                 rows = now_seen["decisions"]
                 samples = now_seen["samples"]

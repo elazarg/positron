@@ -1,0 +1,205 @@
+{
+  "previous_reboot_blocked": 4,
+  "route": {
+    "loaded_port": 18,
+    "option_port": 0,
+    "exact": 0,
+    "active": 1,
+    "parent_matches": 0,
+    "only_port_differs": 0,
+    "loaded_bytes": 70,
+    "option_bytes": 94,
+    "first_node": 260,
+    "after_usb": 0,
+    "same_partition": 1,
+    "default_loader": 1,
+    "extra_bytes": 6,
+    "short_match": 1
+  },
+  "entry_sha256": "714199b98d8bea506c4a27190310f4162cd319ddad42bd44fa8a0363684ce7cf",
+  "version": "v0.13.12-lab",
+  "companion": {
+    "trial": 89,
+    "header_sha256": "66cfb145a5d6b1c9010d1cb6d59aa59ebefe5f71de618ca7b11f8d688bba4a18",
+    "dashboard_sha256": "1af7c4bc33c0b3063c3a1f1405582996ee54802b64e66e6cc66e9d43d8f15747"
+  },
+  "before": {
+    "usb": 18,
+    "expected_port": 18,
+    "reboot_blocked": 0,
+    "fault": 0,
+    "selected": 0,
+    "slot": 1,
+    "sequence": 2,
+    "kind": 2,
+    "sha256": "20396d5dbdf6d5c2c5c77a72ccd01d78c0ad9c15066fe7e44a08044365146011",
+    "seq_a": 1,
+    "kind_a": 2,
+    "seq_b": 2,
+    "kind_b": 2
+  },
+  "trial": {
+    "sequence": 3,
+    "slot": 0,
+    "kind": 1,
+    "length": 80896,
+    "sha256": "bd999286e9400fd74062e9df862eec05a85a22efeff8b4704c9a458532baa2e1"
+  },
+  "publication": {
+    "changed_bytes_sent": 80120,
+    "candidate_sha256": "bd999286e9400fd74062e9df862eec05a85a22efeff8b4704c9a458532baa2e1",
+    "done": 80896,
+    "total": 80896,
+    "writes": 22,
+    "syncs": 4,
+    "target": 0,
+    "fault": 0
+  },
+  "selection": {
+    "usb": 18,
+    "expected_port": 18,
+    "reboot_blocked": 0,
+    "fault": 0,
+    "selected": 1,
+    "slot": 1,
+    "sequence": 2,
+    "kind": 2,
+    "sha256": "20396d5dbdf6d5c2c5c77a72ccd01d78c0ad9c15066fe7e44a08044365146011",
+    "seq_a": 3,
+    "kind_a": 1,
+    "seq_b": 2,
+    "kind_b": 2
+  },
+  "restart_acknowledged": true,
+  "retries": 0,
+  "observed": {
+    "sequence": 3,
+    "slot": 0,
+    "kind": 1,
+    "length": 80896,
+    "sha256": "bd999286e9400fd74062e9df862eec05a85a22efeff8b4704c9a458532baa2e1",
+    "cue": 10,
+    "returning": 0,
+    "on_map": 0,
+    "last_card": 0
+  },
+  "attempts": [
+    {
+      "source": "USB mouse",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "could not start",
+      "reply": {
+        "efi": "800000000000000F",
+        "detail": 830966919,
+        "operation": "CHILD CONTROLLER",
+        "owner": "BOUND"
+      },
+      "replay": "no assignment attempted"
+    },
+    {
+      "source": "USB mouse",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 2,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "opened",
+      "reply": {
+        "efi": "0000000000000000",
+        "detail": 129,
+        "operation": "PLUG POLLING",
+        "owner": "NEW MOUSE"
+      },
+      "samples": 0,
+      "replay": "matched",
+      "verdict": "stopped",
+      "reason": "source or format changed",
+      "fields": [
+        null,
+        null,
+        null
+      ],
+      "cues": [
+        {
+          "cue": "rest",
+          "cause": "source lost",
+          "next": "stopped",
+          "total": 0,
+          "idle": 0,
+          "waiting": 0,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "8000000000000002",
+            "detail": 0,
+            "operation": "USB READ",
+            "owner": "NEW MOUSE"
+          }
+        }
+      ]
+    },
+    {
+      "source": "USB mouse",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "could not start",
+      "reply": {
+        "efi": "800000000000000F",
+        "detail": 830966919,
+        "operation": "CHILD CONTROLLER",
+        "owner": "BOUND"
+      },
+      "replay": "no assignment attempted"
+    }
+  ],
+  "finish": {
+    "sequence": 3,
+    "slot": 0,
+    "kind": 1,
+    "length": 80896,
+    "sha256": "bd999286e9400fd74062e9df862eec05a85a22efeff8b4704c9a458532baa2e1",
+    "cue": 10,
+    "returning": 0,
+    "on_map": 0,
+    "last_card": 0
+  },
+  "return_acknowledged": true,
+  "returned": {
+    "version": "v0.13.4",
+    "retries": 0,
+    "boot": {
+      "usb": 18,
+      "expected_port": 18,
+      "reboot_blocked": 0,
+      "fault": 0,
+      "selected": 0,
+      "slot": 1,
+      "sequence": 2,
+      "kind": 2,
+      "sha256": "20396d5dbdf6d5c2c5c77a72ccd01d78c0ad9c15066fe7e44a08044365146011",
+      "seq_a": 0,
+      "kind_a": 0,
+      "seq_b": 2,
+      "kind_b": 2
+    }
+  }
+}

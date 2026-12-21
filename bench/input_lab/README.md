@@ -8,7 +8,7 @@ stopped before raw reports reached the learner. **v0.13.8-lab** added a
 assignment. The [ordinary portable build](../../worlds/portable/README.md)
 stays at v0.13.6.
 
-**v0.13.11-lab** is the two-file control for the
+**v0.13.12-lab** is the two-file control for the
 [Bluetooth experiment](../input_radio/README.md). A separate parent
 application supplies the optional radio. These instructions describe
 the control. The [assisted physical trials](../results/INPUT-RADIO.md#on-the-predator)
@@ -16,11 +16,16 @@ identified two access failures and five silent trials. The new
 [mouse handoff](#borrow-a-usb-mouse) tests one way to get past a
 refused open. The screenshot below shows the earlier menu.
 
+The [development stick](../dev_cycle/README.md) runs the same input
+module in a one-use trial. It has separate dashboard and radio support.
+On that stick **Esc** returns to the dashboard. Use the development
+guide for startup, return, recovery and restoration.
+
 ## Run it on a PC
 
 Leave external pointing devices unplugged. Choose the UEFI stick in
 the one-time boot menu (**F12** on the lab laptops). Leave the stick in.
-Look for **INPUT LAB / V0.13.11-LAB**. A regular map without the lab means
+Look for **INPUT LAB / V0.13.12-LAB**. A regular map without the lab means
 the experiment did not start. Open **D** to check the module status. The
 lab needs a keyboard and a working graphics service. It has no pairing,
 network or automatic handoff to a laptop dashboard.
@@ -64,6 +69,18 @@ It cannot operate the map. It is independent of the mouse under test.
 The application only reads a pinned file on its own volume. Firmware
 can independently [access other disks](../results/PORTABLE-BOOT.md#firmware-and-disk-activity).
 Use a diskless machine or the guest for a hard storage exclusion.
+
+## Plug in a mouse during the trial
+
+Unplug all USB mice, press **R**, then **W**. At **Plug in one USB mouse**,
+attach a single standalone boot mouse. The lab registers a UEFI binding
+for this insertion. It checks the interface again after enumeration.
+**R** cancels the wait. If it expires, press **W** again. If firmware
+already owns the mouse the lab cannot take it by this route.
+
+Follow the prompts from REST. **T** distinguishes an open from the
+first delivered report. The [first physical try](../results/INPUT-RADIO.md#development-cycle)
+opened the interface and failed on the first synchronous read.
 
 ## Borrow a USB mouse
 

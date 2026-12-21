@@ -224,7 +224,7 @@ u64 lab_main(void *image, struct system *s) {
     if (bs->install(&link_driver.handle, &binding_id, 0, &link_driver)) link_driver.handle = 0;
     u64 status = efi_main(image, s);
     /* Startup can return early when the workspace cannot open a console. */
-    if (link_driver.handle) remove(link_driver.handle, &binding_id, &link_driver);
-    remove(image, &observer_id, &observer);
+    if((link_driver.handle && remove(link_driver.handle,&binding_id,&link_driver)) ||
+       remove(image,&observer_id,&observer)) for(;;) bs->stall(100000);
     return status;
 }

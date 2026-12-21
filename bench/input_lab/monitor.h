@@ -18,11 +18,11 @@ struct companion {
     void (*power)(int on);
     void (*poll)(pull_fn, u8 command[16]);
     const char *label;
-    int active;
+    int active, development, on_map, last_card;
     void (*repaint)(void);
 };
 static const struct guid companion_id = {
-    0x0e72d356, 0xebe9, 0x492c, {0x92, 0x4e, 0x32, 0x31, 0xae, 0x8e, 0x11, 0xda}};
+    0x0e72d357, 0xebe9, 0x492c, {0x92, 0x4e, 0x32, 0x31, 0xae, 0x8e, 0x11, 0xda}};
 enum source { MENU, TOUCH, USB_RAW, SIMPLE, ABSOLUTE, SOURCES };
 enum { ROUTES = 16 };
 struct route {

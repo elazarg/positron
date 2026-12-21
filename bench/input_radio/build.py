@@ -30,7 +30,7 @@ def payload(app, firmware):
         "extern u32 sfi_size[3], ddc_size[3];",
         f"const u32 length = {len(app)};",
     ]
-    load = ["void firmware(void) {"]
+    load = ["const struct development_api *development;", "void firmware(void) {"]
     for name, data in blobs.items():
         sym = name.replace(".", "_")
         code.extend(

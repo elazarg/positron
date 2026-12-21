@@ -8,7 +8,7 @@ static int provisioned;
 static void power(int);
 static void poll(pull_fn, u8 *);
 static const char off[] = "BT OFF    B START   A ALT";
-struct companion observer = {power, poll, off, 0, 0};
+struct companion observer = {.power = power, .poll = poll, .label = off};
 void phase(const char *what, u32 detail) {
     static char text[36];
     if (observer.active || !observer.repaint) return;
@@ -107,18 +107,21 @@ struct volume {
     u64 (*open)(struct volume *, struct file **);
 };
 OFFSET(file, read, 32);
-static int get_key(void *device) {
+u32 radio_file(void *device, const u16 *name, u8 *buffer, u32 capacity) {
     static const struct guid fs_id = {
         0x964e5b22, 0x6459, 0x11d2, {0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b}};
     struct volume *v = interface(services, device, &fs_id);
     struct file *dir = 0, *f = 0;
     if (!v || !v->open || v->open(v, &dir) || !dir || !dir->close) return 0;
-    u64 status = dir->open ? dir->open(dir, &f, u"\\EFI\\BOOT\\TRACE.KEY", 1, 0) : UNSUPPORTED;
+    u64 status = dir->open ? dir->open(dir, &f, name, 1, 0) : UNSUPPORTED;
     dir->close(dir);
     if (status || !f || !f->close) return 0;
-    u64 n = sizeof(root_key);
-    int ok = f->read && !f->read(f, &n, root_key) && n == 16;
-    if (f->close(f) || !ok) return 0;
+    u64 n = capacity;
+    int ok = f->read && !f->read(f, &n, buffer) && n <= capacity;
+    return !f->close(f) && ok ? n : 0;
+}
+static int get_key(void *device) {
+    if (radio_file(device, u"\\EFI\\BOOT\\TRACE.KEY", root_key, sizeof(root_key)) != 16) return 0;
     for (int i = 0; i < 16; ++i)
         if (root_key[i]) return 1;
     return 0;
@@ -138,6 +141,10 @@ u64 efi_main(void *image, struct system *s) {
     remove_fn remove = (remove_fn)services->other_handle[1];
     struct loaded *app = interface(services, image, &loaded_id);
     if (!app || !app->device || !services->load || !services->start) return UNSUPPORTED;
+    if (development) {
+        if (!development->prepare(app)) return UNSUPPORTED;
+        observer.development = 1;
+    }
     u8 *path = interface(services, app->device, &path_id);
     void *child = 0;
     if (!path || services->load(0, image, path, (void *)workspace, length, &child) || !child)
@@ -155,9 +162,13 @@ u64 efi_main(void *image, struct system *s) {
     }
     u64 result = services->start(child, 0, 0);
     if (installed) {
+        observer.repaint = 0;
         if (observer.active) power(0);
-        usb_uninstall();
-        remove(image, &companion_id, &observer);
+        if (!release() || !usb_uninstall() || remove(image, &companion_id, &observer)) {
+            if (s->out && s->out->show)
+                s->out->show(s->out, u"Radio release failed. Restart the PC.\r\n");
+            for (;;) services->stall(100000);
+        }
         for (int i = 0; i < 17; ++i) ((volatile u8 *)root_key)[i] = 0;
     }
     return result;

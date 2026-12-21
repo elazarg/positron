@@ -1,0 +1,433 @@
+"""Paired development startup and one-shot lab lifecycle."""
+
+import json
+import platform
+import shutil
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+from bench.boot_cycle import operator, ovmf
+from bench.dev_cycle import controller, guest, medium, protocol, startup
+from bench.input_lab import monitor, volume
+from bench.input_lab.replay import replay
+from bench.input_lab.wire import FRAME, Frame, Trial
+from bench.input_radio import run
+from tools import build_x86, portable, touch_media
+from tools.boot_cycle import build as slots
+
+ROOT = build_x86.ROOT
+RESULTS = ROOT / "bench/results/input-radio/v0.13.12"
+
+
+class PathMatching(unittest.TestCase):
+    @unittest.skipUnless(
+        platform.machine().lower() in ("amd64", "x86_64") and shutil.which("cc"),
+        "x86 C compiler",
+    )
+    def test_full_and_short_paths_and_changed_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("boot_firmware", "dev_route"):
+                exe = Path(tmp) / name
+                subprocess.run(
+                    [
+                        "cc",
+                        "-O2",
+                        "-std=c11",
+                        "-Wall",
+                        "-Wextra",
+                        "-Werror",
+                        f"-DPOS_VERSION={operator.DEVELOPMENT_VERSION}",
+                        "-I",
+                        build_x86.SOURCE,
+                        "-I",
+                        operator.HERE,
+                        "-I",
+                        slots.ROOT,
+                        Path(__file__).with_name("native") / (name + ".c"),
+                        build_x86.SOURCE / "ble/auth.c",
+                        "-o",
+                        exe,
+                    ],
+                    check=True,
+                )
+                subprocess.run([exe], check=True)
+
+    def test_synthetic_short_form(self):
+        disk = bytearray(512)
+        struct.pack_into("<I", disk, 440, 137)
+        struct.pack_into("<II", disk, 454, 2048, 33000)
+        path = guest.device_path(disk)
+        self.assertEqual(len(path), 94)
+        self.assertEqual(
+            struct.unpack_from("<BBHIQQI", path), (4, 1, 42, 1, 2048, 33000, 137)
+        )
+        self.assertEqual(path[46:-4].decode("utf-16le"), "\\EFI\\BOOT\\BOOTX64.EFI\0")
+        self.assertEqual(path[-4:], ovmf.USB_PATH[-4:])
+
+    def test_development_requires_exact_confirmed_boot(self):
+        image = b"baseline"
+        state = {
+            "phase": operator.READY,
+            "fault": 0,
+            "usb": 18,
+            "expected_port": 18,
+            "disk_blocks": 120126720,
+            "sha256": slots.digest(image).hex(),
+            "length": len(image),
+            "reboot_blocked": 0,
+            "selected": 0,
+            "slot": 1,
+            "sequence": 2,
+            "kind": slots.KEEP,
+            "seq_b": 2,
+            "kind_b": slots.KEEP,
+            "seq_a": 1,
+            "kind_a": slots.KEEP,
+        }
+        controller.validate(state, image)
+        controller.validate(state | {"seq_a": 0, "kind_a": 0}, image, returned=True)
+        with self.assertRaises(ValueError):
+            controller.validate(state, image, returned=True)
+        with self.assertRaisesRegex(RuntimeError, "firmware entry"):
+            controller.validate(state | {"reboot_blocked": 4}, image)
+        for k, v in {
+            "usb": 17,
+            "kind_a": slots.TRIAL,
+            "seq_a": 3,
+            "selected": 1,
+            "kind_b": 0,
+            "seq_b": 3,
+            "slot": 0,
+            "sequence": 1,
+            "kind": 1,
+            "disk_blocks": 128,
+            "length": 1,
+            "sha256": "other",
+            "fault": 1,
+        }.items():
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                controller.validate(state | {k: v}, image)
+
+
+class Receipt(unittest.IsolatedAsyncioTestCase):
+    def raw(self, ack=0):
+        return protocol.METADATA.pack(
+            b"POSLAB01", 3, 0, 1, 512, bytes(range(32)), 42, 1, ack, 0, 0
+        ).ljust(FRAME, b"\0")
+
+    def test_reject_wrong_role_and_malformed_responses(self):
+        raw = self.raw()
+        for i, v in [
+            (0, 0),
+            (8, 0),
+            (12, 2),
+            (16, 2),
+            (20, 1),
+            (60, 11),
+            (61, 2),
+            (62, 2),
+            (63, 9),
+            (64, 1),
+        ]:
+            with self.subTest(offset=i), self.assertRaises(ValueError):
+                protocol.Receipt.parse(raw[:i] + bytes([v]) + raw[i + 1 :])
+        with self.assertRaises(ValueError):
+            protocol.Receipt.parse(raw[:-1])
+
+    async def test_verified_return_is_specific_to_image_trial_and_cue(self):
+        sent = []
+        owner = self
+
+        class Link:
+            async def exchange(self, op, data, validate):
+                sent.append((op, data))
+                return validate(owner.raw(op == protocol.FINISH))
+
+        link = Link()
+        receipt = await protocol.identify(link, {"sequence": 3, "kind": 1})
+        self.assertNotIn("session", receipt.public())
+        self.assertEqual((await protocol.finish(link, receipt)).returning, 1)
+        self.assertEqual(
+            sent,
+            [
+                (protocol.IDENTIFY, b""),
+                (protocol.FINISH, bytes(range(32)) + struct.pack("<IB", 42, 1)),
+            ],
+        )
+        with self.assertRaisesRegex(ValueError, "Unexpected trial"):
+            await protocol.identify(link, {"sha256": "different"})
+        with self.assertRaisesRegex(ValueError, "unconfirmed"):
+            await protocol.finish(
+                link,
+                protocol.Receipt.parse(self.raw()[:60] + b"\x02" + self.raw()[61:]),
+            )
+
+    async def test_status_can_retry_without_repeating_the_callers_action(self):
+        link = AsyncMock()
+        receipt = protocol.Receipt.parse(self.raw())
+        read = AsyncMock(side_effect=[EOFError("lost observation"), receipt])
+        action = AsyncMock(side_effect=EOFError("lost reply"))
+        with (
+            patch.object(controller, "controller_key"),
+            patch.object(controller, "Radio", return_value=link),
+            patch.object(controller.Monitor, "open", new=AsyncMock()),
+            patch.object(controller, "trial", read),
+            patch.object(controller.asyncio, "sleep", new=AsyncMock()),
+            patch.object(controller, "sys"),
+            self.assertRaisesRegex(EOFError, "lost reply"),
+        ):
+            async with controller.observe() as (peer, current):
+                await action(peer, current)
+        self.assertEqual(read.await_count, 2)
+        self.assertEqual(link.reconnect.await_count, 2)
+        action.assert_awaited_once()
+        link.close.assert_awaited_once()
+
+
+class Media(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name)
+        self.disk = root / "media"
+        self.backup = root / "saved"
+        self.enterContext(patch.object(volume, "volume_id", return_value="fixture"))
+        self.enterContext(patch.object(touch_media, "readback", Path.read_bytes))
+        self.enterContext(patch("builtins.print"))
+        self.initial = {k: b"paired " + k.encode() for k in volume.PAIR}
+        self.initial[slots.UPDATE] = b"a" * slots.FILE_SIZE
+        self.initial[touch_media.PRIVATE] = bytes(range(16))
+        for name, data in self.initial.items():
+            path = self.disk / name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes(data)
+        lab = {k: b"study " + k.encode() for k in volume.STUDY}
+        volume.switch(self.disk, self.backup, lab)
+        self.observer = lab | {volume.TRACE_KEY: b"b" * 16}
+        volume.switch(self.disk, self.backup, self.observer, update=True)
+        self.kit = self.initial | {
+            volume.TRACE_KEY: b"b" * 16,
+            volume.BOOT: b"development",
+        }
+        self.public = {
+            k: v
+            for k, v in self.kit.items()
+            if k not in (touch_media.PRIVATE, volume.TRACE_KEY, slots.UPDATE)
+        }
+
+        def prepared(path):
+            record = json.loads((path / volume.SEAL).read_text())
+            return record, self.kit.copy(), self.public, {"sha256": "entry"}
+
+        self.enterContext(patch.object(medium, "prepared", side_effect=prepared))
+
+    def test_boot_profile_rejects_private_or_unknown_bytes(self):
+        for name in (
+            volume.TRACE_KEY,
+            touch_media.PRIVATE,
+            slots.UPDATE,
+            "temporary",
+            "efi/boot/trace.key",
+        ):
+            with self.assertRaisesRegex(ValueError, "public files"):
+                startup.profile(self.public | {name: b"extra"})
+
+    def test_development_preserves_keys_and_paired_slots(self):
+        files, arena, _ = medium.run(self.disk, self.backup, "preview")
+        self.assertEqual(files, self.public)
+        self.assertEqual(arena, self.initial[slots.UPDATE])
+        for wrong in (
+            portable.MOUSE,
+            portable.NATIVE,
+            slots.UPDATE,
+            touch_media.PRIVATE,
+        ):
+            with self.assertRaisesRegex(ValueError, "preserve"):
+                volume.switch(
+                    self.disk, self.backup, self.kit | {wrong: b"changed"}, update=True
+                )
+        medium.run(self.disk, self.backup, "install")
+        self.assertEqual(controller.installation(self.backup), "entry")
+        self.assertEqual(medium.run(self.disk, self.backup, "check")[0], files)
+        self.assertEqual(
+            {k: p.read_bytes() for k, p in volume.paths(self.disk).items()}, self.kit
+        )
+        self.assertEqual(
+            {
+                k: p.read_bytes()
+                for k, p in volume.paths(self.backup, private=True).items()
+            },
+            self.initial,
+        )
+        self.assertFalse((self.backup / volume.TRACE_KEY).exists())
+
+    def test_restore_only_consumed_mutable_window(self):
+        medium.run(self.disk, self.backup, "install")
+        original = self.kit[slots.UPDATE]
+        active = bytearray(original)
+        at = slots.payload(0)
+        active[at : at + 16] = b"x" * 16
+        self.assertFalse(medium.consumed(original, active))
+        active[512:1024] = bytes(512)
+        self.assertTrue(medium.consumed(original, active))
+        for pos in (0, 511, 512, 1024, at - 1, slots.payload(1), slots.FILE_SIZE - 512):
+            active[pos] ^= 1
+            self.assertFalse(medium.consumed(original, active))
+            active[pos] ^= 1
+        p = self.disk / slots.UPDATE
+        active[512] = 1
+        p.write_bytes(active)
+        with self.assertRaises(ValueError):
+            medium.run(self.disk, self.backup, "restore")
+        active[512] = 0
+        p.write_bytes(active)
+        seal = self.backup / volume.SEAL
+        journal = seal.read_bytes()
+        _, readback, _ = medium.run(self.disk, self.backup, "check")
+        self.assertEqual(readback, active)
+        self.assertEqual(seal.read_bytes(), journal)
+        medium.run(self.disk, self.backup, "restore")
+        self.assertEqual(
+            {k: p.read_bytes() for k, p in volume.paths(self.disk).items()},
+            self.initial,
+        )
+        with self.assertRaises(ValueError):
+            controller.installation(self.backup)
+
+    def test_restore_before_first_trial_revokes_installation_record(self):
+        medium.run(self.disk, self.backup, "install")
+        medium.run(self.disk, self.backup, "restore")
+        with self.assertRaises(ValueError):
+            controller.installation(self.backup)
+
+    def test_refuse_new_pairing_before_copy(self):
+        self.kit[volume.TRACE_KEY] = b"z" * 16
+        with self.assertRaisesRegex(ValueError, "pairing changed"):
+            medium.run(self.disk, self.backup, "install")
+        self.assertEqual(set(volume.paths(self.disk)), volume.ASSISTED)
+
+
+def read(folder, name):
+    return json.loads((folder / (name + ".json")).read_text())
+
+
+def recorded(folder, name):
+    trial = Trial()
+    for raw in monitor.recorded(folder / f"{name}.frames"):
+        trial.accept(Frame.read(raw))
+    return replay(trial, reports=True)
+
+
+class Evidence(unittest.TestCase):
+    def test_same_controls_and_unchanged_input_rule(self):
+        cycle = read(RESULTS, "cycle")
+        baseline = read(ROOT / "bench/results/input-lab", "rehearsal")["manifest"]
+        control = cycle["manifest"]["control"]
+        for name in ("learn.c", "layout.c", "trial.h"):
+            key = "bench/input_lab/" + name
+            self.assertEqual(control["inputs"][key], baseline["inputs"][key])
+        for name, count in (("rehearsal", 9), ("handoff", 3), ("portable", 6)):
+            doc = read(RESULTS, name)
+            manifest = doc["manifest"]
+            if name != "portable":
+                manifest = manifest["control"]
+            self.assertLessEqual(control.keys(), manifest.keys())
+            self.assertEqual({k: manifest[k] for k in control}, control)
+            self.assertEqual(
+                {k: len(v) for k, v in doc["runs"].items()},
+                {"kvm": count, "tcg": count},
+            )
+
+    def test_preview_and_readback_match_the_deployed_entry(self):
+        before, after = (read(RESULTS, name) for name in ("preview", "readback"))
+        self.assertEqual(before["entry"], after["entry"])
+        self.assertEqual(
+            after["entry"]["sha256"], read(RESULTS, "physical")["entry_sha256"]
+        )
+        for record in (before, after):
+            self.assertEqual(set(record["runs"]), {"kvm", "tcg"})
+            for runs in record["runs"].values():
+                self.assertEqual(len(runs), 5)
+                self.assertEqual(runs[0]["release"], "v0.13.4")
+                self.assertTrue(all(row["unchanged"] for row in runs[:3]))
+                self.assertTrue(all(row["disks_unchanged"] for row in runs[3:]))
+
+    @unittest.skipUnless(shutil.which("cc"), "Native replay")
+    def test_disposable_guests(self):
+        self.check_cycles(RESULTS, "PLUG POLLING")
+
+    def check_cycles(self, folder, operation):
+        cycles = read(folder, "cycle")
+        payload = cycles["manifest"]["trial"]
+        self.assertCountEqual(
+            [r["accelerator"] for r in cycles["runs"]], ["kvm", "tcg"]
+        )
+        for row in cycles["runs"]:
+            accel = row["accelerator"]
+            self.assertEqual(row["firmware_next"], [None, row["usb_option"], None])
+            self.assertEqual(row["resets"], ["guest-reset"])
+            self.assertEqual(row["trial"]["sha256"], payload["sha256"])
+            self.assertEqual(row["trial"]["length"], payload["bytes"])
+            self.assertEqual(row["confirmed"]["slot"], 1)
+            self.assertEqual(row["confirmed"]["version"], "v0.13.4")
+            self.assertTrue(row["boot_order_unchanged"] and row["trial_consumed"])
+            self.assertTrue(row["returned_without_reset"] and row["internal_identical"])
+            self.assertEqual(row["internal_write_or_discard_attempts"], 0)
+            self.assertEqual(row["route"]["short_match"], 1)
+            self.assertEqual(row["route"]["extra_bytes"], 6)
+            data = recorded(folder / accel, "plug")
+            self.assertEqual(data["reply"]["operation"], operation)
+            self.assertEqual(data["reply"], row["pointer"]["access"])
+            self.assertEqual(data["selected_by"], "Bluetooth")
+            self.assertEqual(data["timing"], row["pointer"]["timing"])
+            self.assertEqual((data["samples"], data["verdict"]), (30, "passed"))
+            self.assertEqual(row["pointer"]["map_card"], 2)
+            self.assertFalse(row["pointer"]["keyboard_counted"])
+            self.assertEqual(
+                run.same_learning(data),
+                run.same_learning(recorded(RESULTS / accel, "control")),
+            )
+
+    def check_physical(self, folder):
+        data = read(folder, "physical")
+        cycle = read(folder, "cycle")
+        self.assertEqual(data["version"], cycle["manifest"]["version"])
+        self.assertEqual(data["trial"]["sha256"], cycle["manifest"]["trial"]["sha256"])
+        self.assertEqual(data["trial"]["length"], cycle["manifest"]["trial"]["bytes"])
+        self.assertEqual(
+            data["publication"]["candidate_sha256"], data["trial"]["sha256"]
+        )
+        self.assertEqual(data["publication"]["done"], data["trial"]["length"])
+        self.assertEqual(data["publication"]["syncs"], 4)
+        for phase in ("observed", "finish"):
+            self.assertLessEqual(data["trial"].items(), data[phase].items())
+        self.assertTrue(data["restart_acknowledged"] and data["return_acknowledged"])
+        self.assertEqual(data["selection"]["selected"], 1)
+        after = data["returned"]["boot"]
+        self.assertEqual(after["sha256"], data["before"]["sha256"])
+        self.assertEqual(
+            (after["slot"], after["sequence"], after["kind"]), (1, 2, slots.KEEP)
+        )
+        for field in ("fault", "kind_a", "seq_a", "selected", "reboot_blocked"):
+            self.assertEqual(after[field], 0)
+        return data
+
+    def test_predator_first_read_failed_after_binding(self):
+        data = self.check_physical(RESULTS)
+        self.assertEqual(data["previous_reboot_blocked"], 4)
+        self.assertEqual(data["route"]["short_match"], 1)
+        self.assertEqual(data["route"]["option_port"], 0)
+        before, plug, after = data["attempts"]
+        self.assertEqual(before, after)
+        self.assertEqual(before["reply"]["operation"], "CHILD CONTROLLER")
+        self.assertEqual(before["reply"]["detail"], 0x31878C87)
+        self.assertEqual(plug["reply"]["operation"], "PLUG POLLING")
+        self.assertEqual(plug["samples"], 0)
+        self.assertEqual(plug["verdict"], "stopped")
+        (rest,) = plug["cues"]
+        self.assertEqual(rest["reply"]["operation"], "USB READ")
+        self.assertEqual(rest["reply"]["efi"], "8000000000000002")

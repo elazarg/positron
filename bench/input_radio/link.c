@@ -52,8 +52,10 @@ u32 exchange(const u8 *p, u32 n, u8 *reply) {
         copy(reply, challenge, sizeof(challenge));
         return sizeof(challenge);
     }
-    if (n < 23 || (p[4] == READ_FRAME ? n != 31 : p[4] != CONTROL || n != 39) || word(p + 5) ||
-        number(p) != sequence || sequence == ~0u)
+    if (n < 23 || n > 60 || word(p + 5) || number(p) != sequence || sequence == ~0u) return 0;
+    int known = p[4] == READ_FRAME ? n == 31 : p[4] == CONTROL && n == 39;
+    if (!known && (!development || observer.development != 1 ||
+                   !((p[4] == 0x82 && n == 23) || (p[4] == 0x83 && n == 60))))
         return 0;
     u8 buf[1 + 5 + FRAME], tag[16];
     buf[0] = 'Q';
@@ -62,15 +64,18 @@ u32 exchange(const u8 *p, u32 n, u8 *reply) {
     u32 different = 0;
     for (int i = 0; i < 16; ++i) different |= tag[i] ^ p[n - 16 + i];
     if (different) return 0;
+    if (!known && !development->request(p, n, reply + 5)) return 0;
     ++sequence;
     put(reply, sequence);
     put(reply + 2, sequence >> 16);
     reply[4] = 0;
     /* This is the state BEFORE a command. Only a subsequent authenticated
      * observation can confirm a change. The lab validates every action. */
-    if (p[4] == CONTROL) copy(pending, p + 7, 16);
-    fetch_frame(p[4] == READ_FRAME ? number(p + 7) : 0, p[4] == READ_FRAME ? number(p + 11) : 0,
-                reply + 5);
+    if (known) {
+        if (p[4] == CONTROL && observer.development != 2) copy(pending, p + 7, 16);
+        fetch_frame(p[4] == READ_FRAME ? number(p + 7) : 0, p[4] == READ_FRAME ? number(p + 11) : 0,
+                    reply + 5);
+    }
     buf[0] = 'R';
     copy(buf + 1, reply, 5 + FRAME);
     sign_packet(session, buf, sizeof(buf), reply + 5 + FRAME);

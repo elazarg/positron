@@ -55,7 +55,9 @@ def check_return(state, expected):
     )
 
 
-async def restart(op, job, result, countdown):
+async def restart(
+    op, job, result, countdown, *, next_step="Wait for the map to return"
+):
     expected = await job.next_boot(release.checked(release.BASE))
     if "receipt" in result:
         staged = result["receipt"]
@@ -92,7 +94,7 @@ async def restart(op, job, result, countdown):
         op,
         "Restarting POSITRON",
         "One boot from this SanDisk",
-        "Wait for the map to return",
+        next_step,
     )
     await job.reboot()
     result["restart_acknowledged"] = True

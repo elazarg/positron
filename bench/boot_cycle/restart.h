@@ -3,6 +3,9 @@
 #include "../../tools/boot_cycle/efi.h"
 #include "../../tools/boot_cycle/path.h"
 #include "acpi.h"
+#if POS_VERSION == 89
+#include "../dev_cycle/partition.h"
+#endif
 #define EFI_MISSING 0x800000000000000eULL
 enum { NO_PATH=1, NO_CURRENT, NO_ENTRY, DIFFERENT_DEVICE, NEXT_BUSY, NO_ORDER, NO_RESET };
 static u8 option[2048];
@@ -21,7 +24,16 @@ static int current_boot(const struct ticket *t,u8 *order,u32 *first,u32 *selecte
     n=sizeof(option);
     if (rt->get(name,&variables,&attrs,&n,option) || n>sizeof(option) || (attrs&7)!=7)
         return NO_ENTRY;
+#if POS_VERSION == 89
+    /* The paired development medium also boots via a complete HD/File
+     * option. Tie every later verification to this exact firmware record,
+     * including its description and optional data, and to BootOrder. */
+    u8 identity[64];
+    if (!boot_option(t,option,n) && !short_option(t,option,n)) return DIFFERENT_DEVICE;
+    sha256(option,n,identity);
+#else
     if (!boot_option(t,option,n)) return DIFFERENT_DEVICE;
+#endif
     n=2;
     u64 result=rt->get(u"BootNext",&variables,&attrs,&n,&id);
     if (result!=EFI_MISSING && (result || attrs!=7 || n!=2 || id!=t->boot))
@@ -31,7 +43,12 @@ static int current_boot(const struct ticket *t,u8 *order,u32 *first,u32 *selecte
     if (rt->get(u"BootOrder",&variables,0,&n,option) || !n || (n&1) || n>sizeof(option))
         return NO_ORDER;
     *first=word(option)==t->boot;
+#if POS_VERSION == 89
+    sha256(option,n,identity+32);
+    sha256(identity,sizeof(identity),order);
+#else
     sha256(option,n,order);
+#endif
     return 0;
 }
 

@@ -9,7 +9,7 @@ _Noreturn void stop(u32 code) { (void)code; abort(); }
 
 static u8 path[52], entry[128];
 static u16 id=0x10af, order[]={7,0x10af}, next;
-static unsigned writes, reject, no_effect, reorder, unavailable;
+static unsigned writes, reject, no_effect, reorder, unavailable, optional;
 
 static int named(const u16 *a,const u16 *b) {
     while (*a && *a==*b) { a++; b++; }
@@ -30,7 +30,7 @@ static u64 get(const u16 *name,const struct guid *guid,u32 *attr,u64 *n,void *va
         bytes=order;
     } else if (named(name,u"Boot10AF")) {
         *attr=7;
-        size=8+word(entry+4);
+        size=8+word(entry+4)+optional;
         bytes=entry;
     } else assert(named(name,u"BootCurrent"));
     assert(*n>=size);
@@ -120,6 +120,28 @@ static void selection(void) {
     assert(reset_boot(&t,before,0)==65);
     next=0;
     assert(reset_boot(&t,before,0)==64);
+#if POS_VERSION == 89
+    /* A boot selected by its complete partition and removable path.
+     * Optional data is outside the path but its bytes must stay fixed. */
+    put(entry+4,94);
+    copy(entry+8,path+6,42);
+    put(entry+50,0x0404); put(entry+52,4+sizeof(loader));
+    memcpy(entry+54,loader,sizeof(loader));
+    store32(entry+98,0x0004ff7f);
+    optional=6;
+    assert(!current_boot(&t,before,&first,&selected) && !selected);
+    entry[102]^=1;
+    assert(select_usb(&t,before)==61 && !next && writes==4);
+    entry[102]^=1;
+    entry[32]^=1;
+    assert(current_boot(&t,before,&first,&selected)==DIFFERENT_DEVICE);
+    entry[32]^=1;
+    assert(!select_usb(&t,before) && next==id && writes==5);
+    entry[103]^=2;
+    assert(reset_boot(&t,before,0)==64);
+    entry[103]^=2;
+    assert(reset_boot(&t,before,0)==65);
+#endif
 }
 
 static void reset_description(void) {

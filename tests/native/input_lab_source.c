@@ -72,17 +72,17 @@ static void decoded(void) {
     static struct services table = {.protocol = lookup, .handle = handle, .locate = locate};
     pointer.read = read_state;
     pointer.range = &extent;
-    struct trial t;
+    struct trial t = {0};
     struct survey state;
     struct packet pkt;
     setup(&table, &table, owner);
     inspect(&state);
     assert(!state.found[TOUCH] && !state.found[USB_RAW] && !state.incomplete);
     assert(state.found[ABSOLUTE] == 1 && state.found[SIMPLE] == 1 && !reads);
-    assert(begin(TOUCH, &t) && !reads);
-    assert(begin(USB_RAW, &t) && !reads);
-    assert(!begin(SIMPLE, &t) && !reads);
-    assert(begin(ABSOLUTE, &t)); /* Cannot change mid-cue. */
+    assert(begin(TOUCH, &t.layout) && !reads);
+    assert(begin(USB_RAW, &t.layout) && !reads);
+    assert(!begin(SIMPLE, &t.layout) && !reads);
+    assert(begin(ABSOLUTE, &t.layout)); /* Cannot change mid-cue. */
     assert(receive(&pkt) == 1 && pkt.bytes == 5);
     const u8 rel[] = {33, 0, 212, 255, 1};
     assert(!memcmp(rel, pkt.data, 5));
@@ -92,7 +92,7 @@ static void decoded(void) {
     firmware_status = UNSUPPORTED;
     assert(receive(&pkt) == -1);
     firmware_status = 0;
-    assert(detach() && !begin(ABSOLUTE, &t));
+    assert(detach() && !begin(ABSOLUTE, &t.layout));
     assert(!receive(&pkt));
     assert(receive(&pkt) == 1 && pkt.bytes == 5);
     assert(diagnostic.still == 1);
@@ -108,7 +108,7 @@ static void decoded(void) {
     quiet.read = read_state;
     quiet.wait = &quiet;
     table.check = check_wait;
-    assert(!begin(SIMPLE, &t));
+    assert(!begin(SIMPLE, &t.layout));
     assert(receive(&pkt) == 1 && locked == 2 && silent_calls == 1 && checks == 1);
     assert(receive(&pkt) == 1 && silent_calls == 1);
     hidden = 1;

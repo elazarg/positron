@@ -14,13 +14,15 @@ from harness import x86_ble as ble
 from harness import x86_touch as touch
 from harness.cockpit import mouse, render
 from tools import touch_observer
-from tools.boot_cycle import build
+from tools.boot_cycle import build, release
 
 HERE = Path(__file__).parent
 VERSION = 86
 PROGRAM = "4bb1786f423e72699952027d597402e106c790645a97a103bdc281271063ca24"
 PORTABLE_VERSION = 87
 PORTABLE_PROGRAM = "a52b6daa5bd9b43f8ecc6d48f865991b77d7f2df3cd4c622ce6146d29652dbfe"
+DEVELOPMENT_VERSION = 89
+DEVELOPMENT_PROGRAM = "66cfb145a5d6b1c9010d1cb6d59aa59ebefe5f71de618ca7b11f8d688bba4a18"
 PROBE = "5d7432bcdfa1d64c5fb9f89bd601331a7b6932e2351851c1499c52814fce90cb"
 SIGNED_HEADER, PATCH, COMMIT, REBOOT, CLOSE, SELECT_USB = range(32768, 32774)
 READY, RECEIVING, WRITING, READING, FINISHED, RESTARTING, STOPPED, SELECTED = range(
@@ -64,14 +66,22 @@ REASONS = (
 )
 
 
-def program(prior, key, *, inspect_only=False):
+def program(prior, key, *, inspect_only=False, development=False):
     source = "inspect" if inspect_only else "service"
     version, digest = VERSION, PROGRAM
-    if inspect_only:
+    if development:
+        check(
+            not inspect_only and prior["receiver"] == release.TARGET,
+            "Development USB needs v0.13.4",
+        )
+        version, digest = DEVELOPMENT_VERSION, DEVELOPMENT_PROGRAM
+    elif inspect_only:
         version, digest = 82, PROBE
     elif prior["receiver"] == touch_observer.PORTABLE_SOURCE:
         version, digest = PORTABLE_VERSION, PORTABLE_PROGRAM
     includes = [HERE / "usb.h", build.ROOT / "format.h"]
+    if development:
+        includes.append(HERE.parent / "dev_cycle/partition.h")
     if not inspect_only:
         includes.extend(
             HERE / f"{name}.h" for name in ("volume", "slots", "restart", "acpi")
@@ -232,11 +242,13 @@ class Maintenance:
 
 
 @asynccontextmanager
-async def maintenance(op, key):
+async def maintenance(op, key, *, development=False):
     prior = await wifi_board.ready(op)
     check(prior["receiver"] in touch_observer.MANAGED_BUILDS, "Need a managed USB boot")
     check(await render.keyboard(op) == "dashboard", "Local typing in progress")
-    release, meta = program(prior, key)
+    release, meta = (
+        program(prior, key, development=True) if development else program(prior, key)
+    )
     task = Maintenance(op, key, meta)
     restore = False
     staged = False

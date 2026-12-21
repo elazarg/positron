@@ -1,6 +1,6 @@
 # Watch the input trial over Bluetooth
 
-Input Lab v0.13.11 has two configurations. The [control](../input_lab/README.md)
+Input Lab v0.13.12 has two stand-alone configurations. The [control](../input_lab/README.md)
 runs from two files with no radio software. The **assisted** stick adds
 an EFI parent and a private observer key. Its parent starts the entire
 control application from memory. Both configurations use the same
@@ -12,6 +12,12 @@ claim about the whole boot having no device-specific support.
 a warm radio, a local stop, loss of the radio, failed starts and a faster
 input sequence. The [physical run](../results/INPUT-RADIO.md#on-the-predator)
 also used the ThinkPad to select sources and advance a cue.
+
+The [paired development stick](../dev_cycle/README.md) uses a third
+configuration for rapid experiments. It starts the observer automatically
+inside a signed one-use trial. With no mouse present, **2** can request
+a new plug. Only this configuration supports a return to the dashboard
+from the controller. The local handoff keys remain local.
 
 ## On the two machines
 

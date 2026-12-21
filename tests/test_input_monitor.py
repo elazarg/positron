@@ -86,6 +86,25 @@ class Transport(unittest.TestCase):
         self.assertEqual(log.getvalue().count("rest reports 1"), 1)
         self.assertIn("rest reports 3", log.getvalue())
 
+    def test_live_wait_for_plug_is_not_a_refusal(self):
+        raw = saved("usb")[0]
+        data = b"\x42" + bytes(19) + b"\x05" + bytes(12) + b"WAIT FOR PLUG\0\0"
+        page = (
+            raw[:10]
+            + struct.pack("<IIBBH", len(data), 0, 10, 0, 0)
+            + data.ljust(80, b"\0")
+        )
+        reader = monitor.Reader()
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            reader.observe(page + checksum(page))
+        self.assertIn("Waiting for one new USB mouse", log.getvalue())
+        self.assertFalse(reader.finished)
+        for other in (b"\x41" + data[1:], data + b"x", data[:-2]):
+            with self.assertRaises(ValueError):
+                parse(other, 10, final=False)
+        with self.assertRaises(ValueError):
+            parse(data, 10, final=True)
+
     def test_wire_format_and_serial_resynchronization(self):
         raw = saved("bound")[0]
         bad = raw[:-1] + bytes([raw[-1] ^ 1])
