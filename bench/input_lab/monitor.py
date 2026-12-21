@@ -98,6 +98,12 @@ def recorded(path):
 
 def describe(result):
     lines = [f"{result['source']}  {result['access']}"]
+    if result["source"] == "discovery":
+        lines.append(
+            "Input sources  "
+            + "  ".join(f"{name} {count}" for name, count in result["found"].items())
+            + ("  (partial)" if result["partial"] else "")
+        )
     status = result.get("reply")
     if status and status["operation"]:
         lines.append(
@@ -120,6 +126,12 @@ def describe(result):
         previous = row["total"]
         lines.append(
             f"{row['cue']:>8}   {count:>5} reports   {row['cause']:<12}  ->  {row['next']}"
+        )
+    if result.get("reason") == "silent" and result.get("decisions"):
+        last = result["decisions"][-1]
+        lines.append(
+            f"Through stop   {last['idle']} empty polls   {last['waiting']} not ready   "
+            f"{last['still']} stationary   {last['errors']} errors"
         )
     if "verdict" in result:
         reason = "" if result["reason"] == "none" else f"  {result['reason']}"
@@ -196,13 +208,18 @@ class Reader:
                 file=sys.stderr,
                 flush=True,
             )
-        if not state.done and self.trial.complete() and key != self.observed:
-            self.observed = key
+        version = key + (state.size,)
+        if not state.done and self.trial.complete() and version != self.observed:
+            self.observed = version
             now_seen = parse(self.trial.contents(), state.cue, final=False)
             if now_seen.get("reply"):
                 answer = now_seen["reply"]
+                rows = now_seen["decisions"]
+                samples = now_seen["samples"]
+                previous = rows[-1]["total"] if rows else 0
                 print(
-                    f"  {answer['operation']}  {answer['owner']}  EFI {answer['efi']}  {now_seen['samples']} reports",
+                    f"  {answer['operation']}  {answer['owner']}  EFI {answer['efi']}  "
+                    f"{CUES[state.cue]} reports {samples - previous}  total {samples}",
                     file=sys.stderr,
                     flush=True,
                 )

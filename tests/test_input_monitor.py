@@ -71,6 +71,21 @@ class Transport(unittest.TestCase):
         self.assertEqual(trial.latest, final)
         self.assertEqual(trial.pages[0], final.data)
 
+    def test_live_reports_change_without_a_new_cue(self):
+        raw = saved("usb")[0]
+        header = Frame.read(raw).data
+        initial = header[: header.index(b"\x80", 52)]
+        reader = monitor.Reader()
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            for count in (0, 1, 1, 3):
+                data = initial + b"\x04\0\x03\0\0" * count
+                page = raw[:10] + struct.pack("<IIBBH", len(data), 0, 0, 0, 0)
+                page += data.ljust(80, b"\0")
+                reader.observe(page + checksum(page))
+        self.assertIn("rest reports 0", log.getvalue())
+        self.assertEqual(log.getvalue().count("rest reports 1"), 1)
+        self.assertIn("rest reports 3", log.getvalue())
+
     def test_wire_format_and_serial_resynchronization(self):
         raw = saved("bound")[0]
         bad = raw[:-1] + bytes([raw[-1] ^ 1])

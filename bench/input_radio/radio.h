@@ -10,7 +10,7 @@ extern struct companion observer;
 void usb_install(void *);
 void usb_uninstall(void);
 int present(void);
-const char *attach(void);
+const char *attach(int);
 int release(void);
 void send_control(const u8 *, u32);
 void send_bulk(const u8 *, u32);

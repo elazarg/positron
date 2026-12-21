@@ -43,6 +43,10 @@ static int poll(struct motion *m) {
     return 1 + result;
 }
 
+static void repaint(void) {
+    render(host, &state, 0);
+}
+
 static int practice(void) {
     struct services *bs = host->bs;
     struct input *keys = host->in;
@@ -53,11 +57,7 @@ static int practice(void) {
     clock_rate(bs);
     rescan();
     struct companion *peer = sink ? sink->peer : 0;
-    static int offered;
-    if (peer && !offered && render(host, &state, 1)) {
-        offered = 1;
-        peer->power(1);
-    }
+    if (peer) peer->repaint = repaint;
     unsigned tick = 0;
     int paint = 1, fresh = 1;
     for (;;) {
@@ -109,10 +109,11 @@ static int practice(void) {
         } else if (key.code == 'r' || key.code == 'R') {
             if (!reset()) break;
             rescan();
-        } else if (peer && (key.code == 'b' || key.code == 'B')) {
+        } else if (peer &&
+                   (key.code == 'b' || key.code == 'B' || key.code == 'a' || key.code == 'A')) {
             if (state.linked) link_to_peer(0);
             state.link_error = 0;
-            peer->power(!peer->active);
+            peer->power(peer->active ? 0 : key.code == 'a' || key.code == 'A' ? 2 : 1);
         } else if (key.code == 'l' || key.code == 'L') {
             if (peer && peer->active && state.watching) peer->power(0);
             if (state.linked || state.watching)

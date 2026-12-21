@@ -14,10 +14,10 @@ u32 usb_product;
 
 static int identify(struct usb *u, struct endpoints *info) {
     u8 d[18], f[9];
-    if (!u || !u->control || !u->bulk || !u->interrupt || !u->descriptor || !u->interface ||
-        !u->endpoint || u->interface(u, f) || f[0] != 9 || f[1] != 4 || f[2] || f[3] || f[4] != 3 ||
-        f[5] != 0xe0 || f[6] != 1 || f[7] != 1 || u->descriptor(u, d) || d[0] != 18 || d[1] != 1 ||
-        d[7] != 64 || ((d[4] || d[5] || d[6]) && (d[4] != 0xe0 || d[5] != 1 || d[6] != 1)) ||
+    if (!u || !u->control || !u->bulk || !u->descriptor || !u->interface || !u->endpoint ||
+        u->interface(u, f) || f[0] != 9 || f[1] != 4 || f[2] || f[3] || f[4] != 3 || f[5] != 0xe0 ||
+        f[6] != 1 || f[7] != 1 || u->descriptor(u, d) || d[0] != 18 || d[1] != 1 || d[7] != 64 ||
+        ((d[4] || d[5] || d[6]) && (d[4] != 0xe0 || d[5] != 1 || d[6] != 1)) ||
         word(d + 8) != 0x8087 || (word(d + 10) != 0x0aaa && word(d + 10) != 0x0033))
         return 0;
     *info = (struct endpoints){.product = word(d + 10)};
@@ -59,8 +59,24 @@ static u64 notify(void *data, u64 n, void *context, u32 status) {
     }
     return 0;
 }
+typedef u64 (*transfer_fn)(struct usb *, u8, void *, u64 *, u64, u32 *);
+OFFSET(usb, transfer, 24);
+static int empty(u64 status, u32 result) {
+    return status == 0x8000000000000012ULL || (status && (result == 0x40 || result == 0x10));
+}
 unsigned receive_interrupt(u8 *data) {
     if (!device || __atomic_load_n(&lost, __ATOMIC_ACQUIRE)) stop(0x205);
+    if (polling == 1) {
+        struct usb *u = device;
+        u64 n = ep.size;
+        u32 result = 0;
+        u64 status =
+            ((transfer_fn)u->transfer[0])(u, ep.irq, data, &n, observer.active ? 3 : 60, &result);
+        if (u != device) stop(0x205);
+        if (empty(status, result)) return 0;
+        if (status || result || n > ep.size) stop(0x206);
+        return n;
+    }
     unsigned pos = __atomic_load_n(&head, __ATOMIC_RELAXED);
     if (pos == __atomic_load_n(&tail, __ATOMIC_ACQUIRE)) return 0;
     unsigned n = events[pos].size;
@@ -91,7 +107,7 @@ static u64 start(struct binding *b, void *dev, void *path) {
 static u64 detach(struct binding *b, void *dev, u64 count, void **children) {
     (void)children;
     if (!dev || dev != held || count) return UNSUPPORTED;
-    if (polling && device->interrupt(device, ep.irq, 0, 0, 0, 0, 0)) return UNSUPPORTED;
+    if (polling == 2 && device->interrupt(device, ep.irq, 0, 0, 0, 0, 0)) return UNSUPPORTED;
     polling = 0;
     u64 status = services->release(dev, &usb_id, b->handle, dev);
     if (!status) held = device = 0;
@@ -113,36 +129,44 @@ int present(void) {
     return device && polling;
 }
 int release(void) {
-    return !held || (!services->disconnect(held, driver.handle, 0) && !held);
+    return !held || (!detach(&driver, held, 0, 0) && !held);
 }
-const char *attach(void) {
+const char *attach(int mode) {
     static void *devices[256];
-    if (!driver.handle || !services->open || !services->release || !services->connect ||
-        !services->disconnect || held)
+    if (!driver.handle || !services->open || !services->release || held)
         return "BT UNAVAILABLE    B RETRY";
+    phase("USB LIST", mode);
     unsigned partial = 0, n = handles(services, &usb_id, devices, 256, &partial);
     if (partial) return "BT PARTIAL LIST   B RETRY";
     struct endpoints info;
     void *only = 0;
     for (unsigned i = 0; i < n; ++i) {
+        phase("USB INTERFACE", i + 1);
         if (!devices[i] || !identify(interface(services, devices[i], &usb_id), &info)) continue;
         if (only) return "BT MULTIPLE       B RETRY";
         only = devices[i];
     }
     if (!only) return "BT NO RADIO       B RETRY";
-    void *drivers[] = {driver.image, 0};
+    /* Direct the binding at this handle only. Avoid asking firmware to
+     * run the full controller connection sequence for an observer. */
+    phase("OPEN INTERFACE", mode);
     target = only;
-    services->connect(only, drivers, 0, 0);
+    u64 status = start(&driver, only, 0);
     target = 0;
-    if (!device) return "BT BUSY           B RETRY";
+    if (status || !device) return "BT BUSY           B RETRY";
     head = tail = lost = 0;
-    if (device->interrupt(device, ep.irq, 1, ep.interval, ep.size, notify, 0))
-        return "BT NO EVENTS      B RETRY";
-    polling = 1;
+    if (mode == 1) {
+        if (!device->transfer[0]) return "BT NO POLLING     A ALT";
+    } else {
+        phase("START EVENTS", ep.irq);
+        if (!device->interrupt ||
+            device->interrupt(device, ep.irq, 1, ep.interval, ep.size, notify, 0))
+            return "BT NO EVENTS      B RETRY";
+    }
+    polling = mode;
     return 0;
 }
 
-typedef u64 (*bulk_fn)(struct usb *, u8, void *, u64 *, u64, u32 *);
 OFFSET(usb, bulk, 8);
 OFFSET(usb, interrupt, 16);
 void send_control(const u8 *p, u32 n) {
@@ -157,7 +181,7 @@ void send_bulk(const u8 *p, u32 n) {
     struct usb *u = device;
     u64 bytes = n;
     u32 status = 0;
-    if (!u || ((bulk_fn)u->bulk)(u, ep.out, (void *)p, &bytes, 300, &status) || status ||
+    if (!u || ((transfer_fn)u->bulk)(u, ep.out, (void *)p, &bytes, 300, &status) || status ||
         bytes != n || u != device)
         stop(0x202);
 }
@@ -166,9 +190,9 @@ unsigned receive_bulk(u8 *p, int boot) {
     if (!u) stop(0x203);
     u64 n = 64;
     u32 result = 0;
-    u64 status = ((bulk_fn)u->bulk)(u, ep.in, p, &n, boot ? 200 : 2, &result);
+    u64 status = ((transfer_fn)u->bulk)(u, ep.in, p, &n, boot ? 200 : 12, &result);
     if (u != device) stop(0x204);
-    if (status == 0x8000000000000012ULL || (status && (result == 0x40 || result == 0x10))) return 0;
+    if (empty(status, result)) return 0;
     if (status || result || n > 64) stop(0x203);
     return n;
 }

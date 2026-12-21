@@ -274,10 +274,16 @@ decision. A matching replay cannot establish that firmware told the
 truth or that the device moved as requested.
 
 A [Bluetooth observer](bench/input_radio/README.md) can host the
-unchanged control application as its child. The parent binds one
-available radio interface using firmware USB I/O. Its controller
+unchanged control application as its child. The lab starts locally.
+Only a local key asks the parent to bind one available radio interface
+using firmware USB I/O. The screen shows each setup step before
+entering firmware. A stall there can still block the foreground loop.
+The controller
 reads signed trace pages and asks for the same cue transitions as the
-wired peer. The learner depends on neither transport. Physical input
+wired peer. A fresh connection can recover missing pages from the same
+trial. A lost reply leaves the command outcome uncertain, so the observer
+reads the current state before accepting another command. It never
+automatically repeats an action. The learner depends on neither transport. Physical input
 can be combined or delayed before reaching it. Measure local evaluation,
 input delivery and independent physical actions separately. Logging a
 thousand interpretations of one observation adds no new sensor data.

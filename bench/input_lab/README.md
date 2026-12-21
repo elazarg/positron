@@ -8,16 +8,18 @@ stopped before raw reports reached the learner. **v0.13.8-lab** added a
 assignment. The [ordinary portable build](../../worlds/portable/README.md)
 stays at v0.13.6.
 
-**v0.13.9-lab** is the two-file control for the
+**v0.13.10-lab** is the two-file control for the
 [Bluetooth experiment](../input_radio/README.md). A separate parent
 application supplies the optional radio. These instructions describe
-the control. The screenshot below shows the earlier menu.
+the control. The [assisted physical trials](../results/INPUT-RADIO.md#on-the-predator)
+identified two access failures and five silent trials. The screenshot
+below shows the earlier menu.
 
 ## Run it on a PC
 
 Leave external pointing devices unplugged. Choose the UEFI stick in
 the one-time boot menu (**F12** on the lab laptops). Leave the stick in.
-Look for **INPUT LAB / V0.13.9-LAB**. A regular map without the lab means
+Look for **INPUT LAB / V0.13.10-LAB**. A regular map without the lab means
 the experiment did not start. Open **D** to check the module status. The
 lab needs a keyboard and a working graphics service. It has no pairing,
 network or automatic handoff to a laptop dashboard.

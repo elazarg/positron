@@ -1,6 +1,6 @@
 # Watch the input trial over Bluetooth
 
-Input Lab v0.13.9 has two configurations. The [control](../input_lab/README.md)
+Input Lab v0.13.10 has two configurations. The [control](../input_lab/README.md)
 runs from two files with no radio software. The **assisted** stick adds
 an EFI parent and a private observer key. Its parent starts the entire
 control application from memory. Both configurations use the same
@@ -10,16 +10,19 @@ claim about the whole boot having no device-specific support.
 
 [The guest comparison](../results/INPUT-RADIO.md) includes a cold radio,
 a warm radio, a local stop, loss of the radio, failed starts and a faster
-input sequence. The physical [earlier trials](../results/INPUT-LAB.md#observing-the-predator)
-stopped before the rule could assign a pointer.
+input sequence. The [physical run](../results/INPUT-RADIO.md#on-the-predator)
+also used the ThinkPad to select sources and advance a cue.
 
 ## On the two machines
 
 1. Boot the assisted stick with **F12**. Leave external pointers unplugged
-   for a pad trial. Wait for **BT ADVERTISING** on the input menu. The
-   assisted parent tries once on entry. **B** stops the radio or tries
-   again. **Esc** leaves the lab and stops the link. After returning from
-   the map with **R**, use **B** to start it again.
+   for a pad trial. At **BT OFF**, try **T** twice to check the local
+   trace. Press **B** once to begin. The top right shows the step until
+   **BT ADVERTISING**. If the display stalls, note the last label and
+   number. Power off before trying again. **A** starts the alternative
+   event path from **BT OFF**. Either key stops a running link.
+   **Esc** leaves the lab and stops the link. After returning from the
+   map with **R**, use **B** to start it again.
 2. On the ThinkPad, from the repository root, take one snapshot or keep
    following the session. The controller uses a separate key installed
    with this study. No audio, microphone or dashboard pairing is involved.
@@ -37,6 +40,12 @@ stopped before the rule could assign a pointer.
    **BT MONITOR LIVE** on the screen. A request refers to the observed
    trial and cue. Watch the **next** observation for its effect. After a
    disconnect read the current state before repeating any command.
+   The monitor allows three reconnect attempts in total after the first
+   connection. Use `--reconnects 0` to stop at the first interruption.
+   A reconnect authenticates again and requests the missing pages.
+   The monitor never automatically repeats a cue. If the reply was lost,
+   a changed screen alone cannot tell you who advanced the cue. Check the
+   recorded origin in the trace. A failed message check ends the run.
 4. Run the [same cues](../input_lab/README.md#run-it-on-a-pc) as in
    the control. First try the raw pad, then relative and absolute
    firmware services. A refused open should be captured before starting
@@ -49,7 +58,7 @@ stopped before the rule could assign a pointer.
    For a repeat without the observer, press **B** to turn it off and
    **R** to reset. For the stricter comparison, boot the two-file control.
 
-![Guest with a verified observer](../results/input-radio/live.png)
+![Guest with a verified observer](../results/input-radio/v0.13.10/live.png)
 
 Use `--save` with a new private path outside the checkout to record
 frames, and `--details` to print the pointer reports. The live trace
@@ -63,6 +72,11 @@ session files private.
 
 | Display | Meaning |
 | --- | --- |
+| BT OFF | The local experiment is available. Use B for polling or A for callbacks. |
+| BT USB INTERFACE | The hex number counts firmware USB interfaces inspected. |
+| BT OPEN INTERFACE | Opening the selected interface by driver. Mode 1 polls, mode 2 requests events. |
+| BT COMMAND or WAIT EVENT | Sending a radio command or waiting for its reply. The hex number is the command opcode. |
+| BT SEND BLOCK or WAIT BLOCK | Uploading firmware. The value marks the last displayed block, updated at the first two and then every 128. |
 | BT NO RADIO | No supported controller interface was visible through firmware USB I/O. |
 | BT BUSY or BT MULTIPLE | The observer could not bind one free interface. The other driver stays in place. |
 | BT NO EVENTS | The interrupt transfer did not start. |
@@ -126,8 +140,10 @@ The [USB adapter](usb.c) binds only a matching free interface through
 [EFI USB I/O](https://uefi.org/specs/UEFI/2.10/17_Protocols_USB_Support.html).
 Firmware keeps the host controller. The observer uses the
 [Bluetooth USB transport](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-61/out/en/host-controller-interface/usb-transport-layer.html)
-for HCI events, control and data. Its interrupt callback only queues
-data. The [foreground loop](hci.c) reuses the existing Intel image
+for HCI events, control and data. **B** asks for synchronous interrupt reads. **A** uses an
+interrupt callback that only queues data. Operation labels help locate
+a stall. Deadlines enforced between firmware calls cannot interrupt a
+call that never returns. The [foreground loop](hci.c) reuses the existing Intel image
 selection and verification, ATT service and authentication code.
 It has no native host-controller driver, operator VM or update function.
 

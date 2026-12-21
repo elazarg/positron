@@ -62,6 +62,9 @@ class Native(unittest.TestCase):
         self.exercise("input_lab_source")
         self.exercise("input_lab_monitor")
 
+    def test_firmware_radio_events(self):
+        self.exercise("input_radio")
+
 
 class Kit(unittest.TestCase):
     def test_snapshot_has_no_other_sources_or_examples(self):

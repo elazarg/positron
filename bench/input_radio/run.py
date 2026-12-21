@@ -152,14 +152,18 @@ async def live(vm, radio, root, dest):
     check(menu.cue == 10 and menu.session != trial.latest.session, "Remote reset")
     vm.press("b")
     run.label(vm, 404, 19, "BT OFF", run.AMBER)
-    check(not radio.interrupt and not radio.advertising, "Radio still active")
+    check(not radio.advertising and radio.commands[-1] == 0x0C03, "Missing HCI reset")
+    stopped = (len(radio.commands), radio.stats["bulk"])
     run.menu(vm)
     vm.press("esc")
     wait(vm.capture, lambda s: s.home(lab.VERSION), "map after local stop")
     vm.press("r")
     run.menu(vm)
     run.label(vm, 404, 19, "BT OFF", run.AMBER)
-    check(not radio.interrupt and not radio.advertising, "Local stop did not persist")
+    check(
+        not radio.advertising and stopped == (len(radio.commands), radio.stats["bulk"]),
+        "Commands or bulk after local stop",
+    )
     return r, {
         "matching_bytes": len(trial.contents()),
         "rejected_requests": 5,
@@ -176,6 +180,8 @@ def exercise(files, accel, blobs, revision, dest, *, boot=False):
     with guest(image, accel, 1280, 800, mouse=True) as vm:
         if not boot:
             run.menu(vm)
+            run.label(vm, 404, 19, "BT OFF", run.AMBER)
+            vm.press("b")
             run.label(vm, 404, 19, "BT NO RADIO", run.AMBER)
 
         def create(sock):
@@ -183,11 +189,20 @@ def exercise(files, accel, blobs, revision, dest, *, boot=False):
 
         with peer.plugged(vm, create) as radio:
             try:
-                if not boot:
-                    time.sleep(0.3)
-                    vm.press("b")
                 run.menu(vm)
                 initial = vm.drive_stats()
+                vm.press("t")
+                run.label(vm, 264, 57, "Input trace", size=2)
+                vm.press("t")
+                run.menu(vm)
+                check(
+                    not radio.commands and not radio.interrupt,
+                    "Radio started before request",
+                )
+                mode = "b" if boot else "a"
+                if not boot:
+                    time.sleep(0.3)
+                vm.press(mode)
                 run.label(vm, 404, 19, "BT ADVERTISING", run.CYAN, timeout=35)
                 check(radio.advertising, "Advertising not active")
                 if dest:
@@ -207,7 +222,9 @@ def exercise(files, accel, blobs, revision, dest, *, boot=False):
                 report.update(
                     record(vm, initial, image),
                     revision=revision,
-                    auto=boot,
+                    activation=mode,
+                    trace_before_start=True,
+                    usb_redir_stream_after_stop=radio.interrupt,
                     fragments=radio.fragments,
                     radio_resets_during_trial=0,
                 )

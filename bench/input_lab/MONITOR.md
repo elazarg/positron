@@ -20,6 +20,9 @@ The bottom counts are firmware handles for Simple Network, PXE, Wi-Fi II,
 Bluetooth configuration, Bluetooth LE configuration and a matching USB
 Debug Class interface. A plus means at least ten. A question mark means
 an incomplete count. A zero does not rule out the underlying hardware.
+The optional [Bluetooth observer](../input_radio/README.md) uses a
+separate USB interface. Start it locally with **B** on an assisted
+stick. The two-file build has no radio software.
 The survey neither starts a network nor pairs a radio.
 
 ## Read a recording on the ThinkPad
@@ -28,6 +31,12 @@ From the repository root, run a saved session with Python and a C compiler.
 The first example compares the assignment and all seven transitions
 against a fresh execution of the original rule. The second shows why
 there was nothing to replay when a driver refused access.
+
+During a live trial the reader prints the number of consumed reports
+for this cue and the running total once a complete update arrives.
+Until then the byte counts show progress. A silent verdict includes
+the cumulative firmware responses so an observer can distinguish
+repeated "not ready" replies from stationary data and read errors.
 
 ```sh
 DATA=bench/results/input-lab/v0.13.8

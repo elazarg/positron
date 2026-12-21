@@ -16,6 +16,68 @@ from .protocol import Monitor
 from .provision import controller_key, default_key
 
 
+class Radio(ble.Bluetooth):
+    """Wait for this observer to advertise again after an interrupted read."""
+
+    connected_once = False
+
+    async def _connect(self, client, scanner):
+        if self.connected_once:
+            # The host can still have a cached device while the other end
+            # is tearing down a lost connection. Wait for a fresh sighting.
+            found = await scanner.find_device_by_filter(
+                lambda dev, ad: (
+                    dev.address == self.address and ble.SERVICE in ad.service_uuids
+                ),
+                service_uuids=[ble.SERVICE],
+                timeout=8,
+            )
+            if found is None:
+                raise ConnectionError("Observer has not resumed advertising")
+        await super()._connect(client, scanner)
+        self.connected_once = True
+
+
+class Observer:
+    """Recover telemetry across radio drops. Never send a cue twice."""
+
+    def __init__(self, link, root, reconnects):
+        self.link = link
+        self.root = root
+        self.remaining = reconnects
+        self.monitor = None
+        self.reopen = False
+
+    def lost(self, exc):
+        self.monitor = None
+        self.reopen = True
+        if not self.remaining:
+            raise exc
+        self.remaining -= 1
+        print("Link interrupted. Reconnecting to read the trial.", file=sys.stderr)
+
+    async def read(self, trial):
+        while True:
+            try:
+                if self.reopen:
+                    await self.link.reconnect()
+                    self.reopen = False
+                if self.monitor is None:
+                    self.monitor = await Monitor.open(self.link, self.root)
+                return await self.monitor.read(trial)
+            except (ConnectionError, TimeoutError, EOFError) as exc:
+                self.lost(exc)
+
+    async def command(self, frame, choice):
+        try:
+            await self.monitor.command(frame, choice)
+        except (ConnectionError, TimeoutError, EOFError) as exc:
+            print("Cue delivery unknown. No automatic repeat.", file=sys.stderr)
+            self.lost(exc)
+            return False
+        return True
+
+
 async def snapshot(monitor, reader):
     while True:
         reader.observe(await monitor.read(reader.trial))
@@ -23,8 +85,10 @@ async def snapshot(monitor, reader):
             return reader.trial.latest
 
 
-async def follow(link, root, reader, *, watch=False, action=None, control=False):
-    monitor = await Monitor.open(link, root)
+async def follow(
+    link, root, reader, *, watch=False, action=None, control=False, reconnects=0
+):
+    monitor = Observer(link, root, reconnects)
     # A complete authenticated page must precede any request to change a cue.
     frame = await snapshot(monitor, reader)
     if action:
@@ -53,8 +117,8 @@ async def follow(link, root, reader, *, watch=False, action=None, control=False)
             except ValueError as bad:
                 print(bad, file=sys.stderr)
             else:
-                await monitor.command(last, choice)
-                print("Requested", choice, "in the current cue.", file=sys.stderr)
+                if await monitor.command(last, choice):
+                    print("Requested", choice, "in the current cue.", file=sys.stderr)
         raw = await monitor.read(reader.trial)
         reader.observe(raw)
         if reader.trial.complete():
@@ -70,6 +134,12 @@ async def main():
     )
     ap.add_argument("--details", action="store_true")
     ap.add_argument(
+        "--reconnects",
+        type=int,
+        default=3,
+        help="total reconnect attempts for interrupted reads (default 3)",
+    )
+    ap.add_argument(
         "--watch", action="store_true", help="continuously follow the trial"
     )
     group = ap.add_mutually_exclusive_group()
@@ -78,8 +148,10 @@ async def main():
         "--control", action="store_true", help="accept cue requests from stdin"
     )
     args = ap.parse_args()
+    if args.reconnects < 0:
+        ap.error("--reconnects must be nonnegative")
     root = controller_key(args.key_file)
-    link = ble.Bluetooth(args.address)
+    link = Radio(args.address)
     with ExitStack() as resources:
         output = None
         if args.save:
@@ -95,6 +167,7 @@ async def main():
                 watch=args.watch,
                 action=args.action,
                 control=args.control,
+                reconnects=args.reconnects,
             )
         finally:
             await link.close()

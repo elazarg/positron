@@ -36,6 +36,9 @@ def negative(files, accel, dest, case, *, blobs=None):
         try:
             run.menu(vm)
             initial = vm.drive_stats()
+            run.label(vm, 404, 19, "BT OFF", run.AMBER)
+            check(not radio.commands and not radio.interrupt, "Radio started before B")
+            vm.press("a" if case == "split" else "b")
             active = case in ("split", "removed")
             run.label(
                 vm,

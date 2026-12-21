@@ -66,13 +66,17 @@ contract and name any additional device or authority it needs.
 - [x] Compare the [separate radio observer](bench/results/INPUT-RADIO.md)
   with the two-file control. Both guests preserved the same reports and
   decisions. The first Predator attempt stalled during automatic startup.
-- [ ] Establish a working physical source. Compare the firmware relative
-  services with and without the mouse. Identify the pad using an explicit
+- [x] Check the [separate monitor on a physical link](bench/results/INPUT-RADIO.md#on-the-predator).
+  The controller observed which side advanced the cue, recovered a
+  verdict after an interruption and read a keyboard-only repeat after
+  restarting the observer. Long watches still lose connections.
+- [x] Compare the relative services with and without the external mouse.
+  Three became two and returned to three on replug. Every read was
+  empty, including a repeat with the radio off.
+- [ ] Establish a working physical source. Test a reversible handoff of
+  just the boot mouse interface. Identify the pad using an explicit
   firmware description before making any I²C transaction. A catalog
   address alone cannot establish the device type.
-- [ ] Check the separate monitor on a physical link. Keep the portable
-  learner and its inputs fixed, log who advanced each cue, and repeat
-  with monitoring disconnected.
 - [ ] Repeat on an independent machine and with a new input implementation.
   Compare the local rule with ordinary HID parsing and known drivers.
   Test whether an extra direction resolves two plausible axes.

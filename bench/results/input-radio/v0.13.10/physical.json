@@ -1,0 +1,374 @@
+{
+  "date": "2026-12-21",
+  "machine": "Predator",
+  "version": "v0.13.10-lab",
+  "medium": "readback.json",
+  "method": "One assisted boot. Authenticated observations from the ThinkPad. Terminal trials deduplicated by private trial number, parsed and replayed where applicable. No trace pages, radio identifiers, keys, nonces or original sessions published.",
+  "limits": "The operator reported actions and radio switching. The trial records the origin of each selection and advance. It does not independently witness the physical movement, boot image, disk activity or radio state. The inventory is refreshed on R and can lag a hotplug.",
+  "monitor": {
+    "two_way": true,
+    "interruptions": true,
+    "recovered_missing_pages": true,
+    "long_watch_exhausted_reconnect_budget": true,
+    "fresh_snapshot_succeeded": true
+  },
+  "trials": [
+    {
+      "source": "touchpad",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "unavailable",
+      "reply": {
+        "efi": "0000000000000000",
+        "detail": 0,
+        "operation": "",
+        "owner": ""
+      },
+      "replay": "no assignment attempted",
+      "condition": "Initial raw touchpad access"
+    },
+    {
+      "source": "relative",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "opened",
+      "reply": {
+        "efi": "0000000000000000",
+        "detail": 3,
+        "operation": "SERVICES",
+        "owner": ""
+      },
+      "samples": 0,
+      "replay": "matched",
+      "verdict": "stopped",
+      "reason": "silent",
+      "fields": [
+        null,
+        null,
+        null
+      ],
+      "cues": [
+        {
+          "cue": "rest",
+          "cause": "Bluetooth",
+          "next": "right",
+          "total": 0,
+          "idle": 305,
+          "waiting": 915,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 3,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        },
+        {
+          "cue": "right",
+          "cause": "keyboard",
+          "next": "stopped",
+          "total": 0,
+          "idle": 9090,
+          "waiting": 27270,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 3,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        }
+      ],
+      "condition": "Touchpad, mouse connected"
+    },
+    {
+      "source": "absolute",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "opened",
+      "reply": {
+        "efi": "0000000000000000",
+        "detail": 1,
+        "operation": "SERVICES",
+        "owner": ""
+      },
+      "samples": 0,
+      "replay": "matched",
+      "verdict": "stopped",
+      "reason": "silent",
+      "fields": [
+        null,
+        null,
+        null
+      ],
+      "cues": [
+        {
+          "cue": "rest",
+          "cause": "Bluetooth",
+          "next": "right",
+          "total": 0,
+          "idle": 360,
+          "waiting": 360,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 1,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        },
+        {
+          "cue": "right",
+          "cause": "keyboard",
+          "next": "stopped",
+          "total": 0,
+          "idle": 3320,
+          "waiting": 3320,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 1,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        }
+      ],
+      "condition": "Touchpad, mouse unplugged by operator during the series"
+    },
+    {
+      "source": "relative",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 0,
+        "relative": 2,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "opened",
+      "reply": {
+        "efi": "0000000000000000",
+        "detail": 2,
+        "operation": "SERVICES",
+        "owner": ""
+      },
+      "samples": 0,
+      "replay": "matched",
+      "verdict": "stopped",
+      "reason": "silent",
+      "fields": [
+        null,
+        null,
+        null
+      ],
+      "cues": [
+        {
+          "cue": "rest",
+          "cause": "Bluetooth",
+          "next": "right",
+          "total": 0,
+          "idle": 311,
+          "waiting": 622,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 2,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        },
+        {
+          "cue": "right",
+          "cause": "keyboard",
+          "next": "stopped",
+          "total": 0,
+          "idle": 5728,
+          "waiting": 11456,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 2,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        }
+      ],
+      "condition": "Touchpad, mouse absent at rescan"
+    },
+    {
+      "source": "USB mouse",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "could not start",
+      "reply": {
+        "efi": "800000000000000F",
+        "detail": 0,
+        "operation": "OPEN BY DRIVER",
+        "owner": "BOUND"
+      },
+      "replay": "no assignment attempted",
+      "condition": "Raw USB mouse access after replug"
+    },
+    {
+      "source": "relative",
+      "selected_by": "Bluetooth",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "opened",
+      "reply": {
+        "efi": "0000000000000000",
+        "detail": 3,
+        "operation": "SERVICES",
+        "owner": ""
+      },
+      "samples": 0,
+      "replay": "matched",
+      "verdict": "stopped",
+      "reason": "silent",
+      "fields": [
+        null,
+        null,
+        null
+      ],
+      "cues": [
+        {
+          "cue": "rest",
+          "cause": "Bluetooth",
+          "next": "right",
+          "total": 0,
+          "idle": 346,
+          "waiting": 1038,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 3,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        },
+        {
+          "cue": "right",
+          "cause": "keyboard",
+          "next": "stopped",
+          "total": 0,
+          "idle": 2398,
+          "waiting": 7194,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 3,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        }
+      ],
+      "condition": "USB mouse through firmware after replug, radio on, disconnected during stroke"
+    },
+    {
+      "source": "relative",
+      "selected_by": "keyboard",
+      "found": {
+        "touchpad": 0,
+        "USB mouse": 1,
+        "relative": 3,
+        "absolute": 1
+      },
+      "hid": 0,
+      "i2c": 2,
+      "access": "opened",
+      "reply": {
+        "efi": "0000000000000000",
+        "detail": 3,
+        "operation": "SERVICES",
+        "owner": ""
+      },
+      "samples": 0,
+      "replay": "matched",
+      "verdict": "stopped",
+      "reason": "silent",
+      "fields": [
+        null,
+        null,
+        null
+      ],
+      "cues": [
+        {
+          "cue": "rest",
+          "cause": "keyboard",
+          "next": "right",
+          "total": 0,
+          "idle": 226,
+          "waiting": 678,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 3,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        },
+        {
+          "cue": "right",
+          "cause": "keyboard",
+          "next": "stopped",
+          "total": 0,
+          "idle": 545,
+          "waiting": 1635,
+          "still": 0,
+          "errors": 0,
+          "reply": {
+            "efi": "0000000000000000",
+            "detail": 3,
+            "operation": "SERVICES",
+            "owner": ""
+          }
+        }
+      ],
+      "condition": "USB mouse through firmware, operator reports B off before R and B on after verdict"
+    }
+  ]
+}

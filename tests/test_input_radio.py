@@ -6,9 +6,12 @@ import io
 import json
 import shutil
 import struct
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 from bench.input_lab import build as lab
 from bench.input_lab import monitor as output
@@ -17,6 +20,7 @@ from bench.input_lab.wire import CHUNK, Frame, Trial, checksum
 from bench.input_radio import build, monitor, protocol, provision, run
 from bench.portable_boot.guest import WRITES
 from harness import x86_ble as ble
+from tests.git_history import require_revision
 from tools import build_x86, kloc, portable, x86_ble_kit, x86_media
 
 ROOT = build_x86.ROOT
@@ -87,11 +91,21 @@ class Loopback:
         self.pages = list(output.recorded(PREVIOUS / "usb.frames"))
         self.offsets = []
         self.choices = []
+        self.connections = 1
+        self.starts = []
+
+    async def reconnect(self):
+        self.connections += 1
+        self.nonce = bytes([self.connections]) * 16
+        self.key = ble.tag(self.root, b"POS1\1" + self.nonce)
+        self.challenge = ble.CHALLENGE + self.nonce
 
     async def transfer(self, p):
         if p == ble.CHALLENGE:
             return self.challenge + ble.tag(self.root, self.challenge)[:4]
         seq, op, offset = struct.unpack_from("<IBH", p)
+        if len(self.starts) < self.connections:
+            self.starts.append(seq)
         if p[-16:] != ble.tag(self.key, b"Q" + p[:-16]) or offset:
             raise AssertionError("Malformed request")
         if op == protocol.READ_FRAME:
@@ -112,7 +126,40 @@ class Loopback:
         return reply
 
 
+class Interrupted(Loopback):
+    def __init__(self, *interrupt):
+        super().__init__()
+        self.interrupt = set(interrupt)
+        self.calls = 0
+
+    async def transfer(self, p):
+        reply = await super().transfer(p)
+        self.calls += 1
+        if self.calls in self.interrupt:
+            raise ConnectionError("lost response")
+        return reply
+
+
 class Protocol(unittest.TestCase):
+    def test_reconnect_waits_for_the_same_advertising_observer(self):
+        radio = monitor.Radio("first")
+        scanner = SimpleNamespace(find_device_by_filter=AsyncMock(return_value=None))
+        with patch.object(ble.Bluetooth, "_connect", new_callable=AsyncMock) as connect:
+            asyncio.run(radio._connect(None, scanner))
+            scanner.find_device_by_filter.assert_not_awaited()
+            with self.assertRaisesRegex(ConnectionError, "advertising"):
+                asyncio.run(radio._connect(None, scanner))
+            connect.assert_awaited_once()
+            accept = scanner.find_device_by_filter.await_args.args[0]
+            peer = SimpleNamespace(address="first")
+            service = SimpleNamespace(service_uuids=[ble.SERVICE])
+            self.assertFalse(accept(SimpleNamespace(address="other"), service))
+            self.assertFalse(accept(peer, SimpleNamespace(service_uuids=[])))
+            self.assertTrue(accept(peer, service))
+            scanner.find_device_by_filter.return_value = peer
+            asyncio.run(radio._connect(None, scanner))
+            self.assertEqual(connect.await_count, 2)
+
     def test_all_pages_and_controller_snapshot(self):
         link = Loopback()
         reader = output.Reader()
@@ -125,6 +172,53 @@ class Protocol(unittest.TestCase):
         self.assertEqual(reader.result["replay"], "matched")
         self.assertEqual(reader.result["samples"], 30)
         self.assertFalse(link.choices)
+
+    def test_reconnect_resumes_missing_page_under_new_challenge(self):
+        link = Interrupted(3)
+        reader = output.Reader()
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            asyncio.run(monitor.follow(link, link.root, reader, reconnects=1))
+        self.assertEqual(link.starts, [0, 0])
+        self.assertEqual(link.offsets[:4], [0, CHUNK, CHUNK, 2 * CHUNK])
+        self.assertEqual(reader.result["replay"], "matched")
+        self.assertFalse(link.choices)
+
+    def test_lost_control_reply_only_prompts_a_new_observation(self):
+        link = Interrupted(3)
+        link.pages = list(output.recorded(PREVIOUS / "bound.frames"))
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()) as log,
+            self.assertRaisesRegex(ValueError, "unconfirmed"),
+        ):
+            asyncio.run(
+                monitor.follow(
+                    link, link.root, output.Reader(), action="3", reconnects=2
+                )
+            )
+        self.assertIn("No automatic repeat", log.getvalue())
+        self.assertEqual(link.offsets, [0, 0])
+        self.assertEqual(len(link.choices), 1)
+        self.assertEqual(link.starts, [0, 0])
+
+    def test_reconnect_limit_and_protocol_errors(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            lost = Interrupted(1, 2, 3)
+            with self.assertRaisesRegex(ConnectionError, "lost response"):
+                asyncio.run(
+                    monitor.follow(lost, lost.root, output.Reader(), reconnects=2)
+                )
+            self.assertEqual(lost.connections, 3)
+            bad = Loopback()
+            bad.mode = "tag"
+            with self.assertRaisesRegex(ValueError, "Bad response tag"):
+                asyncio.run(
+                    monitor.follow(bad, bad.root, output.Reader(), reconnects=2)
+                )
+            self.assertEqual(bad.connections, 1)
 
     def test_bad_reply_and_wrong_observer_do_not_advance(self):
         async def run():
@@ -174,10 +268,11 @@ class Protocol(unittest.TestCase):
 
 
 RESULTS = ROOT / "bench/results/input-radio"
+FIRST = "59882da029cddf0f4a8adab0570380a2d0a665ee"
 
 
-def observation(accel, name):
-    path = RESULTS / accel / (name + ".frames")
+def observation(folder, accel, name):
+    path = folder / accel / (name + ".frames")
     trial = Trial()
     for frame in output.recorded(path):
         trial.accept(Frame.read(frame))
@@ -185,19 +280,32 @@ def observation(accel, name):
 
 
 class Evidence(unittest.TestCase):
+    folder = RESULTS / "v0.13.10"
+    version = lab.VERSION
+    revision = None
+
+    def source(self, path):
+        if not self.revision:
+            return (ROOT / path).read_bytes()
+        return subprocess.check_output(
+            ["git", "cat-file", "blob", self.revision + ":" + path], cwd=ROOT
+        )
+
     def test_build_and_readback_inventory(self):
-        recorded = json.loads((RESULTS / "rehearsal.json").read_text())
-        copied = json.loads((RESULTS / "readback.json").read_text())
+        recorded = json.loads((self.folder / "rehearsal.json").read_text())
+        copied = json.loads((self.folder / "readback.json").read_text())
         self.assertEqual(recorded["source"], "build")
         self.assertEqual(copied["source"], "readback")
         manifest = recorded["manifest"]
         self.assertEqual(manifest, copied["manifest"])
-        self.assertEqual(manifest["control"]["version"], lab.VERSION)
+        if self.revision:
+            require_revision(self, self.revision)
+        self.assertEqual(manifest["control"]["version"], self.version)
         for name, paths in (
             ("observer", lab.SHARED + build.RADIO),
             ("control", lab.INPUTS),
         ):
-            expected = {p: lab.digest((ROOT / p).read_bytes()) for p in paths}
+            expected = {p: lab.digest(self.source(p)) for p in paths}
             self.assertEqual(manifest[name]["inputs"], expected)
         self.assertEqual(
             manifest["observer"]["firmware"],
@@ -223,6 +331,16 @@ class Evidence(unittest.TestCase):
                 },
             )
             again = copied["runs"][accel]["cold"]
+            if self.revision == FIRST:
+                self.assertTrue(again["auto"])
+            else:
+                for mode, r in (
+                    ("b", cases["cold"]),
+                    ("a", cases["ready"]),
+                    ("b", again),
+                ):
+                    self.assertTrue(r["trace_before_start"])
+                    self.assertEqual(r["activation"], mode)
             for r in [*cases.values(), again]:
                 self.assertTrue(r["unchanged"])
                 self.assertEqual(r["initial"]["internal"], r["drives"]["internal"])
@@ -258,19 +376,23 @@ class Evidence(unittest.TestCase):
     @unittest.skipUnless(shutil.which("cc"), "Native replay")
     def test_guest_replay_and_identical_learning(self):
         for accel in ("kvm", "tcg"):
-            runs = json.loads((RESULTS / "rehearsal.json").read_text())["runs"][accel]
-            again = json.loads((RESULTS / "readback.json").read_text())["runs"][accel][
-                "cold"
+            runs = json.loads((self.folder / "rehearsal.json").read_text())["runs"][
+                accel
             ]
-            base = replay(observation(accel, "control"), reports=True)
+            again = json.loads((self.folder / "readback.json").read_text())["runs"][
+                accel
+            ]["cold"]
+            base = replay(observation(self.folder, accel, "control"), reports=True)
             self.assertEqual(base["selected_by"], "keyboard")
             self.assertEqual(base["timing"], runs["control"]["timing"])
             self.assertEqual(base["samples"], 30)
             self.assertEqual(len(base["decisions"]), 7)
-            display = observation(accel, "display")
-            self.assertEqual(display.contents(), observation(accel, "radio").contents())
+            display = observation(self.folder, accel, "display")
+            self.assertEqual(
+                display.contents(), observation(self.folder, accel, "radio").contents()
+            )
             for source, row in (("radio", runs["cold"]), ("readback", again)):
-                trial = observation(accel, source)
+                trial = observation(self.folder, accel, source)
                 result = replay(trial, reports=True)
                 self.assertEqual(result["selected_by"], "Bluetooth")
                 self.assertEqual(
@@ -279,7 +401,7 @@ class Evidence(unittest.TestCase):
                 )
                 self.assertEqual(result["timing"], row["timing"])
                 self.assertEqual(run.same_learning(base), run.same_learning(result))
-            rapid = replay(observation(accel, "burst"), reports=True)
+            rapid = replay(observation(self.folder, accel, "burst"), reports=True)
             self.assertEqual(rapid["timing"], runs["control"]["burst"]["timing"])
             self.assertEqual(rapid["fields"], base["fields"])
             self.assertEqual(rapid["verdict"], "passed")
@@ -294,7 +416,7 @@ class Evidence(unittest.TestCase):
                 self.assertEqual(sum(p[axis + 1] for p in reports), stroke["distance"])
 
     def test_corrupted_timing_and_origin_are_rejected(self):
-        trace = observation("kvm", "radio").contents()
+        trace = observation(self.folder, "kvm", "radio").contents()
         self.assertEqual(trace[-37], 0xF0)
         for data in (
             trace[:-1],
@@ -304,3 +426,37 @@ class Evidence(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 parse(data, 8)
+
+
+class FirstEvidence(Evidence):
+    folder = RESULTS
+    version = "v0.13.9-lab"
+    revision = FIRST
+
+
+class PhysicalSummary(unittest.TestCase):
+    def test_no_reports_reached_the_learner(self):
+        record = json.loads((RESULTS / "v0.13.10/physical.json").read_text())
+        pad, attached, absolute, unplugged, usb, mouse, local = record["trials"]
+        self.assertEqual(pad["access"], "unavailable")
+        self.assertEqual(usb["reply"]["owner"], "BOUND")
+        self.assertEqual(usb["reply"]["efi"], "800000000000000F")
+        for item in (pad, usb):
+            self.assertNotIn("samples", item)
+            self.assertEqual(item["replay"], "no assignment attempted")
+        self.assertEqual(
+            [x["found"]["relative"] for x in (attached, unplugged, mouse)], [3, 2, 3]
+        )
+        waiting = 0
+        for trial in (attached, absolute, unplugged, mouse, local):
+            self.assertEqual(trial["replay"], "matched")
+            self.assertEqual(trial["reason"], "silent")
+            self.assertEqual(trial["samples"], 0)
+            first, last = trial["cues"]
+            self.assertEqual(first["cause"], trial["selected_by"])
+            self.assertEqual(last["cause"], "keyboard")
+            self.assertEqual(last["errors"] + last["still"], 0)
+            self.assertEqual(last["idle"] * trial["reply"]["detail"], last["waiting"])
+            waiting += last["waiting"]
+        self.assertEqual(local["selected_by"], "keyboard")
+        self.assertEqual(waiting, 50875)

@@ -7,7 +7,20 @@ static void *boundary[5];
 static int provisioned;
 static void power(int);
 static void poll(pull_fn, u8 *);
-struct companion observer = {power, poll, "BT STARTING", 0};
+static const char off[] = "BT OFF    B START   A ALT";
+struct companion observer = {power, poll, off, 0, 0};
+void phase(const char *what, u32 detail) {
+    static char text[36];
+    if (observer.active || !observer.repaint) return;
+    copy((u8 *)text, (const u8 *)"BT ", 3);
+    unsigned n = 3;
+    while (n < 24 && *what) text[n++] = *what++;
+    text[n++] = ' ';
+    for (int i = 7; i >= 0; --i) text[n++] = "0123456789ABCDEF"[(detail >> (i * 4)) & 15];
+    text[n] = 0;
+    observer.label = text;
+    observer.repaint();
+}
 static char error[] = "BT ERROR 00000000  B RETRY";
 
 /* The original loader never returns from stop(). Only synchronous
@@ -24,9 +37,11 @@ static int attempt(void (*operation)(void)) {
 }
 static void close_link(const char *label) {
     observer.active = 0;
+    phase("STOP RADIO", code);
     end_link();
     if (present() && !attempt(stop_radio)) label = "BT STOP UNCONFIRMED   B RETRY";
     end_link();
+    phase("RELEASE", code);
     observer.label = release() ? label : "BT RELEASE FAILED    B RETRY";
 }
 static void failed(void) {
@@ -40,9 +55,11 @@ static int has_random(void) {
 }
 static void power(int on) {
     if (!on) {
-        close_link("BT OFF             B START");
+        close_link(off);
         return;
     }
+    code = 0;
+    phase("CHECK CLOCK", on);
     if (!provisioned) {
         observer.label = "BT NEEDS TRACE.KEY";
         return;
@@ -51,11 +68,12 @@ static void power(int on) {
         observer.label = "BT NO RANDOM OR CLOCK";
         return;
     }
+    phase("CHECK USB", on);
     if (!release()) {
         observer.label = "BT RELEASE FAILED    B RETRY";
         return;
     }
-    const char *issue = attach();
+    const char *issue = attach(on);
     if (issue) {
         close_link(issue);
         return;

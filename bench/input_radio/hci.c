@@ -9,10 +9,7 @@ static u8 event[257];
 static u32 used, secure, started, connection, sent, operational;
 static u64 activity, idle_limit, launch;
 
-void phase(const char *name, u32 detail) {
-    (void)name;
-    (void)detail;
-}
+static u32 fragments;
 void authenticated(u32 seq) {
     (void)seq;
     activity = ticks();
@@ -57,6 +54,7 @@ static u32 receive_event(int bulk) {
     return n;
 }
 void intel_wait(u32 boot) {
+    phase(boot ? "WAIT BOOT" : "WAIT SECURE", fragments);
     u64 start = ticks();
     while (!(boot ? started : secure)) {
         if (!receive_event(0)) services->stall(200);
@@ -70,10 +68,16 @@ const u8 *hci(u32 op, const u8 *p, u32 n, u32 minimum) {
     put(buf, op);
     buf[2] = n;
     copy(buf + 3, p, n);
-    if (op == 0xfc09)
+    if (op == 0xfc09) {
+        ++fragments;
+        if (fragments <= 2 || !(fragments % 128)) phase("SEND BLOCK", fragments);
         send_bulk(buf, n + 3);
-    else
+        if (fragments <= 2 || !(fragments % 128)) phase("WAIT BLOCK", fragments);
+    } else {
+        phase("COMMAND", op);
         send_control(buf, n + 3);
+        phase("WAIT EVENT", op);
+    }
     if (op == 0xfc01) return 0;
     u64 start = ticks();
     for (;;) {
@@ -98,6 +102,8 @@ void start_radio(void) {
     launch = ticks();
     used = secure = started = operational = sent = 0;
     connection = 0xffff;
+    fragments = 0;
+    phase("COPY IMAGE", usb_product);
     firmware();
     intel_start();
     operational = 1;
