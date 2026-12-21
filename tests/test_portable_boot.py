@@ -485,8 +485,30 @@ class DriverFiles(Standalone, unittest.TestCase):
         self.assertEqual([r["accelerator"] for r in record["runs"]], ["kvm", "tcg"])
         return record
 
+    def test_builds_with_both_compilers_cover_the_same_guest_cases(self):
+        original = self.load("portable")
+        current = json.loads((self.path / "clang21.json").read_text())
+        older = self.load("clang18")
+        self.assertEqual(older["inputs"], current["inputs"])
+        self.assertEqual(older["line_counts"], current["line_counts"])
+        self.assertEqual(older["runs"], original["runs"])
+        self.assertEqual(older["media"]["efi_sha256"], older["efi_sha256"])
+        self.assertEqual(list(older["drivers"]), [portable.MOUSE])
+        # All shipped files from the reference toolchain must stay byte-identical.
+        for field in ("version", "efi_bytes", "efi_sha256", "kit", "media", "drivers"):
+            self.assertEqual(current[field], original[field], field)
+        self.assertEqual(set(original["inputs"]), set(current["inputs"]))
+        self.assertEqual(
+            [
+                path
+                for path, sha in current["inputs"].items()
+                if original["inputs"][path] != sha
+            ],
+            ["gate/x86/portable/main.c"],
+        )
+
     def test_current_inputs_budget_and_no_board_or_pairing_files(self):
-        record = self.load("portable")
+        record = json.loads((self.path / "clang21.json").read_text())
         files = portable.inputs()
         self.assertEqual(
             record["inputs"], {n: sha256(b).hexdigest() for n, b in files.items()}
@@ -504,7 +526,7 @@ class DriverFiles(Standalone, unittest.TestCase):
         self.assertEqual(counts["distinct"], portable.line_count())
         for size in (counts["distinct"], build.driver_lines()):
             self.assertLessEqual(size, kloc.BUDGETS["stage1"])
-        for run in record["runs"]:
+        for run in self.load("portable")["runs"]:
             for boot in run["boots"]:
                 self.assertIs(boot["drivers_view"], True)
 

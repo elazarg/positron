@@ -83,8 +83,8 @@ a hardware update. No physical dashboard trial was staged in this run.
 ## Portable image
 
 The [public build](portable-boot/v0.13.6/portable.json) contains a
-24,064-byte EFI application and a 5,120-byte mouse driver. The kit
-has 1,695 distinct source lines including generated data. The app
+24,064-byte EFI application and a 5,120-byte mouse driver. The first
+build counted 1,695 distinct source lines including generated data. The app
 and driver share 332 lines. The 8,704-byte native launcher on the
 paired stick is separate. The two boot applications differ in the
 expected native file fingerprint. Only the launcher contains the
@@ -129,6 +129,27 @@ refreshes and checks the note again. Mouse cases verify actual clicks.
 Without a keyboard, the mouse reaches entry 13 in the inventory and
 returns to the selected card. In text mode the harness checks synthetic
 text on the serial console. It never uses an application debug channel.
+
+### Building with Clang 18 and 21
+
+The [initial CI build](https://github.com/elazarg/positron/actions/runs/50813974779)
+failed at link time on Ubuntu 24.04. Clang 18 lowered initialization of
+the driver request to a call to `memset`. The standalone image has no
+C runtime. The [adapter](../../gate/x86/portable/main.c) now asks Clang
+to emit the initialization inline. The hosted native tests can also
+use a C compiler without that builtin.
+
+The [Clang 21 rebuild](portable-boot/v0.13.6/clang21.json) counts
+1,702 distinct lines. It reproduced the original EFI application,
+mouse driver, disk and ZIP byte for byte. The paired boot application
+also matched its readback digest. The [Clang 18 run](portable-boot/v0.13.6/clang18.json)
+used a separate build and repeated all 24 disk-image boots on KVM and
+TCG. These extra boots are outside the 52 above. Each compiler passed
+the two-build comparison with `python3 -m tools.ci_images`.
+
+To repeat the comparison, set `CLANG` to the chosen compiler path
+before the build and guest commands below. The measurements used Ubuntu
+Clang 18.1.8 and 21.1.8 with the project's pinned Rust linker.
 
 ### Keeping a note while replacing the mouse
 
@@ -301,7 +322,7 @@ python3 -m bench.portable_boot.firmware \
 
 Run `python3 -m tools.ci_images` for the two-build comparison, which
 also checks the four x86 gate images. To repeat the isolated build,
-copy the paths listed under [inputs](portable-boot/v0.13.6/portable.json),
+copy the paths listed under [inputs](portable-boot/v0.13.6/clang21.json),
 `worlds/portable/START-HERE.txt` and
 `tools/{portable,build_x86,live_x86,kloc,x86_media}.py` into an empty
 directory, keeping their relative paths. With the same Clang and LLD,

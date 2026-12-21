@@ -979,9 +979,9 @@ to 1,422 lines. The managed dashboard counts 3,995 and the selector
 of 5,725 counts the shared headers and signature code once. Independent
 images keep their own checks. The combined target remains exceeded.
 
-In v0.13.6 the portable application counts 1,533 lines including three
+In v0.13.6 the portable application counts 1,540 lines including three
 generated lines for file fingerprints. The mouse driver counts 494,
-with 332 shared, giving 1,695 distinct lines. The optional native
+with 332 shared, giving 1,702 distinct lines. The optional native
 launcher counts 970 including its matcher and selector. The native
 dashboard remains 3,955 lines. These are separate image counts with
 overlap. The selector source now has four additional conditional

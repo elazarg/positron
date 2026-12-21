@@ -29,7 +29,8 @@ the terminal. The second command builds a kit for a spare FAT32 stick.
 ```
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
-under OVMF and U-Boot. The workspace remained usable even when
+under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)
+repeated 24 of the boots. The workspace remained usable even when
 firmware returned no device records. Use the disposable preview when
 the internal drive must stay out of reach. [Firmware itself can
 write to an EFI partition](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)

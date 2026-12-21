@@ -16,6 +16,8 @@ contract and name any additional device or authority it needs.
   and discovery. [28 guest boots](bench/results/PORTABLE-BOOT.md) cover
   a text console, multiple chipsets, single-input operation and mouse replacement.
   Four of these booted copies of the ZIP on two FAT32 layouts.
+  [Clang 18 and 21](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)
+  both passed the 24 disk-image boots.
 - [x] Compare [OVMF and U-Boot](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
   in 24 more application boots and six controls. Distinguish a working
   input from an inventory listing, and firmware writes from activity

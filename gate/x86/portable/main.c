@@ -140,7 +140,16 @@ static void bind_pointer(struct services *bs, void *image) {
 }
 
 static void dashboard(struct services *bs, void *image, unsigned operation) {
-    struct request r = {.operation = operation, .machine = &machine};
+    /* Clang 18 lowers a whole-request initializer to an out-of-line
+     * memset. The EFI image has no C runtime. Hosted tests also use GCC. */
+    struct request r;
+#if __has_builtin(__builtin_memset_inline)
+    __builtin_memset_inline(&r, 0, sizeof(r));
+#else
+    r = (struct request){0};
+#endif
+    r.operation = operation;
+    r.machine = &machine;
     desktop.pack = run_driver(bs, image, &r);
     for (unsigned i = 0; i < sizeof(r.hardware); ++i)
         desktop.hardware[i] = r.hardware[i];
