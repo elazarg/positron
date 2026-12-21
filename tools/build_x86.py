@@ -37,12 +37,16 @@ def compiler():
 def linker():
     if os.environ.get("LLD_LINK"):
         return [os.environ["LLD_LINK"]]
-    # The project's pinned rustc ships LLD with support for PE/COFF.
-    sysroot = subprocess.check_output(["rustc", "--print", "sysroot"], text=True).strip()
-    host = next(line[6:] for line in subprocess.check_output(["rustc", "-vV"], text=True).splitlines()
-                if line.startswith("host: "))
-    path = Path(sysroot) / "lib/rustlib" / host / "bin/rust-lld"
-    return [str(path), "-flavor", "link"] if path.is_file() else ["lld-link"]
+    # Preserve the linker used by published images when Rust is available.
+    # The C-only workspace can also use the standalone LLVM distribution.
+    if shutil.which("rustc"):
+        sysroot = subprocess.check_output(["rustc", "--print", "sysroot"], text=True).strip()
+        host = next(line[6:] for line in subprocess.check_output(["rustc", "-vV"], text=True).splitlines()
+                    if line.startswith("host: "))
+        path = Path(sysroot) / "lib/rustlib" / host / "bin/rust-lld"
+        if path.is_file():
+            return [str(path), "-flavor", "link"]
+    return [shutil.which("lld-link") or shutil.which("lld-link-21") or "lld-link"]
 
 
 def sources(link=False, *, ble=False, touch=False, display=False):

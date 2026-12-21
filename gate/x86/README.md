@@ -41,6 +41,8 @@ Linux and any controller it was hosting stop when the laptop reboots.
 On Linux use Clang with the x86-64 COFF backend and LLD. The tested pair
 was Clang 21 and the LLD shipped with the project's pinned Rust toolchain.
 Set `CLANG` or `LLD_LINK` to override the paths to Clang or lld-link.
+For the portable C workspace, a machine without Rust can use
+`lld-link` or `lld-link-21` directly from the path.
 The C and assembly are freestanding. No Windows SDK, EFI SDK or Rust UEFI
 target is required.
 

@@ -31,7 +31,10 @@ To create boot files for a real PC, run
 ```
 
 The build uses the [x86 toolchain selection](../../tools/build_x86.py).
-Set `CLANG` and `LLD_LINK` to the desired executables if necessary.
+It recognizes `clang-21` and `clang`. Where Rust is installed it uses
+the project's pinned linker by default. Without Rust it looks for
+`lld-link` or `lld-link-21` on the path. Set `CLANG` and `LLD_LINK`
+to override the executable paths.
 It needs no signing key, radio firmware, paired computer or Git history.
 It creates these files under `build/x86/portable/`.
 

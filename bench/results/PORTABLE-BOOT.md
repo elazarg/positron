@@ -13,6 +13,10 @@ application, removable disk and ZIP. The application was 20,992 bytes.
 Two builds of the application, kit and disk were byte-identical.
 A third build in a temporary tree without Git history, laptop code,
 firmware or signing keys also matched, including the manifest.
+In a clean source archive with only Python, Clang 21 and Ubuntu LLD
+21.1.8 on the path, all four outputs also matched. The original build
+required an explicit linker path on that setup. The [regression test](../../tests/test_x86_gate.py)
+checks automatic linker selection when Rust is absent.
 The [map](portable-boot/mouse-map.png) and [list](portable-boot/mouse-devices.png)
 are unedited KVM captures from the 1280 × 800 USB keyboard and mouse test.
 
@@ -213,6 +217,19 @@ copy the paths listed under [inputs](portable-boot/portable.json),
 directory, keeping their relative paths. With the same Clang and LLD,
 run `python3 -m tools.portable` there. Compare the four outputs in
 `build/x86/portable/` with those from the full tree.
+
+To repeat the standalone LLVM check on Linux with Clang 21 and LLD 21
+installed, run the following in a clean source archive. This limits
+the program search path to three executables for that build.
+
+```sh
+mkdir -p build/llvm-only
+for name in python3 clang-21 lld-link-21
+do
+    ln -s "$(command -v "$name")" "build/llvm-only/$name"
+done
+PATH="$PWD/build/llvm-only" ./positron build --platform portable
+```
 
 These two firmware builds cannot establish how a laptop vendor stores
 variables or exposes peripherals. A physical boot is still needed on an

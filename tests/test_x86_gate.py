@@ -24,6 +24,18 @@ from tools import (
 
 
 class GateTests(unittest.TestCase):
+    def test_standalone_llvm_needs_no_rustc(self):
+        programs = {"lld-link-21": "/tools/lld-link-21"}
+        with patch.dict(os.environ, {"LLD_LINK": ""}), \
+                patch.object(shutil, "which", side_effect=programs.get), \
+                patch.object(subprocess, "check_output") as rust:
+            self.assertEqual(build_x86.linker(), ["/tools/lld-link-21"])
+            programs["lld-link"] = "/tools/lld-link"
+            self.assertEqual(build_x86.linker(), ["/tools/lld-link"])
+            os.environ["LLD_LINK"] = "/selected"
+            self.assertEqual(build_x86.linker(), ["/selected"])
+            rust.assert_not_called()
+
     def test_port_budget_includes_loader_display_and_machine_code(self):
         counts = kloc.count_tree(str(build_x86.SOURCE))
         relative = {Path(f).relative_to("gate/x86").as_posix(): n for f, n in counts.items()}
