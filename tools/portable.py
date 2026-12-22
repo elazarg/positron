@@ -105,7 +105,9 @@ def line_count(*, laptops=False, legacy=False):
     return footprint(files)["distinct"]
 
 
-def _compile(files, *, version=VERSION, laptops=False, driver=False, entry=None):
+def _compile(
+    files, *, version=VERSION, laptops=False, driver=False, entry=None, included=()
+):
     with tempfile.TemporaryDirectory() as directory:
         tmp = Path(directory)
         # Compile only the declared snapshot. Accidental dependencies on
@@ -116,7 +118,7 @@ def _compile(files, *, version=VERSION, laptops=False, driver=False, entry=None)
             dest.write_bytes(data)
         objects = []
         for name in files:
-            if not name.endswith(".c"):
+            if name in included or not name.endswith(".c"):
                 continue
             obj = Path(name).stem + ".obj"
             objects.append(obj)

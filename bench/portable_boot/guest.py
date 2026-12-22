@@ -110,6 +110,7 @@ def guest(
     board="q35",
     internal=INTERNAL,
     rom=None,
+    copy_port=False,
 ):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -160,6 +161,13 @@ def guest(
             args += ["-device", f"pcie-root-port,id=extra{i},chassis={i + 1}"]
         if not rdrand:
             args[args.index("-cpu") + 1] += ",rdrand=off"
+        if copy_port:
+            args += [
+                "-chardev",
+                "socket,id=copy,path=copy.sock,server=on,wait=off",
+                "-device",
+                "isa-serial,index=3,chardev=copy",
+            ]
         with subprocess.Popen(args, cwd=work) as proc:
             try:
                 path = str(work / "qmp.sock")

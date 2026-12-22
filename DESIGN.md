@@ -190,8 +190,18 @@ and a stream of actions. Both presenters use the same selection,
 visible device list and note layout. The model distinguishes no usable
 observation, a reported capability and a demonstrated effect. A refresh
 replaces old observations, including input evidence, while preserving
-the draft and the user's place. This first implementation covers local
-interaction. It has no persistent store or running Ganglion worker.
+the draft and the user's place. The published kit covers local interaction.
+
+The [VM preview](bench/portable_keep/README.md) adds one confirmed
+[request](worlds/portable/keep.h) alongside that draft. The workspace
+retains its bytes, destination, expected revision and possible effects.
+It rechecks availability before dispatch and records an attempt before
+releasing the bytes. A decision belongs to one worker generation and
+one observation. Replacement invalidates outstanding decisions without
+restoring write eligibility. After dispatch only a read of the named
+revision can establish a match. An absent answer leaves the result
+unknown. Different bytes establish a conflict. Compare the current
+draft separately when showing what is still in RAM.
 
 In the [first adapter](gate/x86/portable/main.c), x86-64 UEFI retains
 the devices. This is a firmware-hosted application with firmware's
@@ -202,8 +212,9 @@ two named drivers read-only on the boot application's own volume.
 It never searches other volumes. The [guest harness](bench/results/PORTABLE-BOOT.md)
 exercises the same image on different emulated PCs.
 
-Storage authority also belongs to the environment. The portable
-workspace has no storage provider. Firmware may persist its own
+Storage authority also belongs to the environment. The released
+workspace has no storage provider. The preview uses a disposable
+Linux folder outside the VM. Firmware may persist its own
 variables to a disk before an application starts. A requirement to
 exclude the internal disk altogether needs an environment where that
 disk is absent. The [firmware comparison](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)

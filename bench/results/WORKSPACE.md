@@ -1,5 +1,61 @@
 # One workspace across different environments
 
+## The portable scratchpad keeps one revision
+
+On 22 December 2026 **v0.13.15-vm passed eight boots**. The
+[trial record](workspace/portable-keep-v1/trial.json) includes the build
+inputs, requests, Linux folder trace, observed statuses, screen hashes
+and guest disk counters. The EFI program was 33,280 bytes and counted
+1,899 lines. The standalone v0.13.6 program and USB mouse driver still
+match the published Clang 21 hashes. No physical machine ran the preview.
+
+![The confirmed text is sun and the editable note is sunrise](workspace/portable-keep-v1/verified.png)
+
+The [runner](../portable_keep/__main__.py) entered `sun` in the actual
+portable scratchpad. Confirmation without a store left the draft in RAM.
+After explicit selection and confirmation, the host withdrew the service
+before dispatch. It kept the socket open to catch unexpected requests.
+A different store number failed to take its place. The runner added
+`ri`, opened the device list, refreshed, returned to the draft, typed
+`se` and replaced the worker. Both presenters showed [the wait reason
+and next check](workspace/portable-keep-v1/waiting.png).
+
+| Guest case | KVM offline | TCG offline | Observed effect per boot |
+| --- | ---: | ---: | --- |
+| Q35 graphics | 60,043 ms | 60,059 ms | One write. Socket closed during publication. One read request. |
+| Q35 text console | 60,059 ms | 60,059 ms | One write. First read unavailable. Second read matched. |
+| Q35 conflict control | Short | Short | No receipt. Blocked on [different bytes](workspace/portable-keep-v1/conflict.png). |
+| i440FX receipt control | Short | Short | Socket closed on first read. [Unknown](workspace/portable-keep-v1/unknown.png) until a fresh read matched. |
+
+Times are host monotonic milliseconds from withdrawal until the
+reconnection check. Each minute passed with **zero write requests**.
+On the two long cases the runner withheld the receipt, replaced the
+worker again and delivered its obsolete check proposal. The screen
+reported refusal. The successor could check the original revision.
+The graphics case closed the socket after the file appeared and
+before directory sync. Sync completed and the host reconnected.
+A different process reopened `positron-00000001.txt` as `sun` before
+the response and again at the end.
+
+Wrong store, revision and obsolete read numbers failed to verify the
+copy. The conflict control injected `sin` in the response. The stored
+file still contained `sun`. The receipt control changed the emulated
+chipset, keyboard path, USB controller and display. With the socket
+closed, it typed one more character during the check and undid that
+edit after the timeout. At double scale, the initial worker label
+covered the last letter of the save status. The pixel check failed.
+The [corrected display](workspace/portable-keep-v1/compact.png) fits
+both labels in 640 logical pixels. No control repeated the write. The guest USB
+and NVMe disk images remained byte-identical with zero writes or discards.
+
+[Reproduce the experiment](../portable_keep/README.md#reproduce).
+The host checks QMP pixels or the latest firmware console page.
+A test peer supplies offers and injects faults. A single rule runs on
+the CPU. Replacement starts it again under a new generation. The trial
+covers one empty folder, one revision and one boot at a time. It leaves
+physical input, Bluetooth, replacing the folder behind a reused identifier,
+reboot recovery and power-loss durability open.
+
 ## Linux and a guest
 
 On 17 December 2026 an ordinary Linux process on the ThinkPad started

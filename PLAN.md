@@ -8,36 +8,33 @@ a ThinkPad folder and ask to keep `sun`. Continue typing `sunrise` while
 the ThinkPad is offline. When it returns, verify one copy of `sun`.
 The screen should say **Earlier revision verified · Current edits in RAM**.
 
-Today the [portable desktop](worlds/portable/README.md) holds a draft,
-the [hosted editor](bench/results/WORKSPACE.md#one-question-through-a-change-of-worker)
-can finish a request across a worker change, and the [Predator dashboard](bench/dev_cycle/README.md)
-has a maintenance link. Switching to that dashboard discards the portable
-draft. The integration test requires one workspace to stay alive throughout.
+The [VM trial](bench/results/WORKSPACE.md#the-portable-scratchpad-keeps-one-revision)
+completed the first two steps in one portable session. The public kit
+still has a RAM-only scratchpad. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
+discards that draft. The physical test must keep the workspace running.
 
-### What to build next
+### One request from confirmation to readback
 
-1. **Local request.** Start in [the desktop test](tests/native/portable.c).
-   Type `sun`, confirm **Keep this revision** and disconnect a test store before
-   dispatch. Append `rise`, change views, refresh devices and replace the
-   worker. Retain the original `sun` and the editable `sunrise` with zero writes.
-   Follow the [hosted copy rules](harness/keep.py). Show the wait reason
-   and [next check](protocols/progress.md) in both graphics and text.
-   Without a selected destination, show **RAM only**.
-2. **Guest recovery.** In KVM and TCG, restore the store after a minute.
-   Drop the reply after it writes. Replace the worker, then deliver an
-   obsolete proposal. Check for one write and read back the exact revision
-   from the chosen store. If readback fails, show uncertainty. If the
-   bytes differ, show a conflict. Neither case allows another write.
-   Keep the new edits marked unsaved.
-3. **Physical copy.** First check that typing survives a dropped link.
+1. **Local request · passed.** The [desktop test](tests/native/portable_keep.c)
+   covers selection, confirmation, editing through a refresh, stale decisions
+   and a worker that keeps proposing writes. The [owner](worlds/portable/keep.c)
+   keeps the original bytes and checks proposals. Without a destination
+   the screen shows **RAM only**.
+2. **Guest recovery · passed in KVM and TCG.** The [preview](bench/portable_keep/README.md)
+   kept `sunrise` editable for a minute offline. One copy of `sun` survived
+   loss of the reply and two worker changes. A fresh process reopened it.
+   Readback controls showed uncertainty and conflict. The guest uses a
+   dedicated virtual serial port and one temporary folder per boot.
+3. **Physical copy · next.** First check that typing survives a dropped link.
    Try the [Bluetooth observer](bench/input_radio/README.md) as transport
    for a separate revision service. It has no save operation today.
-   Use synthetic text on this unencrypted link. Repeat step 2 with an
-   explicitly selected temporary ThinkPad folder and reopen the copy
-   from a second process. Keep the Windows drive out of discovery,
-   storage, checks and recovery.
+   Use synthetic text on this unencrypted link. Bind the selected folder
+   across reconnects and refuse a different attachment. Repeat step 2
+   with a temporary ThinkPad folder and reopen the copy from a second
+   process. Keep the Windows drive out of discovery, storage, checks
+   and recovery.
 
-**In parallel with step 1**, boot identical EFI and mouse driver files
+**Before the physical copy**, boot identical EFI and mouse driver files
 on both laptops without a peer. Use the [public kit](worlds/portable/README.md#try-it)
 for a clean test. The development stick also offers portable mode
 (**P** on the Predator) but contains laptop support. Type `sun`, refresh
@@ -51,8 +48,8 @@ and the ordinary mouse driver need separate evidence.
 
 | Part | Responsibility |
 | --- | --- |
-| [Workspace](worlds/portable/desktop.h) | Keep the draft and selection. Add ownership of the confirmed snapshot, destination, attempt and result. Check each proposed action. |
-| [Ganglion worker](harness/ganglion.py) | Choose one step from current evidence and available services, or wait for a change. Start with the small CPU planner. |
+| [Workspace](worlds/portable/desktop.h) | Keep the draft and selection. Own the [confirmed snapshot](worlds/portable/keep.h), destination, attempt and result. Check each proposed action. |
+| [Ganglion worker](harness/ganglion.py) | Choose one step from current evidence and available services, or wait for a change. The VM uses a small [local rule](worlds/portable/keep.c). |
 | [Adapters and drivers](gate/x86/portable/main.c) | Keep input and drawing local. Offer communication and storage when available. Trace missing reports before trying to learn their meaning. |
 | [Hosted environments](#hosted-workspace) | Test the same behavior on Linux, Windows and the web with the capabilities each host grants. |
 | [Predator tools](bench/dev_cycle/README.md) | Deploy, observe and recover trials. Keep v0.13.4 for recovery. |

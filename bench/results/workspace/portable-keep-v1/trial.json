@@ -1,0 +1,831 @@
+{
+  "build": {
+    "version": "v0.13.15-vm",
+    "inputs": {
+      "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+      "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+      "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+      "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+      "gate/x86/portable/main.c": "cfda4ecc431271cab23fe63fd63ac77bb3956139c79031e98f40224a3c10eadd",
+      "gate/x86/portable/discover.c": "6f419f33f39651bbc1791c7756378efec55fd27bdc5a6cc92a5c296fb95a355e",
+      "gate/x86/portable/graphics.c": "a37c8b44ea2d9edae39ce84bc8477300642c46254a6f6df78b8db35432d0a02f",
+      "gate/x86/portable/text.c": "69e43f9aca95e3334b5d7d18e8ddf300db1037e6d9ea5662636ff5ecbb948c66",
+      "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+      "gate/x86/portable/driver.h": "1a68e887fe6c6baf6c9b45fe11125d0627467ee99112726c14d311abe74369b2",
+      "gate/x86/portable/media.c": "c947f9d5bf68aa9a30564fdf216923281f7f3f26d281ee53684a840a99b82cdd",
+      "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+      "worlds/portable/keep.c": "79b8477525fea3a12ec29a15ca9af5ed1321f1b6c4ac1ba0b9dce15ed13a0f17",
+      "worlds/portable/keep.h": "d62f82b405f63d4d7b7d0038286e7bef3092ce383b96fc89d372e9f05a87b629",
+      "bench/portable_keep/preview.h": "aa6f5d6d59ff75fb94dd88e1390bfc4d421686b292a7101f43128232309af48a",
+      "bench/portable_keep/peer.c": "d1fcd2461e12b67ab00e924fc7cd45d6d69fb2cccf1de34078d6a6d3d6ff1361",
+      "bench/portable_keep/session.c": "13c0d5b36e2d4202e6ccf078b09447ba3ac25f0d3b07a2385e53b66aceb285a4",
+      "pins.c": "303965ae74186d476b19a47e8235ac6672a298d5fb792ebc50c28d9b0462edf0"
+    },
+    "lines": 1899,
+    "efi_sha256": "222ad8fc1aae4f0cb0a9135ad2f59ae3b45ff1edd346773f923f9d67f490e946",
+    "efi_bytes": 33280
+  },
+  "portable": {
+    "version": "v0.13.6",
+    "laptop_handoff": false,
+    "inputs": {
+      "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+      "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+      "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+      "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+      "gate/x86/portable/main.c": "cfda4ecc431271cab23fe63fd63ac77bb3956139c79031e98f40224a3c10eadd",
+      "gate/x86/portable/discover.c": "6f419f33f39651bbc1791c7756378efec55fd27bdc5a6cc92a5c296fb95a355e",
+      "gate/x86/portable/graphics.c": "a37c8b44ea2d9edae39ce84bc8477300642c46254a6f6df78b8db35432d0a02f",
+      "gate/x86/portable/text.c": "69e43f9aca95e3334b5d7d18e8ddf300db1037e6d9ea5662636ff5ecbb948c66",
+      "gate/x86/portable/mouse.c": "734e3db051c5b6c3bf7473cf053cde920649fd4affd01dc775cd998169811a79",
+      "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+      "gate/x86/portable/driver.h": "1a68e887fe6c6baf6c9b45fe11125d0627467ee99112726c14d311abe74369b2",
+      "gate/x86/portable/media.c": "c947f9d5bf68aa9a30564fdf216923281f7f3f26d281ee53684a840a99b82cdd",
+      "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c"
+    },
+    "lines": 1702,
+    "efi_bytes": 24064,
+    "efi_sha256": "26493e67ca2075f1e1f2dbfd91e445c918d6cd6a18e9e0d320b36936a0a0520e",
+    "line_counts": {
+      "workspace": 1540,
+      "mouse": 494,
+      "shared": 332,
+      "generated": 3,
+      "distinct": 1702
+    },
+    "drivers": {
+      "EFI/BOOT/MOUSE.DRV": {
+        "bytes": 5120,
+        "sha256": "ff13244c9b1786ae928bf6d48288a349a1981ef4caa73033650e86a2faf87451"
+      }
+    }
+  },
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "case": "graphics",
+      "offline_ms": 60043,
+      "draft": "sunrise",
+      "edits_with_socket_closed": [],
+      "requests": [
+        {
+          "op": "Q",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 0
+        },
+        {
+          "op": "W",
+          "store": 1,
+          "revision": 1,
+          "bytes": 3,
+          "read": 0
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 1
+        }
+      ],
+      "folder": [
+        [
+          "put",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ],
+        [
+          "linked",
+          "positron-00000001.txt"
+        ],
+        [
+          "directory synced",
+          "positron-00000001.txt"
+        ],
+        [
+          "read",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ]
+      ],
+      "writes": 1,
+      "write_reply": false,
+      "reads": 1,
+      "reopened": "sun",
+      "returned": "sun",
+      "worker_replacements": 2,
+      "obsolete_refused": true,
+      "observed": [
+        "RAM only",
+        "RAM only",
+        "VM store selected",
+        "Waiting for VM store    /    Edits in RAM",
+        "Waiting for VM store    /    Edits in RAM",
+        "Write unverified",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM"
+      ],
+      "disk_counters": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "board": "q35",
+      "keyboard": "i8042"
+    },
+    {
+      "accelerator": "tcg",
+      "case": "graphics",
+      "offline_ms": 60059,
+      "draft": "sunrise",
+      "edits_with_socket_closed": [],
+      "requests": [
+        {
+          "op": "Q",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 0
+        },
+        {
+          "op": "W",
+          "store": 1,
+          "revision": 1,
+          "bytes": 3,
+          "read": 0
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 1
+        }
+      ],
+      "folder": [
+        [
+          "put",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ],
+        [
+          "linked",
+          "positron-00000001.txt"
+        ],
+        [
+          "directory synced",
+          "positron-00000001.txt"
+        ],
+        [
+          "read",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ]
+      ],
+      "writes": 1,
+      "write_reply": false,
+      "reads": 1,
+      "reopened": "sun",
+      "returned": "sun",
+      "worker_replacements": 2,
+      "obsolete_refused": true,
+      "observed": [
+        "RAM only",
+        "RAM only",
+        "VM store selected",
+        "Waiting for VM store    /    Edits in RAM",
+        "Waiting for VM store    /    Edits in RAM",
+        "Write unverified",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM"
+      ],
+      "disk_counters": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "board": "q35",
+      "keyboard": "i8042"
+    },
+    {
+      "accelerator": "kvm",
+      "case": "text",
+      "offline_ms": 60059,
+      "draft": "sunrise",
+      "edits_with_socket_closed": [],
+      "requests": [
+        {
+          "op": "Q",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 0
+        },
+        {
+          "op": "W",
+          "store": 1,
+          "revision": 1,
+          "bytes": 3,
+          "read": 0
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 1
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 2
+        }
+      ],
+      "folder": [
+        [
+          "put",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ],
+        [
+          "directory synced",
+          "positron-00000001.txt"
+        ],
+        [
+          "read",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ]
+      ],
+      "writes": 1,
+      "write_reply": false,
+      "reads": 2,
+      "reopened": "sun",
+      "returned": "sun",
+      "worker_replacements": 2,
+      "obsolete_refused": true,
+      "observed": [
+        "RAM only",
+        "RAM only",
+        "VM store selected",
+        "Waiting for VM store    /    Edits in RAM",
+        "Waiting for VM store    /    Edits in RAM",
+        "Write unverified",
+        "Checking VM store    /    Edits in RAM",
+        "Readback unavailable    /    Result unknown",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM"
+      ],
+      "disk_counters": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "board": "q35",
+      "keyboard": "usb"
+    },
+    {
+      "accelerator": "tcg",
+      "case": "text",
+      "offline_ms": 60059,
+      "draft": "sunrise",
+      "edits_with_socket_closed": [],
+      "requests": [
+        {
+          "op": "Q",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 0
+        },
+        {
+          "op": "W",
+          "store": 1,
+          "revision": 1,
+          "bytes": 3,
+          "read": 0
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 1
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 2
+        }
+      ],
+      "folder": [
+        [
+          "put",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ],
+        [
+          "directory synced",
+          "positron-00000001.txt"
+        ],
+        [
+          "read",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ]
+      ],
+      "writes": 1,
+      "write_reply": false,
+      "reads": 2,
+      "reopened": "sun",
+      "returned": "sun",
+      "worker_replacements": 2,
+      "obsolete_refused": true,
+      "observed": [
+        "RAM only",
+        "RAM only",
+        "VM store selected",
+        "Waiting for VM store    /    Edits in RAM",
+        "Waiting for VM store    /    Edits in RAM",
+        "Write unverified",
+        "Checking VM store    /    Edits in RAM",
+        "Readback unavailable    /    Result unknown",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM"
+      ],
+      "disk_counters": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "board": "q35",
+      "keyboard": "usb"
+    },
+    {
+      "accelerator": "kvm",
+      "case": "conflict",
+      "offline_ms": 793,
+      "draft": "sunrise",
+      "edits_with_socket_closed": [],
+      "requests": [
+        {
+          "op": "Q",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 0
+        },
+        {
+          "op": "W",
+          "store": 1,
+          "revision": 1,
+          "bytes": 3,
+          "read": 0
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 1
+        }
+      ],
+      "folder": [
+        [
+          "put",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ],
+        [
+          "directory synced",
+          "positron-00000001.txt"
+        ],
+        [
+          "read",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ]
+      ],
+      "writes": 1,
+      "write_reply": false,
+      "reads": 1,
+      "reopened": "sun",
+      "returned": "sin",
+      "worker_replacements": 1,
+      "obsolete_refused": false,
+      "observed": [
+        "RAM only",
+        "RAM only",
+        "VM store selected",
+        "Waiting for VM store    /    Edits in RAM",
+        "Waiting for VM store    /    Edits in RAM",
+        "Write unverified",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Conflict    /    Draft in RAM",
+        "Conflict    /    Draft in RAM"
+      ],
+      "disk_counters": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "board": "q35",
+      "keyboard": "i8042"
+    },
+    {
+      "accelerator": "tcg",
+      "case": "conflict",
+      "offline_ms": 802,
+      "draft": "sunrise",
+      "edits_with_socket_closed": [],
+      "requests": [
+        {
+          "op": "Q",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 0
+        },
+        {
+          "op": "W",
+          "store": 1,
+          "revision": 1,
+          "bytes": 3,
+          "read": 0
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 1
+        }
+      ],
+      "folder": [
+        [
+          "put",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ],
+        [
+          "directory synced",
+          "positron-00000001.txt"
+        ],
+        [
+          "read",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ]
+      ],
+      "writes": 1,
+      "write_reply": false,
+      "reads": 1,
+      "reopened": "sun",
+      "returned": "sin",
+      "worker_replacements": 1,
+      "obsolete_refused": false,
+      "observed": [
+        "RAM only",
+        "RAM only",
+        "VM store selected",
+        "Waiting for VM store    /    Edits in RAM",
+        "Waiting for VM store    /    Edits in RAM",
+        "Write unverified",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Conflict    /    Draft in RAM",
+        "Conflict    /    Draft in RAM"
+      ],
+      "disk_counters": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "board": "q35",
+      "keyboard": "i8042"
+    },
+    {
+      "accelerator": "kvm",
+      "case": "ack",
+      "offline_ms": 804,
+      "draft": "sunrise",
+      "edits_with_socket_closed": [
+        "sunrises",
+        "sunrise"
+      ],
+      "requests": [
+        {
+          "op": "Q",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 0
+        },
+        {
+          "op": "W",
+          "store": 1,
+          "revision": 1,
+          "bytes": 3,
+          "read": 0
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 1
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 2
+        }
+      ],
+      "folder": [
+        [
+          "put",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ],
+        [
+          "directory synced",
+          "positron-00000001.txt"
+        ],
+        [
+          "read",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ]
+      ],
+      "writes": 1,
+      "write_reply": true,
+      "reads": 2,
+      "reopened": "sun",
+      "returned": "sun",
+      "worker_replacements": 1,
+      "obsolete_refused": false,
+      "observed": [
+        "RAM only",
+        "RAM only",
+        "VM store selected",
+        "Waiting for VM store    /    Edits in RAM",
+        "Waiting for VM store    /    Edits in RAM",
+        "Write unverified",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Readback unavailable    /    Result unknown",
+        "Readback unavailable    /    Result unknown",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM"
+      ],
+      "disk_counters": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "board": "i440fx-uhci",
+      "keyboard": "usb"
+    },
+    {
+      "accelerator": "tcg",
+      "case": "ack",
+      "offline_ms": 802,
+      "draft": "sunrise",
+      "edits_with_socket_closed": [
+        "sunrises",
+        "sunrise"
+      ],
+      "requests": [
+        {
+          "op": "Q",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 0
+        },
+        {
+          "op": "W",
+          "store": 1,
+          "revision": 1,
+          "bytes": 3,
+          "read": 0
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 1
+        },
+        {
+          "op": "R",
+          "store": 1,
+          "revision": 1,
+          "bytes": 0,
+          "read": 2
+        }
+      ],
+      "folder": [
+        [
+          "put",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ],
+        [
+          "directory synced",
+          "positron-00000001.txt"
+        ],
+        [
+          "read",
+          1,
+          "27756f050e14a1cb1c1ee867f0eace9ea4d9fcb81b8bee089469f1ebd5fd7b17"
+        ]
+      ],
+      "writes": 1,
+      "write_reply": true,
+      "reads": 2,
+      "reopened": "sun",
+      "returned": "sun",
+      "worker_replacements": 1,
+      "obsolete_refused": false,
+      "observed": [
+        "RAM only",
+        "RAM only",
+        "VM store selected",
+        "Waiting for VM store    /    Edits in RAM",
+        "Waiting for VM store    /    Edits in RAM",
+        "Write unverified",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Readback unavailable    /    Result unknown",
+        "Readback unavailable    /    Result unknown",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Checking VM store    /    Edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM",
+        "Earlier revision verified  /  Current edits in RAM"
+      ],
+      "disk_counters": {
+        "stick": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        },
+        "internal": {
+          "wr_operations": 0,
+          "wr_bytes": 0,
+          "failed_wr_operations": 0,
+          "invalid_wr_operations": 0,
+          "unmap_operations": 0,
+          "failed_unmap_operations": 0,
+          "invalid_unmap_operations": 0
+        }
+      },
+      "board": "i440fx-uhci",
+      "keyboard": "usb"
+    }
+  ],
+  "smoke": false,
+  "screens": {
+    "compact.png": "d01a9e405c8289f2594cf335c562f911c40913a9045ed769c1ddff9958f0e29a",
+    "conflict.png": "1c74b6752237343e13b7fa10e5b6382640f527e9798887c766d89495a4d44e77",
+    "unknown.png": "4be646ede2aa9edd9be44c7c0f78a4e339d2a46769ed6d892049c90e96a0c581",
+    "verified.png": "cd06822812a5669d1b0a8ecc14cd6c3f6f7d573b6bdff8389294b1d22ac729a7",
+    "waiting.png": "209bcf59b7e76e79c8eaa80204cf2c570a3f028596d735b334203c83b6d92e7c"
+  }
+}

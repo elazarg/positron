@@ -7,10 +7,11 @@
 > The kernel is a stub. The OS is the operator's evolving, evidenced world.
 > Everything resident between them is optional cargo.
 
-**[What we're building next](PLAN.md#immediate-work)** · Keep a request
-to save `sun` alive while the user types `sunrise`, the store disappears
-and the decision worker changes. The [design](DESIGN.md) explains the
-operator's role. This guide covers what runs today.
+**[Current goal](PLAN.md#immediate-work)** · Keep one request alive on
+two computers. In [eight VM runs](bench/results/WORKSPACE.md#the-portable-scratchpad-keeps-one-revision)
+the portable scratchpad kept editing `sunrise` while a replaceable worker
+helped save the confirmed `sun`. The next test needs a real link between
+laptops. The [design](DESIGN.md) explains the operator's role.
 
 ## Start with portable POSITRON
 

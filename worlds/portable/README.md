@@ -13,6 +13,13 @@ the Predator starts its dashboard unless you press **P** at startup.
 Other machines start the portable map. Neither the published ZIP nor
 the two-file control needs a controller.
 
+## VM copy experiment
+
+A [separate preview](../../bench/portable_keep/README.md) adds a request to
+keep the current revision. The [recorded screens](../../bench/results/WORKSPACE.md#the-portable-scratchpad-keeps-one-revision)
+show the confirmed text, editable draft and next check. The preview
+runs only in disposable guests. The following commands use v0.13.6.
+
 ## Try it
 
 From the repository root, use Python, Clang and either the project Rust
