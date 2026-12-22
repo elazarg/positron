@@ -64,6 +64,53 @@ original bytes and recorded zero writes or discards through the check.
 [Repeat the comparison](../../worlds/portable/README.md#platform-boundary)
 without a physical reboot.
 
+## Independent emulation
+
+**23 December 2026.** The [same v0.13.6 ZIP](portable-boot/independent-v1/runs.json)
+ran in two PC emulators. All 14 application sessions retained `sun`
+through refresh and accepted `rise` to produce `sunrise`. Two additional
+boots tested firmware behavior without starting POSITRON.
+
+### Same QEMU board, different firmware
+
+Each row ran under both KVM and TCG on i440FX with EHCI, VGA at
+1280 × 1024, a USB keyboard and the same 64 MiB MBR image. QEMU
+confirmed which pointing device was present. The runner read the driver
+status, sent a click where possible and checked the Bluetooth card.
+
+| Pointer | OVMF | U-Boot |
+| --- | --- | --- |
+| None | Available · INPUT SERVICE | Available · NOT REPORTED |
+| USB mouse | Active · INPUT RECEIVED · clicked | Available · NOT REPORTED · no click |
+| USB tablet | Available · INPUT SERVICE · no click | Available · NOT REPORTED · no click |
+
+With the mouse attached, both systems loaded the driver file. Only
+OVMF showed a binding. This narrows the difference to the path before
+input reaches the workspace. It does not explain which firmware service
+is missing. The full-speed hub from the earlier xHCI test was incompatible
+with this QEMU EHCI configuration and is excluded. No guest disk writes
+or discards were recorded during these 12 boots.
+
+### Bochs text console
+
+Bochs 2.8 ran a Haswell CPU model and the smaller OVMF 2022.02 ROM.
+Both UHCI USB and ATA boot paths reached the text console. On each,
+the serial input selected Processor, edited the note, visited the device
+list, refreshed it and resumed typing. The driver panel said **Needs
+graphics**. This is an independent test of the text path. Graphical
+input and the ThinkPad touchpad remain unverified here.
+
+Each Bochs guest had one disposable disk. The USB image stayed byte
+identical. The ATA image gained a 10,367-byte `NvVars` file. The same
+difference appeared when the boot executable was renamed and firmware
+started its internal shell instead. All three kit files retained their
+contents. These comparisons show final disk bytes. Bochs did not supply
+the write counters used in QEMU. The result applies to this firmware
+and disk configuration.
+
+[Run the comparison](../portable_boot/README.md) or inspect the
+[recorded console transcripts](portable-boot/independent-v1/runs.json).
+
 ## Portable startup and driver files
 
 The [installer](../../tools/boot_cycle/drivers.py) changed five files

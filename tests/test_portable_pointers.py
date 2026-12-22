@@ -67,3 +67,65 @@ class PointerEvidence(unittest.TestCase):
                         r["after"],
                         "INPUT RECEIVED" if name in clicked else "INPUT SERVICE",
                     )
+
+
+class IndependentEvidence(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.record = json.loads((RESULTS / "independent-v1/runs.json").read_text())
+
+    def test_same_kit_and_board_across_firmware(self):
+        kit = json.loads((RESULTS / "v0.13.6/kit.json").read_text())
+        for field in ("version", "kit", "efi_sha256", "files"):
+            self.assertEqual(self.record[field], kit[field])
+        rows = self.record["graphics"]
+        self.assertCountEqual(
+            [(r["accelerator"], r["firmware"], r["profile"]) for r in rows],
+            product(
+                ("kvm", "tcg"), ("OVMF", "U-Boot"), ("none", "usb-mouse", "usb-tablet")
+            ),
+        )
+        for r in rows:
+            with self.subTest(row=r):
+                self.assertEqual(r["board"], ["pc", "usb-ehci", "VGA"])
+                self.assertEqual(r["screen"], [1280, 1024])
+                self.assertEqual(r["draft"], "sunrise")
+                self.assertEqual(r["disk_writes_or_discards"], 0)
+                self.assertEqual(bool(r["device"]), r["profile"] != "none")
+                ovmf = r["firmware"] == "OVMF"
+                active = ovmf and r["profile"] == "usb-mouse"
+                idle = "INPUT SERVICE" if ovmf else "NOT REPORTED"
+                self.assertEqual(r["mouse_driver"], "Active" if active else "Available")
+                self.assertEqual(r["initial"], "USB BOOT MOUSE" if active else idle)
+                self.assertEqual(r["after"], "INPUT RECEIVED" if active else idle)
+                self.assertIs(r["click"], active)
+
+    def test_bochs_transcripts_and_firmware_controls(self):
+        rows = self.record["text"]
+        self.assertCountEqual(
+            [(r["medium"], r["control"]) for r in rows],
+            product(("usb", "ata"), (False, True)),
+        )
+        for r in rows:
+            usb = r["medium"] == "usb"
+            lines = r["console"]
+            log = "\n".join(lines)
+            self.assertIn("/USB(" if usb else "/Ata(", log)
+            self.assertTrue(r["kit_contents_unchanged"])
+            self.assertIs(r["boot_disk_unchanged"], usb)
+            self.assertEqual(r["NvVars_bytes"], 0 if usb else 10367)
+            if r["control"]:
+                self.assertIn("failed to load", log)
+                self.assertIn("EFI Internal Shell", log)
+                self.assertNotIn("POSITRON", log)
+                self.assertIsNone(r["draft"])
+            else:
+                self.assertIn("TEXT CONSOLE", log)
+                self.assertIn("Needs graphics", log)
+                self.assertIn("PROCESSOR   x86-64", log)
+                self.assertEqual(log.count("DEVICE LIST"), 2)
+                self.assertEqual(
+                    [line for line in lines if line in {"sun", "sunrise"}],
+                    ["sun", "sun", "sunrise"],
+                )
+                self.assertEqual(r["draft"], "sunrise")

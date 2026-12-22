@@ -9,7 +9,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from bench.portable_boot.guest import BOARDS, guest
-from bench.portable_boot.observe import GREEN, WHITE, Screen, wait
+from bench.portable_boot.observe import CYAN, GREEN, WHITE, Screen, wait
 from harness.x86_boot import OVMF
 from tools import build_x86, kloc, portable, x86_media
 
@@ -120,15 +120,34 @@ def absolute_sequence(vm, out):
     }
 
 
-def exercise(image, accel, name, out):
+def driver_status(vm):
+    vm.press("d")
+
+    def label(screen):
+        y = 97 + (screen.h - 360) // 5
+        for name, color in (("Active", GREEN), ("Available", CYAN)):
+            if screen.says(268, y, name, color, 2):
+                return name
+        return None
+
+    visible = wait(vm.capture, label, "USB driver status")
+    vm.press("esc")
+    wait(vm.capture, Screen.home, "back from drivers")
+    return label(visible)
+
+
+def exercise(image, accel, name, out, *, firmware_pc=None, rom=None):
     keyboard = "i8042" if name == "ps2" else "usb"
     size = (1280, 800) if name == "nec-mouse" else FIXTURES.get(name, (1024, 768))
     board = SECOND_BOARD if name == "nec-mouse" else BOARDS["q35"]
+    if firmware_pc:
+        board, size = firmware_pc, (1280, 1024)
     with guest(
         image,
         accel,
         *size,
         board=board,
+        rom=rom,
         keyboard=keyboard,
         pointing=DEVICES.get(name, ()),
     ) as vm:
@@ -146,6 +165,9 @@ def exercise(image, accel, name, out):
             "board": board,
             "initial": card(first),
         }
+        if firmware_pc:
+            row["firmware"] = "U-Boot" if rom else "OVMF"
+            row["mouse_driver"] = driver_status(vm)
         vm.press("esc", "s", "u", "n", "esc")
         wait(vm.capture, Screen.home, "return from note")
         if name in FIXTURES:
@@ -173,7 +195,11 @@ def exercise(image, accel, name, out):
             if not end.home():
                 raise ValueError("Lost the map")
             row.update(after=card(end), click=end.selected("BLUETOOTH"))
-            if name in ("usb-mouse", "hub-mouse", "nec-mouse") and not row["click"]:
+            if (
+                rom is None
+                and name in ("usb-mouse", "hub-mouse", "nec-mouse")
+                and not row["click"]
+            ):
                 raise ValueError("Missing USB positive control")
         vm.press("r", "2")
         wait(vm.capture, lambda s: s.selected("PROCESSOR"), "keyboard fallback")

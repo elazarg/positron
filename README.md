@@ -38,7 +38,9 @@ the keyboard and menus worked. The touchpad produced an intermittent
 pointer at the upper left. Reliable movement and clicking remain open.
 In the [VM comparison](bench/results/PORTABLE-BOOT.md#pointer-diversity),
 even a PC with no pointing device showed **INPUT SERVICE**. A click
-on a card is a stronger check.
+on a card is a stronger check. The [same kit in Bochs and QEMU](bench/results/PORTABLE-BOOT.md#independent-emulation)
+kept a draft through refresh in both text and graphical sessions.
+Only OVMF delivered a USB mouse click in the QEMU firmware comparison.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)

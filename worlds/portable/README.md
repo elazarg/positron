@@ -166,6 +166,10 @@ application to supply absolute coordinates. Compare a tap on Processor
 with a release at zero in `origin.png`. These test files stay off the
 portable stick.
 
+For [a second emulator and a firmware comparison](../../bench/portable_boot/README.md),
+use the same ZIP on Bochs and QEMU. Bochs tests text interaction via a
+serial console. QEMU tests graphical selection with OVMF and U-Boot.
+
 Input may come from the firmware keyboard, a relative or absolute
 pointer, or one available USB HID boot mouse. The optional mouse path
 checks the interface and endpoint before requesting boot protocol. It

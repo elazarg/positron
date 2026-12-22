@@ -41,7 +41,10 @@ discards that draft. The physical test must keep the workspace running.
 **Physical baseline.** The [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot)
 showed working menus and keyboard input. Touchpad tracking failed.
 Use the [pointer comparison](bench/results/PORTABLE-BOOT.md#pointer-diversity)
-to check discovery, clicks and keyboard fallback independently. Capture
+to check discovery, clicks and keyboard fallback independently.
+[Bochs and QEMU](bench/results/PORTABLE-BOOT.md#independent-emulation)
+both kept the draft through refresh. The next pointer comparison needs
+a second graphical implementation with observable absolute input. Capture
 the actual press and release coordinates before changing touchpad behavior.
 Batch remaining ThinkPad checks into the next convenient boot to avoid
 interrupting other work.
