@@ -1,11 +1,14 @@
 /* Dedicated QEMU UART, never part of the USB kit. The disposable host peer
- * supplies an ordered stream of type, store, revision, LE16 length, LE16 read number, bytes.
+ * supplies an ordered stream of type, store, revision, LE16 length, LE16 read number,
+ * LE64 public attachment ID, bytes.
  * Service withdrawal is explicit. A lost frame boundary ends the trial. */
 #include "preview.h"
 
-enum { PORT = 0x2e8, HEADER = 7, STORE = 1, GRACE = 300 };
+enum { PORT = 0x2e8, HEADER = 15, STORE = 1, GRACE = 300 };
 struct keep request_copy = {.worker = {local_choice}};
 static unsigned char rx[HEADER + MAX_TEXT], tx[HEADER + MAX_TEXT];
+static unsigned long long binding;
+int folder_changed;
 static unsigned received, sent, length, grace, replaced, refused, read_number;
 
 static unsigned char input(unsigned short port) {
@@ -24,11 +27,14 @@ static void send(char type) {
     if (type == 'R') ++read_number;
     tx[0] = type;
     tx[1] = k->destination;
-    tx[2] = k->revision;
+    if (type == 'H') binding = 0;
+    tx[2] = type == 'H' ? 0 : k->revision;
     tx[3] = n;
     tx[4] = n >> 8;
-    tx[5] = read_number;
-    tx[6] = read_number >> 8;
+    tx[5] = type == 'R' ? read_number : 0;
+    tx[6] = type == 'R' ? read_number >> 8 : 0;
+    for (unsigned i = 0; i < 8; ++i)
+        tx[7 + i] = binding >> (8 * i);
     for (unsigned i = 0; i < n; ++i)
         tx[HEADER + i] = k->snapshot.text[i];
     sent = 0;
@@ -44,8 +50,24 @@ const char *worker_status(void) {
 unsigned copy_key(const struct desktop *d, unsigned scan) {
     struct keep *k = &request_copy;
     if (d->view != NOTE) return UNCHANGED;
-    if (scan == 12 && select_store(k)) return REDRAW; /* F2 */
-    if (scan == 13 && confirm_copy(k, &d->draft)) {
+    if (scan == 12 && select_store(k)) { /* F2 */
+        if (!k->destination) {
+            folder_changed = 0;
+            offer(k, 0, 0);
+            send('H');
+        }
+        return REDRAW;
+    }
+    if (scan == 15 && sent == length && k->state == IDLE) {
+        offer(k, 0, 0);
+        send('H');
+        return REDRAW;
+    }
+    if (scan == 15 && sent == length && (k->state == QUEUED || k->state == UNCERTAIN)) {
+        send('Q'); /* F5 refreshes availability. It never resets the attempt. */
+        return REDRAW;
+    }
+    if (scan == 13 && !folder_changed && confirm_copy(k, &d->draft)) {
         send('Q');
         return REDRAW;
     }
@@ -63,9 +85,20 @@ unsigned copy_key(const struct desktop *d, unsigned scan) {
 static unsigned receive(unsigned n) {
     struct keep *k = &request_copy;
     unsigned number = rx[5] | rx[6] << 8;
-    if (rx[0] == 'O' && !n && !number) {
-        offer(k, rx[1] == STORE ? STORE : 0, rx[2]);
+    unsigned long long id = 0;
+    for (unsigned i = 0; i < 8; ++i)
+        id |= (unsigned long long)rx[7 + i] << (8 * i);
+    if (rx[0] == 'X' && !n && !number) {
+        folder_changed = 1;
+        offer(k, 0, 0);
+    } else if (rx[0] == 'O' && !n && !number) {
+        int available = rx[1] == STORE && id;
+        if (!k->destination && available) binding = id;
+        folder_changed = available && id != binding;
+        offer(k, available && !folder_changed ? STORE : 0, rx[2]);
         grace = 0;
+    } else if (!binding || id != binding) {
+        return UNCHANGED;
     } else if (rx[0] == 'A' && !n && !number && rx[1] == STORE && rx[2] == k->revision &&
                k->state == SENT && sent == length) {
         grace = 0; /* A receipt permits an early check. It cannot verify data. */
@@ -86,6 +119,7 @@ unsigned copy_tick(void) {
         output(PORT + 3, 3);
         output(PORT + 2, 7);
         started = 1;
+        send('H');
     }
     struct keep *k = &request_copy;
     unsigned change = UNCHANGED;

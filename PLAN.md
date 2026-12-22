@@ -24,12 +24,16 @@ discards that draft. The physical test must keep the workspace running.
    kept `sunrise` editable for a minute offline. One copy of `sun` survived
    loss of the reply and two worker changes. A fresh process reopened it.
    Readback controls showed uncertainty and conflict. The guest uses a
-   dedicated virtual serial port and one temporary folder per boot.
+   dedicated virtual serial port. A [second trial](bench/results/WORKSPACE.md#returning-to-the-selected-folder)
+   recovered the selected folder across socket changes and refused a
+   replacement at the same name. The interactive command can publish
+   one confirmed revision into an empty Linux folder.
 3. **Physical copy · next.** First check that typing survives a dropped link.
    Try the [Bluetooth observer](bench/input_radio/README.md) as transport
    for a separate revision service. It has no save operation today.
-   Use synthetic text on this unencrypted link. Bind the selected folder
-   across reconnects and refuse a different attachment. Repeat step 2
+   Use synthetic text on this unencrypted link. Carry the [folder
+   service](bench/portable_keep/service.py) over a separate message type.
+   Check attachment changes and interrupted messages on that link. Repeat step 2
    with a temporary ThinkPad folder and reopen the copy from a second
    process. Keep the Windows drive out of discovery, storage, checks
    and recovery.

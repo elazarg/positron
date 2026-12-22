@@ -1,4 +1,4 @@
-"""Run the portable EFI locally in a disposable PC. Closing it loses the note."""
+"""Run the portable EFI locally in a disposable PC. Edits stay in RAM unless confirmed in the copy preview."""
 
 import argparse
 import shutil
@@ -43,10 +43,25 @@ def main(argv=None):
     parser.add_argument(
         "--console", action="store_true", help="Use the terminal in place of graphics"
     )
+    parser.add_argument(
+        "--keep-in",
+        type=Path,
+        metavar="FOLDER",
+        help="Use the Linux VM preview with one existing empty folder for a confirmed revision",
+    )
     args = parser.parse_args(argv)
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         firmware(work)
+        if args.keep_in is not None:
+            from bench.portable_keep.preview import run
+
+            try:
+                return run(work, args.accel, args.console, args.keep_in)
+            except (ValueError, OSError) as error:
+                parser.error(str(error))
+            except KeyboardInterrupt:
+                return 130
         _, image, _, _ = portable.distribution()
         (work / "usb.img").write_bytes(image)
         print(

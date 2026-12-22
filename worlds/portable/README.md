@@ -15,10 +15,11 @@ the two-file control needs a controller.
 
 ## VM copy experiment
 
-A [separate preview](../../bench/portable_keep/README.md) adds a request to
-keep the current revision. The [recorded screens](../../bench/results/WORKSPACE.md#the-portable-scratchpad-keeps-one-revision)
-show the confirmed text, editable draft and next check. The preview
-runs only in disposable guests. The following commands use v0.13.6.
+Use `./positron world portable --keep-in "$folder"` on Linux to try
+the [one-revision preview](../../bench/portable_keep/README.md#try-a-note).
+Choose an existing empty folder. The [recorded screens](../../bench/results/WORKSPACE.md#returning-to-the-selected-folder)
+show what happens when a different folder appears at the selected path.
+Only this option runs v0.13.16-vm. The ordinary launch and kit use v0.13.6.
 
 ## Try it
 

@@ -9,13 +9,17 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import Mock
 
+from bench.operator.note_folder import ObservedFolder
 from bench.portable_boot.guest import WRITES
-from bench.portable_keep import build
-from bench.portable_keep.__main__ import HEADER, receive
+from bench.portable_keep import build, preview
+from bench.portable_keep.__main__ import Store
+from bench.portable_keep.service import HEADER, HELLO, Frame, Service
+from tests.git_history import require_revision
 from tools import build_x86, kloc, portable
 
 ROOT = build_x86.ROOT
-RESULTS = ROOT / "bench/results/workspace/portable-keep-v1"
+RESULTS = ROOT / "bench/results/workspace/portable-keep-v2"
+FIRST = "b85204d787bea016c3a852c6881ba3bebcf3e82d"
 
 
 class Local(unittest.TestCase):
@@ -44,26 +48,111 @@ class Local(unittest.TestCase):
             subprocess.run([exe], check=True, timeout=10)
 
     def test_fragmented_wrong_or_truncated_request(self):
-        raw = HEADER.pack(b"W", 1, 1, 3, 0) + b"sun"
+        expected = Frame(b"W", 47, data=b"sun")
+        raw = expected.encode()
         stream = Mock()
-        stream.recv.side_effect = [raw[:3], raw[3:8], raw[8:]]
-        self.assertEqual(receive(stream, b"W", b"sun"), raw)
-        for parts in ([raw[:-1], b""], [raw[:-1] + b"z"], [b"W" + bytes(9)]):
+        stream.recv.side_effect = [raw[:3], raw[3:8], raw[8:15], raw[15:16], raw[16:]]
+        self.assertEqual(Frame.receive(stream), expected)
+        for parts in ([raw[:15], raw[15:-1], b""], [raw[:5], b""]):
             stream.recv.side_effect = parts
-            with self.assertRaises(ValueError):
-                receive(stream, b"W", b"sun")
+            with self.assertRaises(EOFError):
+                Frame.receive(stream)
+        stream.recv.side_effect = [HEADER.pack(b"W", 1, 1, 4097, 0, 47)]
+        with self.assertRaisesRegex(ValueError, "Oversized"):
+            Frame.receive(stream)
+        mock = Mock(port=stream)
+        mock.service.binding = 47
+        stream.recv.side_effect = [raw[:15], b"sin"]
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            Store.expect(mock, b"W", b"sun")
+
+    def test_folder_requires_current_selection_and_one_dispatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = ObservedFolder(Path(tmp) / "selected")
+            self.addCleanup(folder.close)
+            service = Service(folder)
+            key = service.binding
+            self.assertEqual(service.reply(HELLO), Frame(b"O", key, 0))
+            data = b"a" * 4096
+            write = Frame(b"W", key, data=data)
+            self.assertEqual(service.reply(write).op, b"X")
+            self.assertEqual(service.reply(Frame(b"Q", key)).op, b"O")
+            for wrong in (
+                Frame(b"W", 0, data=data),
+                Frame(b"W", key, 2, data=data),
+                Frame(b"W", key, data=data, slot=2),
+            ):
+                self.assertEqual(service.reply(wrong).op, b"X")
+            with self.assertRaisesRegex(ValueError, "Oversized"):
+                service.reply(Frame(b"W", key, data=data + b"."))
+            self.assertFalse(folder.puts)
+            self.assertEqual(service.reply(write).op, b"A")
+            self.assertEqual(service.reply(write).op, b"X")
+            self.assertEqual(folder.puts, [1])
+            self.assertEqual(
+                service.reply(Frame(b"R", key, number=9)),
+                Frame(b"D", key, number=9, data=data),
+            )
+            self.assertEqual(Service(folder).reply(write).op, b"X")
+
+    def test_failed_sync_permits_only_a_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = ObservedFolder(Path(tmp))
+            self.addCleanup(folder.close)
+            service = Service(folder)
+            key = service.binding
+            service.reply(Frame(b"Q", key))
+            folder._sync_directory = Mock(side_effect=OSError("sync interrupted"))
+            request = Frame(b"W", key, data=b"blue")
+            self.assertEqual(service.reply(request), Frame(b"O", 0, 0, slot=0))
+            self.assertEqual(service.reply(request).op, b"X")
+            self.assertEqual(service.reply(Frame(b"R", key, number=1)).data, b"blue")
+            self.assertEqual(folder.puts, [1])
+
+    def test_replacement_between_offer_and_dispatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "selected"
+            folder = ObservedFolder(path)
+            self.addCleanup(folder.close)
+            service = Service(folder)
+            service.reply(Frame(b"Q", service.binding))
+            path.rename(Path(tmp) / "old")
+            path.mkdir()
+            self.assertEqual(
+                service.reply(Frame(b"W", service.binding, data=b"red")).op, b"X"
+            )
+            self.assertFalse(folder.puts)
+            self.assertFalse(list(path.iterdir()))
+            self.assertFalse(list((Path(tmp) / "old").iterdir()))
+
+    def test_preview_refuses_missing_or_occupied_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "folder"
+            with self.assertRaisesRegex(ValueError, "existing empty"):
+                preview.run(Path(tmp), "tcg", False, path)
+            path.mkdir()
+            (path / "other").write_bytes(b"keep")
+            with self.assertRaisesRegex(ValueError, "empty folder"):
+                preview.run(Path(tmp), "tcg", False, path)
+            self.assertEqual((path / "other").read_bytes(), b"keep")
 
 
 class Evidence(unittest.TestCase):
+    directory = RESULTS
+    version = build.VERSION
+
     @classmethod
     def setUpClass(cls):
-        cls.record = json.loads((RESULTS / "trial.json").read_text())
+        cls.record = json.loads((cls.directory / "trial.json").read_text())
+
+    def snapshot(self):
+        return build.sources()
 
     def test_exact_guest_sources_budget_and_unchanged_standalone_kit(self):
-        files = build.sources()
+        files = self.snapshot()
         info = self.record["build"]
         self.assertFalse(self.record["smoke"])
-        self.assertEqual(info["version"], build.VERSION)
+        self.assertEqual(info["version"], self.version)
         self.assertEqual(
             info["inputs"], {k: sha256(v).hexdigest() for k, v in files.items()}
         )
@@ -88,9 +177,14 @@ class Evidence(unittest.TestCase):
             "unknown.png",
             "conflict.png",
         }
+        if self.directory == RESULTS:
+            names.update({"changed.png", "restored.png"})
         self.assertEqual(
             self.record["screens"],
-            {name: sha256((RESULTS / name).read_bytes()).hexdigest() for name in names},
+            {
+                name: sha256((self.directory / name).read_bytes()).hexdigest()
+                for name in names
+            },
         )
 
     def test_recovery_and_controls_on_both_accelerators(self):
@@ -168,3 +262,50 @@ class Evidence(unittest.TestCase):
                     r["disk_counters"],
                     {name: dict.fromkeys(WRITES, 0) for name in ("stick", "internal")},
                 )
+
+
+class FirstTrial(Evidence):
+    directory = RESULTS.with_name("portable-keep-v1")
+    version = "v0.13.15-vm"
+
+    def snapshot(self):
+        require_revision(self, FIRST)
+        return {
+            name: portable._pins(b"", b"")
+            if name == "pins.c"
+            else subprocess.check_output(["git", "show", FIRST + ":" + name], cwd=ROOT)
+            for name in self.record["build"]["inputs"]
+        }
+
+
+class Attachments(unittest.TestCase):
+    def test_same_path_number_and_bytes_still_require_the_selected_folder(self):
+        rows = json.loads((RESULTS / "trial.json").read_text())["attachments"]
+        self.assertEqual([r["accelerator"] for r in rows], ["kvm", "tcg"])
+        for r, word in zip(rows, ("cedar", "willow"), strict=True):
+            self.assertEqual(r["reconnections"], 3)
+            self.assertEqual(r["confirmed"], word)
+            self.assertEqual(r["draft"], word + "tree")
+            self.assertEqual(r["replacement"], [])
+            digest = sha256(word.encode()).hexdigest()
+            self.assertEqual(
+                r["folder"],
+                [
+                    ["put", 1, digest],
+                    ["directory synced", "positron-00000001.txt"],
+                    ["read", 1, digest],
+                ],
+            )
+            self.assertEqual(
+                r["exchange"],
+                [list(v) for v in ("HO", "QX", "QX", "QO", "WA", "RX", "QO", "RD")],
+            )
+            self.assertEqual(
+                r["observed"],
+                ["Folder changed    /    Draft in RAM"] * 3
+                + ["Checking VM store    /    Edits in RAM"] * 2
+                + [
+                    "Folder changed    /    Result unknown",
+                    "Earlier revision verified  /  Current edits in RAM",
+                ],
+            )

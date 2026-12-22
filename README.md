@@ -8,10 +8,10 @@
 > Everything resident between them is optional cargo.
 
 **[Current goal](PLAN.md#immediate-work)** · Keep one request alive on
-two computers. In [eight VM runs](bench/results/WORKSPACE.md#the-portable-scratchpad-keeps-one-revision)
-the portable scratchpad kept editing `sunrise` while a replaceable worker
-helped save the confirmed `sun`. The next test needs a real link between
-laptops. The [design](DESIGN.md) explains the operator's role.
+two computers. The [VM preview](bench/results/WORKSPACE.md#returning-to-the-selected-folder)
+lets you keep typing while a replaceable worker checks a confirmed copy.
+It waits if the selected folder changes. The next test needs a real
+link between laptops. The [design](DESIGN.md) explains the operator's role.
 
 ## Start with portable POSITRON
 
@@ -20,7 +20,9 @@ point for PC bring-up. On an x86-64 UEFI machine it can display the
 hardware it sees, distinguish reported interfaces from working input,
 and let you type a note without a connection to another computer.
 **Tab** opens the device list. **Esc** opens or closes the scratchpad.
-**D** shows available drivers. A note lives only in the current session.
+**D** shows available drivers. Notes live in RAM by default.
+To keep one confirmed revision on Linux, [try the VM with an empty
+folder](bench/portable_keep/README.md#try-a-note) using `--keep-in`.
 
 On Linux with QEMU, OVMF and the [build tools](worlds/portable/README.md#try-it),
 try the same EFI application in a window, or add `--console` to use

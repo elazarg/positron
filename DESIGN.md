@@ -213,8 +213,16 @@ It never searches other volumes. The [guest harness](bench/results/PORTABLE-BOOT
 exercises the same image on different emulated PCs.
 
 Storage authority also belongs to the environment. The released
-workspace has no storage provider. The preview uses a disposable
-Linux folder outside the VM. Firmware may persist its own
+workspace has no storage provider. In the opt-in VM preview the
+[Linux service](bench/portable_keep/service.py) retains the selected
+directory descriptor and checks its identity against the selected path.
+File operations stay relative to the descriptor. The guest records a
+public attachment identifier when the user selects a destination.
+The service checks it on requests and the guest checks it on responses.
+Changing workers or sockets preserves the attachment. Restarting the
+service creates a new one. The experiment assumes a trusted VM link.
+
+Firmware may persist its own
 variables to a disk before an application starts. A requirement to
 exclude the internal disk altogether needs an environment where that
 disk is absent. The [firmware comparison](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)

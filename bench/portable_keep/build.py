@@ -4,7 +4,7 @@ from hashlib import sha256
 
 from tools import build_x86, kloc, portable, x86_media
 
-VERSION = "v0.13.15-vm"
+VERSION = "v0.13.16-vm"
 EXTRA = (
     "worlds/portable/keep.c",
     "worlds/portable/keep.h",

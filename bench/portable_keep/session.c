@@ -7,6 +7,13 @@
 #include "text.c"
 
 struct message progress(const struct keep *k, const struct note *draft) {
+    if (folder_changed && k->state == UNCERTAIN)
+        return (struct message){"Folder changed    /    Result unknown",
+                                "F5  Recheck the original folder. No repeat write."};
+    if (folder_changed && (k->state == SELECTED || k->state == QUEUED || k->state == IDLE))
+        return (struct message){"Folder changed    /    Draft in RAM",
+                                k->state == SELECTED ? "F2  Cancel selection" :
+                                "Restore the selected folder. F5  Check again"};
     switch (k->state) {
     case IDLE:
         return (struct message){"RAM only", k->peer && !k->head ? "F2  Select VM store"
@@ -18,7 +25,7 @@ struct message progress(const struct keep *k, const struct note *draft) {
                                 "F3  Keep this revision      F2  Cancel"};
     case QUEUED:
         return (struct message){"Waiting for VM store    /    Edits in RAM",
-                                "Next check   Same store, still empty"};
+                                "Next check   Same store, still empty. F5  Check again"};
     case SENT:
         return (struct message){"Write unverified    /    Edits in RAM",
                                 "Next check   Read revision 1 from VM store"};
@@ -27,7 +34,7 @@ struct message progress(const struct keep *k, const struct note *draft) {
                                 "Next check   Compare revision 1 with the confirmed text"};
     case UNCERTAIN:
         return (struct message){"Readback unavailable    /    Result unknown",
-                                "Next check   Read revision 1 on reconnect. No repeat write."};
+                                "Next check   Read revision 1 on reconnect. F5  Check again"};
     case DIFFERENT:
         return (struct message){"Conflict    /    Draft in RAM",
                                 "Inspect VM store before saving. No further writes."};

@@ -1,5 +1,52 @@
 # One workspace across different environments
 
+## Returning to the selected folder
+
+On 22 December 2026 **v0.13.16-vm passed ten boots** under KVM and TCG.
+The [record](workspace/portable-keep-v2/trial.json) includes the original
+eight cases repeated with the new protocol and two new folder swaps.
+The VM application counted 1,940 lines and 33,792 bytes. The published
+application and mouse driver still match their v0.13.6 hashes.
+
+| Check | KVM | TCG |
+| --- | --- | --- |
+| Graphics and lost receipt | 60,059 ms offline | 60,036 ms offline |
+| Text and failed first read | 60,035 ms offline | 60,041 ms offline |
+| Different readback | Conflict | Conflict |
+| Disconnected after receipt | Unknown, then verified | Unknown, then verified |
+| Original folder restored | `cedar` verified, `cedartree` in RAM | `willow` verified, `willowtree` in RAM |
+
+The [folder swap](../portable_keep/binding.py) runs the service used by
+the interactive command. In each guest the runner replaced the folder
+after confirmation, keeping the same path. The service refused the
+request. The runner closed the socket, typed `tree` and changed workers.
+A new service on the same slot got a different attachment ID. Neither
+directory received a file. [The guest asked for the original folder](workspace/portable-keep-v2/changed.png).
+
+After the next reconnect the original service published once. The
+runner switched directories again before readback. This time it placed
+identical bytes under the same filename in the replacement directory.
+The guest ignored a matching reply with the second service's ID.
+The original service reported the change without reading either
+file. The [verified result](workspace/portable-keep-v2/restored.png)
+required a third reconnect and a new read of the selected directory.
+Each original service recorded one put and one read. The alternate
+services recorded neither. The guest disk checks passed in all ten boots.
+
+The [interactive command](../portable_keep/README.md#try-a-note) also
+ran under KVM in a QEMU window on an isolated X display and through a
+pseudo-terminal. The first kept `violet` while the draft reached
+`violetsky`. The second kept `lilac`. Both files were readable after
+QEMU closed. These were separate manual command checks outside the ten
+recorded boots. Only disposable directories and synthetic notes were used.
+
+[Run the matrix](../portable_keep/README.md#reproduce). The service
+keeps the selected directory open within one process. A new process
+gets a new ID even when it opens the same folder. These IDs distinguish
+attachments on a trusted link. They establish no remote identity.
+Recovery after host restart, interrupted frames, power loss and a
+physical Bluetooth transport remain untested.
+
 ## The portable scratchpad keeps one revision
 
 On 22 December 2026 **v0.13.15-vm passed eight boots**. The

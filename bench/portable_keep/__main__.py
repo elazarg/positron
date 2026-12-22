@@ -4,7 +4,6 @@ import argparse
 import json
 import select
 import socket
-import struct
 import subprocess
 import sys
 import time
@@ -16,10 +15,11 @@ from pathlib import Path
 from bench.operator.note_folder import ObservedFolder
 from bench.portable_boot.guest import WRITES, guest
 from bench.portable_boot.observe import CYAN, DIM, WHITE, wait
+from bench.portable_keep.binding import switched
 from bench.portable_keep.build import VERSION, build
+from bench.portable_keep.service import HELLO, Frame, Service
 from tools import portable
 
-HEADER = struct.Struct("<cBBHH")
 WAITING = "Waiting for VM store    /    Edits in RAM"
 VERIFIED = "Earlier revision verified  /  Current edits in RAM"
 REJECTED = "Worker replaced    /    Stale proposal refused"
@@ -31,37 +31,31 @@ def require(claim, message):
         raise ValueError(message)
 
 
-def receive(port, op, data=b"", number=0):
-    expected = HEADER.pack(op, 1, 1, len(data), number) + data
-    actual = b""
-    while len(actual) < len(expected):
-        part = port.recv(len(expected) - len(actual))
-        require(part, "Truncated request")
-        actual += part
-    require(actual == expected, f"Expected {expected!r}, got {actual!r}")
-    return actual
-
-
 class Store:
     """One disposable, create-only revision. Record exactly what crossed the socket."""
 
     def __init__(self, work, folder):
+        self.service = Service(folder)
         self.folder = folder
         self.path = folder.path / folder.filename(1)
         self.endpoint = str(work / "copy.sock")
         self.requests = []
+        self.connections = 0
         self.connect()
 
     def connect(self):
         self.port = socket.socket(socket.AF_UNIX)
         self.port.settimeout(10)
         self.port.connect(self.endpoint)
+        self.connections += 1
 
     def close(self):
         self.port.close()
 
     def packet(self, op, store=1, rev=0, data=b"", number=0):
-        self.port.sendall(HEADER.pack(op, store, rev, len(data), number) + data)
+        self.port.sendall(
+            Frame(op, self.service.binding, rev, number, data, store).encode()
+        )
 
     def offer(self):
         offer = self.folder.probe()
@@ -69,19 +63,22 @@ class Store:
         self.packet(b"O", rev=offer.require_head())
 
     def expect(self, op, data=b"", number=0):
-        raw = receive(self.port, op, data, number)
-        tag, store, revision, length, seq = HEADER.unpack_from(raw)
+        frame = Frame.receive(self.port)
+        require(
+            frame == Frame(op, self.service.binding, number=number, data=data),
+            f"Unexpected {op!r} request",
+        )
         self.requests.append(
             {
-                "op": tag.decode(),
-                "store": store,
-                "revision": revision,
-                "bytes": length,
-                "read": seq,
+                "op": frame.op.decode(),
+                "store": frame.slot,
+                "revision": frame.revision,
+                "bytes": len(frame.data),
+                "read": frame.number,
             }
         )
-        if tag == b"W":
-            self.folder.put(revision, raw[HEADER.size :])
+        if frame.op == b"W":
+            self.folder.put(frame.revision, frame.data)
 
     def quiet(self, seconds):
         require(
@@ -152,6 +149,7 @@ def exercise(vm, store, image, accel, case, seconds, out):
         console(vm, "TEXT CONSOLE", VERSION.upper(), timeout=40)
     else:
         wait(vm.capture, lambda s: s.home(VERSION), "home", 40)
+    require(Frame.receive(store.port) == HELLO, "No initial offer request")
     vm.press("esc", *"sun", "f3")
     visible("sun", "RAM only", "Waiting for an empty VM store.")
     store.offer()
@@ -291,6 +289,8 @@ def run(image, accel, case, seconds, out):
         closing(ObservedFolder(vm.work / "store", trace=[])) as folder,
         closing(Store(vm.work, folder)) as store,
     ):
+        if case == "binding":
+            return switched(vm, store, image, accel, out)
         result = exercise(vm, store, image, accel, case, seconds, out)
         result.update(board=board, keyboard=keyboard)
         print(accel, case, result["observed"][-1], flush=True)
@@ -318,11 +318,17 @@ def main():
             for case in ("graphics", "text", "conflict", "ack")
             for accel in ("kvm", "tcg")
         ]
+        bindings = [
+            pool.submit(run, image, accel, "binding", 0, args.out)
+            for accel in ("kvm", "tcg")
+        ]
         rows = [job.result() for job in jobs]
+        attachments = [job.result() for job in bindings]
     record = {
         "build": info,
         "portable": baseline,
         "runs": rows,
+        "attachments": attachments,
         "smoke": args.smoke,
         "screens": {
             p.name: sha256(p.read_bytes()).hexdigest()
