@@ -2,9 +2,34 @@
 
 **21 December 2026 · v0.13.6.** The paired SanDisk starts the portable
 workspace. Its driver files and boot entry passed a read-only remount
-check and **12 guest boots using files read back from the stick**. No
-physical boot of this entry has been observed. The last Predator
+check and **12 guest boots using files read back from the stick**. The last Predator
 dashboard seen on hardware is still v0.13.4.
+
+## ThinkPad stick boot
+
+On 23 December 2026 the owner reported a successful boot from the stick.
+The keyboard and menus appeared to work. No external USB mouse was
+attached. The user saw a mouse indication and an intermittent pointer
+at the upper left when using the touchpad. Count this as a partial
+portable boot. The exact build, label and firmware reports were not
+captured. Draft retention, clicks, USB replug and the native dashboard
+were not established.
+
+The running Linux system listed both Mouse and Touchpad under the
+same I²C device, `SNSL0028:00 2C2F:0028`, plus a separate PS/2 TrackPoint.
+Those names describe Linux input interfaces. They do not identify the
+firmware source on the earlier boot. The [portable guide](../../worlds/portable/README.md#platform-boundary)
+distinguishes a loaded driver, a bound interface and an input report.
+
+The [firmware double](../../tests/native/portable_efi.c) supplies a
+press on a card followed by a release at zero. The current adapter
+moves the cursor to the origin without clicking. Repeated idle reports
+leave it visible. A discovery refresh hides it. Run
+`python3 -m unittest tests.test_portable_boot.Native` to repeat that
+sequence without a reboot. These are possible mechanisms. The report
+alone cannot establish which occurred. For the next convenient boot,
+capture the source, position range, press and release coordinates and
+refresh events together before choosing a touchpad fix.
 
 ## Portable startup and driver files
 
@@ -344,7 +369,7 @@ PATH="$PWD/build/llvm-only" ./positron build --platform portable
 
 These two firmware builds cannot establish how a laptop vendor stores
 variables or exposes peripherals. A physical boot is still needed on an
-unfamiliar PC and each laptop. The laptop match requires firmware to
+unfamiliar PC. The two laptops still need comparable input checks. The laptop match requires firmware to
 publish the expected USB path before leaving boot services. Missing
 evidence keeps the machine in portable mode. After native takeover only
 the reduced pad is available on startup failure. Persistent notes, HDMI

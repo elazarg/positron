@@ -144,6 +144,13 @@ tries the firmware text console, laid out for 80 columns by 25 rows.
 With neither output there is no interactive workspace. The application
 does not change the display mode or choose an external monitor.
 
+On the [ThinkPad](../../bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot),
+keyboard navigation worked even when pointer tracking failed.
+Under **D**, **USB mouse · Available** means the driver loaded. **Active**
+means it bound a USB interface. On the map, **INPUT SERVICE** means
+firmware offers pointer input. **INPUT RECEIVED** records a report.
+Test actual movement and a click separately.
+
 Input may come from the firmware keyboard, a relative or absolute
 pointer, or one available USB HID boot mouse. The optional mouse path
 checks the interface and endpoint before requesting boot protocol. It
@@ -223,6 +230,6 @@ prefix the second command with `PATH="$PWD/build/dos-dev/mtools/usr/bin:$PATH"`.
 For the paired media procedure and the synthetic laptop tests, see
 [portable startup on a provisioned stick](../../bench/BOOT-CYCLE.md#portable-startup-on-a-provisioned-stick).
 The [boot report](../../bench/results/PORTABLE-BOOT.md) describes the
-recorded checks and their limits. Physical boot, non-x86 systems, legacy
-BIOS, firmware signature acceptance and real peripheral compatibility
-remain unverified.
+recorded checks and their limits. The ThinkPad boot is a partial observation.
+Non-x86 systems, legacy BIOS, firmware signature acceptance and broader
+peripheral compatibility remain unverified.

@@ -178,6 +178,36 @@ static void video(void) {
     assert(!display_mode(&screen, &g));
 }
 
+static struct absolute sample_point;
+static u64 read_point(struct pointer *device, void *out) {
+    (void)device;
+    *(struct absolute *)out = sample_point;
+    return 0;
+}
+
+/* Synthetic firmware events. No USB mouse or captured laptop reports. */
+static void firmware_pointer(void) {
+    struct extent range = {.end_x = 639, .end_y = 399};
+    struct pointer service = {.read = read_point, .range = &range};
+    struct machine m = {.screen = {.w = 640, .h = 400, .width = 640, .height = 400, .scale = 1},
+                        .absolute = &service};
+    struct desktop d = {0};
+    struct cursor c = {.x = 320, .y = 200};
+    assert(pointer(&m, &d, &c) == UNCHANGED && !c.shown);
+    sample_point = (struct absolute){.x = 210, .y = 100, .buttons = 1};
+    assert(pointer(&m, &d, &c) == REDRAW && c.shown && c.down);
+    assert(d.pointer_seen && d.mouse_driver == ABSENT);
+    sample_point = (struct absolute){0};
+    assert(pointer(&m, &d, &c) == REDRAW && c.shown && !c.down);
+    assert(!c.x && !c.y && !d.selected);
+    assert(pointer(&m, &d, &c) == UNCHANGED && c.shown);
+    struct services bs = {0};
+    struct system sys = {.bs = &bs};
+    cursor = c;
+    refresh(&sys);
+    assert(!cursor.shown);
+}
+
 static void gestures(void) {
     assert(coordinate(50, 10, 90, 641) == 320);
     assert(coordinate(90, 10, 90, 641) == 640);
@@ -219,4 +249,5 @@ int main(void) {
     console();
     video();
     gestures();
+    firmware_pointer();
 }

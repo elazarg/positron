@@ -33,6 +33,10 @@ the terminal. The second command builds a kit for a spare FAT32 stick.
 ./positron build --platform portable
 ```
 
+On the [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot),
+the keyboard and menus worked. The touchpad produced an intermittent
+pointer at the upper left. Reliable movement and clicking remain open.
+
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)
 repeated 24 of the boots. The workspace remained usable even when
@@ -200,8 +204,7 @@ the wired Logitech worked in all four sockets, including USB-C. Press
 **3** to see the current port. The [touchpad check](bench/results/X86-BLE.md#desktop-pointer-and-input-check)
 measured 124–125 polls/s, up from 83. Both laptop profiles passed the
 [v0.13.4 cold boots](bench/results/x86-touch/boot-cycle-recovery.json)
-under KVM and TCG. The ThinkPad profile uses the keyboard and still
-needs a physical boot.
+under KVM and TCG. The native ThinkPad dashboard still needs its own physical test.
 The [physical Wi-Fi transfers](bench/results/WIFI-INIT.md#eight-objects-on-one-association)
 used the earlier dashboard. The [revised station](bench/WIFI.md#a-changed-offer-before-authorization)
 can try one fresh association after an interrupted exchange and confirmed

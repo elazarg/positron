@@ -38,8 +38,12 @@ discards that draft. The physical test must keep the workspace running.
    process. Keep the Windows drive out of discovery, storage, checks
    and recovery.
 
-**Before the physical copy**, boot identical EFI and mouse driver files
-on both laptops without a peer. Use the [public kit](worlds/portable/README.md#try-it)
+**Physical baseline.** The [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot)
+showed working menus and keyboard input. Touchpad tracking failed.
+Develop with firmware doubles and guests. Batch remaining ThinkPad
+checks into the next convenient boot because it interrupts other work.
+The comparison still needs identical EFI and mouse driver files on both
+laptops without a peer. Use the [public kit](worlds/portable/README.md#try-it)
 for a clean test. The development stick also offers portable mode
 (**P** on the Predator) but contains laptop support. Type `sun`, refresh
 on the map, reopen the draft and append `rise`. Record screen, keyboard,
