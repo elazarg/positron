@@ -111,6 +111,7 @@ def guest(
     internal=INTERNAL,
     rom=None,
     copy_port=False,
+    pointing=(),
 ):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -157,6 +158,8 @@ def guest(
             args += ["-device", "usb-kbd,bus=usb.0"]
         if mouse:
             args += ["-device", "usb-mouse,bus=usb.0"]
+        for device in pointing:
+            args += ["-device", device]
         for i in range(extra):
             args += ["-device", f"pcie-root-port,id=extra{i},chassis={i + 1}"]
         if not rdrand:

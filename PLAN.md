@@ -40,8 +40,11 @@ discards that draft. The physical test must keep the workspace running.
 
 **Physical baseline.** The [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot)
 showed working menus and keyboard input. Touchpad tracking failed.
-Develop with firmware doubles and guests. Batch remaining ThinkPad
-checks into the next convenient boot because it interrupts other work.
+Use the [pointer comparison](bench/results/PORTABLE-BOOT.md#pointer-diversity)
+to check discovery, clicks and keyboard fallback independently. Capture
+the actual press and release coordinates before changing touchpad behavior.
+Batch remaining ThinkPad checks into the next convenient boot to avoid
+interrupting other work.
 The comparison still needs identical EFI and mouse driver files on both
 laptops without a peer. Use the [public kit](worlds/portable/README.md#try-it)
 for a clean test. The development stick also offers portable mode

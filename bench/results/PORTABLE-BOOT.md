@@ -31,6 +31,39 @@ alone cannot establish which occurred. For the next convenient boot,
 capture the source, position range, press and release coordinates and
 refresh events together before choosing a touchpad fix.
 
+## Pointer diversity
+
+**23 December 2026.** All 11 profiles agreed between KVM and TCG in
+[22 QEMU boots](portable-boot/pointers-v1/runs.json). A firmware service
+alone tells us very little. Even with i8042 disabled, a USB keyboard
+and an empty QEMU pointer list, the map showed **INPUT SERVICE**.
+
+| Configuration | Map at startup | Observation |
+| --- | --- | --- |
+| No pointer | INPUT SERVICE | Stayed idle |
+| PS/2 mouse, USB tablet, VirtIO mouse or VirtIO tablet | INPUT SERVICE | No report or Bluetooth selection seen |
+| USB mouse directly attached, through a USB hub or on the second board | USB BOOT MOUSE | INPUT RECEIVED and Bluetooth selected |
+| Same direct USB mouse with the driver file omitted | INPUT SERVICE | No report or Bluetooth selection seen |
+| Synthetic absolute input at 1024×768 and 1280×720 | INPUT SERVICE | A tap selected Processor. Releasing at zero moved the cursor to the [upper left](portable-boot/pointers-v1/origin.png) without selecting anything. Refresh hid it. |
+
+Nine profiles ran the v0.13.6 EFI application under one
+OVMF build. The default PC used Q35, QEMU xHCI and VGA at 1024×768.
+The second used i440FX, NEC xHCI and VirtIO VGA at 1280×800.
+The [runner](../portable_boot/pointers.py) checked QEMU's active pointer,
+sent motion and a click where present and read the screen half a second
+after the sequence. This samples the visible result. It cannot rule out
+late events or identify which layer lost the input.
+
+The two synthetic profiles used a [test entry point](../portable_boot/absolute.c)
+to feed individual reports into the portable loop. They demonstrate one
+way to produce the symptom. The ThinkPad's actual reports remain unknown.
+
+In every guest, keyboard selection worked after refresh and the draft
+grew from `sun` to `sunrise`. Both writable virtual disks matched their
+original bytes and recorded zero writes or discards through the check.
+[Repeat the comparison](../../worlds/portable/README.md#platform-boundary)
+without a physical reboot.
+
 ## Portable startup and driver files
 
 The [installer](../../tools/boot_cycle/drivers.py) changed five files

@@ -151,6 +151,21 @@ means it bound a USB interface. On the map, **INPUT SERVICE** means
 firmware offers pointer input. **INPUT RECEIVED** records a report.
 Test actual movement and a click separately.
 
+To [compare pointer behavior](../../bench/results/PORTABLE-BOOT.md#pointer-diversity)
+without rebooting, run this from the repository root on a Linux host
+with KVM, QEMU, OVMF and the build tools. Use a fresh output directory.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.portable_boot.pointers "$out/run"
+```
+
+Inspect `runs.json` for the initial label, the label after input and
+whether Bluetooth was selected. Two additional profiles use a test EFI
+application to supply absolute coordinates. Compare a tap on Processor
+with a release at zero in `origin.png`. These test files stay off the
+portable stick.
+
 Input may come from the firmware keyboard, a relative or absolute
 pointer, or one available USB HID boot mouse. The optional mouse path
 checks the interface and endpoint before requesting boot protocol. It

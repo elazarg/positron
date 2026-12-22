@@ -36,6 +36,9 @@ the terminal. The second command builds a kit for a spare FAT32 stick.
 On the [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot),
 the keyboard and menus worked. The touchpad produced an intermittent
 pointer at the upper left. Reliable movement and clicking remain open.
+In the [VM comparison](bench/results/PORTABLE-BOOT.md#pointer-diversity),
+even a PC with no pointing device showed **INPUT SERVICE**. A click
+on a card is a stronger check.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)

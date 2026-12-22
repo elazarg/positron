@@ -1,0 +1,455 @@
+{
+  "qemu": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+  "ovmf": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+  "without_driver": "c122e4cb8278de9537bc7bcaecf56cbd23608f592c6e07fd84e990954a4e4670",
+  "portable": "26493e67ca2075f1e1f2dbfd91e445c918d6cd6a18e9e0d320b36936a0a0520e",
+  "image": "15a88276ad466372174fa7d5b7e4026e3bd9b6b0438c8c74a191dc04e1178acd",
+  "fixture": {
+    "lines": 1576,
+    "source": "98ecf9b1ddf98283241a33222fdd9779142deaf379bbeb813aaa386a7baa7040",
+    "efi": "9b9f7db31c9c0218e8db41926be35ad08a2c3c9a240f68a624100144594519a1"
+  },
+  "origin": "c79fee7ea561db39a68edcf54410c02deb0211300e50781489f9cb66146ad0b5",
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "profile": "absolute",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "same_position": "PROCESSOR",
+      "zero_release": "origin without click",
+      "refresh": "hidden",
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "absolute",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "same_position": "PROCESSOR",
+      "zero_release": "origin without click",
+      "refresh": "hidden",
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "absolute-scaled",
+      "screen": [
+        1280,
+        720
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "same_position": "PROCESSOR",
+      "zero_release": "origin without click",
+      "refresh": "hidden",
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "absolute-scaled",
+      "screen": [
+        1280,
+        720
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "same_position": "PROCESSOR",
+      "zero_release": "origin without click",
+      "refresh": "hidden",
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "none",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": null,
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "none",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": null,
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "ps2",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "i8042",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU PS/2 Mouse",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "ps2",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "i8042",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU PS/2 Mouse",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "usb-mouse",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "USB BOOT MOUSE",
+      "device": "QEMU HID Mouse",
+      "after": "INPUT RECEIVED",
+      "click": true,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "usb-mouse",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "USB BOOT MOUSE",
+      "device": "QEMU HID Mouse",
+      "after": "INPUT RECEIVED",
+      "click": true,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "nec-mouse",
+      "screen": [
+        1280,
+        800
+      ],
+      "keyboard": "usb",
+      "board": [
+        "pc",
+        "nec-usb-xhci",
+        "virtio-vga"
+      ],
+      "initial": "USB BOOT MOUSE",
+      "device": "QEMU HID Mouse",
+      "after": "INPUT RECEIVED",
+      "click": true,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "nec-mouse",
+      "screen": [
+        1280,
+        800
+      ],
+      "keyboard": "usb",
+      "board": [
+        "pc",
+        "nec-usb-xhci",
+        "virtio-vga"
+      ],
+      "initial": "USB BOOT MOUSE",
+      "device": "QEMU HID Mouse",
+      "after": "INPUT RECEIVED",
+      "click": true,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "without-driver",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU HID Mouse",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "without-driver",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU HID Mouse",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "hub-mouse",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "USB BOOT MOUSE",
+      "device": "QEMU HID Mouse",
+      "after": "INPUT RECEIVED",
+      "click": true,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "hub-mouse",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "USB BOOT MOUSE",
+      "device": "QEMU HID Mouse",
+      "after": "INPUT RECEIVED",
+      "click": true,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "usb-tablet",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU HID Tablet",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "usb-tablet",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU HID Tablet",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "virtio-mouse",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU Virtio Mouse",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "virtio-mouse",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU Virtio Mouse",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "profile": "virtio-tablet",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU Virtio Tablet",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "virtio-tablet",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "INPUT SERVICE",
+      "device": "QEMU Virtio Tablet",
+      "after": "INPUT SERVICE",
+      "click": false,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    }
+  ]
+}
