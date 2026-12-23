@@ -263,67 +263,7 @@ class Storage(unittest.TestCase):
                     firmware.writes(fake, before, originals, "stick")
 
 
-class Standalone:
-    path = RESULTS
-    version = portable.LEGACY
-    kit_files = (x86_media.PATH, "START-HERE.txt")
-
-    def test_firmware_activity_and_empty_disk_controls(self):
-        data = json.loads((self.path / "firmware.json").read_text())
-        original = json.loads((self.path / "portable.json").read_text())
-        for name in ("kit", "version", "efi_sha256"):
-            self.assertEqual(data[name], original[name])
-        self.assertEqual(data["gpt_sha256"], original["media"]["image_sha256"])
-        self.assertEqual(data["uboot_sha256"], firmware.UBOOT)
-        for name in ("internal", "usb"):
-            self.assertEqual(
-                data["empty_efi_sha256"][name],
-                sha256(firmware.empty_esp(name)).hexdigest(),
-            )
-        self.assertEqual(
-            [(r["firmware"], r["accelerator"]) for r in data["runs"]],
-            [(f, a) for f in ("OVMF", "U-Boot") for a in ("kvm", "tcg")],
-        )
-        apps = [(d, esp) for d in ("whole", "mbr", "gpt") for esp in (False, True)]
-        for run in data["runs"]:
-            uboot = run["firmware"] == "U-Boot"
-            rows = run["cases"]
-            self.assertEqual(len(rows), 9 if uboot else 6)
-            self.assertEqual([(c["usb"], c["nvme_esp"]) for c in rows[:6]], apps)
-            for c in rows[:6]:
-                self.assertEqual(c["map"], [1280, 1024])
-                self.assertEqual(c["list"], "no records" if uboot else "PCI")
-                self.assertIs(c["edit_and_selection_retained"], True)
-                self.assertEqual(c["writes_or_discards_after_map"], 0)
-            for c in rows:
-                system_partition = c["nvme_esp"] or c["usb"] in ("gpt", "empty")
-                video_failed = c.get("firmware_stop") == "Failed to set up video"
-                if not uboot or not system_partition or video_failed:
-                    self.assertEqual(c["unchanged"], ["stick", "internal"])
-                    self.assertNotIn("ubootefi.var", c)
-                else:
-                    internal = c["nvme_esp"]
-                    self.assertEqual(
-                        c["unchanged"], ["stick" if internal else "internal"]
-                    )
-                    self.assertEqual(
-                        c["ubootefi.var"],
-                        {
-                            "drive": "internal" if internal else "stick",
-                            "file_bytes": 528,
-                            "written_bytes": 17408 if internal else 9216,
-                            "writes": 14 if internal else 8,
-                        },
-                    )
-            if uboot:
-                for i in (6, 7):
-                    self.assertEqual(rows[i]["usb"], "empty")
-                    self.assertEqual(rows[i]["firmware_stop"], "(0 bootflows, 0 valid)")
-                    self.assertEqual(
-                        rows[i]["ubootefi.var"], rows[i - 2]["ubootefi.var"]
-                    )
-                self.assertEqual(rows[8]["firmware_stop"], "Failed to set up video")
-
+class BootChecks:
     def test_fat32_copies_booted_the_recorded_kit(self):
         copy = json.loads((self.path / "kit.json").read_text())
         original = json.loads((self.path / "portable.json").read_text())
@@ -410,6 +350,68 @@ class Standalone:
                 self.assertEqual(row["write_or_discard_attempts"], 0)
 
 
+class Standalone(BootChecks):
+    path = RESULTS
+    version = portable.LEGACY
+    kit_files = (x86_media.PATH, "START-HERE.txt")
+
+    def test_firmware_activity_and_empty_disk_controls(self):
+        data = json.loads((self.path / "firmware.json").read_text())
+        original = json.loads((self.path / "portable.json").read_text())
+        for name in ("kit", "version", "efi_sha256"):
+            self.assertEqual(data[name], original[name])
+        self.assertEqual(data["gpt_sha256"], original["media"]["image_sha256"])
+        self.assertEqual(data["uboot_sha256"], firmware.UBOOT)
+        for name in ("internal", "usb"):
+            self.assertEqual(
+                data["empty_efi_sha256"][name],
+                sha256(firmware.empty_esp(name)).hexdigest(),
+            )
+        self.assertEqual(
+            [(r["firmware"], r["accelerator"]) for r in data["runs"]],
+            [(f, a) for f in ("OVMF", "U-Boot") for a in ("kvm", "tcg")],
+        )
+        apps = [(d, esp) for d in ("whole", "mbr", "gpt") for esp in (False, True)]
+        for run in data["runs"]:
+            uboot = run["firmware"] == "U-Boot"
+            rows = run["cases"]
+            self.assertEqual(len(rows), 9 if uboot else 6)
+            self.assertEqual([(c["usb"], c["nvme_esp"]) for c in rows[:6]], apps)
+            for c in rows[:6]:
+                self.assertEqual(c["map"], [1280, 1024])
+                self.assertEqual(c["list"], "no records" if uboot else "PCI")
+                self.assertIs(c["edit_and_selection_retained"], True)
+                self.assertEqual(c["writes_or_discards_after_map"], 0)
+            for c in rows:
+                system_partition = c["nvme_esp"] or c["usb"] in ("gpt", "empty")
+                video_failed = c.get("firmware_stop") == "Failed to set up video"
+                if not uboot or not system_partition or video_failed:
+                    self.assertEqual(c["unchanged"], ["stick", "internal"])
+                    self.assertNotIn("ubootefi.var", c)
+                else:
+                    internal = c["nvme_esp"]
+                    self.assertEqual(
+                        c["unchanged"], ["stick" if internal else "internal"]
+                    )
+                    self.assertEqual(
+                        c["ubootefi.var"],
+                        {
+                            "drive": "internal" if internal else "stick",
+                            "file_bytes": 528,
+                            "written_bytes": 17408 if internal else 9216,
+                            "writes": 14 if internal else 8,
+                        },
+                    )
+            if uboot:
+                for i in (6, 7):
+                    self.assertEqual(rows[i]["usb"], "empty")
+                    self.assertEqual(rows[i]["firmware_stop"], "(0 bootflows, 0 valid)")
+                    self.assertEqual(
+                        rows[i]["ubootefi.var"], rows[i - 2]["ubootefi.var"]
+                    )
+                self.assertEqual(rows[8]["firmware_stop"], "Failed to set up video")
+
+
 class Recorded(Standalone, unittest.TestCase):
     def test_compatible_laptops_are_optional(self):
         for run in self.runs("managed"):
@@ -478,9 +480,38 @@ class Recorded(Standalone, unittest.TestCase):
                     self.assertEqual(row["changed_bytes_sent"], 0)
 
 
-class DriverFiles(Standalone, unittest.TestCase):
-    path = RESULTS / portable.VERSION
+class Current(BootChecks, unittest.TestCase):
     version = portable.VERSION
+    path = RESULTS / version
+    kit_files = copied.NAMES
+
+    def test_current_inputs_budget_and_no_board_or_pairing_files(self):
+        record = json.loads((self.path / "portable.json").read_text())
+        files = portable.inputs()
+        self.assertEqual(
+            record["inputs"], {n: sha256(b).hexdigest() for n, b in files.items()}
+        )
+        self.assertFalse(any("/touch/" in name or "/ble/" in name for name in files))
+        self.assertFalse(record["laptop_handoff"])
+        self.assertEqual(list(record["drivers"]), [portable.MOUSE])
+        self.assertEqual(record["kit"]["name"], portable.ARCHIVE)
+        self.assertEqual(record["efi_sha256"], record["media"]["efi_sha256"])
+        counts = portable.footprint(files)
+        self.assertEqual(counts, record["line_counts"])
+        self.assertEqual(
+            counts["workspace"] + counts["mouse"] - counts["shared"], record["lines"]
+        )
+        self.assertEqual(counts["distinct"], portable.line_count())
+        for size in (counts["distinct"], build.driver_lines()):
+            self.assertLessEqual(size, kloc.BUDGETS["stage1"])
+        for run in record["runs"]:
+            for boot in run["boots"]:
+                self.assertIs(boot["drivers_view"], True)
+
+
+class DriverFiles(Standalone, unittest.TestCase):
+    version = "v0.13.6"
+    path = RESULTS / version
     kit_files = copied.NAMES
 
     def load(self, name):
@@ -510,29 +541,6 @@ class DriverFiles(Standalone, unittest.TestCase):
             ],
             ["gate/x86/portable/main.c"],
         )
-
-    def test_current_inputs_budget_and_no_board_or_pairing_files(self):
-        record = json.loads((self.path / "clang21.json").read_text())
-        files = portable.inputs()
-        self.assertEqual(
-            record["inputs"], {n: sha256(b).hexdigest() for n, b in files.items()}
-        )
-        self.assertFalse(any("/touch/" in name or "/ble/" in name for name in files))
-        self.assertFalse(record["laptop_handoff"])
-        self.assertEqual(list(record["drivers"]), [portable.MOUSE])
-        self.assertEqual(record["kit"]["name"], portable.ARCHIVE)
-        self.assertEqual(record["efi_sha256"], record["media"]["efi_sha256"])
-        counts = portable.footprint(files)
-        self.assertEqual(counts, record["line_counts"])
-        self.assertEqual(
-            counts["workspace"] + counts["mouse"] - counts["shared"], record["lines"]
-        )
-        self.assertEqual(counts["distinct"], portable.line_count())
-        for size in (counts["distinct"], build.driver_lines()):
-            self.assertLessEqual(size, kloc.BUDGETS["stage1"])
-        for run in self.load("portable")["runs"]:
-            for boot in run["boots"]:
-                self.assertIs(boot["drivers_view"], True)
 
     def test_checksum_is_the_frozen_receiver_implementation(self):
         source = (portable.ADAPTER / "checksum.c").read_text()

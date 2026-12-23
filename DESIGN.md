@@ -241,8 +241,15 @@ independent trust anchor nor isolation between EFI images.
 The [driver contract](gate/x86/portable/driver.h) separates two lifetimes.
 
 - `MOUSE.DRV` is a resident EFI boot service driver. It offers a binding
-  for one unclaimed USB boot mouse. Firmware notifications invalidate the
-  sample. The foreground loop handles discovery and drawing. A stop
+  for one unclaimed USB HID pointer. Its [descriptor parser](gate/x86/portable/hid.h)
+  accepts one Mouse application with one input report containing Button 1
+  and absolute X and Y. It derives field offsets and ranges without a
+  device table. `bind` and `report` return `USB_POSITION` for normalized
+  coordinates from 0 to 65535. The workspace maps these to the physical
+  display before removing margins and scaling. Otherwise only an advertised
+  boot mouse can supply relative motion through boot protocol. On stop the
+  driver attempts to restore any protocol it changed.
+  Firmware notifications invalidate the sample. The foreground loop handles discovery and drawing. A stop
   cancels the outstanding transfer before releasing the interface.
   An overrun or a change of source cancels an incomplete click. The
   [replacement test](bench/results/PORTABLE-BOOT.md#keeping-a-note-while-replacing-the-mouse)
@@ -1096,10 +1103,10 @@ to 1,422 lines. The managed dashboard counts 3,995 and the selector
 of 5,725 counts the shared headers and signature code once. Independent
 images keep their own checks. The combined target remains exceeded.
 
-In v0.13.6 the portable application counts 1,540 lines including three
-generated lines for file fingerprints. The mouse driver counts 494,
-with 332 shared, giving 1,702 distinct lines. The optional native
-launcher counts 970 including its matcher and selector. The native
+In v0.13.7 the portable application counts 1,539 lines including three
+generated lines for file fingerprints. The mouse driver counts 664,
+with 333 shared, giving 1,870 distinct lines. The v0.13.6 optional native
+launcher counted 970 including its matcher and selector. The native
 dashboard remains 3,955 lines. These are separate image counts with
 overlap. The selector source now has four additional conditional
 lines to return to a live workspace if both the slots and rescue fail.

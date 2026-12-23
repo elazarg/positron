@@ -30,8 +30,7 @@ FIXTURES = {"absolute": (1024, 768), "absolute-scaled": (1280, 720)}
 
 
 def fixture(source="absolute.c"):
-    files = portable.inputs()
-    del files["gate/x86/portable/mouse.c"]
+    files = portable.workspace_units(portable.inputs())
     files["pins.c"] = portable._pins(b"", b"")
     path = Path(__file__).with_name(source)
     files[path.relative_to(build_x86.ROOT).as_posix()] = path.read_bytes()
@@ -49,7 +48,13 @@ def fixture(source="absolute.c"):
 
 
 def card(screen):
-    for label in ("INPUT SERVICE", "USB BOOT MOUSE", "INPUT RECEIVED", "NOT REPORTED"):
+    for label in (
+        "INPUT SERVICE",
+        "USB BOOT MOUSE",
+        "USB ABSOLUTE",
+        "INPUT RECEIVED",
+        "NOT REPORTED",
+    ):
         if screen.card(2, label):
             return label
     raise ValueError("Unreadable pointer card")
@@ -197,7 +202,7 @@ def exercise(image, accel, name, out, *, firmware_pc=None, rom=None):
             row.update(after=card(end), click=end.selected("BLUETOOTH"))
             if (
                 rom is None
-                and name in ("usb-mouse", "hub-mouse", "nec-mouse")
+                and name in ("usb-mouse", "hub-mouse", "nec-mouse", "usb-tablet")
                 and not row["click"]
             ):
                 raise ValueError("Missing USB positive control")

@@ -212,7 +212,7 @@ static void drivers(const struct desktop *d, struct layout l) {
     text(&s, 32, y + 15, 2, WHITE, "USB mouse");
     text(&s, 268, y + 15, 2, d->mouse_driver == IN_USE ? GREEN : CYAN,
          driver_status(d->mouse_driver));
-    label(32, y + 41, SOFT, "MOUSE.DRV   /   Adds one USB boot mouse if firmware leaves it free");
+    label(32, y + 41, SOFT, "MOUSE.DRV   /   One free USB mouse or absolute pointer");
     rect(32, y + 63, l.w - 64, 1, EDGE);
     text(&s, 32, y + 80, 2, WHITE, "Native dashboard");
     text(&s, 268, y + 80, 2, d->pack == PRESENT ? GREEN : SOFT, driver_status(d->pack));

@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <string.h>
 #include "profiles.c"
+#include "hid.h"
 
 u64 efi_main(void *image, struct system_table *s) {
     assert(image && s);
@@ -38,12 +39,37 @@ static u64 endpoint(struct usb *u, u8 number, u8 *out) {
     return 0;
 }
 
+/* An invented numbered report. Button 1 and seven padding bits precede
+ * two packed signed 12-bit fields in Y,X order, with range -1024..1023. */
+static u8 layout[] = {
+    5, 1, 9, 2, 0xa1, 1, 0x85, 7, 5, 9, 9, 1, 0x15, 0, 0x25, 1,
+    0x75, 1, 0x95, 1, 0x81, 2, 0x75, 7, 0x81, 1,
+    5, 1, 9, 0x31, 9, 0x30, 0x16, 0, 0xfc, 0x26, 0xff, 3,
+    0x75, 12, 0x95, 2, 0x81, 2, 0xc0};
+static u8 config[] = {
+    9, 2, 34, 0, 1, 1, 0, 0, 0, 9, 4, 0, 0, 1, 3, 1, 2, 0,
+    9, 0x21, 0, 1, 0, 1, 0x22, sizeof(layout), 0, 7, 5, 0x81, 3, 8, 0, 8};
+static u64 configuration(struct usb *u, u8 *out) {
+    assert(u);
+    memcpy(out, config, 9);
+    return 0;
+}
+
 static u64 control(struct usb *u, u8 *request, u32 direction, u32 timeout, void *data, u64 n,
                    u32 *status) {
     assert(u && timeout && timeout <= 100 && !request[4]);
     ++requests;
     *status = 0;
-    if (request[1] == 3) {
+    if (request[1] == 6) {
+        assert(!direction && request[6] == n && !request[7]);
+        if (request[3] == 2) {
+            assert(request[0] == 0x80 && n == sizeof(config));
+            memcpy(data, config, n);
+        } else {
+            assert(request[0] == 0x81 && request[3] == 0x22 && n == sizeof(layout));
+            memcpy(data, layout, n);
+        }
+    } else if (request[1] == 3) {
         assert(request[0] == 0xa1 && direction == 0 && n == 1);
         *(u8 *)data = protocol;
     } else {
@@ -271,8 +297,52 @@ static void mouse(void) {
     assert(!driver->stop(driver, &hid, 0, 0) && !notify && releases == 3);
 }
 
+static void tablet(void) {
+    struct hid_pointer fields;
+    struct relative r;
+    for (unsigned i = 0; i < sizeof(layout); ++i)
+        assert(!hid_layout(&fields, layout, i, 8));
+    assert(!hid_layout(&fields, layout, sizeof(layout), 4));
+    assert(hid_layout(&fields, layout, sizeof(layout), 8));
+    assert(fields.bytes == 5 && fields.id == 7 && fields.x.offset == 20 && fields.y.offset == 8);
+    u8 point[] = {7, 1, 0, 0xfc, 0x3f};
+    assert(hid_sample(&fields, point, 5, &r) && r.x == 65535 && !r.y && r.left);
+    point[4] = 0x40;
+    assert(!hid_sample(&fields, point, 5, &r)); /* outside logical range */
+    point[4] = 0x3f;
+    hid.config = configuration;
+    protocol = 0;
+    assert(boot_mouse(&bs, &bs) && protocol == 1 && notify);
+    assert(report(&r) < 0); /* cancellation from previous detach */
+    notify(0, 0, 0, 0);
+    notify(point, 5, 0, 0);
+    assert(report(&r) == USB_POSITION && r.x == 65535 && !r.y && r.left);
+    point[0] = 6;
+    notify(point, 5, 0, 0);
+    assert(report(&r) < 0 && !report(&r));
+    assert(!driver->stop(driver, &hid, 0, 0) && !protocol);
+    /* Generic HID has no boot mode. No class protocol request is allowed. */
+    type[6] = type[7] = 0;
+    config[15] = config[16] = 0;
+    unsigned before = requests;
+    assert(boot_mouse(&bs, &bs) && requests == before + 2);
+    assert(!driver->stop(driver, &hid, 0, 0) && requests == before + 2);
+    layout[sizeof(layout) - 2] = 6; /* relative axes */
+    assert(!boot_mouse(&bs, &bs) && !notify);
+    layout[sizeof(layout) - 2] = 2;
+    layout[3] = 6; /* keyboard application */
+    assert(!boot_mouse(&bs, &bs) && !notify);
+    layout[3] = 2;
+    layout[31] = 0x31; /* duplicate Y */
+    assert(!boot_mouse(&bs, &bs) && !notify);
+    layout[31] = 0x30;
+    config[11] = 1; /* descriptor belongs to another interface */
+    assert(!boot_mouse(&bs, &bs) && !notify);
+}
+
 int main(void) {
     profiles();
     inventory();
     mouse();
+    tablet();
 }

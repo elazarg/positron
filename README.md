@@ -41,9 +41,12 @@ even a PC with no pointing device showed **INPUT SERVICE**. A click
 on a card is a stronger check. The [same kit in Bochs and QEMU](bench/results/PORTABLE-BOOT.md#independent-emulation)
 kept a draft through refresh in both text and graphical sessions.
 Only OVMF delivered a USB mouse click in the QEMU firmware comparison.
-[Bochs also ran the graphical map](bench/results/PORTABLE-BOOT.md#bochs-tablet).
-The kit missed both tablet clicks. A test adapter using full coordinates
-selected both cards.
+
+**Portable v0.13.7** reads absolute positions from compatible USB
+pointers. The [new driver](bench/results/PORTABLE-BOOT.md#usb-pointer-reports-in-v0137)
+selected both cards that v0.13.6 missed in Bochs. QEMU also switched
+from mouse to tablet and back while keeping a draft open. These tests
+leave the ThinkPad touchpad question open.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)
@@ -81,7 +84,7 @@ now follows the trace through replay, map clicks and **R**. Both guests
 recovered a deliberately interrupted click read. The Predator repeat
 used separate trace and status commands.
 
-The ordinary v0.13.6 ZIP still includes a mouse driver. The original
+The ordinary v0.13.7 ZIP still includes a mouse driver. The original
 paired v0.13.6 kit is [backed up on the controller](bench/dev_cycle/README.md#prepare-or-restore-the-stick).
 It offers the [optional dashboard](gate/x86/touch/README.md#dashboard-boot)
 through **D**, **Enter**, **Y**. Its [readback](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)

@@ -16,6 +16,10 @@ OFFSET(loaded, options, 56);
 static const struct guid loaded_id = {
     0x5b1b31a1, 0x9562, 0x11d2, {0x8e, 0x3f, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b}};
 
+/* bind and report return 1 for signed movement or USB_POSITION for
+ * normalized 0..65535 coordinates in the same x,y slots. Zero means
+ * unavailable or idle. A negative report cancels any outstanding press. */
+enum { USB_POSITION = 2 };
 struct mouse_api {
     int (*bind)(void);
     int (*changed)(void);

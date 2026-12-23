@@ -1,0 +1,50 @@
+{
+  "version": "v0.13.7",
+  "image": "78471a36b8987d204bec6c2e974caebdd918ab0322a7c06c6fcc3c5061246507",
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "steps": [
+        {
+          "device": "usb-mouse",
+          "bound": "USB BOOT MOUSE",
+          "selected": "PROCESSOR"
+        },
+        {
+          "device": "usb-tablet",
+          "bound": "USB ABSOLUTE",
+          "selected": "BLUETOOTH"
+        },
+        {
+          "device": "usb-mouse",
+          "bound": "USB BOOT MOUSE",
+          "selected": "PROCESSOR"
+        }
+      ],
+      "draft": "sunrise",
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "steps": [
+        {
+          "device": "usb-mouse",
+          "bound": "USB BOOT MOUSE",
+          "selected": "PROCESSOR"
+        },
+        {
+          "device": "usb-tablet",
+          "bound": "USB ABSOLUTE",
+          "selected": "BLUETOOTH"
+        },
+        {
+          "device": "usb-mouse",
+          "bound": "USB BOOT MOUSE",
+          "selected": "PROCESSOR"
+        }
+      ],
+      "draft": "sunrise",
+      "writes_or_discards": 0
+    }
+  ]
+}

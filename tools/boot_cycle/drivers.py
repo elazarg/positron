@@ -29,8 +29,9 @@ The map starts locally, even on a known laptop. No pairing is needed.
 Esc opens a 4096-character ASCII scratchpad. Esc again returns. This is
 RAM only. Copy anything you need before switching sessions or powering off.
 
-D shows drivers. MOUSE.DRV adds one unclaimed USB boot mouse. On matching
-hardware NATIVE.DRV offers the native dashboard. Press Enter and then Y
+D shows drivers. MOUSE.DRV supports one free USB mouse or compatible
+absolute pointer. On matching hardware NATIVE.DRV offers the native
+dashboard. Press Enter and then Y
 to leave the workspace, or Esc to go back. Check for other low-speed USB
 devices before switching. Reboot from the stick to get back to portable.
 

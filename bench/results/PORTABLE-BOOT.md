@@ -1,5 +1,53 @@
 # A local workspace before laptop drivers
 
+## USB pointer reports in v0.13.7
+
+**23 December 2026 · VM only.** The portable USB driver selected
+Processor and Bluetooth on the [Bochs tablet](portable-boot/v0.13.7/bochs/stock.png)
+that [v0.13.6 missed](#bochs-tablet). The device advertises a boot mouse,
+but switching it to boot protocol lost the high bytes of its coordinates.
+The driver now reads the HID report descriptor before choosing a protocol.
+This is a hand-written rule. It uses no tablet model, laptop identifier or
+training data.
+
+| Trial | Boots | Observation |
+| --- | ---: | --- |
+| [Bochs and OVMF](portable-boot/v0.13.7/bochs/runs.json) | 2 | The kit and [fixed-layout control](portable-boot/v0.13.7/bochs/absolute.png) saw the same ten six-byte reports and produced identical screenshots after the second selection. Dragging to the origin and releasing selected nothing. |
+| [QEMU pointer comparison](portable-boot/v0.13.7/pointers/runs.json) | 22 | On KVM and TCG the USB tablet and three USB mouse setups selected Bluetooth. Two synthetic profiles per accelerator repeated the [release at zero](portable-boot/v0.13.7/pointers/origin.png). |
+| [QEMU replacement](portable-boot/v0.13.7/replug.json) | 2 | In one socket the mouse selected Processor, the tablet selected Bluetooth, then the mouse selected Processor. Each removal cleared the input label and retained the selection. Editing resumed in the same draft on both accelerators. |
+| [Startup and mouse replacement](portable-boot/v0.13.7/portable.json) | 24 | Nine startup profiles and three replacement runs per accelerator passed, including the text console. |
+| [Copied ZIP](portable-boot/v0.13.7/kit.json) | 4 | The whole-disk and MBR FAT32 copies booted and retained edits on both accelerators. |
+
+The mouse behind a hub initially showed **INPUT SERVICE** on KVM.
+It registered input and selected Bluetooth after the draft was opened
+and closed. No click appeared with PS/2, VirtIO mouse or tablet, the
+driver omitted or the no-pointer control. QEMU recorded zero disk writes
+or discards. Bochs USB images compared equal at exit.
+
+The [native test](../../tests/native/portable_usb.c) also exercises a
+different layout with a report ID and signed 12-bit Y before X. The
+[parser](../../gate/x86/portable/hid.h) handles one Mouse application,
+one input report and a primary button. Configuration and report
+descriptors are limited to 512 bytes each. Unsupported layouts can
+still use boot protocol if the interface advertises a boot mouse.
+These trials do not establish I²C touchpad support, physical input
+or a fix for the ThinkPad. The SanDisk was unchanged.
+
+Use the [portable build tools](../../worlds/portable/README.md#try-it)
+and mtools on Linux. Run the following, then the [QEMU pointer changes](../portable_boot/README.md#qemu-pointer-changes)
+and [Bochs tablet](../portable_boot/README.md#bochs-tablet) commands.
+
+```sh
+./positron build --platform portable
+python3 -m bench.portable_boot > portable.json
+python3 -m bench.portable_boot --kit > kit.json
+```
+
+For the fast check of the recorded runs use
+`python3 -m unittest tests.test_portable_boot tests.test_portable_pointers`.
+
+## Paired stick in v0.13.6
+
 **21 December 2026 · v0.13.6.** The paired SanDisk starts the portable
 workspace. Its driver files and boot entry passed a read-only remount
 check and **12 guest boots using files read back from the stick**. The last Predator

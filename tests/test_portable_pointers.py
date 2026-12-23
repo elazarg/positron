@@ -5,19 +5,24 @@ import unittest
 from hashlib import sha256
 from itertools import product
 
-from tools import build_x86, kloc
+from tools import build_x86, kloc, portable
 
 RESULTS = build_x86.ROOT / "bench/results/portable-boot"
 TRIAL = RESULTS / "pointers-v1"
 
 
 class PointerEvidence(unittest.TestCase):
+    trial = TRIAL
+    manifest = RESULTS / "v0.13.6/clang21.json"
+    tablet = False
+    late_binding = ()
+
     @classmethod
     def setUpClass(cls):
-        cls.record = json.loads((TRIAL / "runs.json").read_text())
+        cls.record = json.loads((cls.trial / "runs.json").read_text())
 
     def test_inputs(self):
-        kit = json.loads((RESULTS / "v0.13.6/clang21.json").read_text())
+        kit = json.loads(self.manifest.read_text())
         self.assertEqual(self.record["portable"], kit["efi_sha256"])
         self.assertEqual(self.record["image"], kit["media"]["image_sha256"])
         self.assertNotEqual(self.record["without_driver"], self.record["image"])
@@ -26,7 +31,7 @@ class PointerEvidence(unittest.TestCase):
         self.assertNotEqual(fixture["efi"], self.record["portable"])
         source = build_x86.ROOT / "bench/portable_boot/absolute.c"
         self.assertEqual(fixture["source"], sha256(source.read_bytes()).hexdigest())
-        photo = (TRIAL / "origin.png").read_bytes()
+        photo = (self.trial / "origin.png").read_bytes()
         self.assertEqual(self.record["origin"], sha256(photo).hexdigest())
 
     def test_observations(self):
@@ -40,6 +45,9 @@ class PointerEvidence(unittest.TestCase):
             "virtio-tablet",
             "without-driver",
         }
+        if self.tablet:
+            clicked.add("usb-tablet")
+            quiet.remove("usb-tablet")
         rows = self.record["runs"]
         self.assertCountEqual(
             [(r["accelerator"], r["profile"]) for r in rows],
@@ -51,10 +59,12 @@ class PointerEvidence(unittest.TestCase):
                 self.assertEqual(r["disk_writes_or_discards"], 0)
                 self.assertEqual(r["draft"], "sunrise")
                 self.assertEqual(r["board"][0], "pc" if name == "nec-mouse" else "q35")
-                self.assertEqual(
-                    r["initial"],
-                    "USB BOOT MOUSE" if name in clicked else "INPUT SERVICE",
+                label = "USB ABSOLUTE" if name == "usb-tablet" else "USB BOOT MOUSE"
+                bound = (
+                    name in clicked
+                    and (r["accelerator"], name) not in self.late_binding
                 )
+                self.assertEqual(r["initial"], label if bound else "INPUT SERVICE")
                 if name in taps:
                     self.assertEqual(r["screen"], taps[name])
                     self.assertEqual(r["same_position"], "PROCESSOR")
@@ -189,3 +199,51 @@ class TabletEvidence(unittest.TestCase):
                 reports(malformed, 6)
         with self.assertRaises(ValueError):
             reports(sample, 5)
+
+
+class PortableHid(PointerEvidence):
+    folder = RESULTS / portable.VERSION
+    trial = folder / "pointers"
+    manifest = folder / "portable.json"
+    tablet = True
+    late_binding = (("kvm", "hub-mouse"),)
+
+    def test_full_positions_match_fixed_adapter(self):
+        from bench.portable_boot.tablet import check_gestures
+
+        path = self.folder / "bochs"
+        data = json.loads((path / "runs.json").read_text())
+        self.assertEqual(data["portable"], self.record["portable"])
+        self.assertNotEqual(data["fixture"]["efi"], data["portable"])
+        source = build_x86.ROOT / "bench/portable_boot/tablet.c"
+        self.assertEqual(
+            data["fixture"]["source"], sha256(source.read_bytes()).hexdigest()
+        )
+        self.assertEqual(data["stock"]["initial"], "USB ABSOLUTE")
+        for mode in ("stock", "absolute"):
+            row = data[mode]
+            self.assertEqual(row["after"], "INPUT RECEIVED")
+            self.assertEqual(row["clicks"], [True, True])
+            self.assertEqual(row["drag_to_origin"], "no click")
+            self.assertEqual(row["draft"], "sunrise")
+            self.assertTrue(row["usb_unchanged"])
+            check_gestures([bytes.fromhex(p) for p in row["reports"]], True)
+            picture = (path / (mode + ".png")).read_bytes()
+            self.assertEqual(row["picture_sha256"], sha256(picture).hexdigest())
+        for key in ("reports", "picture_sha256"):
+            self.assertEqual(data["stock"][key], data["absolute"][key])
+
+    def test_release_and_rebind(self):
+        data = json.loads((self.folder / "replug.json").read_text())
+        self.assertEqual(data["image"], self.record["image"])
+        self.assertEqual(data["version"], portable.VERSION)
+        self.assertCountEqual([r["accelerator"] for r in data["runs"]], ("kvm", "tcg"))
+        mouse = ("usb-mouse", "USB BOOT MOUSE", "PROCESSOR")
+        tablet = ("usb-tablet", "USB ABSOLUTE", "BLUETOOTH")
+        for r in data["runs"]:
+            self.assertEqual(r["draft"], "sunrise")
+            self.assertEqual(r["writes_or_discards"], 0)
+            self.assertEqual(
+                [(s["device"], s["bound"], s["selected"]) for s in r["steps"]],
+                [mouse, tablet, mouse],
+            )

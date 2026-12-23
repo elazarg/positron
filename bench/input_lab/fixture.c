@@ -1,6 +1,6 @@
 /* Guest-only firmware fixture. Present an invented absolute touchpad
  * to an unchanged copy of the study. The stimulus is a QEMU USB mouse
- * decoded independently by the regular v0.13.6 mouse driver. */
+ * decoded independently by the regular portable mouse driver. */
 #include "driver.h"
 
 extern const u8 workspace[];

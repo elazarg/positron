@@ -146,7 +146,17 @@ class Evidence(unittest.TestCase):
         cls.record = json.loads((cls.directory / "trial.json").read_text())
 
     def snapshot(self):
-        return build.sources()
+        # The experiment predated the portable HID changes. Keep checking
+        # the live keep adapter and recover the shared UI from that build.
+        revision = "884e3fb3edaaac4576c0b84941afa2c14f3d7602"
+        require_revision(self, revision)
+        files = build.sources()
+        for name in ("main.c", "graphics.c", "driver.h"):
+            path = "gate/x86/portable/" + name
+            files[path] = subprocess.check_output(
+                ["git", "show", revision + ":" + path], cwd=ROOT
+            )
+        return files
 
     def test_exact_guest_sources_budget_and_unchanged_standalone_kit(self):
         files = self.snapshot()
@@ -161,7 +171,7 @@ class Evidence(unittest.TestCase):
         self.assertFalse(any("/touch/" in k or "/ble/" in k for k in files))
         baseline = json.loads(
             (
-                ROOT / "bench/results/portable-boot" / portable.VERSION / "clang21.json"
+                ROOT / "bench/results/portable-boot" / "v0.13.6" / "clang21.json"
             ).read_text()
         )
         for field, value in self.record["portable"].items():

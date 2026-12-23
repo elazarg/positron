@@ -54,7 +54,7 @@ one simulated disk. The disk and firmware copies are discarded on exit.
 
 ## Bochs tablet
 
-The [graphical comparison](../results/PORTABLE-BOOT.md#bochs-tablet)
+The [graphical comparison](../results/PORTABLE-BOOT.md#usb-pointer-reports-in-v0137)
 uses the same small OVMF image, plus the Cirrus VGA ROM from SeaBIOS,
 the Bochs X plugin, Xvfb, libXtst and Pillow with X11 support. It
 requires neither KVM nor a desktop session. Use the printed directory
@@ -81,5 +81,23 @@ from the setup above as `lab` and run from the repository root.
 The output directory contains the last card selection for each build
 and `runs.json` with the USB reports in hex. The runner expects Bochs 2.8
 window geometry and report grouping. It opens a separate Xvfb display
-for each boot. The tablet adapter is specific to this virtual device.
-It is excluded from the portable build.
+for each boot. Both boots must select Processor and Bluetooth, then drag
+to the origin without selecting a card. The portable driver reads the
+descriptor. Only the control uses a fixed six-byte layout. To reproduce
+the [earlier missed clicks](../results/PORTABLE-BOOT.md#bochs-tablet),
+use the runner and sources at `884e3fb3`.
+
+## QEMU pointer changes
+
+Use a fresh directory with the same build tools, KVM, QEMU and OVMF.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.portable_boot.pointers "$out/pointers"
+python3 -m bench.portable_boot.replug > "$out/replug.json"
+```
+
+The first command compares devices and controls in separate guests.
+The second uses one socket on each accelerator. After each removal the
+map must return to INPUT SERVICE and retain the selected card. Check
+that the three selections alternate and the note ends as `sunrise`.

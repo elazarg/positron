@@ -18,6 +18,9 @@ def image(files, *, restartable=False, trace_key=None):
             "bench/input_lab/fixture.c",
         )
     }
+    if not restartable:
+        header = "gate/x86/portable/hid.h"
+        inputs[header] = (root / header).read_bytes()
     inputs["workspace"] = workspace
     inputs["payload.c"] = (
         f"const unsigned length = {len(workspace)};\n"

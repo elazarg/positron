@@ -17,8 +17,10 @@ workspace stays local and uses firmware services. No pairing is needed.
     R                  Refresh the hardware report
     Esc                Open the scratchpad or return to your last view
 
-EFI/BOOT/MOUSE.DRV adds one unclaimed USB boot mouse. Firmware pointers
-can still work without the file. The keyboard can do all navigation.
+EFI/BOOT/MOUSE.DRV supports one free USB boot mouse or a USB pointer
+with a supported absolute X/Y report. INPUT SERVICE means firmware
+offers input. Try selecting a card to check that clicks work.
+The keyboard can do all navigation without this file.
 The public kit includes no native laptop package.
 
 The scratchpad accepts up to 4096 ASCII characters. Use arrows, Home,

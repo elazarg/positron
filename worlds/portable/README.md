@@ -19,7 +19,7 @@ Use `./positron world portable --keep-in "$folder"` on Linux to try
 the [one-revision preview](../../bench/portable_keep/README.md#try-a-note).
 Choose an existing empty folder. The [recorded screens](../../bench/results/WORKSPACE.md#returning-to-the-selected-folder)
 show what happens when a different folder appears at the selected path.
-Only this option runs v0.13.16-vm. The ordinary launch and kit use v0.13.6.
+Only this option runs v0.13.16-vm. The ordinary launch and kit use v0.13.7.
 
 ## Try it
 
@@ -55,9 +55,9 @@ It creates these files under `build/x86/portable/`.
 
 | File | Use |
 | --- | --- |
-| `positron-portable-v0.13.6.zip` | Copy the contents to a spare, empty FAT32 USB stick. |
+| `positron-portable-v0.13.7.zip` | Copy the contents to a spare, empty FAT32 USB stick. |
 | `EFI/BOOT/BOOTX64.EFI` | The portable workspace. Can start on its own. |
-| `EFI/BOOT/MOUSE.DRV` | Optional driver for one USB boot mouse. |
+| `EFI/BOOT/MOUSE.DRV` | Optional driver for one USB boot mouse or compatible absolute pointer. |
 | `positron.img` | A 40 MiB GPT/FAT32 disk image for a virtual machine. |
 | `manifest.json` | Source hashes, source count, image readback and kit hash. |
 
@@ -148,7 +148,9 @@ On the [ThinkPad](../../bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot),
 keyboard navigation worked even when pointer tracking failed.
 Under **D**, **USB mouse · Available** means the driver loaded. **Active**
 means it bound a USB interface. On the map, **INPUT SERVICE** means
-firmware offers pointer input. **INPUT RECEIVED** records a report.
+firmware offers pointer input. **USB BOOT MOUSE** and **USB ABSOLUTE**
+show which USB input format the driver chose. **INPUT RECEIVED** records
+a report.
 Test actual movement and a click separately.
 
 To [compare pointer behavior](../../bench/results/PORTABLE-BOOT.md#pointer-diversity)
@@ -158,13 +160,15 @@ with KVM, QEMU, OVMF and the build tools. Use a fresh output directory.
 ```sh
 out=$(mktemp -d)
 python3 -m bench.portable_boot.pointers "$out/run"
+python3 -m bench.portable_boot.replug > "$out/replug.json"
 ```
 
 Inspect `runs.json` for the initial label, the label after input and
 whether Bluetooth was selected. Two additional profiles use a test EFI
 application to supply absolute coordinates. Compare a tap on Processor
 with a release at zero in `origin.png`. These test files stay off the
-portable stick.
+portable stick. The [replug run](../../bench/results/PORTABLE-BOOT.md#usb-pointer-reports-in-v0137)
+switches one virtual socket from mouse to tablet and back.
 
 For [a second emulator and a firmware comparison](../../bench/portable_boot/README.md),
 use the same ZIP on Bochs and QEMU. Bochs tests text interaction via a
@@ -173,9 +177,11 @@ A separate [Bochs graphics check](../../bench/portable_boot/README.md#bochs-tabl
 compares the kit with a test adapter that reads full tablet coordinates.
 
 Input may come from the firmware keyboard, a relative or absolute
-pointer, or one available USB HID boot mouse. The optional mouse path
-checks the interface and endpoint before requesting boot protocol. It
-respects an existing driver and never resets a port. A firmware notice
+pointer, or one available USB HID pointer. The optional driver reads
+the device's report description. It can use one mouse report with a
+primary button and two absolute axes. If that layout is unavailable,
+only an advertised boot mouse can fall back to relative movement.
+It leaves existing bindings in place and never resets a port. A firmware notice
 of a new USB interface triggers discovery. The mouse binding also asks
 for a fresh inventory when it stops. Other changes can require **R**.
 Firmware may omit the interfaces or notices. Proprietary touchpads

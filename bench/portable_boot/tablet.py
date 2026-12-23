@@ -120,11 +120,11 @@ def check_gestures(packets, absolute):
         raise ValueError("Tablet reports differ from the requested gestures")
 
 
-def interact(capture, point, serial, absolute, snapshot):
+def interact(capture, point, serial, fixture, snapshot):
     first = wait(capture, Screen.home, "graphical map", 45)
     initial = pointers.card(first)
-    if initial != ("INPUT SERVICE" if absolute else "USB BOOT MOUSE"):
-        raise ValueError("Unexpected pointer source")
+    if initial != ("INPUT SERVICE" if fixture else "USB ABSOLUTE"):
+        raise ValueError(f"Unexpected pointer source {initial}")
 
     def key(k, check):
         os.write(serial, k)
@@ -137,34 +137,25 @@ def interact(capture, point, serial, absolute, snapshot):
     clicks = []
     for label, (x, y) in TARGETS.items():
         point(x, y, True)
-        if absolute:
-            wait(
-                capture,
-                lambda s, x=x, y=y: (
-                    pointers.ink(s, x - 1, y - 1, GREEN) and s.card(2, "INPUT RECEIVED")
-                ),
-                "press",
-            )
-        else:
-            time.sleep(0.6)
+        wait(
+            capture,
+            lambda s, x=x, y=y: (
+                pointers.ink(s, x - 1, y - 1, GREEN) and s.card(2, "INPUT RECEIVED")
+            ),
+            "press",
+        )
         point(x, y, False)
-        if absolute:
-            screen = wait(
-                capture,
-                lambda s, x=x, y=y, label=label: (
-                    s.selected(label) and pointers.ink(s, x - 1, y - 1, WHITE)
-                ),
-                "release",
-            )
-        else:
-            time.sleep(0.6)
-            screen = Screen(capture())
-            if not screen.home():
-                raise ValueError("Lost map")
+        screen = wait(
+            capture,
+            lambda s, x=x, y=y, label=label: (
+                s.selected(label) and pointers.ink(s, x - 1, y - 1, WHITE)
+            ),
+            "release",
+        )
         clicks.append(screen.selected(label))
-    picture = "absolute.png" if absolute else "stock.png"
+    picture = "absolute.png" if fixture else "stock.png"
     saved = snapshot(picture)
-    if not saved.selected("BLUETOOTH" if absolute else "Ready offline"):
+    if not saved.selected("BLUETOOTH"):
         raise ValueError("Selection changed before snapshot")
     result = {
         "initial": initial,
@@ -172,19 +163,18 @@ def interact(capture, point, serial, absolute, snapshot):
         "clicks": clicks,
         "picture": picture,
     }
-    if absolute:
-        key(b"0", lambda s: s.selected("Ready offline"))
-        point(310, 110, True)
-        wait(capture, lambda s: pointers.ink(s, 309, 109, GREEN), "new contact")
-        point(0, 0)
-        wait(capture, lambda s: pointers.ink(s, 0, 0, GREEN), "drag to origin")
-        point(0, 0, False)
-        wait(
-            capture,
-            lambda s: pointers.ink(s, 0, 0, WHITE) and s.selected("Ready offline"),
-            "release at origin",
-        )
-        result["drag_to_origin"] = "no click"
+    key(b"0", lambda s: s.selected("Ready offline"))
+    point(310, 110, True)
+    wait(capture, lambda s: pointers.ink(s, 309, 109, GREEN), "new contact")
+    point(0, 0)
+    wait(capture, lambda s: pointers.ink(s, 0, 0, GREEN), "drag to origin")
+    point(0, 0, False)
+    wait(
+        capture,
+        lambda s: pointers.ink(s, 0, 0, WHITE) and s.selected("Ready offline"),
+        "release at origin",
+    )
+    result["drag_to_origin"] = "no click"
     key(
         b"r",
         lambda s: s.home() and s.card(2, initial) and not pointers.ink(s, 0, 0, WHITE),
@@ -196,7 +186,7 @@ def interact(capture, point, serial, absolute, snapshot):
     return dict(result, draft="sunrise")
 
 
-def exercise(binary, rom, image, absolute, out):
+def exercise(binary, rom, image, fixture, out):
     import tty
 
     from PIL import ImageGrab
@@ -245,15 +235,15 @@ def exercise(binary, rom, image, absolute, out):
                     capture,
                     point,
                     serial,
-                    absolute,
+                    fixture,
                     lambda picture: Screen(capture(picture)),
                 )
             finally:
                 proc.kill()
         if (work / "kit.img").read_bytes() != image:
             raise ValueError("USB image changed")
-        packets = reports((work / "tablet.pcap").read_bytes(), 6 if absolute else 3)
-        check_gestures(packets, absolute)
+        packets = reports((work / "tablet.pcap").read_bytes(), 6)
+        check_gestures(packets, True)
         result["picture_sha256"] = sha256(
             (out / result["picture"]).read_bytes()
         ).hexdigest()

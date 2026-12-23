@@ -11,7 +11,7 @@ from pathlib import Path
 from tools import build_x86 as build
 from tools import kloc, x86_media
 
-VERSION = "v0.13.6"
+VERSION = "v0.13.7"
 LEGACY = "v0.13.5"
 LEGACY_TREE = "e60b056d1d1e3c1dada08628344f1021cfb6095d"
 MOUSE = "EFI/BOOT/MOUSE.DRV"
@@ -55,7 +55,10 @@ def inputs(*, laptops=False, legacy=False):
             )
             for name in names
         }
-    units += [ADAPTER / name for name in ("bus.c", "driver.h", "media.c", "checksum.c")]
+    units += [
+        ADAPTER / name
+        for name in ("bus.c", "driver.h", "media.c", "checksum.c", "hid.h")
+    ]
     return {p.relative_to(build.ROOT).as_posix(): p.read_bytes() for p in units}
 
 
@@ -81,12 +84,16 @@ def _mouse_units(files):
     }
 
 
+def workspace_units(files):
+    return {k: v for k, v in files.items() if not k.endswith(("/mouse.c", "/hid.h"))}
+
+
 def footprint(files):
     """Count the two images, their common source and the generated data unit."""
     sizes = kloc.native_lines(files.items())
     common = _mouse_units(files)
     mouse = sum(sizes[name] for name in common)
-    mouse_only = sizes["gate/x86/portable/mouse.c"]
+    mouse_only = sizes["gate/x86/portable/mouse.c"] + sizes["gate/x86/portable/hid.h"]
     generated = len(kloc.strip_c(_pins(b"", b"").decode()))
     distinct = sum(sizes.values()) + generated
     return {
@@ -168,7 +175,7 @@ def bundle(*, pack=b""):
     mouse = _compile(_mouse_units(files), driver=True)
     if pack:
         x86_media._check_loader(pack)
-    units = {k: v for k, v in files.items() if not k.endswith("/mouse.c")}
+    units = workspace_units(files)
     units["pins.c"] = _pins(mouse, pack)
     app = _compile(units)
     record = _record(files, app, False)

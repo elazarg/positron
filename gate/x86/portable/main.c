@@ -18,11 +18,9 @@ static unsigned keyboard(struct system *s, struct desktop *d) {
     struct key k;
     if (!s->in || !s->in->read || s->in->read(s->in, &k)) return UNCHANGED;
     unsigned first = !d->key_seen;
-    if (first) {
-        describe(&d->facts.card[KEYBOARD], WORKING, "KEY RECEIVED",
-                 "Input reached this workspace.");
-        d->key_seen = 1;
-    }
+    if (first)
+        describe(&d->facts.card[KEYBOARD], WORKING, "KEY RECEIVED", "Input reached this workspace.");
+    d->key_seen = 1;
     unsigned change = action(d, translate(k));
     return first && !change ? REDRAW : change;
 }
@@ -40,10 +38,8 @@ static int coordinate(u64 value, u64 lo, u64 hi, unsigned n) {
 static unsigned move(struct desktop *d, const struct display *g, struct cursor *c, int x, int y,
                      int down, unsigned source) {
     unsigned before = c->down;
-    if (c->source != source) {
-        c->pressed = 0;
-        c->source = source;
-    }
+    if (c->source != source) c->pressed = 0;
+    c->source = source;
     if (c->shown && x == c->x && y == c->y && down == c->down) return UNCHANGED;
     c->x = x;
     c->y = y;
@@ -92,8 +88,13 @@ static unsigned pointer(struct machine *m, struct desktop *d, struct cursor *c) 
             }
             break;
         }
-        unsigned result = move(d, g, c, limit((long long)c->x + r.x, g->w),
-                               limit((long long)c->y + r.y, g->h), !!r.left, 3);
+        /* Absolute USB samples use the same physical margins as firmware input. */
+        long long x = (long long)c->x + r.x, y = (long long)c->y + r.y;
+        if (status == USB_POSITION) {
+            x = ((long long)coordinate(r.x, 0, 65535, g->width) - g->left) / g->scale;
+            y = ((long long)coordinate(r.y, 0, 65535, g->height) - g->top) / g->scale;
+        }
+        unsigned result = move(d, g, c, limit(x, g->w), limit(y, g->h), !!r.left, 3);
         if (result > change) change = result;
     }
     return change;
@@ -133,21 +134,18 @@ static void bind_pointer(struct services *bs, void *image) {
             return;
         }
     }
-    desktop.mouse_driver = api->bind() ? IN_USE : PRESENT;
+    int kind = api->bind();
+    desktop.mouse_driver = kind ? IN_USE : PRESENT;
     if (desktop.mouse_driver == IN_USE)
-        describe(&desktop.facts.card[POINTER], REPORTED, "USB BOOT MOUSE",
+        describe(&desktop.facts.card[POINTER], REPORTED,
+                 kind == USB_POSITION ? "USB ABSOLUTE" : "USB BOOT MOUSE",
                  "Waiting for a pointer report.");
 }
 
 static void dashboard(struct services *bs, void *image, unsigned operation) {
-    /* Clang 18 lowers a whole-request initializer to an out-of-line
-     * memset. The EFI image has no C runtime. Hosted tests also use GCC. */
+    /* Keep the freestanding build independent of an out-of-line memset. */
     struct request r;
-#if __has_builtin(__builtin_memset_inline)
-    __builtin_memset_inline(&r, 0, sizeof(r));
-#else
-    r = (struct request){0};
-#endif
+    for (unsigned i = 0; i < sizeof(r); ++i) ((volatile u8 *)&r)[i] = 0;
     r.operation = operation;
     r.machine = &machine;
     desktop.pack = run_driver(bs, image, &r);

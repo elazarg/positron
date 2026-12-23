@@ -13,8 +13,7 @@ SOURCE = HERE / "startup.c"
 
 def entry(files):
     """Pin the two existing drivers. Do not rebuild either dashboard slot."""
-    inputs = portable.inputs()
-    del inputs["gate/x86/portable/mouse.c"]
+    inputs = portable.workspace_units(portable.inputs())
     inputs["pins.c"] = portable._pins(files[portable.MOUSE], files[portable.NATIVE])
     inputs[SOURCE.relative_to(build_x86.ROOT).as_posix()] = SOURCE.read_bytes()
     lines = sum(kloc.native_lines(inputs.items()).values())

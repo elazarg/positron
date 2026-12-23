@@ -43,12 +43,11 @@ showed working menus and keyboard input. Touchpad tracking failed.
 Use the [pointer comparison](bench/results/PORTABLE-BOOT.md#pointer-diversity)
 to check discovery, clicks and keyboard fallback independently.
 [Bochs and QEMU](bench/results/PORTABLE-BOOT.md#independent-emulation)
-both kept the draft through refresh. [Bochs graphics](bench/results/PORTABLE-BOOT.md#bochs-tablet)
-now checks absolute input from a virtual USB tablet. A test adapter
-selected both cards. The kit missed both. Next, distinguish relative and
-absolute HID fields from the report descriptor and repeat these gestures
-alongside ordinary mouse tests. Capture the ThinkPad's actual press and
-release coordinates before changing touchpad behavior.
+both kept the draft through refresh. [Portable v0.13.7](bench/results/PORTABLE-BOOT.md#usb-pointer-reports-in-v0137)
+used HID report descriptors to select absolute input in both emulators.
+QEMU switched between a boot mouse and a tablet in one session.
+Next, capture the ThinkPad's actual input source and press and release
+coordinates before changing touchpad behavior.
 Batch remaining ThinkPad checks into the next convenient boot to avoid
 interrupting other work.
 The comparison still needs identical EFI and mouse driver files on both

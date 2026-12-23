@@ -1,7 +1,8 @@
 /* Some firmware provides a console pointer with no underlying driver.
- * Offer one unclaimed HID boot mouse. Leave drivers, hubs, keyboards and
+ * Offer one unclaimed HID pointer. Leave drivers, hubs, keyboards and
  * disk interfaces alone. No port reset or controller ownership change. */
 #include "driver.h"
+#include "hid.h"
 
 enum { QUEUE = 32 };
 static struct relative events[QUEUE];
@@ -9,7 +10,8 @@ static unsigned head, tail, lost, changed;
 static struct services *services;
 static struct usb *running;
 static void *attached, *requested;
-static u8 endpoint, number, restore;
+static u8 endpoint, number, original, switched;
+static struct hid_pointer layout;
 
 /* Delivery only invalidates the snapshot. Discovery and binding happen
  * in the application loop after firmware finishes installing the device. */
@@ -33,7 +35,9 @@ int usb_changed(void) { return __atomic_exchange_n(&changed, 0, __ATOMIC_ACQ_REL
  * edges, and never call the UI or use a firmware service in the callback. */
 static u64 received(void *data, u64 n, void *context, u32 error) {
     (void)context;
-    if (error || !data || n < 3) {
+    if (!error && !n) return 0; /* Empty poll on some UHCI implementations. */
+    struct relative event = {0};
+    if (error || !data || (layout.bytes ? !hid_sample(&layout, data, n, &event) : n < 3)) {
         __atomic_store_n(&lost, 1, __ATOMIC_RELEASE);
         return 0;
     }
@@ -43,7 +47,8 @@ static u64 received(void *data, u64 n, void *context, u32 error) {
         return 0;
     }
     const signed char *p = data;
-    events[pos] = (struct relative){p[1], p[2], 0, p[0] & 1, 0};
+    if (!layout.bytes) event = (struct relative){p[1], p[2], 0, p[0] & 1, 0};
+    events[pos] = event;
     __atomic_store_n(&tail, next, __ATOMIC_RELEASE);
     return 0;
 }
@@ -62,13 +67,47 @@ int report(struct relative *out) {
     if (pos == __atomic_load_n(&tail, __ATOMIC_ACQUIRE)) return 0;
     *out = events[pos];
     __atomic_store_n(&head, (pos + 1) % QUEUE, __ATOMIC_RELEASE);
-    return 1;
+    return layout.bytes ? USB_POSITION : 1;
 }
 
 static int set_protocol(struct usb *u, u8 number, u8 mode) {
     u8 request[8] = {0x21, 11, mode, 0, number, 0, 0, 0};
     u32 status = 0;
     return !u->control(u, request, 2, 100, 0, 0, &status) && !status;
+}
+
+/* Find the HID report length for this interface only. Large, incomplete or
+ * unfamiliar descriptors cannot opt a device into absolute input. */
+static int descriptor(struct usb *u, unsigned type, u8 *out, unsigned n) {
+    u8 configuration = type == 2;
+    u8 request[8] = {configuration ? 0x80 : 0x81, 6, 0, type, configuration ? 0 : number,
+                     0, n, n >> 8};
+    u32 status = 0;
+    for (unsigned i = 0; i < n; ++i) out[i] = 0;
+    return !u->control(u, request, 0, 100, out, n, &status) && !status;
+}
+
+static int absolute_layout(struct usb *u, unsigned packet) {
+    u8 b[512];
+    typedef u64 (*config_fn)(struct usb *, u8 *);
+    u8 active[9];
+    if (!u->config || ((config_fn)u->config)(u, active) || active[0] != 9 || active[1] != 2)
+        return 0;
+    unsigned n = active[2] + 256 * active[3], match = 0;
+    if (n < 9 || n > sizeof(b) || !descriptor(u, 2, b, n) ||
+        b[0] != 9 || b[1] != 2 || b[5] != active[5] || n != b[2] + 256u * b[3])
+        return 0;
+    for (unsigned i = 9; i + 2 <= n; i += b[i]) {
+        unsigned len = b[i];
+        if (len < 2 || len > n - i) break;
+        if (b[i + 1] == 4) match = len == 9 && b[i + 2] == number && !b[i + 3] && b[i + 5] == 3;
+        if (match && b[i + 1] == 0x21 && len >= 9 && b[i + 5] && b[i + 6] == 0x22) {
+            unsigned bytes = b[i + 7] + 256 * b[i + 8];
+            return bytes && bytes <= sizeof(b) && descriptor(u, 0x22, b, bytes) &&
+                   hid_layout(&layout, b, bytes, packet);
+        }
+    }
+    return 0;
 }
 
 static int listen(struct usb *u, const u8 *face) {
@@ -78,16 +117,24 @@ static int listen(struct usb *u, const u8 *face) {
         ep[1] != 5 || (ep[2] & 0xf0) != 0x80 || !(ep[2] & 15) || (ep[3] & 3) != 3 || ep[4] < 3 ||
         ep[4] > 64 || ep[5] || !ep[6])
         return 0;
-    u8 request[8] = {0xa1, 3, 0, 0, number, 0, 1, 0};
-    u32 status = 0;
-    if (u->control(u, request, 0, 100, &protocol, 1, &status) || status || protocol > 1) return 0;
-    if (protocol && !set_protocol(u, number, 0)) return 0;
+    layout.bytes = switched = 0;
+    int absolute = absolute_layout(u, ep[4]);
+    if (face[6] == 1) {
+        u8 request[8] = {0xa1, 3, 0, 0, number, 0, 1, 0};
+        u32 status = 0;
+        if (u->control(u, request, 0, 100, &protocol, 1, &status) || status || protocol > 1)
+            return 0;
+        original = protocol;
+        if (protocol != absolute) {
+            if (!set_protocol(u, number, absolute)) return 0;
+            switched = 1;
+        }
+    } else if (!absolute) return 0;
     if (!u->interrupt(u, ep[2], 1, 8, ep[4], received, 0)) {
         endpoint = ep[2];
-        restore = protocol;
         return 1;
     }
-    if (protocol) set_protocol(u, number, 1);
+    if (switched) set_protocol(u, number, original);
     return 0;
 }
 
@@ -96,9 +143,10 @@ static int listen(struct usb *u, const u8 *face) {
 static const struct guid binding_id = {
     0x18a031ab, 0xb443, 0x4d1a, {0xa5, 0xc0, 12, 9, 0x26, 0x1e, 0x9f, 0x71}};
 
-static int boot_interface(struct usb *u, u8 *face) {
+static int pointer_interface(struct usb *u, u8 *face) {
     return u && u->interface && !u->interface(u, face) && face[0] == 9 && face[1] == 4 &&
-           !face[3] && face[4] == 1 && face[5] == 3 && face[6] == 1 && face[7] == 2;
+           !face[3] && face[4] == 1 && face[5] == 3 &&
+           ((face[6] == 1 && face[7] == 2) || (!face[6] && !face[7]));
 }
 
 static u64 supports(struct binding *driver, void *device, void *path) {
@@ -114,7 +162,7 @@ static u64 start(struct binding *driver, void *device, void *path) {
     /* BY_DRIVER, never EXCLUSIVE. An existing binding wins. */
     u64 status = services->open(device, &usb_id, &claimed, driver->handle, device, 0x10);
     if (status) return status;
-    if (boot_interface(claimed, face) && listen(claimed, face)) {
+    if (pointer_interface(claimed, face) && listen(claimed, face)) {
         running = claimed;
         attached = device;
         return 0;
@@ -130,7 +178,7 @@ static u64 stop(struct binding *driver, void *device, u64 count, void **children
         u64 status = running->interrupt(running, endpoint, 0, 0, 0, 0, 0);
         if (status) return status;
         endpoint = 0;
-        if (restore) set_protocol(running, number, 1);
+        if (switched) set_protocol(running, number, original);
     }
     u64 status = services->release(device, &usb_id, driver->handle, device);
     if (status) return status;
@@ -156,7 +204,7 @@ int boot_mouse(struct services *bs, void *image) {
             continue;
         }
         u8 face[9];
-        if (!boot_interface(interface(bs, device, &usb_id), face)) continue;
+        if (!pointer_interface(interface(bs, device, &usb_id), face)) continue;
         if (!services) {
             driver.image = driver.handle = image;
             if (bs->install(&driver.handle, &binding_id, 0, &driver)) return 0;
@@ -174,7 +222,10 @@ int boot_mouse(struct services *bs, void *image) {
 static struct services *host;
 static void *owner;
 
-static int bind_mouse(void) { return boot_mouse(host, owner); }
+static int bind_mouse(void) {
+    if (!boot_mouse(host, owner)) return 0;
+    return layout.bytes ? USB_POSITION : 1;
+}
 
 static int stop_mouse(void) {
     return !attached ||

@@ -1,0 +1,74 @@
+{
+  "bochs": "2e1afd13c350c22e28d199e9b0148863c6a907c8ac2f626b3287cbeecd082ba4",
+  "ovmf": "6e934ef1ecbed63a2060fcef3117528f6148ce92a054c17bd8ebac1619731346",
+  "screen": [
+    800,
+    600
+  ],
+  "targets": {
+    "PROCESSOR": [
+      310,
+      110
+    ],
+    "BLUETOOTH": [
+      90,
+      110
+    ]
+  },
+  "portable": "fbda9d6e4d835c8a045e9ad082cecb41dd2b76afcecc68e6f36037369bc8da8b",
+  "fixture": {
+    "lines": 1605,
+    "source": "2710fdff87bc7ce0eee549b63050fef823246b9b475524b06174fbfdb5aa86bd",
+    "efi": "0ddbd6061575b2ea01312b9a1651bda63deaadc712f8d37cdbf77749a29027d8"
+  },
+  "stock": {
+    "initial": "USB ABSOLUTE",
+    "after": "INPUT RECEIVED",
+    "clicks": [
+      true,
+      true
+    ],
+    "picture": "stock.png",
+    "drag_to_origin": "no click",
+    "draft": "sunrise",
+    "picture_sha256": "bccdfa0d1bf3335ee675a21c7cbfc0e07e1bbcc0c3531cbdadd6943acd9dcb21",
+    "reports": [
+      "009931771700",
+      "019931771700",
+      "009931771700",
+      "00660e771700",
+      "01660e771700",
+      "00660e771700",
+      "009931771700",
+      "019931771700",
+      "010000000000",
+      "000000000000"
+    ],
+    "usb_unchanged": true
+  },
+  "absolute": {
+    "initial": "INPUT SERVICE",
+    "after": "INPUT RECEIVED",
+    "clicks": [
+      true,
+      true
+    ],
+    "picture": "absolute.png",
+    "drag_to_origin": "no click",
+    "draft": "sunrise",
+    "picture_sha256": "bccdfa0d1bf3335ee675a21c7cbfc0e07e1bbcc0c3531cbdadd6943acd9dcb21",
+    "reports": [
+      "009931771700",
+      "019931771700",
+      "009931771700",
+      "00660e771700",
+      "01660e771700",
+      "00660e771700",
+      "009931771700",
+      "019931771700",
+      "010000000000",
+      "000000000000"
+    ],
+    "usb_unchanged": true
+  }
+}

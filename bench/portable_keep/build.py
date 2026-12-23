@@ -15,8 +15,7 @@ EXTRA = (
 
 
 def sources():
-    files = portable.inputs()
-    del files["gate/x86/portable/mouse.c"]
+    files = portable.workspace_units(portable.inputs())
     for name in EXTRA:
         files[name] = (build_x86.ROOT / name).read_bytes()
     files["pins.c"] = portable._pins(b"", b"")
