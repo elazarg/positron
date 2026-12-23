@@ -281,13 +281,14 @@ def main(argv: list[str] | None = None) -> int:
         # translation units and included headers in each binary separately.
         if not __package__:
             sys.path.insert(0, REPO)
-        from bench.hid import pad, route
+        from bench.hid import acpi, pad, route
         from tools import build_x86, portable
         from tools.boot_cycle import build as boot_cycle
 
         images["I2C touchpad VM"] = max(pad.size(pad.sources(name)) for name in pad.PROFILES)
         images["I2C pointer driver"] = pad.size(route.sources())
         images["I2C platform VM"] = max(pad.size(route.sources(name)) for name in pad.PROFILES)
+        images["ACPI touchpad VM"] = max(pad.size(acpi.sources(key)) for key in acpi.MODELS)
         package = portable.footprint(portable.inputs())
         images["portable"] = package["workspace"]
         images["portable USB mouse"] = package["mouse"]

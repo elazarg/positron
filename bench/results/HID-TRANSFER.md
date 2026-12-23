@@ -102,6 +102,62 @@ bus address, the firmware owner or whether the pad is powered at boot.
 No guest value should be substituted for these facts.
 [Repeat the tests](../hid/README.md#uefi-binding) without a reboot.
 
+## Replaying the ThinkPad firmware
+
+**23 December 2026.** The ThinkPad's own ACPI code selected I²C address
+`0x2C`, HID descriptor register `0x0001` and 400 kHz when given the
+installed pad's IDs. A second possible pad used the same address and
+returned a different register. Knowing only the I²C address would have
+left both candidates.
+
+| Identity supplied to firmware | Returned device | Address | HID register | Guest reports |
+| --- | --- | --- | --- | --- |
+| 2C2F:0028 (installed) | SNSL0028 | 0x2C | 0x0001 | ThinkPad layout |
+| 06CB:CFA8 | SYNA802E | 0x2C | 0x0020 | Invented layout |
+| 04F3:32B5 | ELAN06D4 | 0x15 | 0x0001 | Invented layout |
+| FFEE:ABCD | No match | — | — | Refused before boot |
+
+**Method.** A read-only copy of the ThinkPad ACPI tables contained a
+six-entry model table in the DSDT. Disassembling all tables together
+reported duplicate namespace entries. We disassembled and replayed the
+DSDT alone. An [offline overlay](../hid/thinkpad_acpi.asl) supplied the
+vendor and product, selected the modern GPIO path and substituted pin
+`0x55` for the value normally calculated during initialization. ACPICA
+simulated operation regions and skipped automatic `_STA` and `_INI`.
+The overlay called the firmware's own selector and HID `_DSM` revision 1,
+function 1, as used by [Linux](https://github.com/torvalds/linux/blob/v7.0/drivers/hid/i2c-hid/i2c-hid-acpi.c).
+We read `_CID`, `_HID` and `_CRS` in the same simulated namespace.
+Each model started fresh. ACPICA reported two startup errors for an
+unrelated watchdog identity method, `CWDT._HID`. The selected methods
+returned results in all four cases. Two runs produced identical
+[method results](hid-transfer/i2c-v3/firmware.json). The raw table
+copies were deleted.
+
+**Guest check.** The [decoder](../../gate/x86/i2c_pad/resources.h)
+accepts one seven-bit I²C consumer and one exclusive active-low level
+GPIO interrupt matching the supplied wiring. See the [ACPI resource
+formats](https://uefi.org/htmlspecs/ACPI_Spec_6_4_html/06_Device_Configuration/Device_Configuration.html).
+The [six guest boots](hid-transfer/i2c-v3/runs.json) used the identical
+9,728-byte driver from the preceding experiment. Each simulated bus
+required the address and register in the table. Both accelerators
+reproduced the earlier cursor positions, selections and draft, including
+the restore retry. The largest parent counted 1,884 lines.
+
+**Hardware limits.** Only the first identity matched the running
+ThinkPad. The other two are routing controls. Neither the substituted pin
+nor the Linux hardware IRQ number proves a physical pin mapping. The
+guest receives evaluated resources as inputs. POSITRON still needs
+boot-time discovery, power confirmation and a working notification source.
+No physical pad transactions were issued by this experiment.
+
+The current Linux boot also logged one mismatched feature report for
+the installed pad. The [Linux check](https://github.com/torvalds/linux/blob/v7.0/drivers/hid/hid-multitouch.c#L481-L515)
+compares report IDs. The message omits the requested ID. A native test
+injected a wrong ID before and after configuration writes. The driver
+stopped before writing in the first case and restored changed settings
+in the second. The warning does not explain the four cursor positions.
+[Repeat the experiment](../hid/README.md#acpi-resources).
+
 ## Hold out a device
 
 A [HID report descriptor](https://docs.kernel.org/hid/hidintro.html)

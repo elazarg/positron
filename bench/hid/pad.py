@@ -87,8 +87,10 @@ def packet(
     return pack("<H", len(report) + 2) + report
 
 
-def transcript(name):
+def transcript(name, *, descriptor_register=None):
     reg, report, command, data, maximum, mode, xmax, ymax, _ = PROFILES[name]
+    if descriptor_register is not None:
+        reg = descriptor_register
     raw = descriptor(name)
     desc = pack(
         "<15H",
@@ -155,8 +157,8 @@ def transcript(name):
     return reg, script, list(map(len, batches))
 
 
-def header(name):
-    reg, script, batches = transcript(name)
+def header(name, *, descriptor_register=None):
+    reg, script, batches = transcript(name, descriptor_register=descriptor_register)
 
     def values(data):
         return ",".join(map(str, data))

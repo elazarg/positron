@@ -64,6 +64,39 @@ sysfs. Missing or inaccessible IRQ records can leave the list empty.
 These observations identify the Linux configuration. They cannot
 supply a usable firmware route by themselves.
 
+### ACPI resources
+
+Run the [firmware experiment](../results/HID-TRANSFER.md#replaying-the-thinkpad-firmware)
+using the recorded method results. The same guest tools suffice.
+
+```sh
+python3 -m unittest tests.test_i2c_acpi tests.test_i2c_pad
+out=$(mktemp -d)
+python3 -m bench.hid.acpi "$out/resources"
+cat "$out/resources/runs.json"
+```
+
+The guest parent consumes the evaluated resource bytes and descriptor
+register. A separate script checks the bus address and first register
+read. The two alternative identities use an invented report format.
+Each selection should reproduce the corresponding `thinkpad` or
+`packed` run from the UEFI experiment. The host tests also cover
+incomplete resources, mismatched wiring and wrong feature replies.
+
+To repeat the earlier offline step, use an existing private copy of the
+matching ThinkPad DSDT and ACPICA 20251212 with `iasl` and `acpiexec`
+on PATH. This optional command runs as an ordinary user. The script
+checks the revision by digest before compiling its test overlay.
+
+```sh
+TMPDIR=/dev/shm python3 -m bench.hid.thinkpad_acpi /path/to/DSDT > "$out/firmware.json"
+cmp "$out/firmware.json" bench/results/hid-transfer/i2c-v3/firmware.json
+```
+
+The overlay depends on this firmware's internal names and runs only
+in ACPICA's simulated namespace. Keep raw firmware tables private.
+The guest tests require neither a DSDT nor administrator access.
+
 ## Reproduce
 
 Run from the project root with Python 3.13 or later. The archived

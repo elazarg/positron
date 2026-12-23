@@ -57,9 +57,12 @@ The [HID-over-I²C prototype](bench/results/HID-TRANSFER.md#hid-over-i2c-in-the-
 passed with both laptops' report descriptors and a third synthetic layout.
 The [UEFI binding](bench/results/HID-TRANSFER.md#finding-and-returning-the-endpoint)
 acquired and returned a simulated pad. Linux identifies the ThinkPad's
-controller, ACPI device and interrupt source. Next, resolve the device's
-I²C address and HID descriptor register from platform data, then establish
-power and a usable data-ready signal before attempting a hardware claim.
+controller, ACPI device and interrupt source. [Offline firmware replay](bench/results/HID-TRANSFER.md#replaying-the-thinkpad-firmware)
+resolved the installed model to address `0x2C`, register `0x0001`.
+Another possible model at that address uses register `0x0020`.
+Next, establish the active firmware resources at boot, match them to a
+powered controller and verify the data-ready signal independently.
+Check which feature replies are usable before changing pad settings.
 Keep the firmware pointer path available when the route is incomplete
 or another driver owns the endpoint. A hardware pass needs
 continuous motion, stable lifts and deliberate clicks on two separate cards.

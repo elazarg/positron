@@ -1,0 +1,38 @@
+{
+  "dsdt_sha256": "6174da95036e62a41dfc00bf2a1d89f952c702ab617a74965123fea23d71e162",
+  "simulated_gpio_pin": 85,
+  "cases": {
+    "2C2F:0028": {
+      "matched": 1,
+      "compatible": "PNP0C50",
+      "device": "SNSL0028",
+      "descriptor": 1,
+      "resources": "8e1e00020001020000010600801a06002c005c5f53422e504330302e49324330008c2000010001001200000000000017000019002300000055005c5f53422e47504930007900",
+      "startup_errors": 2
+    },
+    "06CB:CFA8": {
+      "matched": 1,
+      "compatible": "PNP0C50",
+      "device": "SYNA802E",
+      "descriptor": 32,
+      "resources": "8e1e00020001020000010600801a06002c005c5f53422e504330302e49324330008c2000010001001200000000000017000019002300000055005c5f53422e47504930007900",
+      "startup_errors": 2
+    },
+    "04F3:32B5": {
+      "matched": 1,
+      "compatible": "PNP0C50",
+      "device": "ELAN06D4",
+      "descriptor": 1,
+      "resources": "8e1e00020001020000010600801a060015005c5f53422e504330302e49324330008c2000010001001200000000000017000019002300000055005c5f53422e47504930007900",
+      "startup_errors": 2
+    },
+    "FFEE:ABCD": {
+      "matched": 0,
+      "compatible": "PNP0C50",
+      "device": "XXXX0000",
+      "descriptor": 0,
+      "resources": "8e1e00020001020000010600801a060000005c5f53422e504330302e49324330008c2000010001001200000000000017000019002300000055005c5f53422e47504930007900",
+      "startup_errors": 2
+    }
+  }
+}

@@ -126,6 +126,31 @@ static void no_change(void) {
     assert(pad_close(&pad) && step==begin && !mismatch);
 }
 
+/* Valid transfer and length, but a different feature report ID.
+ * Before a write we should just stop. After a write we owe a restore. */
+static unsigned wrong_step;
+static u64 wrong_id(const struct pad_io *io, u64 index, void *ev, struct pad_request *r, u64 *s) {
+    u64 status=queue(io,index,ev,r,s);
+    if (step==wrong_step) {
+        assert(!status && r->count==2 && r->ops[1].length==4);
+        r->ops[1].buffer[2]^=1;
+        if (step==5 || step==6) step=TOTAL-2;
+        else if (step==8) step=end;
+    }
+    return status;
+}
+
+static void wrong_feature(void) {
+    const unsigned reads[]={3,5,6,8};
+    for (unsigned i=0;i<(begin==8 ? 4u : 2u);++i) {
+        reset();
+        wrong_step=reads[i];
+        endpoint.queue=wrong_id;
+        assert(!pad_open(&pad,&endpoint,REGISTER) && !pad.io && !pad.restore);
+        assert(!mismatch && step==(i ? TOTAL : 3));
+    }
+}
+
 static void faults(void) {
     for (unsigned i=1;i<=3;++i) {
         reset();
@@ -158,5 +183,6 @@ int main(void) {
     gestures();
     cancellation();
     no_change();
+    wrong_feature();
     faults();
 }

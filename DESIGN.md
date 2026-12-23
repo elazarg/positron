@@ -1375,6 +1375,16 @@ notification. The controller, bus configuration, seven-bit address,
 descriptor register and signal source must stay valid until stop.
 Only the test platform supplies this contract today.
 
+The [resource decoder](gate/x86/i2c_pad/resources.h) accepts the results
+of evaluating ACPI methods for one identified HID device. It checks
+the I²C and GPIO controller paths, speed, trigger and pin against the
+platform's wiring. The bus address comes from `_CRS` and the HID
+descriptor register comes from `_DSM`. Two configurations can return
+identical resources and different registers. A catalog match alone
+cannot choose the register. The [ThinkPad overlay](bench/hid/thinkpad_acpi.asl)
+is an offline experiment. Its names and simulated pin stay outside the
+decoder and driver.
+
 The [binding](gate/x86/i2c_pad/binding.c) joins the controller's catalog
 entry to a unique child by device GUID, index and revision. It refuses
 ambiguous records, child relationships on the endpoint and existing

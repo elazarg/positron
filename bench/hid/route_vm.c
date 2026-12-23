@@ -82,9 +82,10 @@ static int prepare(void *image, struct services *bs) {
     platform.configuration++;
     if (api->bind()) return 0;
     platform.configuration--;
+    u32 previous = addresses[0];
     addresses[0] = addresses[1];
     if (api->bind()) return 0;
-    addresses[0] = 0x15;
+    addresses[0] = previous;
     devices[0].index = 4;
     if (api->bind()) return 0;
     devices[0].index = 3;

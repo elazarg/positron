@@ -45,6 +45,23 @@ def record(units, binary):
     }
 
 
+def exercise(files, driver, name, *, acpi=False):
+    included = ("gate/x86/portable/main.c",)
+    if acpi:
+        included += ("bench/hid/route_vm.c",)
+    app = portable._compile(
+        files, entry="acpi_main" if acpi else "fixture_main", included=included
+    )
+    raw = x86_media.build(app, drivers=((portable.MOUSE_FILE, driver),))
+    item = record(files, app)
+    item["transactions_including_retry"] = len(pad.transcript(name)[1]) + 1
+    item["runs"] = []
+    for accel in ("kvm", "tcg"):
+        print(name, accel, flush=True)
+        item["runs"].append(pad.exercise(raw, accel, None))
+    return item
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("out", type=Path)
@@ -55,17 +72,7 @@ def main():
     results = {"driver": record(units, driver), "platforms": {}}
     for name in pad.PROFILES:
         files = sources(name, driver)
-        app = portable._compile(
-            files, entry="fixture_main", included=("gate/x86/portable/main.c",)
-        )
-        raw = x86_media.build(app, drivers=((portable.MOUSE_FILE, driver),))
-        item = record(files, app)
-        results["platforms"][name] = item
-        item["transactions_including_retry"] = len(pad.transcript(name)[1]) + 1
-        item["runs"] = []
-        for accel in ("kvm", "tcg"):
-            print(name, accel, flush=True)
-            item["runs"].append(pad.exercise(raw, accel, None))
+        results["platforms"][name] = exercise(files, driver, name)
     (args.out / "runs.json").write_text(json.dumps(results, indent=2) + "\n")
 
 

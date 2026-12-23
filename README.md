@@ -54,9 +54,11 @@ A [shared HID-over-I²C prototype](bench/results/HID-TRANSFER.md#hid-over-i2c-in
 used both laptops' actual report descriptions in six guest boots. Simulated
 strokes, taps and button presses worked on the map. Six more boots used
 [one separately loaded driver](bench/results/HID-TRANSFER.md#finding-and-returning-the-endpoint)
-to claim and return the simulated pad through UEFI. A physical boot still
-needs the platform to supply the bus address, HID descriptor register
-and a working input signal. The prototype runs only in test images.
+to claim and return the simulated pad through UEFI. An [offline replay
+of the ThinkPad firmware](bench/results/HID-TRANSFER.md#replaying-the-thinkpad-firmware)
+identified address `0x2C` and register `0x0001` for its installed model.
+Boot-time discovery, power and the physical input signal remain open.
+The prototype runs only in test images.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)

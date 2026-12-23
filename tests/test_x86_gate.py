@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from bench.hid import pad, route
+from bench.hid import acpi, pad, route
 from harness import x86_boot
 from tests.test_x86_media import loader
 from tools import (
@@ -54,6 +54,7 @@ class GateTests(unittest.TestCase):
         }
         workspace.add("touch/boot/profiles.c")
         fixtures = [route.sources()]
+        fixtures.extend(acpi.sources(key) for key in acpi.MODELS)
         for name in pad.PROFILES:
             fixtures.extend((pad.sources(name), route.sources(name)))
         for fixture in fixtures:
