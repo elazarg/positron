@@ -20,6 +20,44 @@ same input module. In development the USB selector, Intel Bluetooth
 support and laptop dashboard are outside that module. The dashboard
 does not continue running underneath it.
 
+## Pointer trace on the portable map
+
+On the development SanDisk, press **T** on the map. The view starts
+a fresh observation. It does not include activity from before **T**.
+For a touchpad test, leave external pointers disconnected.
+
+1. Sweep one finger diagonally across the pad and lift it.
+2. Click once near each corner in reading order, lifting between clicks.
+3. Press **Space** to hold the display and photograph the whole screen.
+   **R** clears the sample and continues. **Esc** returns to the map.
+
+The [example screen](../results/portable-boot/trace-v1/held.png) uses
+invented reports. EFI POSITION shows firmware coordinates before scaling.
+Compare them to the firmware bounds below the panels. EFI MOVEMENT shows
+signed changes. USB DRIVER reports either relative movement or positions
+normalized by the portable driver. Multiple panels can be active for a
+single gesture. They identify interfaces, not physical devices.
+
+**Now** is the latest pair. **Nonzero** retains the last pair where at
+least one axis was nonzero. **Min** and **Max** include releases. **Distinct**
+counts different values on each axis up to ten, with 10+ for more.
+**Buttons** shows the current flags. The table pairs primary presses
+with releases from the same source, newest first. A held display ignores
+new reports. Exiting refreshes the map and retains the scratchpad.
+No trace is saved to disk.
+
+To repeat the [guest experiment](../results/PORTABLE-BOOT.md#four-pointer-positions)
+with the enrolled development stick, set `USB` and `SAVE` as in the
+[refresh guide](#refresh-the-enrolled-sandisk). Run the following from
+the repository root with KVM, QEMU, OVMF and the EFI build tools.
+
+```sh
+TMP=$(mktemp -d)
+python3 -m bench.dev_cycle.trace_test "$TMP/before" --candidate --backup "$SAVE"
+python3 -m bench.dev_cycle.trace_test "$TMP/after" --readback "$USB" --backup "$SAVE"
+diff -qr "$TMP/before" "$TMP/after"
+```
+
 ## Run a cycle
 
 Use the paired ThinkPad, its existing provisioning files and signing key.

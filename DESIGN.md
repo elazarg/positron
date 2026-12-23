@@ -348,6 +348,13 @@ switch. The updater compares the physical USB identity and volume UUID,
 leaves both native slots and keys untouched and replaces the boot entry
 last. The original backup remains the restore point.
 
+The [development pointer view](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map)
+pauses map interaction while it polls the two firmware interfaces and
+drains the optional USB driver. Only the workspace gets a private copy
+of the keyboard interface. The observer pairs presses and releases by
+source and counts distinct axis values in bounded RAM. No diagnostic
+data is persisted. The public ZIP and the input learner are unchanged.
+
 The input module loads a small firmware driver from embedded bytes.
 It accepts one standalone USB boot mouse on insertion, without
 disconnecting an existing driver. On return it closes its input and

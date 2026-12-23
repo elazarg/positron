@@ -9,16 +9,22 @@ from tools.boot_cycle import build, drivers
 
 HERE = Path(__file__).parent
 SOURCE = HERE / "startup.c"
+INCLUDED = ("gate/x86/portable/main.c", "gate/x86/portable/graphics.c")
 
 
 def entry(files):
     """Pin the two existing drivers. Do not rebuild either dashboard slot."""
     inputs = portable.workspace_units(portable.inputs())
     inputs["pins.c"] = portable._pins(files[portable.MOUSE], files[portable.NATIVE])
-    inputs[SOURCE.relative_to(build_x86.ROOT).as_posix()] = SOURCE.read_bytes()
+    for path in (SOURCE, HERE / "input_view.h"):
+        inputs[path.relative_to(build_x86.ROOT).as_posix()] = path.read_bytes()
     lines = sum(kloc.native_lines(inputs.items()).values())
     check(lines <= kloc.BUDGETS["stage1"], "Oversized startup")
-    data = portable._compile(inputs, entry="development")
+    data = portable._compile(
+        inputs,
+        entry="development",
+        included=INCLUDED,
+    )
     return data, {
         "sha256": build.digest(data).hex(),
         "bytes": len(data),
@@ -51,6 +57,8 @@ an update or change the firmware boot order to run a trial.
 To open the portable map, press P during the two-second startup prompt.
 Other machines start on the map. Use 1-8 or arrows to inspect cards,
 0 to clear, Tab for devices, R to refresh and D to see available drivers.
+T on the portable map opens Pointer Trace. Move, click near each corner,
+then press Space to hold the result. R clears it and Esc returns to the map.
 Esc opens a RAM-only scratchpad. Esc again returns to the map. Copy
 anything you need before switching sessions or powering off.
 

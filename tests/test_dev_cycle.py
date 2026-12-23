@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -679,6 +680,38 @@ class Evidence(unittest.TestCase):
                 {k: len(v) for k, v in doc["runs"].items()},
                 {"kvm": count, "tcg": count},
             )
+
+    def test_four_positions_and_trace_readback(self):
+        folder = ROOT / "bench/results/portable-boot/trace-v1"
+        before, after, trace = (
+            read(folder, name) for name in ("candidate", "readback", "runs")
+        )
+        refresh.reviewed(before, after["entry"])
+        self.assertEqual(after["source"], "readback")
+        self.assertEqual(before["runs"], after["runs"])
+        self.assertEqual(trace["entry"], after["entry"]["sha256"])
+        self.assertNotEqual(trace["entry"], trace["fixture"]["efi"])
+        self.assertEqual(
+            sha256((folder / "held.png").read_bytes()).hexdigest(), trace["picture"]
+        )
+        self.assertEqual(
+            [(r["source"], r["accelerator"]) for r in trace["runs"]],
+            [
+                (source, a)
+                for source in ("fixture", "usb-tablet")
+                for a in ("kvm", "tcg")
+            ],
+        )
+        for r in trace["runs"]:
+            self.assertTrue(r["hold_clear_return"])
+            self.assertEqual(r["draft"], "t")
+            self.assertEqual(r["writes_or_discards"], 0)
+            if r["source"] == "fixture":
+                self.assertEqual(
+                    r["positions"], [[0, 0], [479, 0], [0, 299], [479, 299], [0, 0]]
+                )
+                self.assertEqual(r["motion"], [-17, 23])
+                self.assertEqual(r["zero_release"], [[1345, 1678], [0, 0]])
 
     def test_development_portable_refresh(self):
         release = ROOT / "bench/results/portable-boot/v0.13.7"

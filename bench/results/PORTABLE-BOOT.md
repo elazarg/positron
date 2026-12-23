@@ -74,6 +74,38 @@ workspace. Its driver files and boot entry passed a read-only remount
 check and **12 guest boots using files read back from the stick**. The last Predator
 dashboard seen on hardware is still v0.13.4.
 
+## Four pointer positions
+
+**23 December 2026.** On a second ThinkPad boot the owner saw
+**INPUT RECEIVED**. Stationary clicks landed at the upper left, near
+the horizontal midpoint at the top, near the vertical midpoint at the
+left, or near the middle. Movement brought the cursor back to the top.
+The exact source and values remain unknown. This observation does not
+date the onset of the behavior.
+
+The [guest fixture](../dev_cycle/trace_fixture.c) supplied only 0 and
+1000 on each axis while advertising a range of 0 to 2000. On the 960 × 600
+map inside a 1024 × 768 framebuffer, the actual cursor appeared at
+(0,0), (479,0), (0,299) and (479,299). One more zero pair brought it
+back to the origin. This shows one sufficient input sequence. It does
+not establish why the ThinkPad behaved that way.
+
+The [development entry](portable-boot/trace-v1/candidate.json) and
+[readback](portable-boot/trace-v1/readback.json) passed the same ten
+startup boots. The ThinkPad's update service replaced the development
+entry, guide and checksums on the enrolled SanDisk. The standalone
+release remains v0.13.7. There is no touchpad correction in this build.
+
+The [trace runs](portable-boot/trace-v1/runs.json) matched before and
+after installation. Each set used KVM and TCG with both the fixture
+and the development entry with a QEMU tablet. The [held screen](portable-boot/trace-v1/held.png)
+kept four contact pairs even after a zero sample and a separate relative
+report. After clearing, a different contact at (1345,1678) showed a
+release at (0,0). In the tablet runs the press appeared under USB DRIVER.
+Exiting preserved the typed note in all runs. These were disposable
+guests. The [next hardware observation](../dev_cycle/README.md#pointer-trace-on-the-portable-map)
+can wait until a convenient reboot.
+
 ## ThinkPad stick boot
 
 On 23 December 2026 the owner reported a successful boot from the stick.

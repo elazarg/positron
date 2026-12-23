@@ -48,8 +48,11 @@ used HID report descriptors to select absolute input in both emulators.
 QEMU switched between a boot mouse and a tablet in one session.
 The [development SanDisk](bench/results/PORTABLE-BOOT.md#development-stick-refresh)
 now carries that driver. Its readback passed both guest accelerators.
-Next, capture the ThinkPad's actual input source and press and release
-coordinates before changing touchpad behavior.
+[Four positions](bench/results/PORTABLE-BOOT.md#four-pointer-positions)
+can arise from two values on each axis. On the next convenient boot,
+use [Pointer Trace](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map)
+to compare ThinkPad motion, primary button transitions and firmware
+bounds before changing the map's interpretation.
 Batch remaining ThinkPad checks into the next convenient boot to avoid
 interrupting other work.
 The comparison still needs identical EFI and mouse driver files on both

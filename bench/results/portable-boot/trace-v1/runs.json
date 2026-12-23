@@ -1,0 +1,110 @@
+{
+  "entry": "0e5df37cf1075a6c980a184617f541229ff29cf763771c77ecae711a28b52794",
+  "fixture": {
+    "lines": 1794,
+    "efi": "0d39a9e2e09f470b9062cf23b128393216b324a7a593836d9e0181fdaa677dd1"
+  },
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "source": "fixture",
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          479,
+          0
+        ],
+        [
+          0,
+          299
+        ],
+        [
+          479,
+          299
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "motion": [
+        -17,
+        23
+      ],
+      "zero_release": [
+        [
+          1345,
+          1678
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "hold_clear_return": true,
+      "draft": "t",
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "source": "fixture",
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          479,
+          0
+        ],
+        [
+          0,
+          299
+        ],
+        [
+          479,
+          299
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "motion": [
+        -17,
+        23
+      ],
+      "zero_release": [
+        [
+          1345,
+          1678
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "hold_clear_return": true,
+      "draft": "t",
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "source": "usb-tablet",
+      "hold_clear_return": true,
+      "draft": "t",
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "source": "usb-tablet",
+      "hold_clear_return": true,
+      "draft": "t",
+      "writes_or_discards": 0
+    }
+  ],
+  "picture": "74dca674be600d88287415ca1407bd1412d1fff2cb945a1d8c30dc5f669c8ab5"
+}
