@@ -38,6 +38,32 @@ capabilities from sysfs. It never opens an event device or detaches a
 driver. The archived descriptions in [pads/](pads/) are enough for
 all the automated tests.
 
+### UEFI binding
+
+With the same tools, run the [separate driver experiment](../results/HID-TRANSFER.md#finding-and-returning-the-endpoint)
+from the repository root.
+
+```sh
+python3 -m unittest tests.test_i2c_route
+out=$(mktemp -d)
+python3 -m bench.hid.route "$out/buses"
+cat "$out/buses/runs.json"
+```
+
+The runner builds the child once, pins it in three disposable parents
+and uses the existing pointer file slot on their virtual disks. Each
+parent registers simulated buses with OVMF before loading the child.
+The map appears only after the refusal and ownership checks pass. F9
+refreshes it only after a failed restore, a successful retry through
+firmware and a check of the resulting open handles. Compare each
+`runs` list with the first experiment. The retry adds one transaction.
+
+On the ThinkPad under Linux, `python3 -m bench.hid.linux_route` reads
+the ACPI device and controller links and matches interrupt names in
+sysfs. Missing or inaccessible IRQ records can leave the list empty.
+These observations identify the Linux configuration. They cannot
+supply a usable firmware route by themselves.
+
 ## Reproduce
 
 Run from the project root with Python 3.13 or later. The archived

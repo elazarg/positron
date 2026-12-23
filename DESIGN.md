@@ -1367,10 +1367,20 @@ Generating reports exercises these inferences. It cannot establish a
 physical device's initialization sequence or authority to use it.
 
 The [HID-over-I²C prototype](gate/x86/i2c_pad/pad.h) separates the
-platform's responsibilities from the class driver. The platform must
-provide a powered endpoint under exclusive control, its HID descriptor
-register and a timestamp for each data-ready notification. A
-[test adapter](bench/hid/pad_vm.c) currently supplies those facts.
+platform's responsibilities from the class driver. In the
+[UEFI experiment](bench/results/HID-TRANSFER.md#finding-and-returning-the-endpoint)
+the parent supplies a [route](gate/x86/i2c_pad/route.h) for a powered HID
+device on a particular controller and a timestamp for each data-ready
+notification. The controller, bus configuration, seven-bit address,
+descriptor register and signal source must stay valid until stop.
+Only the test platform supplies this contract today.
+
+The [binding](gate/x86/i2c_pad/binding.c) joins the controller's catalog
+entry to a unique child by device GUID, index and revision. It refuses
+ambiguous records, child relationships on the endpoint and existing
+owners. It opens the I²C interface with BY_DRIVER, then verifies the
+mapping again before the first transfer. Firmware can call Stop on the
+resident driver. Loss of the data-ready source cancels input.
 The class driver reads the layout, selects touchpad mode and enables
 surface and button reporting where declared. It verifies changes by
 reading them back. Before releasing the endpoint the caller must finish

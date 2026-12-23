@@ -52,9 +52,11 @@ leave the ThinkPad touchpad question open.
 
 A [shared HID-over-I²C prototype](bench/results/HID-TRANSFER.md#hid-over-i2c-in-the-portable-map)
 used both laptops' actual report descriptions in six guest boots. Simulated
-strokes, taps and button presses worked on the map. The prototype still
-needs a way to acquire a physical pad and receive its input notifications.
-It runs only in the test images.
+strokes, taps and button presses worked on the map. Six more boots used
+[one separately loaded driver](bench/results/HID-TRANSFER.md#finding-and-returning-the-endpoint)
+to claim and return the simulated pad through UEFI. A physical boot still
+needs the platform to supply the bus address, HID descriptor register
+and a working input signal. The prototype runs only in test images.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)

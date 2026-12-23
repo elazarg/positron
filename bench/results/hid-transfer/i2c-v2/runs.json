@@ -1,0 +1,145 @@
+{
+  "driver": {
+    "lines": 838,
+    "source": "f3bffafbdafede47ce373a064a05f8a538782fa4caa687abd598a50ca9749745",
+    "efi": "9b289a1a504adf764ad268dc53ae960081729c749fac78f6be553fbbe2501b5e",
+    "bytes": 9728
+  },
+  "platforms": {
+    "thinkpad": {
+      "lines": 1809,
+      "source": "cd1eea5cb957bfdba6773d1db01b1485652cd68c9e73430384f37a0721761cac",
+      "efi": "ca01ac9f39b034f485c738c60bcd8e9e133f2822ada2207ca48a17b32ade726c",
+      "bytes": 28672,
+      "transactions_including_retry": 23,
+      "runs": [
+        {
+          "accelerator": "kvm",
+          "after_lift": [
+            [
+              311,
+              110
+            ],
+            [
+              91,
+              110
+            ]
+          ],
+          "tap": "PROCESSOR",
+          "button": "BLUETOOTH",
+          "restored": true,
+          "draft": "sunrise",
+          "disk_writes_or_discards": 0
+        },
+        {
+          "accelerator": "tcg",
+          "after_lift": [
+            [
+              311,
+              110
+            ],
+            [
+              91,
+              110
+            ]
+          ],
+          "tap": "PROCESSOR",
+          "button": "BLUETOOTH",
+          "restored": true,
+          "draft": "sunrise",
+          "disk_writes_or_discards": 0
+        }
+      ]
+    },
+    "predator": {
+      "lines": 1809,
+      "source": "725c32f82a245581b6303630eae072614c4b8dcff5e1a4f65ee6951feb54df05",
+      "efi": "f2254758331db5258bcacf0907ca5305a4735e2111f2aa551893890cd751abde",
+      "bytes": 28672,
+      "transactions_including_retry": 23,
+      "runs": [
+        {
+          "accelerator": "kvm",
+          "after_lift": [
+            [
+              311,
+              110
+            ],
+            [
+              92,
+              110
+            ]
+          ],
+          "tap": "PROCESSOR",
+          "button": "BLUETOOTH",
+          "restored": true,
+          "draft": "sunrise",
+          "disk_writes_or_discards": 0
+        },
+        {
+          "accelerator": "tcg",
+          "after_lift": [
+            [
+              311,
+              110
+            ],
+            [
+              92,
+              110
+            ]
+          ],
+          "tap": "PROCESSOR",
+          "button": "BLUETOOTH",
+          "restored": true,
+          "draft": "sunrise",
+          "disk_writes_or_discards": 0
+        }
+      ]
+    },
+    "packed": {
+      "lines": 1804,
+      "source": "d2ecaa04d9c856cb4c43e13a835aff9b783ed482aa29b7332ae0d22f8a24757c",
+      "efi": "95675459e96d1767b0c38a0c5434f39737d0d21b9feda974dd32555a6c53a104",
+      "bytes": 27648,
+      "transactions_including_retry": 18,
+      "runs": [
+        {
+          "accelerator": "kvm",
+          "after_lift": [
+            [
+              310,
+              110
+            ],
+            [
+              90,
+              110
+            ]
+          ],
+          "tap": "PROCESSOR",
+          "button": "BLUETOOTH",
+          "restored": true,
+          "draft": "sunrise",
+          "disk_writes_or_discards": 0
+        },
+        {
+          "accelerator": "tcg",
+          "after_lift": [
+            [
+              310,
+              110
+            ],
+            [
+              90,
+              110
+            ]
+          ],
+          "tap": "PROCESSOR",
+          "button": "BLUETOOTH",
+          "restored": true,
+          "draft": "sunrise",
+          "disk_writes_or_discards": 0
+        }
+      ]
+    }
+  }
+}

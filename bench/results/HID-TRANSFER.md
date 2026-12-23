@@ -58,6 +58,50 @@ power, the real HID descriptor register and the data-ready signal.
 The [four positions on the ThinkPad](PORTABLE-BOOT.md#four-pointer-positions)
 remain unexplained. No boot media changed.
 
+## Finding and returning the endpoint
+
+**23 December 2026.** A [second series](hid-transfer/i2c-v2/runs.json)
+loaded the same 9,728-byte EFI driver in all six guests. Its 838 counted
+lines include the HID parser and UEFI binding. The largest parent used
+1,809 lines including the map and simulated buses. Only the parent carries
+the device descriptions, bus script and simulated notification source.
+The driver occupies the usual pointer file slot on disposable images.
+The public boot kit and SanDisk are unchanged.
+
+The [fixture](../hid/route_vm.c) installed two controllers in OVMF.
+Another device on the selected controller shared the product GUID.
+A device on the other controller also shared the target's index, revision
+and bus address. The driver used the selected controller's catalog and
+host child relationships, following the [EDK II I²C bus implementation](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Bus/I2c/I2cDxe/I2cBus.c).
+OVMF provided the actual protocol database, image loader, ownership
+checks and driver disconnection. All I²C transfers were simulated.
+
+* With no ready callback, a mismatched bus configuration, a duplicate
+  address or identity, a revision mismatch, two matching children or an
+  enumeration error, binding failed before any transfer. The same held
+  for an endpoint with a child or an existing driver. The owner retained
+  its claim.
+* With the correct route, repeated binding and an idle poll produced no
+  further traffic. Ten notifications reproduced the cursor positions,
+  card selections and draft from the first experiment under KVM and TCG.
+  Neither other endpoint received a transfer.
+* Losing the notification source cancelled input. An injected failure
+  on the first restore write left the driver attached. OVMF then called
+  Stop through DisconnectController. The retry restored the settings
+  and released ownership. Including that retry, each laptop script took
+  23 transactions and the invented pad took 18.
+
+The [Linux observation](hid-transfer/i2c-v2/linux.json) associates
+`\_SB_.PC00.I2C0.TPD0` with `PNP0C50` and PCI `0000:00:15.0`.
+The matching interrupt action is on `intel-gpio`, hardware IRQ 171,
+level triggered. That number alone cannot identify a GPIO register
+or polarity for POSITRON. Linux [asks ACPI for the HID descriptor
+register](https://github.com/torvalds/linux/blob/v7.0/drivers/hid/i2c-hid/i2c-hid-acpi.c).
+The sysfs records we read do not establish that register, the actual
+bus address, the firmware owner or whether the pad is powered at boot.
+No guest value should be substituted for these facts.
+[Repeat the tests](../hid/README.md#uefi-binding) without a reboot.
+
 ## Hold out a device
 
 A [HID report descriptor](https://docs.kernel.org/hid/hidintro.html)
