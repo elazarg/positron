@@ -10,10 +10,11 @@ from bench.input_lab import volume
 from bench.input_lab.wire import check
 from bench.input_radio.provision import controller_key, default_key
 from harness import x86_ble
-from tools import build_x86, touch_media
+from tools import build_x86, portable, touch_media
 from tools.boot_cycle import build, drivers, release
 
 from . import startup
+from .attached import consumed
 
 
 def original(backup):
@@ -35,10 +36,20 @@ def original(backup):
     check(len(arena) == build.FILE_SIZE and seal == arena[-512:], "Invalid arena")
     drivers.confirmed(arena)
     public = drivers.contents(release.contents(seal), seal)
+    # The private inventory pins the original portable release. Rebuild
+    # the native components independently, even across portable upgrades.
+    stable = volume.PAIR - {
+        touch_media.PRIVATE,
+        build.UPDATE,
+        volume.BOOT,
+        portable.MOUSE,
+        drivers.GUIDE.upper(),
+        drivers.SUMS,
+    }
     check(
-        {k.upper(): v for k, v in public.items()}
-        == {k: old[k] for k in volume.PAIR - {touch_media.PRIVATE, build.UPDATE}},
-        "Backup differs from the reviewed paired build",
+        {k.upper() for k in public} == volume.PAIR - {touch_media.PRIVATE, build.UPDATE}
+        and all(public[k] == old[k] for k in stable),
+        "Backup differs from the reviewed native build",
     )
     check(
         hmac.compare_digest(
@@ -59,18 +70,6 @@ def prepared(backup):
     )
     wanted = old | {k.upper(): v for k, v in public.items()} | {volume.TRACE_KEY: trace}
     return record, wanted, public, manifest
-
-
-def consumed(original, active):
-    """Accept exactly the reusable one-shot window with an empty record."""
-    start = build.payload(0)
-    return (
-        len(active) == len(original) == build.FILE_SIZE
-        and active[512:1024] == bytes(512)
-        and active[:512] == original[:512]
-        and active[1024:start] == original[1024:start]
-        and active[start + build.WINDOW :] == original[start + build.WINDOW :]
-    )
 
 
 def run(root, backup, mode):
@@ -100,7 +99,7 @@ def run(root, backup, mode):
             "Observer pairing changed",
         )
     if mode == "install":
-        volume.switch(root, backup, wanted, update=True)
+        volume.switch(root, backup, wanted, update=True, mouse=public[portable.MOUSE])
         record = json.loads((backup / volume.SEAL).read_text())
     paths = volume.paths(root)
     seen = {k: touch_media.readback(p) for k, p in paths.items()}

@@ -46,6 +46,8 @@ to check discovery, clicks and keyboard fallback independently.
 both kept the draft through refresh. [Portable v0.13.7](bench/results/PORTABLE-BOOT.md#usb-pointer-reports-in-v0137)
 used HID report descriptors to select absolute input in both emulators.
 QEMU switched between a boot mouse and a tablet in one session.
+The [development SanDisk](bench/results/PORTABLE-BOOT.md#development-stick-refresh)
+now carries that driver. Its readback passed both guest accelerators.
 Next, capture the ThinkPad's actual input source and press and release
 coordinates before changing touchpad behavior.
 Batch remaining ThinkPad checks into the next convenient boot to avoid

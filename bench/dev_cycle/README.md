@@ -141,12 +141,71 @@ several drives match. The operator does not inspect Windows storage to
 look for duplicates. Firmware itself can enumerate other drives, and boot
 failure or removal of the stick can lead to the next firmware boot choice.
 
+## Refresh the enrolled SanDisk
+
+The ThinkPad stages a tested development build for one USB partition.
+Its user service listens for desktop mounts. It verifies the USB
+by-id link, removable FAT volume, label, filesystem UUID, private
+inventory, pairings and signed slot layout before writing. The staged
+package freezes the updater and the four permitted files. A later edit
+to the checkout cannot change the queued release. Keep the package
+private on the controller. It includes local identifiers and checksums.
+
+For an enrolled controller, use the same private backup as above.
+The following commands work even while the stick is away. A release
+is ready to stage after all ten candidate boots pass. On the ThinkPad
+the service checks an already mounted stick on startup or waits for
+the next mount. Building the ordinary public ZIP alone does not queue
+a release.
+
+```sh
+SAVE="$HOME/.local/share/positron/sandisk-v0.13.6-before-input"
+TMP=$(mktemp -d)
+python3 -m bench.dev_cycle.preview --candidate --backup "$SAVE" --output "$TMP/candidate"
+python3 -m bench.dev_cycle.refresh --backup "$SAVE" --checks "$TMP/candidate/checks.json"
+systemctl --user restart positron-portable-refresh.service
+journalctl --user -u positron-portable-refresh.service -n 5
+```
+
+First enrollment requires the paired development profile already on
+the mounted SanDisk. On Linux with systemd and Python GIO, set `DEVICE`
+to its persistent `/dev/disk/by-id/usb-…-part1` symlink. Run the candidate
+command above, then use the following commands in place of the final
+three lines. This is a one-time setup for the dedicated controller.
+
+```sh
+python3 -m bench.dev_cycle.refresh --backup "$SAVE" --checks "$TMP/candidate/checks.json" --device "$DEVICE"
+install -Dm644 bench/dev_cycle/positron-portable-refresh.service "$HOME/.config/systemd/user/positron-portable-refresh.service"
+systemctl --user daemon-reload
+systemctl --user enable --now positron-portable-refresh.service
+```
+
+Wait for a fresh **verified** journal line before ejecting. Set `USB`
+to the mount path to verify the actual files and repeat the
+[readback tests](../results/PORTABLE-BOOT.md#development-stick-refresh).
+
+```sh
+python3 -m bench.dev_cycle.medium check "$USB" "$SAVE"
+python3 -m bench.dev_cycle.preview --readback "$USB" --backup "$SAVE" --tablet --output "$TMP/readback"
+```
+
+A current installation requires no writes. Only the portable mouse
+driver, guide, checksum list and EFI entry are eligible for replacement,
+in that order. The entry is last. A pending trial or an unexpected
+change stops the update. If interrupted between file replacements,
+reconnect the same stick with the same staged package to resume.
+The four files do not change atomically as a group. Do not boot a
+partially updated volume. For a refused change, inspect the journal
+and keep the private backup. To suspend automatic updates or before
+restoring the old profile, run
+`systemctl --user disable --now positron-portable-refresh.service`.
+
 ## Prepare or restore the stick
 
 This installer is specific to the existing paired lab SanDisk. It expects
 the [assisted files](../input_radio/README.md), the original v0.13.6
 backup and both private pairings on the ThinkPad. Its one-time setup
-changes the startup program and guide, restores the signed selector and
+installs the current startup program, mouse driver and guide, restores the signed selector and
 preserves both original confirmed images. Use a fresh output directory
 for each rehearsal. Set `USB` to the mounted POSITRON SanDisk on the
 controller and `SAVE` as above. Do not point this at a system volume.

@@ -14,7 +14,17 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from bench.boot_cycle import operator, ovmf
-from bench.dev_cycle import controller, dwell, guest, medium, protocol, startup, watch
+from bench.dev_cycle import (
+    attached,
+    controller,
+    dwell,
+    guest,
+    medium,
+    protocol,
+    refresh,
+    startup,
+    watch,
+)
 from bench.input_lab import monitor, volume
 from bench.input_lab.replay import replay
 from bench.input_lab.wire import FRAME, MAGIC, Frame, Trial, checksum
@@ -536,6 +546,97 @@ class Media(unittest.TestCase):
         with self.assertRaises(ValueError):
             controller.installation(self.backup)
 
+    def upgrade(self):
+        medium.run(self.disk, self.backup, "install")
+        self.enterContext(patch.object(attached, "identify"))
+        changes = {name: b"new " + name.encode() for name in attached.CHANGES}
+        plan = {
+            "volume": "fixture",
+            "backup": str(self.backup),
+            "previous": volume.summary(self.kit),
+            "target": volume.summary(self.kit | changes),
+        }
+        return plan, changes
+
+    def test_refresh_preserves_consumed_slot_and_is_idempotent(self):
+        plan, changes = self.upgrade()
+        slot = self.disk / slots.UPDATE
+        data = bytearray(slot.read_bytes())
+        data[512:1024] = bytes(512)
+        data[slots.payload(0)] = 1
+        slot.write_bytes(data)
+        with patch.object(touch_media, "replace", wraps=touch_media.replace) as copy:
+            self.assertEqual(
+                attached.apply(self.disk, plan, changes), list(attached.CHANGES)
+            )
+            self.assertEqual(attached.apply(self.disk, plan, changes), [])
+            self.assertEqual(
+                [c.args[0] for c in copy.call_args_list],
+                [self.disk / n for n in attached.CHANGES],
+            )
+        self.assertEqual(
+            attached.inventory(self.disk)[1], self.kit | changes | {slots.UPDATE: data}
+        )
+        self.kit.update(changes)
+        self.assertEqual(controller.installation(self.backup), "entry")
+        medium.run(self.disk, self.backup, "restore")
+        self.assertEqual(
+            {k: p.read_bytes() for k, p in volume.paths(self.disk).items()},
+            self.initial,
+        )
+
+    def test_only_resume_exact_refresh_after_interruption(self):
+        plan, changes = self.upgrade()
+        write = touch_media.replace
+
+        def interrupted(path, data):
+            if path.name == "SHA256SUMS":
+                raise OSError("removed")
+            write(path, data)
+
+        with (
+            patch.object(touch_media, "replace", side_effect=interrupted),
+            self.assertRaises(OSError),
+        ):
+            attached.apply(self.disk, plan, changes)
+        self.assertEqual((self.disk / volume.BOOT).read_bytes(), self.kit[volume.BOOT])
+        with self.assertRaises(ValueError):
+            attached.apply(self.disk, plan, changes | {volume.BOOT: b"other"})
+        self.assertEqual(
+            attached.apply(self.disk, plan, changes), ["SHA256SUMS", volume.BOOT]
+        )
+
+    def test_refresh_rejects_modified_usb_or_pending_trial(self):
+        plan, changes = self.upgrade()
+        for name in (
+            portable.NATIVE,
+            slots.UPDATE,
+            volume.TRACE_KEY,
+            volume.BOOT,
+            portable.MOUSE,
+        ):
+            path = self.disk / name
+            old = path.read_bytes()
+            bad = bytearray(old)
+            bad[512 if name == slots.UPDATE else 0] ^= 1
+            path.write_bytes(bad)
+            with self.subTest(name=name), patch.object(touch_media, "replace") as copy:
+                with self.assertRaises(ValueError):
+                    attached.apply(self.disk, plan, changes)
+                copy.assert_not_called()
+            path.write_bytes(old)
+
+    def test_refresh_requires_partition_identity_and_volume_id(self):
+        plan = {"device": str(self.disk), "volume": "other"}
+        with self.assertRaisesRegex(ValueError, "Wrong FAT"):
+            attached.identify(self.disk, plan)
+        plan["volume"] = "fixture"
+        with (
+            patch.object(subprocess, "check_output", return_value=str(self.backup)),
+            self.assertRaisesRegex(ValueError, "Wrong USB"),
+        ):
+            attached.identify(self.disk, plan)
+
     def test_refuse_new_pairing_before_copy(self):
         self.kit[volume.TRACE_KEY] = b"z" * 16
         with self.assertRaisesRegex(ValueError, "pairing changed"):
@@ -578,6 +679,32 @@ class Evidence(unittest.TestCase):
                 {k: len(v) for k, v in doc["runs"].items()},
                 {"kvm": count, "tcg": count},
             )
+
+    def test_development_portable_refresh(self):
+        release = ROOT / "bench/results/portable-boot/v0.13.7"
+        folder = release / "development"
+        before, after = (read(folder, name) for name in ("candidate", "readback"))
+        refresh.reviewed(before, after["entry"])
+        self.assertEqual(after["source"], "readback")
+        self.assertEqual(before["runs"], after["runs"])
+        with self.assertRaises(ValueError):
+            refresh.reviewed(before, {"sha256": "different"})
+        before["runs"]["tcg"].pop()
+        with self.assertRaises(ValueError):
+            refresh.reviewed(before, after["entry"])
+        tablet = read(folder, "tablet")
+        self.assertEqual(tablet["entry"], after["entry"]["sha256"])
+        kit = read(release, "portable")
+        self.assertEqual(tablet["version"], kit["version"])
+        self.assertEqual(tablet["driver"], kit["drivers"][portable.MOUSE]["sha256"])
+        self.assertEqual([r["accelerator"] for r in tablet["runs"]], ["kvm", "tcg"])
+        for row in tablet["runs"]:
+            self.assertEqual(row["profile"], "usb-tablet")
+            self.assertEqual(row["initial"], "USB ABSOLUTE")
+            self.assertEqual(row["after"], "INPUT RECEIVED")
+            self.assertTrue(row["click"])
+            self.assertEqual(row["draft"], "sunrise")
+            self.assertEqual(row["disk_writes_or_discards"], 0)
 
     def test_preview_and_readback_match_the_deployed_entry(self):
         before, after = (read(RESULTS, name) for name in ("preview", "readback"))

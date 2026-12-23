@@ -46,6 +46,27 @@ python3 -m bench.portable_boot --kit > kit.json
 For the fast check of the recorded runs use
 `python3 -m unittest tests.test_portable_boot tests.test_portable_pointers`.
 
+## Development stick refresh
+
+**23 December 2026.** The enrolled SanDisk now carries portable
+v0.13.7. The [candidate](portable-boot/v0.13.7/development/candidate.json)
+and [USB readback](portable-boot/v0.13.7/development/readback.json)
+matched across ten boots each. KVM and TCG both started the Predator
+dashboard at v0.13.4, opened portable with **P**, edited locally on
+the ThinkPad profile, and kept notes on ordinary and driverless guests.
+Two additional [readback tablet boots](portable-boot/v0.13.7/development/tablet.json)
+selected Bluetooth and kept `sunrise`. The driver digest matches the
+public ZIP. Guests used disposable keys and disk images.
+
+The first application ran the staged updater once on the ThinkPad.
+Direct file comparisons found changes only to `BOOTX64.EFI`, `MOUSE.DRV`
+and `SHA256SUMS`. The guide matched already. A remount triggered the
+user service and reported the release current. The installation check
+also passed after remount. The original private backup, consumed trial
+payload and confirmed dashboard remain available. Physical boot and
+an automatic upgrade from an older release on a later mount remain
+unverified. [Repeat on the enrolled controller](../dev_cycle/README.md#refresh-the-enrolled-sandisk).
+
 ## Paired stick in v0.13.6
 
 **21 December 2026 · v0.13.6.** The paired SanDisk starts the portable

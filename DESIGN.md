@@ -340,6 +340,14 @@ stop the firmware boot watchdog before waiting for a person. A hung
 application still needs a reset. Removing power after the selector
 has consumed the trial leaves the confirmed dashboard selected.
 
+The enrolled ThinkPad can [refresh the portable files](bench/dev_cycle/README.md#refresh-the-enrolled-sandisk)
+when the development volume mounts. The controller packages the tested
+entry, pointer driver, guide and checksums together with a fixed updater.
+A private journal records the expected inventory on each side of the
+switch. The updater compares the physical USB identity and volume UUID,
+leaves both native slots and keys untouched and replaces the boot entry
+last. The original backup remains the restore point.
+
 The input module loads a small firmware driver from embedded bytes.
 It accepts one standalone USB boot mouse on insertion, without
 disconnecting an existing driver. On return it closes its input and

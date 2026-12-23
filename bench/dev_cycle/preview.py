@@ -5,12 +5,13 @@ import asyncio
 import json
 import select
 import tempfile
+from hashlib import sha256
 from pathlib import Path
 
 from bench import touch_startup
 from bench.boot_cycle import media, rehearse
 from bench.input_lab.wire import check
-from bench.portable_boot import drivers, managed
+from bench.portable_boot import drivers, managed, pointers
 from bench.portable_boot.observe import Screen, wait
 from tools import portable, touch_media, x86_media
 from tools.boot_cycle import build, release
@@ -98,18 +99,29 @@ async def main():
     path = parser.add_mutually_exclusive_group()
     path.add_argument("--preview", type=Path)
     path.add_argument("--readback", type=Path)
+    path.add_argument("--candidate", action="store_true")
+    parser.add_argument(
+        "--tablet", action="store_true", help="Also check USB tablet selection"
+    )
     parser.add_argument("--backup", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--accel", choices=("kvm", "tcg", "both"), default="both")
     args = parser.parse_args()
     args.output.mkdir(parents=True)
-    if args.preview or args.readback:
+    if args.preview or args.readback or args.candidate:
         if not args.backup:
             parser.error("Expected --backup")
-        mode = "preview" if args.preview else "check"
-        files, arena, manifest = medium.run(
-            args.preview or args.readback, args.backup, mode
-        )
+        if args.candidate:
+            mode = "candidate"
+            _, wanted, files, manifest = medium.prepared(
+                args.backup.resolve(strict=True)
+            )
+            arena = wanted[build.UPDATE]
+        else:
+            mode = "preview" if args.preview else "check"
+            files, arena, manifest = medium.run(
+                args.preview or args.readback, args.backup, mode
+            )
         fw = {
             Path(n).name: data
             for n, data in files.items()
@@ -145,6 +157,17 @@ async def main():
                     "Available" if case == "ordinary" else "Not installed",
                 )
             )
+    if args.tablet:
+        tablet = {
+            "version": portable.VERSION,
+            "entry": manifest["sha256"],
+            "driver": sha256(files[portable.MOUSE]).hexdigest(),
+            "runs": [
+                pointers.exercise(raw, accel, "usb-tablet", None)
+                for accel in results["runs"]
+            ],
+        }
+        (args.output / "tablet.json").write_text(json.dumps(tablet, indent=2) + "\n")
     (args.output / "checks.json").write_text(json.dumps(results, indent=2) + "\n")
 
 

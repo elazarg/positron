@@ -63,7 +63,9 @@ The [separate observer](bench/input_radio/README.md) can read decisions
 and advance prompts over Bluetooth. The two guests agreed on all 30
 reports and seven decisions with and without the observer.
 
-The SanDisk now has a [development profile](bench/dev_cycle/README.md).
+The dedicated SanDisk has [portable v0.13.7](bench/results/PORTABLE-BOOT.md#development-stick-refresh).
+The ThinkPad [applies queued releases](bench/dev_cycle/README.md#refresh-the-enrolled-sandisk)
+when that stick mounts.
 On the Predator it starts the paired v0.13.4 dashboard. Press **P** at
 startup for the portable map. Other machines start portable. The ThinkPad
 can send a one-use trial, restart the Predator, check its identity, read

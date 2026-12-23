@@ -145,7 +145,7 @@ def reseal(backup, seal):
     sync(backup)
 
 
-def switch(root, backup, study=None, *, update=False):
+def switch(root, backup, study=None, *, update=False, mouse=None):
     if backup.is_relative_to(root) or backup.is_relative_to(build_x86.ROOT):
         raise ValueError("Keep the private backup off the USB and outside the checkout")
     ident = volume_id(root)
@@ -167,8 +167,12 @@ def switch(root, backup, study=None, *, update=False):
         raise ValueError("Backup or volume changed")
     if study is not None and set(study) == DEVELOPMENT:
         allowed = {BOOT, TRACE_KEY, "SHA256SUMS", "START-HERE.TXT"}
+        if mouse is not None and study[portable.MOUSE] == mouse:
+            allowed.add(portable.MOUSE)
         if not update or any(study[k] != old[k] for k in PAIR - allowed):
-            raise ValueError("Development entry must preserve the paired drivers and slots")
+            raise ValueError(
+                "Development entry must preserve the paired drivers and slots"
+            )
     if (
         study is not None
         and TRACE_KEY in study
