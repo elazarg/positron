@@ -13,11 +13,10 @@ from tools import build_x86, kloc, portable, touch_media, x86_media
 from . import startup
 
 
-def fixture():
+def fixture(name="trace_fixture.c"):
     units = portable.workspace_units(portable.inputs())
     units["pins.c"] = portable._pins(b"", b"")
-    for name in ("trace_fixture.c", "input_view.h"):
-        path = Path(__file__).with_name(name)
+    for path in (Path(__file__).with_name(name), *startup.TRACE):
         units[path.relative_to(build_x86.ROOT).as_posix()] = path.read_bytes()
     lines = sum(kloc.native_lines(units.items()).values())
     if lines > kloc.BUDGETS["stage1"]:
@@ -78,6 +77,22 @@ def exercise(raw, accel, out, synthetic):
             wait(vm.capture, lambda s: s.says(16, 385, "USB DRIVER"), "USB click")
         vm.press("spc")
         wait(vm.capture, lambda s: s.says(886, 16, "HELD", "ffca75"), "hold")
+        vm.press("i")
+        wait(
+            vm.capture,
+            lambda s: (
+                s.says(184, 16, "I2C INVENTORY", CYAN)
+                and s.says(16, 52, "Endpoints  0")
+            ),
+            "empty inventory",
+        )
+        vm.press("i")
+        wait(
+            vm.capture,
+            lambda s: s.says(886, 16, "HELD", "ffca75"),
+            "held after inventory",
+        )
+        result["no_endpoints"] = True
         if synthetic:
             vm.press("f11")
             wait(vm.capture, four, "held frame")
@@ -113,6 +128,47 @@ def exercise(raw, accel, out, synthetic):
         }
 
 
+def inventory(raw, accel, out):
+    with guest(raw, accel, 1024, 768, keyboard="usb") as vm:
+        wait(vm.capture, Screen.home, "inventory map", 35)
+        vm.press("t", "i")
+
+        def recorded(s):
+            return (
+                s.says(184, 16, "I2C INVENTORY", CYAN)
+                and s.says(16, 52, "Endpoints  1")
+                and s.says(95, 120, "0x2C")
+                and s.says(350, 120, "BOUND")
+                and s.says(16, 354, "0000:00:15.0")
+                and s.says(210, 354, "1234:5678")
+                and s.says(490, 354, "1")
+            )
+
+        wait(
+            vm.capture,
+            lambda s: recorded(s) and s.says(350, 354, "D3hot"),
+            "suspended controller",
+        )
+        if accel == "kvm":
+            vm.save(out / "inventory.png")
+        vm.press("r")
+        wait(
+            vm.capture,
+            lambda s: recorded(s) and s.says(350, 354, "D0"),
+            "updated power",
+        )
+        vm.press("esc")
+        wait(vm.capture, Screen.home, "back to map")
+        vm.no_writes(raw)
+        return {
+            "accelerator": accel,
+            "address": 44,
+            "ownership": "BOUND",
+            "pci_power": ["D3hot", "D0"],
+            "writes_or_discards": 0,
+        }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
@@ -136,15 +192,21 @@ def main():
         ],
     )
     fake, meta = fixture()
+    bus, bus_meta = fixture("i2c_fixture.c")
     data = {
         "entry": entry["sha256"],
         "fixture": meta,
+        "bus_fixture": bus_meta,
+        "inventory": [inventory(bus, a, args.out) for a in ("kvm", "tcg")],
         "runs": [
             exercise(image, accel, args.out, synthetic)
             for image, synthetic in ((fake, True), (raw, False))
             for accel in ("kvm", "tcg")
         ],
     }
+    data["inventory_picture"] = sha256(
+        (args.out / "inventory.png").read_bytes()
+    ).hexdigest()
     data["picture"] = sha256((args.out / "held.png").read_bytes()).hexdigest()
     (args.out / "runs.json").write_text(json.dumps(data, indent=2) + "\n")
 

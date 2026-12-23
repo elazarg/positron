@@ -74,6 +74,58 @@ workspace. Its driver files and boot entry passed a read-only remount
 check and **12 guest boots using files read back from the stick**. The last Predator
 dashboard seen on hardware is still v0.13.4.
 
+## Touchpad interrupts and firmware inventory
+
+**23 December 2026.** On the running ThinkPad, the only registered
+action on Linux's GPIO interrupt 171 belonged to the touchpad
+`SNSL0028:00`. Its ACPI controller path was `\_SB_.PC00.I2C0`.
+The sole GPIO controller reported `INTC1083` at `\_SB_.GPI0` and
+451 lines. The [Linux Meteor Lake table](https://github.com/torvalds/linux/blob/v7.0/drivers/pinctrl/intel/pinctrl-meteorlake.c#L354-L359)
+places offsets 160 through 185 in GPP_H starting at pin 103. Applying
+[Linux's offset conversion](https://github.com/torvalds/linux/blob/v7.0/drivers/pinctrl/intel/pinctrl-intel.c#L973-L991)
+to 171 gives pin 114, **GPP_H_11**. This identifies the Linux pin by
+inference. The firmware's active GPIO resource and its electrical level
+have yet to be observed during a POSITRON boot.
+
+| Linux observation | Interrupts | D0 samples | D3hot samples |
+| --- | ---: | ---: | ---: |
+| [Quiet, 3.021 seconds](portable-boot/trace-v2/quiet.json) | 0 | 0 | 75 |
+| [Movement window, 55.003 seconds](portable-boot/trace-v2/motion.json) | 622 | 161 | 1,202 |
+
+We requested about eight seconds of one-finger motion within the longer
+window. The controller started and ended in D3hot. Of 120 sampling
+intervals with an interrupt count change, 119 ended with a D0 reading
+and one with D3hot. The counter and state reads are sequential, about
+40 ms between samples. They cannot establish which transition came
+first, the pad's own power state or the latency of a physical contact.
+The [sampler](../hid/linux_signal.py) reads sysfs counts and power
+metadata only. No input events, pointer coordinates or key data were
+collected. To repeat under Linux, leave the pad still for the first
+command, then move it briefly during the second.
+
+```sh
+python3 -m bench.hid.linux_signal 3
+python3 -m bench.hid.linux_signal 55
+```
+
+**Development SanDisk.** [Press T then I](../dev_cycle/README.md#i2c-inventory)
+for a snapshot of firmware I²C ownership and PCI controller power.
+The [candidate](portable-boot/trace-v2/candidate.json) and [readback](portable-boot/trace-v2/readback.json)
+matched across ten startup boots each. Only the development boot entry,
+guide and checksums changed. Two [tablet readback boots](portable-boot/trace-v2/tablet.json)
+kept the draft and selected a card. The public release remains v0.13.7.
+
+The [six inventory and trace runs](portable-boot/trace-v2/runs.json)
+were identical before and after installation. The actual entry and
+pointer fixture both showed zero I²C endpoints under OVMF and preserved
+the [held trace](portable-boot/trace-v2/held.png) across a visit to the
+inventory. A [separate fixture](../dev_cycle/i2c_fixture.c) registered
+one owned device without a transfer method. Its [screen](portable-boot/trace-v2/inventory.png)
+showed address `0x2C`, owner BOUND and a matching host on a simulated PCI
+function. A rescan displayed D0 after D3hot. The fixture supplied both
+values. No physical device changed power as part of that guest test.
+The inventory adds no I²C touchpad driver to the stick.
+
 ## Four pointer positions
 
 **23 December 2026.** On a second ThinkPad boot the owner saw

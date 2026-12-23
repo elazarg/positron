@@ -60,8 +60,13 @@ acquired and returned a simulated pad. Linux identifies the ThinkPad's
 controller, ACPI device and interrupt source. [Offline firmware replay](bench/results/HID-TRANSFER.md#replaying-the-thinkpad-firmware)
 resolved the installed model to address `0x2C`, register `0x0001`.
 Another possible model at that address uses register `0x0020`.
-Next, establish the active firmware resources at boot, match them to a
-powered controller and verify the data-ready signal independently.
+The [ThinkPad Linux check](bench/results/PORTABLE-BOOT.md#touchpad-interrupts-and-firmware-inventory)
+observed movement on GPIO interrupt 171 while the I²C controller
+resumed and suspended. At the next convenient boot use **T**, then
+**I** to check for the controller at `0000:00:15.0`, a corresponding
+host and an endpoint at `0x2C`. Record unknowns and existing owners.
+Next, resolve the active firmware resources at boot and verify both
+controller readiness and the physical data-ready signal independently.
 Check which feature replies are usable before changing pad settings.
 Keep the firmware pointer path available when the route is incomplete
 or another driver owns the endpoint. A hardware pass needs

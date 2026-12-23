@@ -37,6 +37,10 @@ On the [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot)
 the keyboard and menus worked. The touchpad produced an intermittent
 pointer at the upper left. On a repeat, clicks landed at four positions.
 The development SanDisk now offers [**T** for Pointer Trace](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map).
+Press **I** there for a [read-only I²C inventory](bench/results/PORTABLE-BOOT.md#touchpad-interrupts-and-firmware-inventory).
+On Linux the ThinkPad's touchpad interrupt count rose by 622 during
+the movement check. Its I²C controller went from suspended to active
+and back.
 Reliable ThinkPad tracking remains open.
 In the [VM comparison](bench/results/PORTABLE-BOOT.md#pointer-diversity),
 even a PC with no pointing device showed **INPUT SERVICE**. A click

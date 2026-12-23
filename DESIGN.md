@@ -1385,6 +1385,14 @@ cannot choose the register. The [ThinkPad overlay](bench/hid/thinkpad_acpi.asl)
 is an offline experiment. Its names and simulated pin stay outside the
 decoder and driver.
 
+An interrupt and a powered bus are separate observations. In the
+[ThinkPad check](bench/results/PORTABLE-BOOT.md#touchpad-interrupts-and-firmware-inventory)
+one sampling interval contained a new interrupt and ended with a PCI
+reading of D3hot. A provider must establish that transfers can proceed
+before delivering a ready notification to the synchronous driver.
+The development inventory displays controller power separately from
+endpoint ownership. Neither measurement establishes pad power.
+
 The [binding](gate/x86/i2c_pad/binding.c) joins the controller's catalog
 entry to a unique child by device GUID, index and revision. It refuses
 ambiguous records, child relationships on the endpoint and existing

@@ -46,7 +46,31 @@ with releases from the same source, newest first. A held display ignores
 new reports. Exiting refreshes the map and retains the scratchpad.
 No trace is saved to disk.
 
-To repeat the [guest experiment](../results/PORTABLE-BOOT.md#four-pointer-positions)
+### I2C inventory
+
+From Pointer Trace press **I** to inspect the existing firmware records.
+**R** rescans, **I** returns to the same trace and **Esc** returns to the
+map. While the inventory is open the trace ignores new pointer events.
+To collect both observations on a single boot, hold the trace with
+**Space**, photograph it, press **I** and photograph the inventory.
+
+The [example screen](../results/portable-boot/trace-v2/inventory.png)
+shows a simulated endpoint. Match the **HOST** number across both
+tables only within one scan. The upper table uses UEFI host child
+relationships and device catalogs. **BOUND** and **EXCLUSIVE** mean an
+existing driver or exclusive opener. **CHILD** indicates child handles.
+**NO CLAIM** only describes the recorded opens. An unknown address
+or missing host means the firmware records could not establish a match.
+
+The lower table lists PCI class 0C80 (other serial bus controllers).
+A host number appears only if the PCI function and I²C host share a
+handle. **D0** means the PCI function reports full power, **D3hot**
+means a low-power state. Neither tells us whether a pad is powered.
+Each table shows up to five rows. **PARTIAL** warns of missing or
+truncated data. The inventory never sends a pad command or changes
+power, ownership or the boot order.
+
+To repeat the [guest experiment](../results/PORTABLE-BOOT.md#touchpad-interrupts-and-firmware-inventory)
 with the enrolled development stick, set `USB` and `SAVE` as in the
 [refresh guide](#refresh-the-enrolled-sandisk). Run the following from
 the repository root with KVM, QEMU, OVMF and the EFI build tools.

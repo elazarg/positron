@@ -12,11 +12,18 @@ SOURCE = HERE / "startup.c"
 INCLUDED = ("gate/x86/portable/main.c", "gate/x86/portable/graphics.c")
 
 
+TRACE = (
+    HERE / "input_view.h",
+    HERE / "i2c_view.h",
+    *(build_x86.SOURCE / "i2c_pad" / name for name in ("route.h", "pad.h")),
+)
+
+
 def entry(files):
     """Pin the two existing drivers. Do not rebuild either dashboard slot."""
     inputs = portable.workspace_units(portable.inputs())
     inputs["pins.c"] = portable._pins(files[portable.MOUSE], files[portable.NATIVE])
-    for path in (SOURCE, HERE / "input_view.h"):
+    for path in (SOURCE, *TRACE):
         inputs[path.relative_to(build_x86.ROOT).as_posix()] = path.read_bytes()
     lines = sum(kloc.native_lines(inputs.items()).values())
     check(lines <= kloc.BUDGETS["stage1"], "Oversized startup")
@@ -58,7 +65,8 @@ To open the portable map, press P during the two-second startup prompt.
 Other machines start on the map. Use 1-8 or arrows to inspect cards,
 0 to clear, Tab for devices, R to refresh and D to see available drivers.
 T on the portable map opens Pointer Trace. Move, click near each corner,
-then press Space to hold the result. R clears it and Esc returns to the map.
+then press Space to hold the result. I toggles the I2C inventory.
+R clears the trace or rescans the inventory. Esc returns to the map.
 Esc opens a RAM-only scratchpad. Esc again returns to the map. Copy
 anything you need before switching sessions or powering off.
 

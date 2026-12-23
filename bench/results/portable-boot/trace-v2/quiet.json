@@ -1,0 +1,38 @@
+{
+  "source": {
+    "descriptor": "8ba9c529ec899a7c845872620f0f73a3b981656893e118c5e6c9c2d4752f3f94",
+    "controller": "\\_SB_.PC00.I2C0",
+    "pci": "0000:00:15.0",
+    "device": "\\_SB_.PC00.I2C0.TPD0",
+    "compatible": [
+      "PNP0C50"
+    ],
+    "interrupts": [
+      {
+        "chip": "intel-gpio",
+        "hardware_irq": 171,
+        "trigger": "level",
+        "shared": false
+      }
+    ],
+    "gpio": {
+      "path": "\\_SB_.GPI0",
+      "id": "INTC1083",
+      "driver": "meteorlake-pinctrl",
+      "lines": 451
+    }
+  },
+  "sample": {
+    "duration_ms": 3021,
+    "interrupts": 0,
+    "controller_pci_samples": {
+      "D3hot": 75
+    },
+    "controller_runtime_samples": {
+      "suspended": 75
+    },
+    "irq_change_intervals_by_end_state": {},
+    "start": "D3hot",
+    "end": "D3hot"
+  }
+}

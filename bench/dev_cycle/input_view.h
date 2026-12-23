@@ -25,6 +25,7 @@ static struct contact recent[CONTACTS];
 static unsigned presses;
 static struct input *console;
 static struct services *firmware;
+#include "i2c_view.h"
 
 static void clear_trace(void) {
     for (unsigned i = 0; i < sizeof(streams); ++i) ((volatile u8 *)streams)[i] = 0;
@@ -181,6 +182,7 @@ static int trace_view(int held) {
     rect(16, h - 32, w - 32, 1, EDGE);
     label(16, h - 20, CYAN, held ? "SPACE   Resume" : "SPACE   Hold");
     label(177, h - 20, SOFT, "R   Clear");
+    label(292, h - 20, CYAN, "I   I2C inventory");
     label(w - 129, h - 20, CYAN, "ESC   Return to map");
     return present(g, 0);
 }
@@ -191,22 +193,24 @@ static u64 trace_key(struct input *in, struct key *key) {
     if (status || desktop.view != MAP || !machine.screen.gop ||
         (key->code != 't' && key->code != 'T')) return status;
     clear_trace();
-    int held = 0, paint = 1;
+    int held = 0, paint = 1, buses = 0;
     for (unsigned tick = 0;; ++tick) {
         if (pointer_driver.mouse.changed && pointer_driver.mouse.changed()) break;
         if (!console->read(console, key)) {
             unsigned code = translate(*key);
             if (code == 27 || code == 't' || code == 'T') break;
-            if (code == 'r' || code == 'R') {
+            if (code == 'i' || code == 'I') buses = !buses;
+            if (!buses && (code == 'r' || code == 'R')) {
                 clear_trace();
                 held = 0;
             }
-            if (code == ' ') held = !held;
-            paint = 1;
+            if (!buses && code == ' ') held = !held;
+            paint = !buses || code == 'i' || code == 'I' || code == 'r' || code == 'R';
         }
         /* Keep draining reports while held so they cannot enter a new sample. */
-        collect(held);
-        if ((paint || (!held && !(tick % 6))) && !trace_view(held)) break;
+        collect(held || buses);
+        if (buses && paint && !i2c_view()) break;
+        if (!buses && (paint || (!held && !(tick % 6))) && !trace_view(held)) break;
         paint = 0;
         firmware->stall(16000);
     }
