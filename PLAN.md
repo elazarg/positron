@@ -53,6 +53,13 @@ can arise from two values on each axis. On the next convenient boot,
 use [Pointer Trace](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map)
 to compare ThinkPad motion, primary button transitions and firmware
 bounds before changing the map's interpretation.
+The [HID-over-I²C prototype](bench/results/HID-TRANSFER.md#hid-over-i2c-in-the-portable-map)
+passed with both laptops' report descriptors and a third synthetic layout.
+Next, match the firmware endpoint to its platform description, identify
+the descriptor register, data-ready signal and current owner, and rehearse
+acquiring and returning that endpoint in guests. Keep the existing pointer
+path available if any of those facts are missing. A hardware pass needs
+continuous motion, stable lifts and deliberate clicks on two separate cards.
 Batch remaining ThinkPad checks into the next convenient boot to avoid
 interrupting other work.
 The comparison still needs identical EFI and mouse driver files on both

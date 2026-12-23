@@ -1,0 +1,22 @@
+{
+  "kernel": "7.0.0-56-generic",
+  "devices": [
+    {
+      "profile": "thinkpad",
+      "descriptor_bytes": 499,
+      "descriptor": "8ba9c529ec899a7c845872620f0f73a3b981656893e118c5e6c9c2d4752f3f94",
+      "transport": "i2c_hid_acpi",
+      "hid": "hid-multitouch",
+      "input_capabilities": [
+        {
+          "abs_xy": true,
+          "rel_xy": false
+        },
+        {
+          "abs_xy": false,
+          "rel_xy": true
+        }
+      ]
+    }
+  ]
+}

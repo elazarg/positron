@@ -50,6 +50,12 @@ selected both cards that v0.13.6 missed in Bochs. QEMU also switched
 from mouse to tablet and back while keeping a draft open. These tests
 leave the ThinkPad touchpad question open.
 
+A [shared HID-over-I²C prototype](bench/results/HID-TRANSFER.md#hid-over-i2c-in-the-portable-map)
+used both laptops' actual report descriptions in six guest boots. Simulated
+strokes, taps and button presses worked on the map. The prototype still
+needs a way to acquire a physical pad and receive its input notifications.
+It runs only in the test images.
+
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)
 repeated 24 of the boots. The workspace remained usable even when

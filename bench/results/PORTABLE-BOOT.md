@@ -90,6 +90,10 @@ map inside a 1024 × 768 framebuffer, the actual cursor appeared at
 back to the origin. This shows one sufficient input sequence. It does
 not establish why the ThinkPad behaved that way.
 
+The [I²C touchpad experiment](HID-TRANSFER.md#hid-over-i2c-in-the-portable-map)
+tests a separate source of motion using the pad's own report format.
+Only the guest fixture supplies that source so far.
+
 The [development entry](portable-boot/trace-v1/candidate.json) and
 [readback](portable-boot/trace-v1/readback.json) passed the same ten
 startup boots. The ThinkPad's update service replaced the development

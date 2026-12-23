@@ -10,6 +10,34 @@ The follow-up [input lab](../input_lab/README.md) runs a fresh rule in
 the portable workspace. Its build excludes every example and recording
 from this study.
 
+## HID over I2C
+
+The [shared class driver](../../gate/x86/i2c_pad/) can also run against
+a simulated endpoint in the portable map. From the project root, use a C
+compiler for the native tests and the [portable build tools](../../worlds/portable/README.md#try-it)
+with QEMU, OVMF and KVM access for the six guest boots.
+
+```sh
+python3 -m unittest tests.test_i2c_pad
+out=$(mktemp -d)
+python3 -m bench.hid.pad "$out/pads"
+cat "$out/pads/runs.json"
+```
+
+Compare the positions, selections, restoration and draft with the
+[recorded runs](../results/HID-TRANSFER.md#hid-over-i2c-in-the-portable-map).
+Each layout has its own disposable image. In this fixture alone the
+runner uses F5 through F9 for the first stroke, tap, second stroke,
+button and teardown. The model checks each transaction against an
+ordered byte script. The host checks the resulting display in QEMU.
+The images have no physical endpoint binding.
+
+Optionally run `python3 -m bench.hid.linux_pad` on Linux with a matching
+device. This reads HID descriptors, driver names and advertised input
+capabilities from sysfs. It never opens an event device or detaches a
+driver. The archived descriptions in [pads/](pads/) are enough for
+all the automated tests.
+
 ## Reproduce
 
 Run from the project root with Python 3.13 or later. The archived

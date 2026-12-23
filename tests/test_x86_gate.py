@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from bench.hid import pad
 from harness import x86_boot
 from tests.test_x86_media import loader
 from tools import (
@@ -52,6 +53,10 @@ class GateTests(unittest.TestCase):
             for name in portable.inputs() if name.startswith("gate/x86/")
         }
         workspace.add("touch/boot/profiles.c")
+        for name in pad.PROFILES:
+            fixture = pad.sources(name)
+            self.assertLessEqual(pad.size(fixture), kloc.BUDGETS["stage1"])
+            workspace.update(k.removeprefix("gate/x86/") for k in fixture if k.startswith("gate/x86/"))
         self.assertLessEqual(portable.line_count(), kloc.BUDGETS["stage1"])
         self.assertEqual(
             set(relative), set().union(*images, observer, touch_startup.STARTUP, boot, workspace)

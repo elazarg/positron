@@ -1,0 +1,155 @@
+{
+  "thinkpad": {
+    "lines": 1966,
+    "core": {
+      "gate/x86/i2c_pad/pad.h": "ed7495bf2883d9bd9101964168ef8ddf265de39a7252d1d956acac3b7074214d",
+      "gate/x86/i2c_pad/pad.c": "2d9c78a60548ff1e20082696d965daf910bc96e82ae7e1e47df1364e56dda1fa",
+      "gate/x86/i2c_pad/layout.c": "56a61ba2a2747677d420a8d030ec5d191b2a657c0705ecf8950f1e81e9c02b31"
+    },
+    "transactions": 22,
+    "efi": "50770e2a7e2b30a766c6897e1a2810731916f3ccc8289b1af52e834a45e5ab11",
+    "descriptor": "8ba9c529ec899a7c845872620f0f73a3b981656893e118c5e6c9c2d4752f3f94",
+    "script": "d11394cb7a00583ec2bcf1e99ae62fd586d7a2058a1f3f1fe203b370c79a8ac2",
+    "runs": [
+      {
+        "accelerator": "kvm",
+        "after_lift": [
+          [
+            311,
+            110
+          ],
+          [
+            91,
+            110
+          ]
+        ],
+        "tap": "PROCESSOR",
+        "button": "BLUETOOTH",
+        "restored": true,
+        "draft": "sunrise",
+        "disk_writes_or_discards": 0
+      },
+      {
+        "accelerator": "tcg",
+        "after_lift": [
+          [
+            311,
+            110
+          ],
+          [
+            91,
+            110
+          ]
+        ],
+        "tap": "PROCESSOR",
+        "button": "BLUETOOTH",
+        "restored": true,
+        "draft": "sunrise",
+        "disk_writes_or_discards": 0
+      }
+    ],
+    "screen": "0d4f40c97c2f069cbdba4ef41ce920803f6f4268eee109c3cce2d09b76004310"
+  },
+  "predator": {
+    "lines": 1966,
+    "core": {
+      "gate/x86/i2c_pad/pad.h": "ed7495bf2883d9bd9101964168ef8ddf265de39a7252d1d956acac3b7074214d",
+      "gate/x86/i2c_pad/pad.c": "2d9c78a60548ff1e20082696d965daf910bc96e82ae7e1e47df1364e56dda1fa",
+      "gate/x86/i2c_pad/layout.c": "56a61ba2a2747677d420a8d030ec5d191b2a657c0705ecf8950f1e81e9c02b31"
+    },
+    "transactions": 22,
+    "efi": "7dc6b603242513a359dd999de4e2ac58a5d6b7ca0ba83312cd4d91a7ba6f1321",
+    "descriptor": "c81d49fa5f19869840c9031135efddcfe32ede0b2678fa0a5616cb838b39e9c1",
+    "script": "efb931aee626540e12f911fc00c8524803bd4a38f8b0c1c176bcf1962f822af0",
+    "runs": [
+      {
+        "accelerator": "kvm",
+        "after_lift": [
+          [
+            311,
+            110
+          ],
+          [
+            92,
+            110
+          ]
+        ],
+        "tap": "PROCESSOR",
+        "button": "BLUETOOTH",
+        "restored": true,
+        "draft": "sunrise",
+        "disk_writes_or_discards": 0
+      },
+      {
+        "accelerator": "tcg",
+        "after_lift": [
+          [
+            311,
+            110
+          ],
+          [
+            92,
+            110
+          ]
+        ],
+        "tap": "PROCESSOR",
+        "button": "BLUETOOTH",
+        "restored": true,
+        "draft": "sunrise",
+        "disk_writes_or_discards": 0
+      }
+    ],
+    "screen": "797f62e9ec494567ce0340b0a8ad7bb43acfb397d61ae193b125b5a4c79fab99"
+  },
+  "packed": {
+    "lines": 1961,
+    "core": {
+      "gate/x86/i2c_pad/pad.h": "ed7495bf2883d9bd9101964168ef8ddf265de39a7252d1d956acac3b7074214d",
+      "gate/x86/i2c_pad/pad.c": "2d9c78a60548ff1e20082696d965daf910bc96e82ae7e1e47df1364e56dda1fa",
+      "gate/x86/i2c_pad/layout.c": "56a61ba2a2747677d420a8d030ec5d191b2a657c0705ecf8950f1e81e9c02b31"
+    },
+    "transactions": 17,
+    "efi": "34fce3dcf5fc1aeecba67d9d526016238cd31e11331992d7b85591de451b3f1e",
+    "descriptor": "f2585c1213af9e51b663092882120f9ff98e36e90d623ab977616bc4cf5e734e",
+    "script": "93fb1b1ba26fc28e7e4252f6a59748bf7d3378c70c5a80271f344cbe71881041",
+    "runs": [
+      {
+        "accelerator": "kvm",
+        "after_lift": [
+          [
+            310,
+            110
+          ],
+          [
+            90,
+            110
+          ]
+        ],
+        "tap": "PROCESSOR",
+        "button": "BLUETOOTH",
+        "restored": true,
+        "draft": "sunrise",
+        "disk_writes_or_discards": 0
+      },
+      {
+        "accelerator": "tcg",
+        "after_lift": [
+          [
+            310,
+            110
+          ],
+          [
+            90,
+            110
+          ]
+        ],
+        "tap": "PROCESSOR",
+        "button": "BLUETOOTH",
+        "restored": true,
+        "draft": "sunrise",
+        "disk_writes_or_discards": 0
+      }
+    ],
+    "screen": "ee08bd2e50465dad90102f827a90dddcc067e160bfbdae590b8a63fe3ab24310"
+  }
+}

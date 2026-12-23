@@ -281,8 +281,11 @@ def main(argv: list[str] | None = None) -> int:
         # translation units and included headers in each binary separately.
         if not __package__:
             sys.path.insert(0, REPO)
+        from bench.hid import pad
         from tools import build_x86, portable
         from tools.boot_cycle import build as boot_cycle
+
+        images["I2C touchpad VM"] = max(pad.size(pad.sources(name)) for name in pad.PROFILES)
         package = portable.footprint(portable.inputs())
         images["portable"] = package["workspace"]
         images["portable USB mouse"] = package["mouse"]

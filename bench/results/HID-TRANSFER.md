@@ -15,6 +15,49 @@ The Predator, its Windows drive and the SanDisk were outside the run.
 These measurements were made with pending changes on `eb9e7afc`.
 The publishing commit contains the experiment and its inputs.
 
+## HID over I2C in the portable map
+
+**23 December 2026.** Can the same driver turn each laptop's declared
+contact fields into useful motion? In [six guest boots](hid-transfer/i2c-v1/runs.json)
+it did. Each stroke ended with a lift reporting zero coordinates. The
+cursor stayed where the finger left it. A simulated tap selected Processor,
+then a button report selected Bluetooth. KVM and TCG agreed on every
+position in the 960 × 600 map within a 1024 × 768 display.
+
+| Layout and KVM screen | X and Y maxima | Contact ID width | After first lift | After second lift | Bus transactions per boot |
+| --- | --- | --- | --- | --- | --- |
+| [ThinkPad 2C2F:0028](hid-transfer/i2c-v1/thinkpad.png) | 3648 × 2112 | 6 bits | (311, 110) | (91, 110) | 22 |
+| [Predator 06CB:CD41](hid-transfer/i2c-v1/predator.png) | 1236 × 896 | 3 bits | (311, 110) | (92, 110) | 22 |
+| [Invented pad](hid-transfer/i2c-v1/packed.png) | 4095 × 4095 | 5 bits | (310, 110) | (90, 110) | 17 |
+
+The [ThinkPad Linux observation](hid-transfer/i2c-v1/linux.json) found
+`i2c_hid_acpi` and `hid-multitouch`. One device advertised absolute X/Y
+and relative X/Y on separate input nodes. We checked capabilities only.
+The 499-byte report descriptor matched the earlier ThinkPad digest.
+The 665-byte Predator descriptor matched its [hardware record](x86-touch/predator.json).
+Both describe five contacts. The third case tests different assumptions
+with one contact, unaligned 12-bit Y before X and an extended feature ID.
+No laptop identity enters the [driver](../../gate/x86/i2c_pad/).
+
+The driver uses synchronous [UEFI I²C requests](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/I2cIo.h).
+We used Linux's [transport](https://github.com/torvalds/linux/blob/v7.0/drivers/hid/i2c-hid/i2c-hid-core.c)
+and [multitouch handling](https://github.com/torvalds/linux/blob/v7.0/drivers/hid/hid-multitouch.c)
+as references. The [fixture](../hid/pad.py) supplies a scripted endpoint,
+including invented register locations, settings and motion at 16 ms per
+sample. It checks every request including restoration of the original
+mode and any changed switches. After teardown and refresh the draft
+`sun` could be extended to `sunrise`. QEMU recorded zero writes or
+discards to the guest disk. The largest test image counted 1,966 source
+lines, including the map and fixture.
+
+This [rehearsal](../hid/README.md#hid-over-i2c) tests one confident
+finger at a time, numbered parallel reports, unsigned axes up to 16 bits
+and byte-sized mode settings. There is no learned component or physical
+controller in the test. We still need to establish endpoint ownership,
+power, the real HID descriptor register and the data-ready signal.
+The [four positions on the ThinkPad](PORTABLE-BOOT.md#four-pointer-positions)
+remain unexplained. No boot media changed.
+
 ## Hold out a device
 
 A [HID report descriptor](https://docs.kernel.org/hid/hidintro.html)

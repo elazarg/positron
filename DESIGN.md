@@ -1366,6 +1366,25 @@ cue interchanged X and Y even with thousands of training examples.
 Generating reports exercises these inferences. It cannot establish a
 physical device's initialization sequence or authority to use it.
 
+The [HID-over-I²C prototype](gate/x86/i2c_pad/pad.h) separates the
+platform's responsibilities from the class driver. The platform must
+provide a powered endpoint under exclusive control, its HID descriptor
+register and a timestamp for each data-ready notification. A
+[test adapter](bench/hid/pad_vm.c) currently supplies those facts.
+The class driver reads the layout, selects touchpad mode and enables
+surface and button reporting where declared. It verifies changes by
+reading them back. Before releasing the endpoint the caller must finish
+restoring changed settings, even after an unsuccessful open. A failed
+restore retains the endpoint for another attempt.
+
+One confident contact establishes a reference point. Later samples with
+the same ID produce relative movement scaled by each axis range. A lift
+ends the stroke without moving the pointer. A short stationary contact
+can generate a tap. The primary switch works independently. Ambiguous
+contact, multiple fingers or a malformed frame cancel the gesture. A bus
+error or reset stops input until the driver is reopened. This is a
+deterministic interpretation of declared fields. It requires no training.
+
 In a [guest test](bench/results/GANGLION.md#learning-the-effects-of-controls)
 the operator learned the effects of five unnamed controls using a
 factored table. A prediction of keyboard behavior needed context.
