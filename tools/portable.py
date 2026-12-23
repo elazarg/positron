@@ -11,7 +11,7 @@ from pathlib import Path
 from tools import build_x86 as build
 from tools import kloc, x86_media
 
-VERSION = "v0.13.7"
+VERSION = "v0.13.8"
 LEGACY = "v0.13.5"
 LEGACY_TREE = "e60b056d1d1e3c1dada08628344f1021cfb6095d"
 MOUSE = "EFI/BOOT/MOUSE.DRV"

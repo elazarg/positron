@@ -56,7 +56,8 @@ def exercise(raw, accel, out, synthetic):
 
             def four(s):
                 return (
-                    s.says(326, 308, "2000   2000")
+                    s.says(370, 49, "65536   32768")
+                    and s.says(326, 308, "2000   2000")
                     and s.says(74, 111, "0   0")
                     and s.says(386, 111, "-17   23")
                     and s.says(106, 280, "2")
@@ -72,6 +73,7 @@ def exercise(raw, accel, out, synthetic):
 
             wait(vm.capture, four, "four matching pairs and relative motion")
             result["motion"] = [-17, 23]
+            result["counts_per_mm"] = [65536, 32768]
         else:
             stimulus(vm, True)
             wait(vm.capture, lambda s: s.says(16, 385, "USB DRIVER"), "USB click")

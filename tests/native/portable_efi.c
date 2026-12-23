@@ -208,6 +208,75 @@ static void firmware_pointer(void) {
     assert(!cursor.shown);
 }
 
+static struct relative delta;
+static u64 read_delta(struct pointer *p, void *out) {
+    (void)p;
+    *(struct relative *)out = delta;
+    return 0;
+}
+
+static void firmware_motion(void) {
+    struct extent units = {.x = 65536, .y = 32768};
+    struct pointer service = {.read = read_delta, .range = &units};
+    struct machine m = {.screen = {.w = 640, .h = 400}, .relative = &service};
+    struct desktop d = {0};
+    struct cursor c = {.x = 210, .y = 100};
+    delta = (struct relative){.x = 49152, .y = -16384, .left = 1};
+    assert(pointer(&m, &d, &c) == REDRAW && c.x == 216 && c.y == 96 && c.down);
+    delta = (struct relative){0};
+    pointer(&m, &d, &c);
+    assert(!c.down && d.selected == 2);
+    units.x = 24;
+    units.y = 16;
+    delta = (struct relative){.x = -1, .y = 1};
+    assert(pointer(&m, &d, &c) == UNCHANGED);
+    assert(pointer(&m, &d, &c) == REDRAW && c.x == 216 && c.y == 97);
+    assert(pointer(&m, &d, &c) == REDRAW && c.x == 215 && c.y == 97);
+    c.source = 1;
+    assert(pointer(&m, &d, &c) == UNCHANGED && c.y == 97);
+    units.y = 12;
+    assert(pointer(&m, &d, &c) == UNCHANGED && c.y == 97);
+    units.x = 0;
+    units.y = ~0ull;
+    assert(pointer(&m, &d, &c) == REDRAW && c.x == 214 && c.y == 98);
+    service.range = 0;
+    assert(pointer(&m, &d, &c) == REDRAW && c.x == 213 && c.y == 99);
+    service.range = &units;
+    units.x = units.y = 1;
+    delta = (struct relative){.x = -2147483647 - 1, .y = 2147483647};
+    assert(pointer(&m, &d, &c) == REDRAW && c.x == 0 && c.y == 399);
+}
+
+/* Start each photographed press over Processor. The zero-mode control
+ * reproduces the raw-count mapping. A clamped position alone always
+ * passes a bounds check, so also require the intended selection. */
+static void photographed_clicks(void) {
+    static const struct relative clicks[][2] = {
+        {{.x = -81920, .y = -16384, .left = 1}, {0}},
+        {{.x = 49152, .left = 1}, {0}},
+        {{.left = 1}, {.x = 32768, .y = -16384}},
+        {{.x = 49152, .left = 1}, {0}},
+    };
+    static const unsigned resolutions[] = {0, 16384, 32768, 65536};
+    for (unsigned i = 0; i < 4; ++i) {
+        struct extent units = {.x = resolutions[i], .y = resolutions[i]};
+        struct pointer service = {.read = read_delta, .range = &units};
+        struct machine m = {.screen = {.w = 960, .h = 600}, .relative = &service};
+        unsigned hits = 0;
+        for (unsigned j = 0; j < 4; ++j) {
+            struct cursor c = {.x = 420, .y = 120};
+            struct desktop d = {0};
+            assert(hit(&d, &m.screen, c.x, c.y) == '2');
+            for (unsigned k = 0; k < 2; ++k) {
+                delta = clicks[j][k];
+                pointer(&m, &d, &c);
+            }
+            hits += d.selected == 2;
+        }
+        assert(hits == (resolutions[i] ? 4u : 0u));
+    }
+}
+
 static void gestures(void) {
     assert(coordinate(50, 10, 90, 641) == 320);
     assert(coordinate(90, 10, 90, 641) == 640);
@@ -250,4 +319,6 @@ int main(void) {
     video();
     gestures();
     firmware_pointer();
+    firmware_motion();
+    photographed_clicks();
 }

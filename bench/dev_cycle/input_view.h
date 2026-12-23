@@ -4,27 +4,28 @@
 #include "graphics.c"
 
 enum { POSITION, MOTION, USB_INPUT, SOURCES, CONTACTS = 4 };
-struct xy {
-    u64 x, y;
-};
-struct distinct {
-    u64 values[10];
-    unsigned count;
-};
+struct xy { u64 x, y; };
+struct distinct { u64 values[10]; unsigned count; };
 struct stream {
     struct distinct x, y;
     unsigned reports, buttons, errors, relative, present;
     struct xy last, low, high, nonzero;
 };
-struct contact {
-    unsigned source, released, relative;
-    struct xy start, end;
-};
+struct contact { unsigned source, released, relative; struct xy start, end; };
 static struct stream streams[SOURCES];
 static struct contact recent[CONTACTS];
 static unsigned presses;
 static struct input *console;
 static struct services *firmware;
+static void trace_frame(unsigned w, unsigned h, const char *title) {
+    rect(0, 0, w, h, BG);
+    logo(14, 7);
+    text(&s, 57, 12, 2, WHITE, "POSITRON");
+    label(184, 16, CYAN, title);
+    rect(16, 37, w - 32, 1, EDGE);
+    rect(16, h - 32, w - 32, 1, EDGE);
+    label(w - 129, h - 20, CYAN, "ESC   Return to map");
+}
 #include "i2c_view.h"
 
 static void clear_trace(void) {
@@ -40,34 +41,34 @@ static void distinct_value(struct distinct *axis, u64 value) {
     ++axis->count;
 }
 
+/* Sign-bit bias puts signed movement in unsigned order. Positions stay u64. */
+static u64 order(u64 value, int relative) {
+    return relative ? (u32)value ^ 0x80000000u : value;
+}
+
 static void sample_input(unsigned source, int relative, struct xy point, unsigned buttons) {
     struct stream *p = &streams[source];
     distinct_value(&p->x, point.x);
     distinct_value(&p->y, point.y);
     p->relative = relative;
-    if (!p->reports || (relative ? (int)point.x < (int)p->low.x : point.x < p->low.x))
-        p->low.x = point.x;
-    if (!p->reports || (relative ? (int)point.y < (int)p->low.y : point.y < p->low.y))
-        p->low.y = point.y;
-    if (!p->reports || (relative ? (int)point.x > (int)p->high.x : point.x > p->high.x))
-        p->high.x = point.x;
-    if (!p->reports || (relative ? (int)point.y > (int)p->high.y : point.y > p->high.y))
-        p->high.y = point.y;
+    u64 x = order(point.x, relative), y = order(point.y, relative);
+    if (!p->reports || x < order(p->low.x, relative)) p->low.x = point.x;
+    if (!p->reports || y < order(p->low.y, relative)) p->low.y = point.y;
+    if (!p->reports || x > order(p->high.x, relative)) p->high.x = point.x;
+    if (!p->reports || y > order(p->high.y, relative)) p->high.y = point.y;
     ++p->reports;
     p->last = point;
     if (point.x || point.y) p->nonzero = point;
-    if ((p->buttons ^ buttons) & 1) {
-        if (buttons & 1) {
-            if (presses < CONTACTS) ++presses;
-            for (unsigned i = presses - 1; i; --i) recent[i] = recent[i - 1];
-            recent[0] = (struct contact){source, 0, relative, point, {0}};
-        } else {
-            for (unsigned i = 0; i < presses; ++i)
-                if (recent[i].source == source && !recent[i].released) {
-                    recent[i].released = 1;
-                    recent[i].end = point;
-                    break;
-                }
+    if ((buttons & 1) && !(p->buttons & 1)) {
+        if (presses < CONTACTS) ++presses;
+        for (unsigned i = presses - 1; i; --i) recent[i] = recent[i - 1];
+        recent[0] = (struct contact){source, 0, relative, point, {0}};
+    } else if (!(buttons & 1) && (p->buttons & 1)) {
+        for (unsigned i = 0; i < presses; ++i) {
+            if (recent[i].source != source || recent[i].released) continue;
+            recent[i].released = 1;
+            recent[i].end = point;
+            break;
         }
     }
     p->buttons = buttons;
@@ -88,10 +89,7 @@ static void collect(int held) {
         int status = pointer_driver.mouse.report(&delta);
         if (!status) break;
         if (held) continue;
-        if (status < 0) {
-            ++streams[USB_INPUT].errors;
-            break;
-        }
+        if (status < 0) { ++streams[USB_INPUT].errors; break; }
         sample_input(USB_INPUT, status != USB_POSITION, (struct xy){delta.x, delta.y}, delta.left);
     }
 }
@@ -99,11 +97,9 @@ static void collect(int held) {
 static const char *const names[] = {"EFI POSITION", "EFI MOVEMENT", "USB DRIVER"};
 
 static void number(struct line *line, u64 value, int relative) {
-    if (relative && (int)value < 0) {
-        append(line, "-");
-        value = -(long long)(int)value;
-    }
-    digits(line, value, 0);
+    int negative = relative && (int)value < 0;
+    if (negative) append(line, "-");
+    digits(line, negative ? (u64)-(long long)(int)value : value, 0);
 }
 
 static void pair_at(unsigned x, unsigned y, u32 color, struct xy pair, int relative) {
@@ -123,13 +119,12 @@ static void variety(unsigned x, unsigned y, unsigned n) {
 static int trace_view(int held) {
     const struct display *g = &machine.screen;
     unsigned w = g->w, h = g->h, gap = (w - 24) / 3;
-    rect(0, 0, w, h, BG);
-    logo(14, 7);
-    text(&s, 57, 12, 2, WHITE, "POSITRON");
-    label(184, 16, CYAN, "POINTER TRACE   /   RAM ONLY");
+    trace_frame(w, h, "POINTER TRACE   /   RAM ONLY");
     label(w - 74, 16, held ? AMBER : GREEN, held ? "HELD" : "LIVE");
-    rect(16, 37, w - 32, 1, EDGE);
-    label(16, 49, WHITE, "Move across the pad, then click near each corner. Lift between clicks.");
+    label(16, 49, WHITE, "Move, lift, click near corners.");
+    struct resolution r = counts(machine.relative);
+    label(252, 49, SOFT, "EFI counts/mm X Y");
+    pair_at(370, 49, WHITE, (struct xy){r.x, r.y}, 0);
     unsigned y = 69, pane = (h - 146) / 2;
     for (unsigned i = 0; i < SOURCES; ++i) {
         const struct stream *p = &streams[i];
@@ -158,7 +153,7 @@ static int trace_view(int held) {
     }
     y += pane + 12;
     struct extent *range = machine.absolute ? machine.absolute->range : 0;
-    label(16, y, SOFT, "EFI bounds X Y");
+    label(16, y, SOFT, "EFI ABS bounds");
     if (range) {
         pair_at(129, y, WHITE, (struct xy){range->x, range->y}, 0);
         label(298, y, SOFT, "to");
@@ -179,11 +174,9 @@ static int trace_view(int held) {
         if (c->released) pair_at(2 * w / 3, row, WHITE, c->end, c->relative);
         else label(2 * w / 3, row, AMBER, "Pending");
     }
-    rect(16, h - 32, w - 32, 1, EDGE);
     label(16, h - 20, CYAN, held ? "SPACE   Resume" : "SPACE   Hold");
     label(177, h - 20, SOFT, "R   Clear");
     label(292, h - 20, CYAN, "I   I2C inventory");
-    label(w - 129, h - 20, CYAN, "ESC   Return to map");
     return present(g, 0);
 }
 

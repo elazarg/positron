@@ -201,8 +201,8 @@ class TabletEvidence(unittest.TestCase):
             reports(sample, 5)
 
 
-class PortableHid(PointerEvidence):
-    folder = RESULTS / portable.VERSION
+class PortableHid137(PointerEvidence):
+    folder = RESULTS / "v0.13.7"
     trial = folder / "pointers"
     manifest = folder / "portable.json"
     tablet = True
@@ -236,7 +236,7 @@ class PortableHid(PointerEvidence):
     def test_release_and_rebind(self):
         data = json.loads((self.folder / "replug.json").read_text())
         self.assertEqual(data["image"], self.record["image"])
-        self.assertEqual(data["version"], portable.VERSION)
+        self.assertEqual(data["version"], self.folder.name)
         self.assertCountEqual([r["accelerator"] for r in data["runs"]], ("kvm", "tcg"))
         mouse = ("usb-mouse", "USB BOOT MOUSE", "PROCESSOR")
         tablet = ("usb-tablet", "USB ABSOLUTE", "BLUETOOTH")
@@ -247,3 +247,34 @@ class PortableHid(PointerEvidence):
                 [(s["device"], s["bound"], s["selected"]) for s in r["steps"]],
                 [mouse, tablet, mouse],
             )
+
+
+class PortableHid(PortableHid137):
+    folder = RESULTS / portable.VERSION
+    trial = folder / "pointers"
+    manifest = folder / "portable.json"
+    late_binding = ()
+
+    def test_relative_clicks_in_screen_units(self):
+        record = json.loads((self.folder / "relative.json").read_text())
+        self.assertEqual(record["version"], portable.VERSION)
+        self.assertEqual(record["assumed_counts_per_mm"], [65536, 65536])
+        source = build_x86.ROOT / "bench/portable_boot/relative.c"
+        self.assertEqual(
+            record["fixture"]["source"], sha256(source.read_bytes()).hexdigest()
+        )
+        self.assertLessEqual(record["fixture"]["lines"], kloc.BUDGETS["stage1"])
+        self.assertEqual([r["accelerator"] for r in record["runs"]], ["kvm", "tcg"])
+        for run in record["runs"]:
+            self.assertEqual(run["writes_or_discards"], 0)
+            steps = run["steps"]
+            self.assertEqual(steps[0][1:3], [526, 304])
+            for i, motion, selection in (
+                (1, (6, 0), "PROCESSOR"),
+                (4, (-10, -2), "BLUETOOTH"),
+            ):
+                start, press, release = steps[i : i + 3]
+                self.assertEqual((press[1] - start[1], press[2] - start[2]), motion)
+                self.assertTrue(press[3])
+                self.assertEqual(press[4], start[4])
+                self.assertEqual(release[1:], [*press[1:3], False, selection])

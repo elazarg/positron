@@ -1,5 +1,77 @@
 # A local workspace before laptop drivers
 
+## Relative motion in v0.13.8
+
+**23 December 2026 · ThinkPad observations from the previous development
+boot, correction tested in guests.** Two owner photos show a held
+Pointer Trace and a partial I²C inventory. This transcription covers
+the visible summaries. It cannot reconstruct the trajectory.
+
+| Interface | Reading |
+| --- | --- |
+| EFI movement | 540 relative reports, over ten distinct values on both axes. Last (0, 0), buttons 0. Last nonzero (376832, 32768). |
+| Per-axis extrema | X from −819200 to 573440, Y from −425984 to 393216. |
+| Primary press → release, newest first | (−81920, −16384) → (0, 0), (49152, 0) → (0, 0), (0, 0) → (32768, −16384), (49152, 0) → (0, 0). |
+| EFI position and USB | No absolute reports. Absolute bounds 0 to 65536 on each axis. USB driver unavailable. |
+| I²C | Two endpoints on host 1, one catalog. Both rows showed index 5, unknown address and NO CLAIM. Host 1 matched 0000:00:15.0 (8086:7E78) in D0. The second PCI row, 0000:00:1F.5 (8086:7E23), had no host or power reading. |
+
+D0 describes the controller. The inventory did not establish the pad's
+address or readiness. The old map added raw relative counts to logical
+pixels. Even 16384, the smallest nonzero component visible, exceeds
+the entire 960 × 600 canvas. This explains edge jumps. The exact four
+positions on an earlier boot remain unconfirmed.
+
+[Simple Pointer](https://github.com/tianocore/edk2/blob/master/MdePkg/Include/Protocol/SimplePointer.h#L49-L57)
+reports resolution in counts per millimetre. The map uses eight
+logical pixels per mm, retains signed remainders and clamps at the
+canvas boundary. This gain is a design choice. The photos only give
+absolute bounds. For the guest test we used the relative resolution
+of 65536 from the [EDK II console splitter](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Universal/Console/ConSplitterDxe/ConSplitter.c#L69-L78).
+The ThinkPad's relative resolution remains unknown.
+
+The [native check](../../tests/native/portable_efi.c) starts each
+pictured click independently at (420, 120) inside Processor. It omits
+any intervening reports. Raw deltas selected Processor 0/4 times.
+At 16384, 32768 and 65536 counts/mm the map selected it 4/4 times
+at each setting. This rules out the raw mapping for this task but
+cannot choose between the three scales. Separate tests cover unequal
+axes, fractional motion, changes of source and resolution, missing
+metadata and signed extremes.
+
+In [two guest boots](portable-boot/v0.13.8/relative.json), the last
+nonzero pair moved the cursor from (480, 300) to (526, 304). Two
+synthetic positioning moves put the cursor over the intended cards.
+The photographed presses moved it by (+6, 0) and (−10, −2). Releases
+selected Processor and Bluetooth. KVM and TCG matched on all seven
+screen checks. [The fixture](../portable_boot/relative.c) is separate
+from the kit. No model was trained or gain learned.
+
+The [startup matrix](portable-boot/v0.13.8/portable.json),
+[copied ZIP](portable-boot/v0.13.8/kit.json),
+[pointers](portable-boot/v0.13.8/pointers/runs.json),
+[replacement](portable-boot/v0.13.8/replug.json) and
+[Bochs tablet](portable-boot/v0.13.8/bochs/runs.json) repeated the
+54 boots below. The hub mouse bound at startup on both accelerators.
+
+The enrolled SanDisk update changed the EFI entry and checksums.
+[Candidate](portable-boot/v0.13.8/development/candidate.json) and
+[readback](portable-boot/v0.13.8/development/readback.json) matched
+across ten boots each. Two [tablet boots](portable-boot/v0.13.8/development/tablet.json)
+retained the draft. Six [trace and inventory boots](portable-boot/v0.13.8/development/runs.json)
+per build produced identical results. The [held trace](portable-boot/v0.13.8/development/held.png)
+shows synthetic X and Y resolutions alongside raw movement.
+On the next convenient physical boot, check [motion, lift and two clicks](../dev_cycle/README.md#pointer-trace-on-the-portable-map).
+
+Repeat the [existing matrix](#usb-pointer-reports-in-v0137) with the
+current checkout, then run the commands below. Use the [enrolled
+refresh procedure](../dev_cycle/README.md#refresh-the-enrolled-sandisk)
+only on the dedicated controller.
+
+```sh
+python3 -m bench.portable_boot.relative > relative.json
+python3 -m unittest tests.test_portable_boot tests.test_portable_pointers tests.test_dev_cycle
+```
+
 ## USB pointer reports in v0.13.7
 
 **23 December 2026 · VM only.** The portable USB driver selected
@@ -48,7 +120,7 @@ For the fast check of the recorded runs use
 
 ## Development stick refresh
 
-**23 December 2026.** The enrolled SanDisk now carries portable
+**23 December 2026.** The enrolled SanDisk first received portable
 v0.13.7. The [candidate](portable-boot/v0.13.7/development/candidate.json)
 and [USB readback](portable-boot/v0.13.7/development/readback.json)
 matched across ten boots each. KVM and TCG both started the Predator
@@ -113,7 +185,7 @@ for a snapshot of firmware I²C ownership and PCI controller power.
 The [candidate](portable-boot/trace-v2/candidate.json) and [readback](portable-boot/trace-v2/readback.json)
 matched across ten startup boots each. Only the development boot entry,
 guide and checksums changed. Two [tablet readback boots](portable-boot/trace-v2/tablet.json)
-kept the draft and selected a card. The public release remains v0.13.7.
+kept the draft and selected a card. The public release was then v0.13.7.
 
 The [six inventory and trace runs](portable-boot/trace-v2/runs.json)
 were identical before and after installation. The actual entry and
@@ -150,7 +222,7 @@ The [development entry](portable-boot/trace-v1/candidate.json) and
 [readback](portable-boot/trace-v1/readback.json) passed the same ten
 startup boots. The ThinkPad's update service replaced the development
 entry, guide and checksums on the enrolled SanDisk. The standalone
-release remains v0.13.7. There is no touchpad correction in this build.
+release was then v0.13.7. That build included no touchpad correction.
 
 The [trace runs](portable-boot/trace-v1/runs.json) matched before and
 after installation. Each set used KVM and TCG with both the fixture

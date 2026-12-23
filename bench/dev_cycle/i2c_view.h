@@ -27,10 +27,9 @@ static unsigned address_on(void *host, void *child) {
         if (d->index != e->index || d->revision != e->revision) continue;
         unsigned j = 0;
         while (j < 16 && ((const u8 *)d->id)[j] == ((const u8 *)e->id)[j]) ++j;
-        if (j == 16) {
-            if (result || d->count != 1 || !d->addresses || !*d->addresses || *d->addresses > 127) return 0;
-            result = *d->addresses;
-        }
+        if (j != 16) continue;
+        if (result || d->count != 1 || !d->addresses || !*d->addresses || *d->addresses > 127) return 0;
+        result = *d->addresses;
     }
     return 0;
 }
@@ -76,11 +75,7 @@ static int i2c_view(void) {
                     if (io[i] == list[j].controller) links[i] = links[i] ? 33 : b+1;
         if (list && drop(list)) partial = 1;
     }
-    rect(0,0,w,h,BG);
-    logo(14,7);
-    text(&s,57,12,2,WHITE,"POSITRON");
-    label(184,16,CYAN,"I2C INVENTORY   /   READ ONLY");
-    rect(16,37,w-32,1,EDGE);
+    trace_frame(w,h,"I2C INVENTORY   /   READ ONLY");
     struct line totals = {0};
     append(&totals,"Endpoints  "); digits(&totals,n,0);
     append(&totals,"      Hosts  "); digits(&totals,buses,0);
@@ -125,8 +120,6 @@ static int i2c_view(void) {
     if (!shown) label(16,y+step,SOFT,"No PCI class 0C80 reported.");
     if (partial) label(w-97,16,AMBER,"PARTIAL");
     label(16,h-51,SOFT,"Power is for the controller. No pad request sent.");
-    rect(16,h-32,w-32,1,EDGE);
     label(16,h-20,CYAN,"I   Pointer trace"); label(177,h-20,SOFT,"R   Rescan");
-    label(w-129,h-20,CYAN,"ESC   Return to map");
     return present(&machine.screen,0);
 }

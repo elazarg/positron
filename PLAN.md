@@ -49,10 +49,16 @@ QEMU switched between a boot mouse and a tablet in one session.
 The [development SanDisk](bench/results/PORTABLE-BOOT.md#development-stick-refresh)
 now carries that driver. Its readback passed both guest accelerators.
 [Four positions](bench/results/PORTABLE-BOOT.md#four-pointer-positions)
-can arise from two values on each axis. On the next convenient boot,
-use [Pointer Trace](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map)
-to compare ThinkPad motion, primary button transitions and firmware
-bounds before changing the map's interpretation.
+can arise from two values on each axis. The ThinkPad's held trace
+instead showed over ten distinct relative values on each axis.
+[Portable v0.13.8](bench/results/PORTABLE-BOOT.md#relative-motion-in-v0138)
+now scales relative input by the firmware resolution. The enrolled
+SanDisk passed readback. Check tracking and clicks on the next convenient
+boot and record the **EFI counts/mm** row in [Pointer Trace](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map).
+For future automatic diagnosis, compare candidate scales on the same
+observations before changing live input. Test repeated edge clipping,
+missed targets and genuine fast sweeps. Keep a deliberate move to
+an edge as a control against needless rescaling.
 The [HID-over-I²C prototype](bench/results/HID-TRANSFER.md#hid-over-i2c-in-the-portable-map)
 passed with both laptops' report descriptors and a third synthetic layout.
 The [UEFI binding](bench/results/HID-TRANSFER.md#finding-and-returning-the-endpoint)
@@ -62,9 +68,9 @@ resolved the installed model to address `0x2C`, register `0x0001`.
 Another possible model at that address uses register `0x0020`.
 The [ThinkPad Linux check](bench/results/PORTABLE-BOOT.md#touchpad-interrupts-and-firmware-inventory)
 observed movement on GPIO interrupt 171 while the I²C controller
-resumed and suspended. At the next convenient boot use **T**, then
-**I** to check for the controller at `0000:00:15.0`, a corresponding
-host and an endpoint at `0x2C`. Record unknowns and existing owners.
+resumed and suspended. On the stick, the controller at `0000:00:15.0`
+was in D0 and matched host 1. Both endpoints showed index 5 and no
+claim. Neither address resolved. Keep direct I²C work separate.
 Next, resolve the active firmware resources at boot and verify both
 controller readiness and the physical data-ready signal independently.
 Check which feature replies are usable before changing pad settings.

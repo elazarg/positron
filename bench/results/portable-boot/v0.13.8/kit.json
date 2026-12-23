@@ -1,0 +1,92 @@
+{
+  "version": "v0.13.8",
+  "efi_sha256": "0a34bd82df04478a872f39052d24ace810c0f083f55711c564acd8f46a2aa0b0",
+  "kit": {
+    "name": "positron-portable-v0.13.8.zip",
+    "bytes": 34565,
+    "sha256": "1d94db15ab957422d81ca463a3876f0202d05656863d36af7cbec0f7c3807421"
+  },
+  "files": [
+    "EFI/BOOT/BOOTX64.EFI",
+    "EFI/BOOT/MOUSE.DRV",
+    "START-HERE.txt"
+  ],
+  "runs": [
+    {
+      "profile": "keyboard",
+      "width": 1024,
+      "height": 768,
+      "keyboard": "usb",
+      "rdrand": true,
+      "usb_click": false,
+      "drivers_view": true,
+      "offline_map": true,
+      "list": true,
+      "edit_retained": true,
+      "selection_retained": true,
+      "nvme_unchanged": true,
+      "usb_unchanged": true,
+      "write_or_discard_attempts": 0,
+      "accelerator": "kvm",
+      "layout": "whole",
+      "fat32_first_sector": 0
+    },
+    {
+      "profile": "keyboard",
+      "width": 1024,
+      "height": 768,
+      "keyboard": "usb",
+      "rdrand": true,
+      "usb_click": false,
+      "drivers_view": true,
+      "offline_map": true,
+      "list": true,
+      "edit_retained": true,
+      "selection_retained": true,
+      "nvme_unchanged": true,
+      "usb_unchanged": true,
+      "write_or_discard_attempts": 0,
+      "accelerator": "tcg",
+      "layout": "whole",
+      "fat32_first_sector": 0
+    },
+    {
+      "profile": "keyboard",
+      "width": 1024,
+      "height": 768,
+      "keyboard": "usb",
+      "rdrand": true,
+      "usb_click": false,
+      "drivers_view": true,
+      "offline_map": true,
+      "list": true,
+      "edit_retained": true,
+      "selection_retained": true,
+      "nvme_unchanged": true,
+      "usb_unchanged": true,
+      "write_or_discard_attempts": 0,
+      "accelerator": "kvm",
+      "layout": "mbr",
+      "fat32_first_sector": 2048
+    },
+    {
+      "profile": "keyboard",
+      "width": 1024,
+      "height": 768,
+      "keyboard": "usb",
+      "rdrand": true,
+      "usb_click": false,
+      "drivers_view": true,
+      "offline_map": true,
+      "list": true,
+      "edit_retained": true,
+      "selection_retained": true,
+      "nvme_unchanged": true,
+      "usb_unchanged": true,
+      "write_or_discard_attempts": 0,
+      "accelerator": "tcg",
+      "layout": "mbr",
+      "fat32_first_sector": 2048
+    }
+  ]
+}

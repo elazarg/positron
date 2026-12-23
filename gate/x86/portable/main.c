@@ -58,6 +58,27 @@ static unsigned move(struct desktop *d, const struct display *g, struct cursor *
     return REDRAW;
 }
 
+/* Simple Pointer shares the Mode slot with Absolute Pointer. Only the
+ * first two UINT64s are needed here, in counts per millimetre. */
+struct resolution { u64 x, y; };
+static struct resolution counts(const struct pointer *p) {
+    struct resolution r = {0};
+    if (p && p->range) __builtin_memcpy(&r, p->range, sizeof(r));
+    return r;
+}
+
+/* Eight logical pixels per mm. Retain signed subpixel motion between polls. */
+static long long travel(int delta, u64 units, unsigned axis, unsigned source) {
+    static long long fraction[2];
+    static u64 previous[2];
+    if (source != 2 || previous[axis] != units) fraction[axis] = 0;
+    previous[axis] = units;
+    if (!units || units > 0xffffffff) return delta;
+    long long scaled = 8LL * delta + fraction[axis];
+    fraction[axis] = scaled % (long long)units;
+    return scaled / (long long)units;
+}
+
 static unsigned pointer(struct machine *m, struct desktop *d, struct cursor *c) {
     struct display *g = &m->screen;
     struct pointer *p = m->absolute;
@@ -75,9 +96,11 @@ static unsigned pointer(struct machine *m, struct desktop *d, struct cursor *c) 
     p = m->relative;
     struct relative r;
     unsigned change = UNCHANGED;
-    if (p && p->read && !p->read(p, &r) && (r.x || r.y || r.left || c->source == 2))
-        change = move(d, g, c, limit((long long)c->x + r.x, g->w),
-                      limit((long long)c->y + r.y, g->h), !!r.left, 2);
+    if (p && p->read && !p->read(p, &r) && (r.x || r.y || r.left || c->source == 2)) {
+        struct resolution units = counts(p);
+        change = move(d, g, c, limit(c->x + travel(r.x, units.x, 0, c->source), g->w),
+                      limit(c->y + travel(r.y, units.y, 1, c->source), g->h), !!r.left, 2);
+    }
     for (unsigned i = 0; pointer_driver.mouse.report && i < 32 && change < REFRESH; ++i) {
         int status = pointer_driver.mouse.report(&r);
         if (!status) break;

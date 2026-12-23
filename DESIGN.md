@@ -1118,9 +1118,21 @@ to 1,422 lines. The managed dashboard counts 3,995 and the selector
 of 5,725 counts the shared headers and signature code once. Independent
 images keep their own checks. The combined target remains exceeded.
 
-In v0.13.7 the portable application counts 1,539 lines including three
+A relative firmware pointer supplies signed counts. The portable map
+uses the current per-axis resolution to convert these to eight logical
+pixels per millimetre. It retains signed fractions until the source
+or resolution changes. Missing, zero or out-of-range resolutions
+(above 32 bits) retain raw deltas for that axis. USB driver reports
+and firmware absolute coordinates keep their own conversions.
+The [selection test](bench/results/PORTABLE-BOOT.md#relative-motion-in-v0138)
+checks an assumption specific to pointing. Small movements during a
+click near a card's centre should leave the pointer on that card.
+Clamping alone guarantees in-bounds positions even with incorrect units.
+The test has known targets. The map does not infer intent or retune gain.
+
+In v0.13.8 the portable application counts 1,557 lines including three
 generated lines for file fingerprints. The mouse driver counts 664,
-with 333 shared, giving 1,870 distinct lines. The v0.13.6 optional native
+with 333 shared, giving 1,888 distinct lines. The v0.13.6 optional native
 launcher counted 970 including its matcher and selector. The native
 dashboard remains 3,955 lines. These are separate image counts with
 overlap. The selector source now has four additional conditional

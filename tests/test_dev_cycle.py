@@ -714,9 +714,20 @@ class Evidence(unittest.TestCase):
                 self.assertEqual(r["zero_release"], [[1345, 1678], [0, 0]])
 
     def test_development_portable_refresh(self):
-        release = ROOT / "bench/results/portable-boot/v0.13.7"
+        for version in ("v0.13.7", portable.VERSION):
+            with self.subTest(version=version):
+                self.check_refresh(ROOT / "bench/results/portable-boot" / version)
+
+    def check_refresh(self, release):
         folder = release / "development"
         before, after = (read(folder, name) for name in ("candidate", "readback"))
+        if release.name == portable.VERSION:
+            trace = read(folder, "runs")
+            self.assertEqual(trace["entry"], after["entry"]["sha256"])
+            self.assertEqual(
+                [r["counts_per_mm"] for r in trace["runs"] if r["source"] == "fixture"],
+                [[65536, 32768]] * 2,
+            )
         refresh.reviewed(before, after["entry"])
         self.assertEqual(after["source"], "readback")
         self.assertEqual(before["runs"], after["runs"])

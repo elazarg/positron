@@ -1,0 +1,47 @@
+{
+  "version": "v0.13.8",
+  "entry": "95ff18274c52bc70e68474a09d246b8e07b3ee5fe335286d6bf47b5a40583a6a",
+  "driver": "e5d6be61d197a4cf119948592ceb9deeb5b4798265b21ead9685da4773b384f5",
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "profile": "usb-tablet",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "USB ABSOLUTE",
+      "device": "QEMU HID Tablet",
+      "after": "INPUT RECEIVED",
+      "click": true,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "profile": "usb-tablet",
+      "screen": [
+        1024,
+        768
+      ],
+      "keyboard": "usb",
+      "board": [
+        "q35",
+        "qemu-xhci",
+        "VGA"
+      ],
+      "initial": "USB ABSOLUTE",
+      "device": "QEMU HID Tablet",
+      "after": "INPUT RECEIVED",
+      "click": true,
+      "draft": "sunrise",
+      "disk_writes_or_discards": 0
+    }
+  ]
+}

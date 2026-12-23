@@ -31,10 +31,15 @@ For a touchpad test, leave external pointers disconnected.
 3. Press **Space** to hold the display and photograph the whole screen.
    **R** clears the sample and continues. **Esc** returns to the map.
 
-The [example screen](../results/portable-boot/trace-v1/held.png) uses
+The [example screen](../results/portable-boot/v0.13.8/development/held.png) uses
 invented reports. EFI POSITION shows firmware coordinates before scaling.
 Compare them to the firmware bounds below the panels. EFI MOVEMENT shows
-signed changes. USB DRIVER reports either relative movement or positions
+signed changes before scaling. **EFI counts/mm X Y** gives the relative
+resolution for each axis. Zero means missing or zero. Keep this row in
+the photo. Absolute bounds describe a separate interface. On the map,
+try a slow diagonal stroke, lift and click Processor, then Bluetooth.
+Check that the cursor stays put on lift and each selection matches the
+card under it. USB DRIVER reports either relative movement or positions
 normalized by the portable driver. Multiple panels can be active for a
 single gesture. They identify interfaces, not physical devices.
 

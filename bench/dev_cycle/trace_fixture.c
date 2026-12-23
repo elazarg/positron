@@ -3,18 +3,14 @@
 
 static struct input *real;
 static unsigned pending, gesture;
-static struct extent bounds = {.end_x = 2000, .end_y = 2000};
 
 static u64 absolute_read(struct pointer *p, void *data) {
     (void)p;
     if (!pending || gesture == 20) return UNSUPPORTED;
     unsigned down = --pending;
     unsigned x = gesture & 1 ? 0 : 1000, y = gesture < 17 ? 0 : 1000;
-    if (gesture == 19) x = y = 0;
-    if (gesture == 21) {
-        x = down ? 1345 : 0;
-        y = down ? 1678 : 0;
-    }
+    if (gesture == 21 && down) { x = 1345; y = 1678; }
+    if (gesture == 19 || (gesture == 21 && !down)) x = y = 0;
     *(struct absolute *)data = (struct absolute){x, y, 0, down};
     return 0;
 }
@@ -29,8 +25,9 @@ static u64 relative_read(struct pointer *p, void *data) {
 
 static u64 inject(struct input *in, struct key *key) {
     (void)in;
+    static struct extent bounds = {.end_x = 2000, .end_y = 2000}, rates = {.x = 65536, .y = 32768};
     static struct pointer pad = {.read = absolute_read, .range = &bounds};
-    static struct pointer mouse = {.read = relative_read};
+    static struct pointer mouse = {.read = relative_read, .range = &rates};
     machine.absolute = &pad;
     machine.relative = &mouse;
     u64 status = real->read(real, key);

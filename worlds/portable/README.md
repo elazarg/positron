@@ -19,7 +19,7 @@ Use `./positron world portable --keep-in "$folder"` on Linux to try
 the [one-revision preview](../../bench/portable_keep/README.md#try-a-note).
 Choose an existing empty folder. The [recorded screens](../../bench/results/WORKSPACE.md#returning-to-the-selected-folder)
 show what happens when a different folder appears at the selected path.
-Only this option runs v0.13.16-vm. The ordinary launch and kit use v0.13.7.
+Only this option runs v0.13.16-vm. The ordinary launch and kit use v0.13.8.
 
 ## Try it
 
@@ -55,7 +55,7 @@ It creates these files under `build/x86/portable/`.
 
 | File | Use |
 | --- | --- |
-| `positron-portable-v0.13.7.zip` | Copy the contents to a spare, empty FAT32 USB stick. |
+| `positron-portable-v0.13.8.zip` | Copy the contents to a spare, empty FAT32 USB stick. |
 | `EFI/BOOT/BOOTX64.EFI` | The portable workspace. Can start on its own. |
 | `EFI/BOOT/MOUSE.DRV` | Optional driver for one USB boot mouse or compatible absolute pointer. |
 | `positron.img` | A 40 MiB GPT/FAT32 disk image for a virtual machine. |
@@ -177,7 +177,10 @@ A separate [Bochs graphics check](../../bench/portable_boot/README.md#bochs-tabl
 compares the kit with a test adapter that reads full tablet coordinates.
 
 Input may come from the firmware keyboard, a relative or absolute
-pointer, or one available USB HID pointer. The optional driver reads
+pointer, or one available USB HID pointer. Firmware relative movement uses
+the reported counts per millimetre on each axis. If tracking jumps to
+the edges, the [development trace](../../bench/dev_cycle/README.md#pointer-trace-on-the-portable-map)
+shows the raw movement and the reported scale. The optional driver reads
 the device's report description. It can use one mouse report with a
 primary button and two absolute axes. If that layout is unavailable,
 only an advertised boot mouse can fall back to relative movement.

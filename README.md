@@ -36,12 +36,16 @@ the terminal. The second command builds a kit for a spare FAT32 stick.
 On the [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot),
 the keyboard and menus worked. The touchpad produced an intermittent
 pointer at the upper left. On a repeat, clicks landed at four positions.
+A [held trace](bench/results/PORTABLE-BOOT.md#relative-motion-in-v0138)
+showed 540 relative reports and no absolute reports. **Portable v0.13.8**
+converts firmware movement counts to map pixels using each axis's
+resolution. The photographed clicks selected the intended card in a
+controlled replay. The physical resolution and tracking still need a check.
 The development SanDisk now offers [**T** for Pointer Trace](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map).
 Press **I** there for a [read-only I²C inventory](bench/results/PORTABLE-BOOT.md#touchpad-interrupts-and-firmware-inventory).
 On Linux the ThinkPad's touchpad interrupt count rose by 622 during
 the movement check. Its I²C controller went from suspended to active
 and back.
-Reliable ThinkPad tracking remains open.
 In the [VM comparison](bench/results/PORTABLE-BOOT.md#pointer-diversity),
 even a PC with no pointing device showed **INPUT SERVICE**. A click
 on a card is a stronger check. The [same kit in Bochs and QEMU](bench/results/PORTABLE-BOOT.md#independent-emulation)
@@ -79,7 +83,7 @@ The [separate observer](bench/input_radio/README.md) can read decisions
 and advance prompts over Bluetooth. The two guests agreed on all 30
 reports and seven decisions with and without the observer.
 
-The dedicated SanDisk has [portable v0.13.7](bench/results/PORTABLE-BOOT.md#development-stick-refresh).
+The dedicated SanDisk has [portable v0.13.8](bench/results/PORTABLE-BOOT.md#relative-motion-in-v0138).
 The ThinkPad [applies queued releases](bench/dev_cycle/README.md#refresh-the-enrolled-sandisk)
 when that stick mounts.
 On the Predator it starts the paired v0.13.4 dashboard. Press **P** at
@@ -102,7 +106,7 @@ now follows the trace through replay, map clicks and **R**. Both guests
 recovered a deliberately interrupted click read. The Predator repeat
 used separate trace and status commands.
 
-The ordinary v0.13.7 ZIP still includes a mouse driver. The original
+The ordinary v0.13.8 ZIP still includes a mouse driver. The original
 paired v0.13.6 kit is [backed up on the controller](bench/dev_cycle/README.md#prepare-or-restore-the-stick).
 It offers the [optional dashboard](gate/x86/touch/README.md#dashboard-boot)
 through **D**, **Enter**, **Y**. Its [readback](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)
