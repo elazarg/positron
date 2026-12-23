@@ -169,6 +169,8 @@ portable stick.
 For [a second emulator and a firmware comparison](../../bench/portable_boot/README.md),
 use the same ZIP on Bochs and QEMU. Bochs tests text interaction via a
 serial console. QEMU tests graphical selection with OVMF and U-Boot.
+A separate [Bochs graphics check](../../bench/portable_boot/README.md#bochs-tablet)
+compares the kit with a test adapter that reads full tablet coordinates.
 
 Input may come from the firmware keyboard, a relative or absolute
 pointer, or one available USB HID boot mouse. The optional mouse path

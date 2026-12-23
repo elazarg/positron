@@ -129,3 +129,63 @@ class IndependentEvidence(unittest.TestCase):
                     ["sun", "sun", "sunrise"],
                 )
                 self.assertEqual(r["draft"], "sunrise")
+
+
+class TabletEvidence(unittest.TestCase):
+    def test_bochs_graphics(self):
+        from bench.portable_boot.tablet import check_gestures
+
+        folder = RESULTS / "tablet-v1"
+        board = json.loads((RESULTS / "independent-v1/runs.json").read_text())
+        source = build_x86.ROOT / "bench/portable_boot/tablet.c"
+        for file in ("first.json", "runs.json"):
+            data = json.loads((folder / file).read_text())
+            self.assertEqual(data["bochs"], board["bochs_sha256"])
+            self.assertEqual(data["ovmf"], board["bochs_ovmf_sha256"])
+            self.assertEqual(data["portable"], board["efi_sha256"])
+            self.assertEqual(
+                data["fixture"]["source"], sha256(source.read_bytes()).hexdigest()
+            )
+            self.assertLessEqual(data["fixture"]["lines"], kloc.BUDGETS["stage1"])
+            self.assertEqual(data["screen"], [800, 600])
+            self.assertEqual(
+                data["targets"], {"PROCESSOR": [310, 110], "BLUETOOTH": [90, 110]}
+            )
+            for mode in ("stock", "absolute"):
+                row = data[mode]
+                self.assertTrue(row["usb_unchanged"])
+                self.assertEqual(row["draft"], "sunrise")
+                self.assertEqual(row["clicks"], [mode == "absolute"] * 2)
+                packets = [bytes.fromhex(p) for p in row["reports"]]
+                check_gestures(packets, mode == "absolute")
+                with self.assertRaises(ValueError):
+                    check_gestures(packets[:-1], mode == "absolute")
+                if file == "runs.json":
+                    self.assertEqual(row["picture"], mode + ".png")
+                    self.assertEqual(
+                        row["picture_sha256"],
+                        sha256((folder / row["picture"]).read_bytes()).hexdigest(),
+                    )
+            self.assertEqual(data["absolute"]["after"], "INPUT RECEIVED")
+            self.assertEqual(data["absolute"]["drag_to_origin"], "no click")
+            self.assertEqual(data["stock"]["initial"], "USB BOOT MOUSE")
+            self.assertEqual(
+                data["stock"]["after"],
+                "USB BOOT MOUSE" if file == "runs.json" else "INPUT RECEIVED",
+            )
+
+    def test_tablet_log_boundaries(self):
+        from bench.portable_boot.tablet import reports
+
+        header = (
+            bytes.fromhex("d4c3b2a102000400") + bytes(12) + (189).to_bytes(4, "little")
+        )
+        payload = bytes.fromhex("019931771700009931771700")
+        body = bytes(10) + b"\x01" + bytes(37) + payload
+        sample = header + bytes(8) + len(body).to_bytes(4, "little") * 2 + body
+        self.assertEqual(reports(sample, 6), [payload[:6], payload[6:]])
+        for malformed in (sample[:-1], sample[:27], sample[1:]):
+            with self.assertRaises(ValueError):
+                reports(malformed, 6)
+        with self.assertRaises(ValueError):
+            reports(sample, 5)

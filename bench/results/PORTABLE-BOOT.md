@@ -97,8 +97,8 @@ Bochs 2.8 ran a Haswell CPU model and the smaller OVMF 2022.02 ROM.
 Both UHCI USB and ATA boot paths reached the text console. On each,
 the serial input selected Processor, edited the note, visited the device
 list, refreshed it and resumed typing. The driver panel said **Needs
-graphics**. This is an independent test of the text path. Graphical
-input and the ThinkPad touchpad remain unverified here.
+graphics**. This is an independent test of the text path. The
+[Bochs tablet](#bochs-tablet) trial below uses a different video adapter.
 
 Each Bochs guest had one disposable disk. The USB image stayed byte
 identical. The ATA image gained a 10,367-byte `NvVars` file. The same
@@ -110,6 +110,43 @@ and disk configuration.
 
 [Run the comparison](../portable_boot/README.md) or inspect the
 [recorded console transcripts](portable-boot/independent-v1/runs.json).
+
+## Bochs tablet
+
+**23 December 2026.** Bochs 2.8 with Cirrus PCI graphics reached the
+800 × 600 map. The virtual tablet advertised a boot mouse interface.
+A [first comparison](portable-boot/tablet-v1/first.json) and a
+[repeat with screenshots](portable-boot/tablet-v1/runs.json) gave the
+same results for clicks and the same device reports.
+
+| Build | Press at (310, 110) | Press at (90, 110) | Cards selected after release |
+| --- | --- | --- | --- |
+| [Portable v0.13.6](portable-boot/tablet-v1/stock.png) | `01 99 77` | `01 66 77` | Neither |
+| [Test adapter](portable-boot/tablet-v1/absolute.png) | `01 99 31 77 17 00` | `01 66 0e 77 17 00` | Processor, then Bluetooth |
+
+The [runner](../portable_boot/tablet.py) sends gestures to Bochs on a
+separate virtual display. It reads the emulated tablet's USB log and
+checks the screen independently. The first press corresponds to X 12697
+and Y 6007 on a scale of 0–32767. In boot protocol this tablet sent only
+the low bytes of those coordinates. The kit interprets those bytes as
+signed movement. Its final label varied between **INPUT RECEIVED** and
+**USB BOOT MOUSE**. The reason for the variation is unknown.
+
+The [lab adapter](../portable_boot/tablet.c) leaves the tablet in report
+protocol, assumes this particular six-byte layout and feeds the full
+coordinates to the portable absolute pointer path. The cursor changed
+color on press and release at each target. A separate drag from Processor
+to (0, 0) and release there left the selection empty. Refresh hid the
+cursor. All four sessions kept the draft from `sun` to `sunrise` and
+left the virtual USB image byte-identical.
+
+The test entry replaces the optional mouse driver and supplies its own
+input source. It handles zero-length successful callbacks as empty polls.
+Bochs logged UHCI status warnings while polling. The comparison changes
+both protocol and adapter, so it cannot isolate every cause of a missed
+click. The layout is supplied by the test, with no learning or hotplug.
+This result establishes no physical touchpad support. [Repeat on
+Linux](../portable_boot/README.md#bochs-tablet).
 
 ## Portable startup and driver files
 

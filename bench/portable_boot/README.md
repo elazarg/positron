@@ -51,3 +51,35 @@ Bochs uses two private pseudo-terminals. One serves its display plugin.
 The other sends keys and reads the firmware serial console. The runner
 waits for a fresh POSITRON screen after each key. Each Bochs guest has just
 one simulated disk. The disk and firmware copies are discarded on exit.
+
+## Bochs tablet
+
+The [graphical comparison](../results/PORTABLE-BOOT.md#bochs-tablet)
+uses the same small OVMF image, plus the Cirrus VGA ROM from SeaBIOS,
+the Bochs X plugin, Xvfb, libXtst and Pillow with X11 support. It
+requires neither KVM nor a desktop session. Use the printed directory
+from the setup above as `lab` and run from the repository root.
+
+```sh
+(
+  set -eu
+  cd "$lab"
+  apt-get download bochs-x=2.8+dfsg-1
+  dpkg-deb -x bochs-x_2.8+dfsg-1_amd64.deb files
+)
+(
+  export PATH="$lab/files/usr/bin:$PATH"
+  export LTDL_LIBRARY_PATH="$lab/files/usr/lib/x86_64-linux-gnu/bochs/plugins"
+  export BXSHARE="$lab/files/usr/share/bochs"
+  out=$(mktemp -d)
+  echo "$out/trial"
+  python3 -m bench.portable_boot.tablet "$out/trial" \
+    --ovmf2 "$lab/files/usr/share/ovmf/OVMF.fd"
+)
+```
+
+The output directory contains the last card selection for each build
+and `runs.json` with the USB reports in hex. The runner expects Bochs 2.8
+window geometry and report grouping. It opens a separate Xvfb display
+for each boot. The tablet adapter is specific to this virtual device.
+It is excluded from the portable build.

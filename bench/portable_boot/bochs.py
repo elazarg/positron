@@ -6,7 +6,6 @@ import signal
 import subprocess
 import tempfile
 import time
-import tty
 from contextlib import ExitStack
 from hashlib import sha256
 from pathlib import Path
@@ -16,12 +15,12 @@ from tools import portable, x86_media
 
 # Ubuntu jammy ovmf 2022.02-3, a 2 MiB image that fits Bochs 2.8.
 ROM = "6e934ef1ecbed63a2060fcef3117528f6148ce92a054c17bd8ebac1619731346"
-CONFIG = """display_library: term
+CONFIG = """display_library: {display}
 megs: 256
 romimage: file=boot.fd
-vgaromimage: file=/usr/share/seabios/vgabios-stdvga.bin
+vgaromimage: file=/usr/share/seabios/vgabios-{vga}.bin
 cpu: model=corei7_haswell_4770, ips=50000000
-pci: enabled=1, chipset=i440fx
+pci: enabled=1, chipset=i440fx{slot}
 boot: disk
 log: emulator.log
 panic: action=fatal
@@ -82,6 +81,8 @@ def interact(proc, serial, terminal, path, control):
 
 
 def exercise(image, rom, binary, medium, files, *, control=False):
+    import tty
+
     if sha256(rom).hexdigest() != ROM:
         raise ValueError("Expected the recorded 2 MiB OVMF ROM")
     adapter, path = MEDIA[medium]
@@ -103,7 +104,7 @@ def exercise(image, rom, binary, medium, files, *, control=False):
             stack.callback(os.close, fd)
         tty.setraw(console)
         (work / "bochsrc").write_text(
-            CONFIG
+            CONFIG.format(display="term", vga="stdvga", slot="")
             + adapter
             + f"\ncom1: enabled=1, mode=term, dev={os.ttyname(console)}\n"
         )

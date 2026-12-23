@@ -1,0 +1,65 @@
+{
+  "bochs": "2e1afd13c350c22e28d199e9b0148863c6a907c8ac2f626b3287cbeecd082ba4",
+  "ovmf": "6e934ef1ecbed63a2060fcef3117528f6148ce92a054c17bd8ebac1619731346",
+  "screen": [
+    800,
+    600
+  ],
+  "targets": {
+    "PROCESSOR": [
+      310,
+      110
+    ],
+    "BLUETOOTH": [
+      90,
+      110
+    ]
+  },
+  "portable": "26493e67ca2075f1e1f2dbfd91e445c918d6cd6a18e9e0d320b36936a0a0520e",
+  "fixture": {
+    "lines": 1606,
+    "source": "2710fdff87bc7ce0eee549b63050fef823246b9b475524b06174fbfdb5aa86bd",
+    "efi": "d38d8dc235a9164cace8fbde7b56dfbd07338e0b106203cc75f22ebe66e16006"
+  },
+  "stock": {
+    "initial": "USB BOOT MOUSE",
+    "after": "INPUT RECEIVED",
+    "clicks": [
+      false,
+      false
+    ],
+    "draft": "sunrise",
+    "reports": [
+      "009977",
+      "019977",
+      "009977",
+      "006677",
+      "016677",
+      "006677"
+    ],
+    "usb_unchanged": true
+  },
+  "absolute": {
+    "initial": "INPUT SERVICE",
+    "after": "INPUT RECEIVED",
+    "clicks": [
+      true,
+      true
+    ],
+    "drag_to_origin": "no click",
+    "draft": "sunrise",
+    "reports": [
+      "009931771700",
+      "019931771700",
+      "009931771700",
+      "00660e771700",
+      "01660e771700",
+      "00660e771700",
+      "009931771700",
+      "019931771700",
+      "010000000000",
+      "000000000000"
+    ],
+    "usb_unchanged": true
+  }
+}

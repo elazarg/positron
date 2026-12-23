@@ -77,6 +77,10 @@ class Native(unittest.TestCase):
         self.exercise("portable_efi", firmware=True)
 
     @unittest.skipUnless(X64, "x86-64 CPUID")
+    def test_tablet_fixture_distinguishes_empty_polls_from_errors(self):
+        self.exercise("portable_tablet", firmware=True)
+
+    @unittest.skipUnless(X64, "x86-64 CPUID")
     def test_driver_reader_uses_only_its_own_volume_and_matching_images(self):
         self.exercise("portable_media", firmware=True)
 

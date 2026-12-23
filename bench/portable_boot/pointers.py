@@ -29,11 +29,11 @@ DEVICES = {
 FIXTURES = {"absolute": (1024, 768), "absolute-scaled": (1280, 720)}
 
 
-def fixture():
+def fixture(source="absolute.c"):
     files = portable.inputs()
     del files["gate/x86/portable/mouse.c"]
     files["pins.c"] = portable._pins(b"", b"")
-    path = Path(__file__).with_name("absolute.c")
+    path = Path(__file__).with_name(source)
     files[path.relative_to(build_x86.ROOT).as_posix()] = path.read_bytes()
     lines = sum(kloc.native_lines(files.items()).values())
     if lines > kloc.BUDGETS["stage1"]:
