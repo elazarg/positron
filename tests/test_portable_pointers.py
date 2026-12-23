@@ -278,3 +278,32 @@ class PortableHid(PortableHid137):
                 self.assertTrue(press[3])
                 self.assertEqual(press[4], start[4])
                 self.assertEqual(release[1:], [*press[1:3], False, selection])
+
+
+class RelativeTransfer(unittest.TestCase):
+    def test_one_fixture_across_encodings_and_displays(self):
+        folder = RESULTS / "v0.13.8"
+        record = json.loads((folder / "motion.json").read_text())
+        source = build_x86.ROOT / "bench/portable_boot/motion.c"
+        self.assertEqual(record["version"], folder.name)
+        self.assertEqual(
+            record["fixture"]["source"], sha256(source.read_bytes()).hexdigest()
+        )
+        self.assertLessEqual(record["fixture"]["lines"], kloc.BUDGETS["stage1"])
+        layouts = {(1024, 768): (960, 600), (1600, 1200): (800, 600)}
+        self.assertCountEqual(
+            [(r["accelerator"], tuple(r["display"])) for r in record["runs"]],
+            product(("kvm", "tcg"), layouts),
+        )
+        for run in record["runs"]:
+            w, h = layouts[tuple(run["display"])]
+            x, y = w // 2 - 13 * 8, h // 2 - 21 * 8
+            self.assertEqual(run["writes_or_discards"], 0)
+            self.assertEqual(
+                run["strokes"],
+                [[key, x, y, "PROCESSOR"] for key in range(5, 9)]
+                + [[9, 0, 0, "Ready offline"], [10, x, 0, "Ready offline"]],
+            )
+            # Historical rendering defect at the final pixel of this build.
+            self.assertEqual(run["edge"]["corner_pixels_changed"], 0)
+            self.assertEqual(run["edge"]["return_position"], [w - 81, h - 81])

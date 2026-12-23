@@ -1,0 +1,222 @@
+{
+  "version": "v0.13.8",
+  "fixture": {
+    "lines": 1618,
+    "source": "c252dec3d1516f528337ee8fbbcd843b072cb02408965366e833dabefccc446f",
+    "efi": "e3cc2e2c9820de9f94f45474b052e24da008ceaa461e6ad35fe5acbba7563b0c"
+  },
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "display": [
+        1024,
+        768
+      ],
+      "strokes": [
+        [
+          5,
+          376,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          6,
+          376,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          7,
+          376,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          8,
+          376,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          9,
+          0,
+          0,
+          "Ready offline"
+        ],
+        [
+          10,
+          376,
+          0,
+          "Ready offline"
+        ]
+      ],
+      "edge": {
+        "corner_pixels_changed": 0,
+        "return_position": [
+          879,
+          519
+        ]
+      },
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "display": [
+        1600,
+        1200
+      ],
+      "strokes": [
+        [
+          5,
+          296,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          6,
+          296,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          7,
+          296,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          8,
+          296,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          9,
+          0,
+          0,
+          "Ready offline"
+        ],
+        [
+          10,
+          296,
+          0,
+          "Ready offline"
+        ]
+      ],
+      "edge": {
+        "corner_pixels_changed": 0,
+        "return_position": [
+          719,
+          519
+        ]
+      },
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "display": [
+        1024,
+        768
+      ],
+      "strokes": [
+        [
+          5,
+          376,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          6,
+          376,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          7,
+          376,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          8,
+          376,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          9,
+          0,
+          0,
+          "Ready offline"
+        ],
+        [
+          10,
+          376,
+          0,
+          "Ready offline"
+        ]
+      ],
+      "edge": {
+        "corner_pixels_changed": 0,
+        "return_position": [
+          879,
+          519
+        ]
+      },
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "display": [
+        1600,
+        1200
+      ],
+      "strokes": [
+        [
+          5,
+          296,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          6,
+          296,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          7,
+          296,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          8,
+          296,
+          132,
+          "PROCESSOR"
+        ],
+        [
+          9,
+          0,
+          0,
+          "Ready offline"
+        ],
+        [
+          10,
+          296,
+          0,
+          "Ready offline"
+        ]
+      ],
+      "edge": {
+        "corner_pixels_changed": 0,
+        "return_position": [
+          719,
+          519
+        ]
+      },
+      "writes_or_discards": 0
+    }
+  ]
+}

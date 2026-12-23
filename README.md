@@ -39,8 +39,12 @@ pointer at the upper left. On a repeat, clicks landed at four positions.
 A [held trace](bench/results/PORTABLE-BOOT.md#relative-motion-in-v0138)
 showed 540 relative reports and no absolute reports. **Portable v0.13.8**
 converts firmware movement counts to map pixels using each axis's
-resolution. The photographed clicks selected the intended card in a
-controlled replay. The physical resolution and tracking still need a check.
+resolution. The owner confirmed that tracking now works on the ThinkPad,
+with high speed and occasional brief disappearances or pauses.
+In a [transfer check](bench/results/PORTABLE-BOOT.md#how-far-relative-input-transfers),
+the same motion selected Processor across four invented encodings.
+Missing or incorrect resolution made it miss. A second physical machine
+has yet to demonstrate this path.
 The development SanDisk now offers [**T** for Pointer Trace](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map).
 Press **I** there for a [read-only I²C inventory](bench/results/PORTABLE-BOOT.md#touchpad-interrupts-and-firmware-inventory).
 On Linux the ThinkPad's touchpad interrupt count rose by 622 during
@@ -55,8 +59,8 @@ Only OVMF delivered a USB mouse click in the QEMU firmware comparison.
 **Portable v0.13.7** reads absolute positions from compatible USB
 pointers. The [new driver](bench/results/PORTABLE-BOOT.md#usb-pointer-reports-in-v0137)
 selected both cards that v0.13.6 missed in Bochs. QEMU also switched
-from mouse to tablet and back while keeping a draft open. These tests
-leave the ThinkPad touchpad question open.
+from mouse to tablet and back while keeping a draft open. These USB
+tests exercise a separate input path.
 
 A [shared HID-over-I²C prototype](bench/results/HID-TRANSFER.md#hid-over-i2c-in-the-portable-map)
 used both laptops' actual report descriptions in six guest boots. Simulated

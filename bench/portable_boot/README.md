@@ -6,6 +6,24 @@ one board. Bochs exercises a separate CPU and device implementation.
 Run this experiment on demand. The archived observations have a fast
 check in `python3 -m unittest tests.test_portable_pointers`.
 
+## Relative motion
+
+With the [portable build tools](../../worlds/portable/README.md#try-it),
+QEMU x86, OVMF and access to KVM, run the following from the repository
+root. This test uses four disposable guests and no Bochs packages.
+
+```sh
+python3 -m bench.portable_boot.motion
+python3 -m unittest tests.test_portable_pointers.RelativeTransfer
+```
+
+The first command tests the current code. The second checks the
+[archived v0.13.8 results](../results/PORTABLE-BOOT.md#how-far-relative-input-transfers).
+Each stroke row contains the function key number, logical X and Y and
+the visible selection after release. The last two strokes deliberately
+supply bad metadata. A zero count of changed corner pixels records a
+visibility defect in that version.
+
 ## Reproduce on Linux
 
 Use the [portable build tools](../../worlds/portable/README.md#try-it),

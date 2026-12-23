@@ -39,7 +39,7 @@ discards that draft. The physical test must keep the workspace running.
    and recovery.
 
 **Physical baseline.** The [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot)
-showed working menus and keyboard input. Touchpad tracking failed.
+showed working menus and keyboard input. Touchpad tracking initially failed.
 Use the [pointer comparison](bench/results/PORTABLE-BOOT.md#pointer-diversity)
 to check discovery, clicks and keyboard fallback independently.
 [Bochs and QEMU](bench/results/PORTABLE-BOOT.md#independent-emulation)
@@ -53,8 +53,17 @@ can arise from two values on each axis. The ThinkPad's held trace
 instead showed over ten distinct relative values on each axis.
 [Portable v0.13.8](bench/results/PORTABLE-BOOT.md#relative-motion-in-v0138)
 now scales relative input by the firmware resolution. The enrolled
-SanDisk passed readback. Check tracking and clicks on the next convenient
-boot and record the **EFI counts/mm** row in [Pointer Trace](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map).
+SanDisk passed readback. The ThinkPad owner confirmed tracking and
+reported excessive speed and occasional brief disappearance or delay.
+The [transfer check](bench/results/PORTABLE-BOOT.md#how-far-relative-input-transfers)
+passed across four invented encodings. It also exposed an invisible
+cursor at the bottom right. Keep the hotspot accurate while drawing the
+arrow inside the map, then test all edges. Check timing separately.
+Before changing the default gain, try the same portable build on another
+machine with working firmware input. Record the **EFI counts/mm** row in
+[Pointer Trace](bench/dev_cycle/README.md#pointer-trace-on-the-portable-map),
+a slow stroke, lift and two targeted clicks. Distinguish empty polls,
+missed redraws and clipping. A silent service needs another input source.
 For future automatic diagnosis, compare candidate scales on the same
 observations before changing live input. Test repeated edge clipping,
 missed targets and genuine fast sweeps. Keep a deliberate move to

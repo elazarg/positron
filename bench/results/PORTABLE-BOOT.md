@@ -1,5 +1,65 @@
 # A local workspace before laptop drivers
 
+## How far relative input transfers
+
+**23 December 2026 · v0.13.8.** On the next ThinkPad boot the owner
+reported that tracking worked, felt a little too fast and sometimes
+appeared to disappear or pause for a fraction of a second. This is one
+person's observation. There is no timing trace, measured resolution or
+confirmed pair of target clicks from that boot.
+
+The [portable map](../../gate/x86/portable/main.c) uses the first
+[Simple Pointer service](../../gate/x86/portable/discover.c) returned by
+firmware. It converts the two reported axis resolutions independently
+and uses a fixed gain of eight logical pixels/mm. That path contains
+no laptop identity, pad description, bus address, recorded samples or
+trained model. The optional dashboard selection on the development stick
+is separate. The firmware still has to deliver movement and buttons.
+In an [earlier Predator lab run](INPUT-RADIO.md#on-the-predator) the
+firmware pointer services gave 50,875 not-ready replies. No choice of
+scale can recover motion from those replies. That was a different build.
+
+**Transfer check.** The [test source](../portable_boot/motion.c) knows
+no screen dimensions or card locations. It supplies an invented Simple
+Pointer through a private copy of the guest services table. This exercises
+discovery, motion, button handling and drawing with one test EFI binary.
+The lab input learner, optional USB driver and laptop drivers are absent.
+The test starts each stroke at map centre and moves 13 mm left and
+21 mm up. It then sends separate press and release reports. The
+[screen reader](../portable_boot/motion.py) checks pointer ink at the
+expected pixel, checks it again after 200 ms, then checks button colour
+and selection. The second sample does not measure continuous visibility.
+
+| Key | Actual counts/mm X, Y | Advertised X, Y | Reports | Processor selected |
+| --- | --- | --- | ---: | ---: |
+| F5 | 4, 4 | 4, 4 | 1 | 4/4 |
+| F6 | 37, 53 | 37, 53 | 17 | 4/4 |
+| F7 | 1000, 250 | 1000, 250 | 31 | 4/4 |
+| F8 | 100000, 99991 | 100000, 99991 | 41 | 4/4 |
+| F9 | 37, 53 | 0, 0 | 17 | 0/4 |
+| F10 | 1000, 250 | 1000, 125 | 31 | 0/4 |
+
+In [four guest boots](portable-boot/v0.13.8/motion.json), KVM and TCG
+each ran a 1024 × 768 display with a 960 × 600 map and a 1600 × 1200
+display with an 800 × 600 map at double scale. The four correct encodings
+landed at (376, 132) and (296, 132) respectively. F9 reproduced the
+top-left jump. F10 reached the expected X but stuck at the top. These
+are repeated tests of one implementation using synthetic data. They
+establish neither a hardware success rate nor automatic calibration.
+
+**Visibility.** F4 pushes the pointer to the bottom-right limit. In all
+four guests the last 16 × 16 logical pixels matched the empty corner
+before the move. F3 moved back 10 mm on each axis and the arrow appeared
+80 logical pixels from both limits. The [arrow](../../gate/x86/portable/graphics.c)
+extends down and right from the hotspot. At the last pixel only its
+background-coloured tip remains. This reproduces disappearance in a
+particular location. The physical symptom may have another cause.
+
+Run `python3 -m bench.portable_boot.motion` from the repository root.
+The [guest setup](../portable_boot/README.md#relative-motion) needs
+QEMU, OVMF, KVM and the portable build tools. Both guest disks remained
+unchanged. No release or gain change was made for this measurement.
+
 ## Relative motion in v0.13.8
 
 **23 December 2026 · ThinkPad observations from the previous development
@@ -60,7 +120,7 @@ across ten boots each. Two [tablet boots](portable-boot/v0.13.8/development/tabl
 retained the draft. Six [trace and inventory boots](portable-boot/v0.13.8/development/runs.json)
 per build produced identical results. The [held trace](portable-boot/v0.13.8/development/held.png)
 shows synthetic X and Y resolutions alongside raw movement.
-On the next convenient physical boot, check [motion, lift and two clicks](../dev_cycle/README.md#pointer-trace-on-the-portable-map).
+See the [subsequent physical report](#how-far-relative-input-transfers) and the [motion, lift and click check](../dev_cycle/README.md#pointer-trace-on-the-portable-map).
 
 Repeat the [existing matrix](#usb-pointer-reports-in-v0137) with the
 current checkout, then run the commands below. Use the [enrolled
@@ -285,7 +345,7 @@ late events or identify which layer lost the input.
 
 The two synthetic profiles used a [test entry point](../portable_boot/absolute.c)
 to feed individual reports into the portable loop. They demonstrate one
-way to produce the symptom. The ThinkPad's actual reports remain unknown.
+way to produce the symptom. The [later ThinkPad trace](#relative-motion-in-v0138) showed relative motion.
 
 In every guest, keyboard selection worked after refresh and the draft
 grew from `sun` to `sunrise`. Both writable virtual disks matched their
