@@ -104,3 +104,5 @@ The open tab holds the draft and any pending save in memory. There is no
 synchronization with a Linux folder, a guest or the Predator.
 
 See the [Chrome run and repeat command](../../bench/results/WORKSPACE.md#chrome).
+The [Assemblium trial](../../bench/results/DISPOSABLE-WEB.md) stopped at
+Web Locks. A separate loader test also failed to run Python.

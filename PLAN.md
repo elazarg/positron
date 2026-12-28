@@ -265,6 +265,8 @@ contract and name any additional device or authority it needs.
 - [x] Run the same operator in a [browser tab](worlds/tab/README.md).
   [Chrome](bench/results/WORKSPACE.md#chrome) kept working after the server
   stopped. The run covered storage lifetimes, a quota refusal and two queued saves.
+- [x] [Try a disposable Linux renderer](bench/results/DISPOSABLE-WEB.md).
+  Assemblium produced a PNG. The command and tab checks failed.
 - [x] Share the Predator's [monitoring language](harness/monitor/README.md)
   across the editors and inspector. [Check](bench/results/WORKSPACE.md#monitoring)
   the distinction between a saved copy and a proposed destination, and

@@ -292,6 +292,9 @@ browser storage to reopen a note in a fresh tab, or tab storage for
 the current session. [Browser walkthrough](worlds/tab/README.md) ·
 [Linux, RV64 and Chrome measurements](bench/results/WORKSPACE.md)
 
+The [Assemblium experiment](bench/results/DISPOSABLE-WEB.md) rendered the
+offline operator form but failed the command and workspace checks.
+
 The [x86 notebook trial](bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
 kept a draft editable for a minute in QEMU with the peer disconnected.
 A worker change and a second disconnect during publication left one
