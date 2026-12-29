@@ -172,7 +172,8 @@ impl Proposal {
 #[repr(C)]
 pub struct Witness {
     pub gap: u8,
-    /// Zero for timing. Otherwise the 1-based register that was damaged.
+    /// Zero for timing. Otherwise the 1-based negative case index.
+    /// In the repair loop this is also the damaged register.
     pub damage: u8,
     pub actual: u8,
     pub expected: u8,
@@ -196,6 +197,22 @@ pub fn check(
     model: &Model,
     counts: &mut Counts,
 ) -> Result<Option<Witness>, Failure> {
+    check_cases(code, table, model, counts, 1, None)
+}
+
+/// Damage each field by XOR with a nonzero mask. Optionally change a
+/// second field at a fixed distance around the five-byte prefix. Distances
+/// one and two together exercise all ten distinct pairs.
+pub fn check_cases(
+    code: &[u32],
+    table: Delays,
+    model: &Model,
+    counts: &mut Counts,
+    mask: u8,
+    distance: Option<usize>,
+) -> Result<Option<Witness>, Failure> {
+    assert_ne!(mask, 0);
+    assert!(distance.is_none_or(|d| (1..FIELDS).contains(&d)));
     for (i, &latency) in model.delays.iter().enumerate() {
         let gap = i as u8;
         let mut edge = Machine::new(code, table, model.edge(i));
@@ -227,7 +244,10 @@ pub fn check(
             let expected = if damage == 0 {
                 FORWARD
             } else {
-                pad.reply[damage - 1] ^= 1;
+                pad.reply[damage - 1] ^= mask;
+                if let Some(d) = distance {
+                    pad.reply[(damage - 1 + d) % FIELDS] ^= mask;
+                }
                 CANCEL
             };
             counts.instructions += branch.interrupt(COMPLETION, BUDGET)?;

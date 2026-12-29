@@ -46,12 +46,38 @@ Compare three tests with the same starting observations.
 * **notch** changes the delay only inside an interval. The stronger
   check misses it. A blocked read is an expected negative result.
 
+## Compare proposals after one calibration
+
+Keep the observations fixed and vary the code, its delay table and the
+faults injected by the simulator.
+
+```sh
+./positron bench reflex-lab --screen --trace
+```
+
+The bench builds a small [RV64 checker](examples/screen.rs) and loads
+it over the learner after one **sleep** trial. In the output, `bit-id`
+is a handler that checks only the lowest bit of the report ID. It
+rejects the learner's usual bad reply but accepts a different wrong ID.
+The `pair` handler passes every single-bit check. Two fields must change
+together to reveal its mistake.
+
+The [comparison](../../bench/results/REFLEX-LAB.md#which-mistakes-did-rehearsal-catch)
+gives every proposal a turn in the second cell, including the rejected
+ones. The inputs there are synthetic. Actions stay in RAM. To try your
+own words in the interpreter alone, pass them to `pad::check` with the
+learned table and model. Use `pad::check_cases` to change the corruption
+mask or damage two fields at once. The native comparison uses only the
+fixed, terminating variants in [screen.py](../../bench/reflex_lab/screen.py).
+
 ## Repeat the measurements
 
 ```sh
 data=bench/results/reflex-lab/v1
 out=$(mktemp -d)
 ./positron bench reflex-lab --out "$out/guest" --check "$data/run.json"
+./positron bench reflex-lab --screen --out "$out/screen" \
+  --check bench/results/reflex-lab/screen-v1/run.json
 cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml --lib
 python3 -m unittest tests.test_reflex_lab tests.test_i2c_pad
 cargo run --release --manifest-path workloads/reflex-lab/Cargo.toml \

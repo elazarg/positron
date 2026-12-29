@@ -120,6 +120,58 @@ many local trials without issuing transfers. A hand-written correct
 handler could use the same queries. This experiment establishes no
 advantage over that alternative in total device operations or CPU cost.
 
+## Which mistakes did rehearsal catch?
+
+We kept the 36 probes, one good reply and eight review samples from
+one fresh **sleep** calibration fixed. The [fixture](../reflex_lab/screen.py)
+supplied 15 versions of the handler and table. Two were correct. One
+was the learned proposal. The other used XOR instead of subtraction
+to compare bytes. The 13 deliberate mistakes were two wrong timers,
+five omitted comparisons, five comparisons of just the lowest bit and
+one comparison of the XOR of two fields.
+
+On hart 1 a [3,496-byte checker](../../workloads/reflex-lab/examples/screen.rs)
+replaced the learner and ran the same simulator. Hart 2 ran **all 15**
+proposals directly against the same 16 independent inputs, including
+those that failed rehearsal. This measures what each policy would
+have admitted. The four rows reuse the same native outcomes and the
+successive stages of one local check.
+
+| Before a trial | Proposals admitted | Incorrect among those | Simulated instructions across 15 proposals |
+|---|---:|---:|---:|
+| No check | 15 | 13 | 0 |
+| Flip the low bit in each field separately | 8 | 6 | 12,890 |
+| Try all eight bits separately | 3 | 1 | 43,786 |
+| Also flip the low bit in every pair of fields | 2 | 0 | 48,630 |
+
+Both correct handlers passed every stage. With those alone, rehearsal
+would have saved **zero** external trials. The first check matches the
+ordinary learner. It caught the timing errors and missing comparisons.
+All five weak comparisons passed because the test changed the only
+bit they inspected. Changing the second bit exposed all five.
+
+The remaining handler compared status XOR received size with 33.
+It accepted both a good reply `(1, 32)` and a failed one `(0, 33)`.
+Changing one field at a time always disturbed the XOR. **We added the
+pair tests after seeing this failure.** They caught it for 4,844 more
+simulated instructions across the batch. These are regression cases
+we wrote ourselves. They give no estimate of how often a new handler
+will fail. More combinations, changing device behavior and effects
+across successive reports remain open.
+
+The [measurements](reflex-lab/screen-v1/run.json) include each input
+as `[gap, ready tick, fault, prefix hex]`. There were seven good replies,
+the six transfer faults from the gesture trial and three more changes
+to status, received size or both. Each handler has a hash of its code
+followed by its table, cumulative instruction counts and 16 native
+`[delay, action]` pairs. A wrong delay suppressed that completion.
+No trial action reached the class driver. The first failing pass is
+zero for success, 1–8 for individual bits and 9–10 for pairs one or
+two positions apart around the five fields. The witness gives the
+first field. A fresh boot reproduced the measurements. The experiment
+used working changes on `305573fd`. The gate and learner hashes match
+the first experiment.
+
 ## Size and time
 
 * The 6,048-byte flat workload includes learning, event handling, the

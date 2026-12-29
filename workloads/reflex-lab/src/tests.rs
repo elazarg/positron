@@ -226,3 +226,32 @@ fn held_out_byte_values_and_fault_combinations() {
         }
     }
 }
+
+#[test]
+fn single_bit_probes_cannot_distinguish_a_combined_status_and_length_check() {
+    use crate::pad::check_cases;
+    let model = Model::from_sample([1; 16], [1, 32, 32, 0, 3]).unwrap();
+    let mut code = repair(&model).unwrap().code;
+    // lbu t1,1(a0) / lbu t0,2(a0) / xor t0,t0,t1 / xori t0,t0,33 / nop
+    code[6..11].copy_from_slice(&[0x00154303, 0x00254283, 0x0062c2b3, 0x0212c293, 0x13]);
+    let run = |mask, distance| {
+        check_cases(
+            &code,
+            [1; 16],
+            &model,
+            &mut Counts::default(),
+            mask,
+            distance,
+        )
+        .unwrap()
+    };
+    for bit in 0..8 {
+        assert_eq!(run(1 << bit, None), None);
+    }
+    let bad = run(1, Some(1)).unwrap();
+    assert_eq!(
+        (bad.gap, bad.damage, bad.actual, bad.expected),
+        (0, 1, 8, 9)
+    );
+    assert_eq!(run(1, Some(2)), None);
+}

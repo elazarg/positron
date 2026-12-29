@@ -108,9 +108,13 @@ six delivered gestures, three declined and two stopped at a stale timer.
 The strongest simple comparison was to start each search at the previous
 delay. It beat the chosen rule on the increasing schedules in the sweep.
 
-Next, separate the cost of identifying the device from the benefit of
-debugging the handler. On a new controller with jitter, compare the same
-candidate with and without local rehearsal. Count physical requests,
+At [fixed calibration](bench/results/REFLEX-LAB.md#which-mistakes-did-rehearsal-catch)
+the ordinary rehearsal caught seven of thirteen deliberate mistakes.
+Trying each bit caught twelve. A paired check added after seeing the
+remaining failure caught it too. Both correct handlers passed every test.
+
+Next, try unseen proposals on a controller with jitter. Compare the same
+candidate with and without local rehearsal. Count external requests,
 incorrect releases, waits, lost reports and duplicate actions. Hold the
 pending event across a model change and check what is still recoverable
 after earlier reports reached the client. Keep physical input work and

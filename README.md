@@ -77,7 +77,10 @@ a simulated touchpad after an interrupt. POSITRON builds a timing model,
 runs proposed machine code against it and tries the selected handler on
 a second hart. The [trial](bench/results/REFLEX-LAB.md) caught a change
 in wake time and missed another. An independent readiness check blocked
-the early read. This is a separate experiment from portable UEFI.
+the early read. A [separate comparison](bench/results/REFLEX-LAB.md#which-mistakes-did-rehearsal-catch)
+held calibration fixed. Testing one field at a time missed a bug that
+appeared when two fields changed together. Both experiments use QEMU
+and synthetic input, separate from portable UEFI.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)

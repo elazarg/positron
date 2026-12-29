@@ -10,11 +10,12 @@ import unittest
 from hashlib import sha256
 from pathlib import Path
 
-from bench.reflex_lab import device, guest
+from bench.reflex_lab import device, guest, screen
 from bench.reflex_lab.__main__ import compare, experiment
 
 RESULTS = guest.ROOT / "bench/results/reflex-lab/v1"
 CRATE = guest.ROOT / "workloads/reflex-lab"
+SCREEN = RESULTS.parent / "screen-v1/run.json"
 
 
 def recording():
@@ -150,6 +151,58 @@ class ReflexLab(unittest.TestCase):
         )
         self.assertEqual(len(cases["boundaries"]["rounds"]), 2)
 
+    def test_fixed_calibration_and_proposal_checks(self):
+        result = json.loads(SCREEN.read_text())
+        first = recording()
+        for key in ("lab", "gate", "pmp", "timebase_hz"):
+            self.assertEqual(result[key], first[key])
+        reference = first["cases"]["sleep"]["rounds"][0]
+        for key in ("probes", "review", "sample"):
+            self.assertEqual(result[key], reference[key])
+        self.assertEqual(
+            result["cases"], list(screen.challenges(device.PROFILES["sleep"]))
+        )
+        rows = result["proposals"]
+        self.assertEqual(len({r["sha256"] for r in rows.values()}), 15)
+        self.assertEqual(
+            list(screen.score(result)),
+            [
+                ("direct", 15, 13, 0),
+                ("low bit", 8, 6, 12890),
+                ("each bit", 3, 1, 43786),
+                ("plus pairs", 2, 0, 48630),
+            ],
+        )
+        for name, r in rows.items():
+            failed = r["failed_pass"]
+            mistakes = []
+            for (gap, ready, fault, prefix), (delay, action) in zip(
+                result["cases"], r["native"], strict=True
+            ):
+                self.assertEqual(ready, reference["delays"][gap])
+                self.assertEqual(bool(fault), prefix != result["sample"])
+                if delay != ready:
+                    self.assertIsNone(action)
+                    mistakes.append("timer")
+                elif action != (9 if fault else 8):
+                    self.assertEqual(action, 8)
+                    mistakes.append(fault)
+            self.assertEqual(bool(failed), bool(mistakes))
+            self.assertEqual(failed == 0, name in ("learned", "xor"))
+            self.assertEqual(r["witness"] is None, not failed)
+            if name.startswith(("omit-", "bit-")):
+                kind, field = name.split("-")
+                self.assertEqual(failed, 1 if kind == "omit" else 2)
+                self.assertEqual(
+                    r["witness"], [0, screen.FIELDS.index(field) + 1, 8, 9]
+                )
+            elif name == "pair":
+                self.assertEqual(
+                    (mistakes, failed, r["witness"]), (["both"], 9, [0, 1, 8, 9])
+                )
+            elif name in ("early", "late"):
+                self.assertEqual((mistakes, failed), (["timer"], 1))
+
     def test_sweep(self):
         with (RESULTS / "sweep.csv").open() as source:
             rows = list(csv.DictReader(source))
@@ -177,3 +230,9 @@ class LiveReflexLab(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             actual = experiment(Path(folder), ["boundaries", "notch"])
         compare(actual, recording())
+
+    @unittest.skipUnless(shutil.which("cargo"), "Building the checker requires Cargo")
+    def test_screen_on_guest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            actual = experiment(Path(folder), screening=True)
+        self.assertEqual(actual, json.loads(SCREEN.read_text()))

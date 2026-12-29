@@ -12,7 +12,7 @@ from harness.transcript.replay import validate
 from harness.transcript.writer import Transcript
 from harness.verbs.transcribe import TranscribingRig
 
-from . import device, guest
+from . import device, guest, screen
 from .guest import require
 
 LAYOUTS = {
@@ -114,9 +114,8 @@ def train(port, image, name, split):
     return rounds, status, states
 
 
-def run(port, profiles, consumers):
-    image, hz, cells = guest.prepare(port)
-    result = {"timebase_hz": hz, "pmp": cells, "cases": {}}
+def run(port, image, profiles, consumers):
+    result = {"cases": {}}
     for name in profiles:
         layout = LAYOUTS[name]
         rounds, status, states = train(port, image, name, False)
@@ -172,18 +171,19 @@ def run(port, profiles, consumers):
                 row["code_sha256"] = sha256(bytes.fromhex(code)).hexdigest()
         result["cases"][name] = case
     result["stack_changed_bytes_from_top"] = guest.stack_depth(port)
-    for key, path in [("gate", guest.GATE), ("lab", guest.IMAGE)]:
-        data = read_image(path.with_suffix(".bin"))
-        result[key] = {"bytes": len(data), "sha256": sha256(data).hexdigest()}
     return result
 
 
-def experiment(folder, profiles):
+def experiment(folder, profiles=(), *, screening=False):
+    check_image = screen.build() if screening else None
     with (
         tempfile.TemporaryDirectory() as tmp,
         Transcript(
             str(folder / "gate.jsonl"),
-            meta={"experiment": "reflex-lab", "backend": GatePortRig.name},
+            meta={
+                "experiment": "reflex-screen" if screening else "reflex-lab",
+                "backend": GatePortRig.name,
+            },
         ) as log,
     ):
         consumers = {
@@ -193,11 +193,21 @@ def experiment(folder, profiles):
         raw = GatePortRig(GatePortConfig(kernel=str(guest.GATE)))
         port = TranscribingRig(raw, log)
         try:
-            result = run(port, profiles, consumers)
+            lab, hz, cells = guest.prepare(port)
+            if screening:
+                rounds, status, states = train(port, lab, "sleep", False)
+                require(status == 0 and len(rounds) == 1, "Expected one calibration")
+                result = screen.run(port, check_image, rounds[0], states)
+            else:
+                result = run(port, lab, profiles, consumers)
         finally:
             port.close()
     problems = validate(str(folder / "gate.jsonl"))
     require(not problems, f"Transcript failure {problems[:2]}")
+    result.update(timebase_hz=hz, pmp=cells)
+    for key, path in [("gate", guest.GATE), ("lab", guest.IMAGE)]:
+        data = read_image(path.with_suffix(".bin"))
+        result[key] = {"bytes": len(data), "sha256": sha256(data).hexdigest()}
     return result
 
 
@@ -250,7 +260,13 @@ def explain(row):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=device.PROFILES)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--profile", choices=device.PROFILES)
+    mode.add_argument(
+        "--screen",
+        action="store_true",
+        help="Compare proposal checks at fixed calibration",
+    )
     parser.add_argument(
         "--trace", action="store_true", help="Show counterexamples and repairs"
     )
@@ -262,13 +278,29 @@ def main():
     )
     args = parser.parse_args()
     profiles = [args.profile] if args.profile else list(device.PROFILES)
+    if args.screen:
+        profiles = []
     if args.out:
         args.out.mkdir(parents=True)
-        result = experiment(args.out, profiles)
+        result = experiment(args.out, profiles, screening=args.screen)
         (args.out / "run.json").write_text(json.dumps(result) + "\n")
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            result = experiment(Path(tmp), profiles)
+            result = experiment(Path(tmp), profiles, screening=args.screen)
+    if args.screen:
+        if args.check:
+            require(
+                result == json.loads(args.check.read_text()),
+                "Changed screening results",
+            )
+        for name, admitted, wrong, steps in screen.score(result):
+            print(
+                f"{name:10} {admitted} admitted, {wrong} failed independent trials, {steps} simulated instructions"
+            )
+        if args.trace:
+            for name, row in result["proposals"].items():
+                print(f"  {name:16} {screen.explain(row)}")
+        return
     if args.check:
         compare(result, json.loads(args.check.read_text()))
     print(f"Resident image {result['lab']['bytes']} bytes")

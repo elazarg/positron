@@ -2288,6 +2288,12 @@ authority to act, and copying simulated state cannot reverse a real
 effect. Compare missed changes and unnecessary refusals as well as
 successful trials, time, memory and external operations.
 
+Vary the tests independently of the proposal. A program can pass them
+by checking just the bit that the simulator always changes. A combined
+check of two fields can miss cancelling errors. At [fixed calibration](bench/results/REFLEX-LAB.md#which-mistakes-did-rehearsal-catch)
+both mistakes survived local trials. Testing the rejected proposals
+in the second cell as well let us check for mistaken refusals.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility
