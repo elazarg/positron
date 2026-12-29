@@ -6,6 +6,8 @@ offers one empty directory and keeps it open across connections. A
 second QEMU guest runs the [RV64 simulator](../readback/README.md#use-the-revision-itself)
 to choose and check a fresh read. The [study plan](PLAN.md) separates
 what we can demonstrate in a guest from what needs the two laptops.
+The [recordings](../results/KEEP-RADIO.md) cover both accelerators,
+including the signed boot with and without the deliberate outage.
 
 **Use invented text only. The link is authenticated and unencrypted.**
 Anyone able to observe the traffic could learn the confirmed text.
@@ -26,15 +28,18 @@ a host Bluetooth connection or a real internal drive in the guest.
 ./positron build gate reflex-lab
 out=$(mktemp -d)
 python3 -m unittest tests.test_keep_radio
+python3 -m unittest tests.test_keep_radio_evidence
 python3 -m bench.keep_radio.cuts > "$out/cuts.json"
 python3 -m bench.keep_radio.cuts --size 4096 > "$out/long.json"
 python3 -m bench.keep_radio.score "$out/cuts.json"
 python3 -m bench.keep_radio.score "$out/long.json"
 ./positron bench keep-radio "$out/radio"
+./positron bench keep-radio "$out/plain" --case controller --seconds 0
 ```
 
-The last command needs a new output directory. It writes `trial.json`
-and selected KVM screens. Use `--accel tcg` without KVM, or select
+The guest commands each need a new output directory. Both write
+`trial.json`. The full run includes selected KVM screens.
+Use `--accel tcg` without KVM, or select
 `--case keep`, `lost`, `conflict`, `prefix` or `controller`. For development
 `--seconds 2` shortens the default 60-second outages.
 The expected observations per accelerator are as follows.
@@ -61,6 +66,9 @@ before its answer reaches the controller. Each run has a new directory,
 a new editor and at most one interruption. The sweep excludes Bluetooth
 timing, authentication and the RV64 reader. The guest tests cover those
 paths with an emulated USB controller.
+The `Recovery` regression test repeats the sweep on the actual exchanges
+that follow each cut, replacing the local decision worker on each loss.
+It covers one-, two- and three-page writes.
 
 The first [implementation](https://github.com/elazarg/positron/commit/f51864f54c9e44df41b23c99da3005507d50d542)
 marked a write possible as soon as it prepared a request. To compare

@@ -10,9 +10,10 @@
 **[Current goal](PLAN.md#immediate-work)** · Keep one request alive on
 two computers. The [VM preview](bench/results/WORKSPACE.md#returning-to-the-selected-folder)
 lets you keep typing while a replaceable worker checks a confirmed copy.
-It waits if the selected folder changes. A [signed guest trial](bench/keep_radio/README.md)
-now carries the request over the EFI Bluetooth driver with a simulated
-USB radio. It can resume between pages of a confirmed revision.
+It waits if the selected folder changes. In a [signed guest trial](bench/results/KEEP-RADIO.md)
+the editor verified `sun` after a minute offline with `sunrise` open.
+Its EFI Bluetooth driver used a simulated USB radio. A longer transfer
+resumed between pages of the confirmed revision.
 The physical link still needs a two-laptop test.
 The [design](DESIGN.md) explains the operator's role.
 

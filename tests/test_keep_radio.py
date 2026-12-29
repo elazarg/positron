@@ -4,6 +4,8 @@ import asyncio
 import shutil
 import tempfile
 import unittest
+from collections import Counter
+from itertools import product
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -97,6 +99,39 @@ class Profile(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 protocol.Page.parse(raw)
+
+
+@unittest.skipUnless(shutil.which("cc"), "C compiler")
+class Recovery(unittest.TestCase):
+    def test_interrupt_every_recovery(self):
+        async def exercise(efi, size):
+            text = (b"sunrise" * (1 + size // 7))[:size]
+            _, wire = await cuts.one(efi, text)
+            results = Counter()
+            sides = ("before", "after")
+            for i, side in product(range(1, len(wire) + 1), sides):
+                first = i, side
+                _, recovery = await cuts.one(efi, text, first)
+                self.assertEqual(wire[:i], recovery[:i])
+                # Recovery can add a query, abandon a partial read or stop
+                # immediately. Enumerate its actual remaining exchanges.
+                for j, later in product(range(i + 1, len(recovery) + 1), sides):
+                    row, seen = await cuts.one(efi, text, first, (j, later))
+                    self.assertEqual(recovery[:j], seen[:j])
+                    results[row["reads"]] += 1
+            return results
+
+        with tempfile.TemporaryDirectory() as tmp:
+            efi = cuts.compile_editor(Path(tmp))
+            for size, counts in (
+                (3, [27, 344, 96, 9]),
+                (96, [59, 369, 429, 169]),
+                (180, [92, 395, 850, 625]),
+            ):
+                with self.subTest(size=size):
+                    self.assertEqual(
+                        asyncio.run(exercise(efi, size)), dict(enumerate(counts))
+                    )
 
 
 @unittest.skipUnless(shutil.which("cc"), "C compiler")

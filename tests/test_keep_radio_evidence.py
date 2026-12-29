@@ -1,0 +1,182 @@
+"""Recheck the radio study without keys, a radio or hardware acceleration."""
+
+import json
+import unittest
+from hashlib import sha256
+from pathlib import Path
+
+from bench.keep_radio import score
+from bench.readback import score as readback
+
+ROOT = Path(__file__).resolve().parents[1] / "bench/results/keep-radio"
+RUN = ROOT / "60f21e07"
+
+
+def load(path):
+    return json.loads(path.read_bytes())
+
+
+class CutEvidence(unittest.TestCase):
+    def test_all_positions_and_both_sides(self):
+        for rev, policy, size, verified, unknown, early in (
+            ("f51864f5", "prepare", 3, 21, 5, 4),
+            ("a14ef828", "handoff", 3, 25, 1, 0),
+            ("a14ef828", "handoff", 4096, 535, 91, 0),
+            ("60f21e07", "resume", 3, 25, 1, 0),
+            ("60f21e07", "resume", 4096, 580, 46, 0),
+        ):
+            with self.subTest(rev=rev, size=size):
+                trial = load(ROOT / rev / ("cuts.json" if size == 3 else "long.json"))
+                self.assertEqual(trial.get("size", 3), size)
+                self.assertEqual(
+                    score.replay(trial, policy),
+                    {"verified": verified, "uncertain": unknown},
+                )
+                self.assertEqual(
+                    sum(not row["handed_to_link"] for row in trial["cuts"]), early
+                )
+
+    def test_image_cost(self):
+        for manifest, child, trial in (
+            (load(ROOT / "f51864f5/build.json"), 44544, 61440),
+            (load(ROOT / "a14ef828/build.json"), 40448, 57344),
+            (load(RUN / "trial.json")["manifest"], 40448, 57344),
+        ):
+            self.assertEqual(manifest["workspace"]["bytes"], child)
+            self.assertEqual(manifest["trial"]["bytes"], trial)
+
+
+class GuestEvidence(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.full = load(RUN / "trial.json")
+        cls.plain = load(RUN / "plain.json")
+
+    def test_screens_and_control(self):
+        self.assertEqual(self.full["requested_seconds"], 60)
+        self.assertEqual(self.plain["requested_seconds"], 0)
+        self.assertEqual(self.full["manifest"], self.plain["manifest"])
+        self.assertEqual(
+            self.full["resident"]["checker"], self.plain["resident"]["checker"]
+        )
+        self.assertEqual(self.full["resident"]["checker"]["bytes"], 3384)
+        self.assertEqual(
+            {
+                f"{name}.png"
+                for name in (
+                    "changed",
+                    "offline",
+                    "verified",
+                    "partial",
+                    "lost",
+                    "conflict",
+                )
+            },
+            set(self.full["screens"]),
+        )
+        self.assertEqual(
+            {p.name: sha256(p.read_bytes()).hexdigest() for p in RUN.glob("*.png")},
+            self.full["screens"],
+        )
+
+    def test_every_boot_and_storage_check(self):
+        cases = ("keep", "lost", "conflict", "prefix", "controller")
+        for report, names in ((self.full, cases), (self.plain, ("controller",))):
+            self.assertCountEqual(
+                [(row["case"], row["accelerator"]) for row in report["runs"]],
+                [(case, accel) for case in names for accel in ("kvm", "tcg")],
+            )
+            for row in report["runs"]:
+                case = row["case"]
+                with self.subTest(case=case, accel=row["accelerator"]):
+                    for key in (
+                        "trial_consumed",
+                        "usb_identical_after_start",
+                        "boot_order_unchanged",
+                        "internal_identical",
+                    ):
+                        self.assertTrue(row[key])
+                    self.assertEqual(
+                        (row["returned_slot"], row["returned_sequence"]), (1, 2)
+                    )
+                    self.assertEqual(row["internal_write_or_discard_attempts"], 0)
+                    self.assertEqual(row["internal_read_bytes_while_editing"], 0)
+                    self.assertEqual(row["publications"], [] if case == "lost" else [1])
+                    self.assertEqual(
+                        row["reads"], {"keep": [1, 1], "lost": []}.get(case, [1])
+                    )
+                    self.assertEqual(
+                        row["final"],
+                        {"lost": "uncertain", "conflict": "different"}.get(
+                            case, "verified"
+                        ),
+                    )
+                    size = 96 if case == "prefix" else 3
+                    self.assertEqual(len(row["attempts"]), len(row["reads"]))
+                    readback.replay_live(row["attempts"], size)
+                    for attempt in row["attempts"]:
+                        self.assertTrue(attempt["forwarded"])
+                        (read,) = attempt["reads"]
+                        self.assertEqual(
+                            (read["requested"], read["returned"], read["charged"]),
+                            (512, size, 512),
+                        )
+                    if case == "prefix":
+                        self.assertEqual(
+                            (row["connections"], row["resume_at"], row["frame_bytes"]),
+                            (2, 90, 111),
+                        )
+                        self.assertEqual(
+                            (row["size"], row["reopened_bytes"], row["draft_append"]),
+                            (96, 96, "rise"),
+                        )
+                    elif case == "lost":
+                        self.assertTrue(row["lost_write_page"])
+                        self.assertEqual(
+                            [r[2:] for r in row["requests"] if r[1] == "R"],
+                            [[1, "N"], [2, "N"]],
+                        )
+                    else:
+                        self.assertEqual(
+                            row["reopened"], "sin" if case == "conflict" else "sun"
+                        )
+
+    def test_lost_receipt_and_worker_change(self):
+        for row in self.full["runs"]:
+            if row["case"] != "keep":
+                continue
+            self.assertGreaterEqual(row["offline_seconds"], 60)
+            for key in (
+                "interrupted_att",
+                "replacement_refused",
+                "interrupted_before_pull",
+                "lost_receipt",
+                "refused_suffix",
+            ):
+                self.assertTrue(row[key])
+            self.assertEqual(row["interrupted_reply_bytes"], 16)
+            self.assertEqual(row["connections"], 7)
+            self.assertEqual(row["workers"][1], row["workers"][0] + 1)
+            self.assertEqual(
+                [r[1:] for r in row["requests"] if r[1] in ("W", "R")],
+                [["W", 0, "A"], ["R", 1, "D"], ["R", 3, "D"]],
+            )
+            offline = [draft for draft, state in row["observed"] if "unknown" in state]
+            self.assertEqual(offline[:4], ["sunr", "sunri", "sunris", "sunrise"])
+            self.assertEqual(
+                row["observed"][-1],
+                ["sunrise", "Earlier revision verified  /  Current edits in RAM"],
+            )
+
+    def test_controller_with_and_without_outage(self):
+        for report, drops in ((self.plain, 0), (self.full, 1)):
+            for row in report["runs"]:
+                if row["case"] != "controller":
+                    continue
+                self.assertTrue(row["boot_next_consumed"])
+                self.assertGreater(row["patch_bytes"], 0)
+                self.assertEqual(row["connections"], 1 + drops)
+                self.assertEqual(
+                    row["events"].count("Offline after publication"), drops
+                )
+                self.assertEqual(row["events"][-1], "verified")

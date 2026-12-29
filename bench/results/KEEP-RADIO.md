@@ -1,0 +1,164 @@
+# What survives a lost Bluetooth connection?
+
+**29 December 2026.** The editor can keep a confirmed revision and a
+different live draft through a radio outage. It can also resume a write
+between two pages. The useful question is how many bytes each side
+can account for. A connection going away tells us very little by itself.
+
+## One revision on screen and on disk
+
+At clean commit `60f21e07` we booted the signed `v0.13.19-link` trial
+under QEMU 10.2.1 with an emulated USB Bluetooth controller. The same
+[five cases](keep-radio/60f21e07/trial.json) ran once under KVM and
+once under TCG. The keyboard and the other end of the link were
+scripted. Linux held a real temporary directory on ext4. A second
+guest running the RV64 [read checker](READBACK.md#using-the-read-itself)
+chose and checked each direct read.
+
+1. A disconnect during a Bluetooth fragment left the keyboard live.
+   We selected the ThinkPad folder and confirmed `sun`. Replacing the
+   directory at that name and starting a new service produced
+   [Folder changed](keep-radio/60f21e07/changed.png). Both directories
+   were empty. After restoring the original, we cut the link again
+   just before the first page. A fresh query allowed the write.
+2. We withheld the receipt after publication. Offline, the editor
+   showed `sunr`, `sunri`, `sunris` and `sunrise` over 60.123 seconds
+   on each accelerator. We replaced its local decision worker.
+3. On reconnect, 16 bytes of an 18-byte read answer reached the editor.
+   We disconnected, retired the RV64 guest and tried delivering the
+   old suffix during the next read. The editor refused it. Another
+   connection completed a new read with a new guest. Its program
+   could reuse the earlier choice of request size. The editor checked
+   all three bytes against its own snapshot. A fresh Linux process
+   reopened the single file and found `sun`.
+
+| [After the lost receipt](keep-radio/60f21e07/offline.png) | [After the new read](keep-radio/60f21e07/verified.png) |
+| --- | --- |
+| ![sunrise open, sun confirmed, result unknown](keep-radio/60f21e07/offline.png) | ![sunrise open, earlier revision verified, current edits in RAM](keep-radio/60f21e07/verified.png) |
+
+The two controls distinguish a missing answer from a wrong answer.
+
+* **[Lost write page](keep-radio/60f21e07/lost.png).** Linux never
+  received the one page carrying `sun`. Two checks returned no data.
+  There was no write, disk read of the revision or second dispatch.
+  The screen still said **Result unknown**.
+* **[Conflicting contents](keep-radio/60f21e07/conflict.png).** After
+  publication, an outside edit replaced `sun` with `sin`. The storage
+  check succeeded. The editor showed **Conflict** and the independent
+  process found `sin`.
+
+In the [longer transfer](keep-radio/60f21e07/partial.png), the folder
+service held the first 90 bytes of a 111-byte frame. The guest accepted
+four more characters while disconnected. On reconnect the service
+collected the final 21 bytes. The screen kept the 100-byte draft and a
+fresh process reopened the original 96 bytes.
+
+## From the confirmed dashboard and back
+
+The fifth case started at the paired dashboard. We used disposable
+keys to stage a 57,344-byte trial through the existing update protocol.
+The controller sent 56,548 changed bytes to the slot. One guest restart
+consumed the one-use selection. The [Linux controller](../keep_radio/controller.py)
+withheld the receipt and waited a minute before reconnecting to verify
+the earlier note. A [control without the outage](keep-radio/60f21e07/plain.json)
+repeated this case on both accelerators over a single connection each.
+
+Across all 12 editor sessions, local exit returned to the confirmed
+slot B, sequence 2. The virtual USB changed during startup as the
+selector cleared the trial and firmware dated its directory entry.
+Its bytes stayed identical from editor entry through return. The
+virtual internal drive recorded boot reads and no writes or discards.
+The editing interval added no internal reads or USB write bytes.
+
+These observations say nothing about internal disk access by physical
+firmware. The two laptops, the physical radio, sustained throughput,
+power loss and controller process loss remain untested. The lab link
+is authenticated and unencrypted. Only invented text belongs on it.
+The public portable release is unchanged.
+
+## When can the editor keep sending?
+
+We compiled the [EFI mailbox](../keep_radio/mailbox.c) and the
+[portable owner](../../worlds/portable/keep.c) for Linux. We ran the
+actual folder service in an empty temporary directory. First we counted
+the application exchanges for an uninterrupted copy. Then we repeated
+the copy twice for each exchange. In one run the command never reached
+the editor. In the other, the editor processed the command but its answer
+never reached Linux. We reconnected the same two parties after each cut.
+
+| Policy and source | Note bytes | Exchanges | Cuts | Verified | Unknown | Unknown before any handoff |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Prepare header](keep-radio/f51864f5/cuts.json) · `f51864f5` | 3 | 13 | 26 | 21 | 5 | 4 |
+| [First page](keep-radio/a14ef828/cuts.json) · `a14ef828` | 3 | 13 | 26 | 25 | 1 | 0 |
+| [First page](keep-radio/a14ef828/long.json) · `a14ef828` | 4,096 | 313 | 626 | 535 | 91 | 0 |
+| [Agreed prefix](keep-radio/60f21e07/cuts.json) · `60f21e07` | 3 | 13 | 26 | 25 | 1 | 0 |
+| [Agreed prefix](keep-radio/60f21e07/long.json) · `60f21e07` | 4,096 | 313 | 626 | 580 | 46 | 0 |
+
+The first four avoidable failures came after the editor had prepared
+a write but before it handed out a single byte. It can still query the
+selected folder again at that point. The editor now records a possible
+write immediately before handing the first page to the radio. The radio
+reads directly from the frozen revision. Removing the extra buffer
+reduced the [editor image](keep-radio/f51864f5/build.json) from 44,544
+to [40,448 bytes](keep-radio/a14ef828/build.json).
+
+The longer note explains the remaining difference. With its 15-byte
+header the write occupies 46 pages. There are 45 places to disconnect
+between pages with every byte accounted for. All 45 recovered once
+the editor and the same live service could compare their positions
+and a checksum of the prefix. In the other 46 cases a whole page was
+missing. The editor had already handed it out. It left the result
+unknown and never sent the page again.
+
+Every verified cut produced one copy. Every unknown cut left the
+directory empty. The harness could see that directory directly.
+The editor could only ask for a fresh check. Repeating a read when
+its answer was interrupted was safe for this particular folder.
+The owner granted a single write throughout.
+
+These are exhaustive positions in one fixed exchange sequence per
+length. They give no estimate of how often a physical link fails.
+The sweep bypasses USB, authentication and the RV64 reader. The
+[checker](../keep_radio/score.py) derives the exchange order, writes,
+reads and outcomes from frame lengths and the chosen policy. Only
+the last version recorded the total write bytes handed out per cut.
+
+A separate [regression test](../../tests/test_keep_radio.py) interrupts
+the actual recovery path again and replaces the local worker at each
+disconnect. It checks 476 pairs of cuts for three bytes, 1,026 for 96
+and 1,962 for 180. These are test cases only. The archived sweeps
+above each have a single cut.
+
+## Reproduce
+
+Follow the [guest guide](../keep_radio/README.md#repeat-the-guest-trial)
+at `60f21e07`. Run the following control in a new directory if using
+that checkout. The current guide already includes the control.
+
+```sh
+./positron bench keep-radio "$out/plain" --case controller --seconds 0
+```
+
+To reproduce the earlier sweeps, run the short command at `f51864f5`
+and both sizes at `a14ef828`. To rebuild an image manifest in either
+checkout use the following.
+
+```sh
+python3 -c 'import json, bench.keep_radio.build as b; print(json.dumps(b.bundle()[1], indent=2))'
+```
+
+To replay the evidence at the current revision without guest boots,
+run the following from the repository root.
+
+```sh
+python3 -m unittest tests.test_keep_radio_evidence
+python3 -m bench.keep_radio.score bench/results/keep-radio/60f21e07/long.json
+python3 -m unittest tests.test_keep_radio.Recovery
+```
+
+The last test needs Linux and a C compiler. The evidence tests
+reconstruct read decisions, check screen hashes and compare the
+recorded folder outcomes, boot state and drive counters.
+The [study plan](../keep_radio/PLAN.md) describes the interventions.
+The [paired procedure](../keep_radio/README.md#later-on-the-paired-laptops)
+is a separate physical operation.

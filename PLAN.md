@@ -28,15 +28,13 @@ discards that draft. The physical test must keep the workspace running.
    recovered the selected folder across socket changes and refused a
    replacement at the same name. The interactive command can publish
    one confirmed revision into an empty Linux folder.
-3. **Bluetooth transport · in rehearsal.** The [one-use editor](bench/keep_radio/README.md)
-   carries folder frames over a separate authenticated message type.
-   The guest can keep typing after a disconnect and the controller can
-   recheck the selected attachment. The first page handoff now marks
-   the possible write. A disconnect before it leaves the request queued.
-   A longer write can continue when the same attachment has every page
-   sent so far. The [cut checker](bench/keep_radio/score.py) predicts
-   which interruptions still leave the result open. Repeat the full
-   minute-long trial on KVM and TCG.
+3. **Bluetooth transport · passed in KVM and TCG.** The [one-use editor](bench/results/KEEP-RADIO.md)
+   stayed editable for a minute offline, verified the original revision
+   after reader replacement and returned to the confirmed dashboard.
+   A longer write resumed when the same live service had every page
+   sent so far. In the [4,096-byte sweep](bench/results/KEEP-RADIO.md#when-can-the-editor-keep-sending)
+   all 46 lost pages left the result unknown. Neither the editor nor the
+   service repeated a write. The USB Bluetooth controller was simulated.
 4. **Physical copy · next.** Repeat the [paired procedure](bench/keep_radio/README.md#later-on-the-paired-laptops)
    with a temporary ThinkPad folder and reopen the copy from a second
    process. Use synthetic text on this unencrypted link. Keep the Windows

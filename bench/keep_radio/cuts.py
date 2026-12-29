@@ -70,6 +70,7 @@ class Local:
         self.wire = []
         self.disclosures = 0
         self.sent = 0
+        self.lost_write_page = False
         efi.start_editor()
 
     async def exchange(self, op, data, validate):
@@ -88,24 +89,28 @@ class Local:
             check(page.offset == self.sent, "Repeated or skipped a write page")
             self.sent += len(page.data)
         if self.cut == (len(self.wire), "after"):
+            if page.data and page.state == "sent":
+                self.lost_write_page = True
             raise Cut
         return page
 
 
-async def one(efi, text, cut=None):
+async def one(efi, text, cut=None, *later):
+    pending = iter(later)
     monitor = Local(efi, cut)
     link = Connection(monitor)
-    confirmed = dropped = False
+    confirmed = False
     with TemporaryDirectory() as tmp, closing(ObservedFolder(Path(tmp))) as folder:
         service = Service(folder)
-        for _ in range(12):
+        for _ in range(12 + 4 * len(later)):
             try:
                 row = await link.serve(service)
             except Cut:
-                check(not dropped, "Second interruption")
                 efi.connection(0)
+                if later:
+                    check(efi.press(14, b"", 0), "Worker replacement refused")
                 efi.connection(1)
-                dropped = True
+                monitor.cut = next(pending, None)
                 continue
             if row.length:
                 continue
@@ -120,17 +125,18 @@ async def one(efi, text, cut=None):
         else:
             raise AssertionError("Unbounded recovery")
         saved = list(folder.path.iterdir())
-        check(confirmed and bool(cut) == dropped, "Missing intervention")
+        check(confirmed and monitor.cut is None, "Missing intervention")
         check(
-            monitor.disclosures <= 1 and len(folder.puts) <= monitor.disclosures,
-            "Repeated dispatch or publication",
+            monitor.disclosures == 1
+            and len(folder.puts) == int(not monitor.lost_write_page),
+            "Dispatch or publication disagrees with delivered pages",
         )
         check(
             (
                 row.state == "verified"
                 and monitor.sent == len(text) + HEADER.size
                 and folder.puts == [1]
-                and folder.reads
+                and 1 <= len(folder.reads) <= 1 + bool(cut) + len(later)
                 and len(saved) == 1
                 and saved[0].read_bytes() == text
             )
@@ -140,7 +146,7 @@ async def one(efi, text, cut=None):
             "Wrong final outcome",
         )
         return {
-            "cut": cut,
+            "cut": (cut, *later) if later else cut,
             "handed_to_link": monitor.disclosures,
             "write_frame_bytes": monitor.sent,
             "puts": len(folder.puts),

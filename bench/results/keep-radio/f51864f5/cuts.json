@@ -1,0 +1,338 @@
+{
+  "baseline": {
+    "cut": null,
+    "handed_to_link": 1,
+    "puts": 1,
+    "reads": 1,
+    "final": "verified"
+  },
+  "exchanges": [
+    [
+      0,
+      "poll",
+      0
+    ],
+    [
+      1,
+      "pull",
+      0
+    ],
+    [
+      1,
+      "reply",
+      0
+    ],
+    [
+      0,
+      "poll",
+      0
+    ],
+    [
+      2,
+      "pull",
+      0
+    ],
+    [
+      2,
+      "reply",
+      0
+    ],
+    [
+      0,
+      "poll",
+      0
+    ],
+    [
+      3,
+      "pull",
+      0
+    ],
+    [
+      3,
+      "reply",
+      0
+    ],
+    [
+      0,
+      "poll",
+      0
+    ],
+    [
+      4,
+      "pull",
+      0
+    ],
+    [
+      4,
+      "reply",
+      0
+    ],
+    [
+      4,
+      "reply",
+      16
+    ]
+  ],
+  "cuts": [
+    {
+      "cut": [
+        1,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        1,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        2,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        2,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        3,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        3,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        4,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        4,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        5,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        5,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        6,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        6,
+        "after"
+      ],
+      "handed_to_link": 0,
+      "puts": 0,
+      "reads": 0,
+      "final": "uncertain"
+    },
+    {
+      "cut": [
+        7,
+        "before"
+      ],
+      "handed_to_link": 0,
+      "puts": 0,
+      "reads": 0,
+      "final": "uncertain"
+    },
+    {
+      "cut": [
+        7,
+        "after"
+      ],
+      "handed_to_link": 0,
+      "puts": 0,
+      "reads": 0,
+      "final": "uncertain"
+    },
+    {
+      "cut": [
+        8,
+        "before"
+      ],
+      "handed_to_link": 0,
+      "puts": 0,
+      "reads": 0,
+      "final": "uncertain"
+    },
+    {
+      "cut": [
+        8,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 0,
+      "reads": 0,
+      "final": "uncertain"
+    },
+    {
+      "cut": [
+        9,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        9,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        10,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        10,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        11,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        11,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        12,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 2,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        12,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 2,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        13,
+        "before"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 2,
+      "final": "verified"
+    },
+    {
+      "cut": [
+        13,
+        "after"
+      ],
+      "handed_to_link": 1,
+      "puts": 1,
+      "reads": 1,
+      "final": "verified"
+    }
+  ]
+}
