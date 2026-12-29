@@ -2493,6 +2493,13 @@ worker. A useful term helps a reader make these distinctions. Its
 meaning still comes from the native observations and the owner that
 checks the action.
 
+The question determines which observations can share a name. For the
+[hosted copy](bench/control_language/README.md#hide-a-fact), a missing
+revision and an occupied slot containing different bytes both end the
+attempt. The editor needs the distinction to explain what happened.
+Even a description that preserves today's next action may fail when
+the folder fills up. Keep the underlying evidence for later questions.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

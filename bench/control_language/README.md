@@ -59,6 +59,70 @@ A lost reply can hide a missing slot, different contents or a matching
 copy. All three must produce identical evidence and a request for the
 same check. Only a later observation distinguishes them.
 
+### Hide a fact
+
+Use the [hosted editor and a synthetic folder](scope.py). Leave a field
+out to retain every history compatible with the others. No model or
+external store is needed.
+
+```sh
+python3 -m bench.control_language.scope
+python3 -m bench.control_language.scope --given '{"issued":true,"returned":false,"observation":"unchecked","cancelled":false}'
+python3 -m bench.control_language.scope --given '{"observation":"match"}'
+python3 -m bench.control_language.scope --given '{"observation":"match","same_draft":false}'
+python3 -m unittest tests.test_control_scope
+```
+
+The second command describes one lost reply. The proposed step is
+`check`. The folder might be empty or contain `sun` or `sin`. The
+third gives the editor a matching readback. Now the copy is verified.
+The editor still needs the answers to two other questions for restart.
+Is the draft the same? Is the original folder attached? The last
+command supplies a later edit, which alone blocks restart.
+
+| Field | What was observed |
+| --- | --- |
+| `issued` | The editor dispatched this append. |
+| `returned` | The call reported success. False includes a call that never started. |
+| `observation` | Result of checking the attempted revision. Use `unchecked`, `unavailable`, `in progress`, `missing`, `different` or `match`. |
+| `cancelled` | The user stopped automatic work while the request was active. A pending write can still finish. |
+| `same_draft` | The live bytes equal the confirmed bytes. |
+| `same_store` | The original folder instance is still attached. |
+| `worker` | Editor worker 1 or its replacement 2. Both run the local policy. |
+
+Each question lists all compatible answers. For an ambiguous answer,
+`sufficient_additions` lists the shortest sets of additional fields
+whose values would decide that question in **every** remaining history.
+An empty list means the available fields cannot do it. The evaluator
+can compare hidden contents across histories. The worker cannot supply
+them as evidence. An impossible combination is an error.
+
+The exercise starts with one confirmed copy of `sun`, an empty folder
+and space to append. It varies dispatch, reply, actual slot contents,
+the attempted check, cancellation, a later edit to `sunrise`, attachment
+replacement under the same name with the same contents, and worker
+replacement. A returned write can be disturbed by another actor before
+the check. The owner disallows cancellation after completion and
+detachment with a pending write. Counts here describe enumerated cases,
+without assigning probabilities.
+
+For each question, group histories by the selected fields. A group with
+two different answers disproves sufficiency. Search subsets in order of
+size, then try all partitions of the six check results in order of
+increasing word count. `step` is the next local proposal or `wait` or
+`stop`. `copy` and `restart` are the owner's current states. A paused
+restart calls for a fresh check before closing. `together` asks for
+all three. `explanation` asks for both the current copy message and
+its evidence. `contents` asks for the actual slot in the simulation.
+
+The result is local to these questions, cases and seven candidate
+fields. For a counterexample, `outside_scope` changes the available
+capacity. Identical records now yield different proposals. The real
+planner checks the offer again before writing. Retain the original
+evidence and owner checks even when a shorter view suffices today.
+
+### Compare labels
+
 **Does a reader use the distinction?** Give a CPU model the same rule,
 ordered glossary, facts and two options. Change only the labels next
 to the values. A field can be named by a source expression such as

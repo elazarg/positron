@@ -160,8 +160,11 @@ exercises this check through the EFI driver in a guest. The paired
 machines still need a physical run.
 
 The [control language trial](bench/control_language/README.md) asks
-which distinctions a replacement worker must retain. Test 19 pairs
-against existing decisions. Compare program names, explicit roles
+which distinctions a replacement worker must retain. The [copy
+exercise](bench/control_language/README.md#hide-a-fact) searches for
+the shortest sufficient description of each decision. Changing
+available space defeats even the full description used in that trial.
+On 19 pairs of decisions, compare program names, explicit roles
 and numbered fields with identical evidence. Measure the cost of
 reusing only a fixed glossary and check whether earlier observations
 influence later decisions. Keep this offline and advisory.
