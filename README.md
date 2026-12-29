@@ -76,11 +76,12 @@ The [RV64 reflex lab](workloads/reflex-lab/README.md) asks when to read
 a simulated touchpad after an interrupt. POSITRON builds a timing model,
 runs proposed machine code against it and tries the selected handler on
 a second hart. The [trial](bench/results/REFLEX-LAB.md) caught a change
-in wake time and missed another. An independent readiness check blocked
-the early read. A [separate comparison](bench/results/REFLEX-LAB.md#which-mistakes-did-rehearsal-catch)
-held calibration fixed. Testing one field at a time missed a bug that
-appeared when two fields changed together. Both experiments use QEMU
-and synthetic input, separate from portable UEFI.
+in wake time and missed another. After a guard blocked the early read,
+a [follow-up trial](bench/results/REFLEX-LAB.md#keeping-a-late-report-pending)
+recovered the same pending report without repeating either earlier
+delivery. A [separate comparison](bench/results/REFLEX-LAB.md#which-mistakes-did-rehearsal-catch)
+found a bug that appeared only when two fields changed together.
+These experiments use QEMU and synthetic input, separate from portable UEFI.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)

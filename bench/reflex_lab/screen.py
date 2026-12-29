@@ -1,41 +1,15 @@
 """Hold calibration fixed. Try every proposed handler with and without rehearsal."""
 
-import json
 import struct
-import subprocess
 from hashlib import sha256
-
-from harness.elf import ElfImage
 
 from . import device, guest
 from .guest import require
 
-TRIAL = guest.LAB + 16384
 RESULT = struct.Struct("<IIII4B")
 WORDS = struct.Struct("<27I")
 FIELDS = ("status", "received", "low", "high", "id")
 LABELS = ("status", "bytes received", "length low", "length high", "report ID")
-
-
-def build():
-    output = subprocess.check_output(
-        [
-            "cargo",
-            "build",
-            "--locked",
-            "--release",
-            "--example",
-            "screen",
-            "--message-format=json",
-        ],
-        cwd=guest.ROOT / "workloads/reflex-lab",
-    )
-    (path,) = [
-        msg["executable"]
-        for msg in map(json.loads, output.splitlines())
-        if msg.get("executable") and msg["target"]["name"] == "screen"
-    ]
-    return ElfImage.from_file(path)
 
 
 def proposals(code, delays, sample):
@@ -79,12 +53,12 @@ def proposals(code, delays, sample):
 
 def rehearse(port, image, code, table, observed, sample):
     data = code + bytes(table) + bytes(observed) + sample + bytes(3)
-    port.poke(TRIAL, data + bytes(RESULT.size))
-    state = guest.call(port, 1, image.entry, sp=guest.LAB + guest.CELL, a0=TRIAL)
+    port.poke(guest.TRIAL, data + bytes(RESULT.size))
+    state = guest.call(port, 1, image.entry, sp=guest.LAB + guest.CELL, a0=guest.TRIAL)
     require(
         state.pc == image.symbols["_screened"] and state.x[10] == 1, "Failed rehearsal"
     )
-    after = port.peek(TRIAL, len(data) + RESULT.size)
+    after = port.peek(guest.TRIAL, len(data) + RESULT.size)
     require(after.startswith(data), "Trial changed its input")
     first, single, total, failed, *witness = RESULT.unpack_from(after, len(data))
     require(0 < first <= single <= total and failed <= 10, "Bad screening counts")
@@ -112,13 +86,7 @@ def challenges(states):
 
 
 def run(port, image, report, states):
-    base, data = image.flat()
-    require(
-        image.entry == base == guest.LAB and base + len(data) <= TRIAL,
-        "Screen location",
-    )
-    port.poke(base, data)
-    require(port.peek(base, len(data)) == data, "Screen readback mismatch")
+    checker = guest.load_checker(port, image)
     code = bytes.fromhex(report["code"])
     sample = bytes.fromhex(report["sample"])
     observed = report["delays"]
@@ -146,7 +114,7 @@ def run(port, image, report, states):
         row["native"] = actions
         rows[name] = row
     return {
-        "screen": {"bytes": len(data), "sha256": sha256(data).hexdigest()},
+        "screen": checker,
         "probes": report["probes"],
         "review": report["review"],
         "sample": report["sample"],

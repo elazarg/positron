@@ -10,12 +10,13 @@ import unittest
 from hashlib import sha256
 from pathlib import Path
 
-from bench.reflex_lab import device, guest, screen
+from bench.reflex_lab import device, guest, pending, screen
 from bench.reflex_lab.__main__ import compare, experiment
 
 RESULTS = guest.ROOT / "bench/results/reflex-lab/v1"
 CRATE = guest.ROOT / "workloads/reflex-lab"
 SCREEN = RESULTS.parent / "screen-v1/run.json"
+PENDING = RESULTS.parent / "pending-v1/run.json"
 
 
 def recording():
@@ -34,6 +35,8 @@ class ReflexLab(unittest.TestCase):
                 "--manifest-path",
                 CRATE / "Cargo.toml",
                 "--lib",
+                "--example",
+                "pending",
             ],
             cwd=guest.ROOT,
             check=True,
@@ -203,6 +206,102 @@ class ReflexLab(unittest.TestCase):
             elif name in ("early", "late"):
                 self.assertEqual((mistakes, failed), (["timer"], 1))
 
+    def test_recovery_keeps_the_pending_report_and_prior_driver_events(self):
+        result = json.loads(PENDING.read_text())
+        old = recording()
+        for key in ("gate", "lab", "pmp", "timebase_hz"):
+            self.assertEqual(result[key], old[key])
+        notch = old["cases"]["notch"]
+        for key in ("code_sha256", "probes", "review", "delays"):
+            self.assertEqual(result[key], notch["rounds"][0][key])
+        reference = old["cases"]["sleep"]["native"]
+        self.assertEqual(len(result["trials"]), 10)
+        for i, row in enumerate(result["trials"]):
+            slack, wake = i // 5, 4 + i % 5
+            self.assertEqual((row["slack"], row["wake"]), (slack, wake))
+            self.assertEqual(row["acknowledged"], reference["events"][:2])
+            table = bytearray(pending.STOP)
+            for age, ready, before, after in row["plan"]["changes"]:
+                self.assertEqual((ready, table[age], before), (0, 9, 9))
+                self.assertEqual(after, age + slack + 1)
+                table[age] = after
+            self.assertEqual(row["plan"]["table"], table.hex())
+            self.assertEqual(row["plan"]["steps"], 54 if slack else 150)
+            self.check_trace(row["result"], row["trace"], table, wake)
+            native = row["native"]
+            self.assertEqual(native["actions"][:2], notch["native"]["actions"])
+            if wake == 8:
+                self.assertEqual(native["expired"], [11, 7])
+                self.assertEqual(len(native["actions"]), 2)
+                self.assertEqual(row["result"], "stop")
+                continue
+            self.assertEqual(row["result"], "read")
+            age = row["trace"][-1][0]
+            self.assertLessEqual(age - wake, slack)
+            self.assertEqual(native["actions"][2], [11, age, None, 8])
+            self.assertEqual(len(native["actions"]), 17)
+            for key in ("events", "forwarded_sha256", "multi_contact"):
+                self.assertEqual(native[key], reference[key])
+
+    def check_trace(self, result, trace, table, wake, start=3):
+        age = start
+        for tick, ready, command in trace[:-1]:
+            self.assertEqual((tick, ready), (age, 0))
+            self.assertLess(age, wake)
+            self.assertTrue(age < command < 8)
+            self.assertEqual(table[age], command)
+            age = command
+        ready = int(age >= wake)
+        command = table[age + 8 * ready]
+        self.assertEqual(trace[-1], [age, ready, command])
+        if command == 9:
+            self.assertEqual(result, "stop")
+        elif command == 8 and ready:
+            self.assertEqual(result, "read")
+        else:
+            self.assertTrue(ready or command <= age or command >= 8)
+            self.assertEqual(result, "blocked")
+
+    def test_single_entry_edits_and_a_different_starting_tick(self):
+        result = json.loads(PENDING.read_text())
+        base = bytes.fromhex(result["trials"][-1]["plan"]["table"])
+        rows = result["mutations"]
+        self.assertEqual(len(rows), 16 * 9)
+        self.assertEqual(sum(row[3] for row in rows), 5208)
+        self.assertEqual(
+            pending.score(rows, screened=False), (144, 45, 1071, 495, 81, 3, 87)
+        )
+        self.assertEqual(pending.score(rows, screened=True), (99, 0, 792, 396, 0, 0, 0))
+        seen = set()
+        for index, cmd, changes, _, cases in rows:
+            table = bytearray(base)
+            self.assertNotEqual(table[index], cmd)
+            table[index] = cmd
+            seen.add(bytes(table))
+            self.assertEqual(bool(changes), index in (3, 5, 7, 13, 15))
+            for wake, (res, trace) in zip(range(4, 9), cases, strict=True):
+                self.check_trace(res, trace, table, wake)
+            for age, ready, before, after in changes:
+                entry = age + 8 * ready
+                self.assertEqual(table[entry], before)
+                table[entry] = after
+            # Independently execute the revised lookup table at every wake.
+            for wake in range(4, 9):
+                age = 3
+                while age < wake and age < 7:
+                    self.assertTrue(age < table[age] <= min(age + 2, 7))
+                    age = table[age]
+                self.assertEqual(table[age + 8 * (age >= wake)], 9 if wake == 8 else 8)
+        self.assertEqual(len(seen), len(rows))
+        case = result["changed_start"]
+        stale = base[:4] + bytes([8]) + base[5:]
+        self.assertIn(stale, seen)
+        self.check_trace("blocked", case["blocked"], stale, case["wake"], start=4)
+        fixed = bytes.fromhex(case["plan"]["table"])
+        self.assertEqual(case["plan"]["changes"], [[4, 0, 8, 6], [6, 0, 9, 7]])
+        self.check_trace("read", case["read"], fixed, case["wake"], start=4)
+        self.assertEqual(case["read"][-1], [6, 1, 8])
+
     def test_sweep(self):
         with (RESULTS / "sweep.csv").open() as source:
             rows = list(csv.DictReader(source))
@@ -234,5 +333,11 @@ class LiveReflexLab(unittest.TestCase):
     @unittest.skipUnless(shutil.which("cargo"), "Building the checker requires Cargo")
     def test_screen_on_guest(self):
         with tempfile.TemporaryDirectory() as folder:
-            actual = experiment(Path(folder), screening=True)
+            actual = experiment(Path(folder), checker="screen")
         self.assertEqual(actual, json.loads(SCREEN.read_text()))
+
+    @unittest.skipUnless(shutil.which("cargo"), "Building the checker requires Cargo")
+    def test_pending_transfer_on_guest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            actual = experiment(Path(folder), checker="pending", mutations=False)
+        self.assertEqual(actual, dict(json.loads(PENDING.read_text()), mutations=[]))

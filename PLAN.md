@@ -113,12 +113,18 @@ the ordinary rehearsal caught seven of thirteen deliberate mistakes.
 Trying each bit caught twelve. A paired check added after seeing the
 remaining failure caught it too. Both correct handlers passed every test.
 
-Next, try unseen proposals on a controller with jitter. Compare the same
-candidate with and without local rehearsal. Count external requests,
-incorrect releases, waits, lost reports and duplicate actions. Hold the
-pending event across a model change and check what is still recoverable
-after earlier reports reached the client. Keep physical input work and
-the two-laptop workspace on their existing paths.
+In the [pending report trial](bench/results/REFLEX-LAB.md#keeping-a-late-report-pending),
+the driver acknowledged two packets before the model failed. A second
+table let the same handler recover the third packet in eight runs and
+stop at the deadline in two. Allowing one tick of delay halved the
+worst-case number of further checks. The simulator caught all 45 failing
+table edits from that starting tick. One admitted table failed from
+another tick.
+
+The model assumes a report stays ready until read. A stronger test
+would let the next report replace it while the operator is thinking.
+Measure whether a later read can still be attributed to the original
+interrupt. Keep physical input and the two-laptop workspace separate.
 
 ### How the pieces fit
 

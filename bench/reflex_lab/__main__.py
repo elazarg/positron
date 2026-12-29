@@ -12,7 +12,7 @@ from harness.transcript.replay import validate
 from harness.transcript.writer import Transcript
 from harness.verbs.transcribe import TranscribingRig
 
-from . import device, guest, screen
+from . import device, guest, pending, screen
 from .guest import require
 
 LAYOUTS = {
@@ -33,7 +33,7 @@ LAYOUTS = {
 NEXT_GAP = 5
 
 
-def trial(port, states, report, layout, exe):
+def trial(port, states, report, layout, exe, stream=None):
     guest.install(port, report)
     controller = device.Controller(states)
     rows = []
@@ -44,15 +44,21 @@ def trial(port, states, report, layout, exe):
         delay = guest.invoke(port, 0, bytes([gap]))
         require(delay == report["delays"][gap], "Timer disagrees with rehearsal")
         if not controller.wait(delay):
-            return {"actions": rows, "blocked": [gap, delay]}
+            if stream is None:
+                return {"actions": rows, "blocked": [gap, delay]}
+            retry, delay = stream.resume(controller, gap, delay)
+            if not retry:
+                return {"actions": rows, "expired": [gap, delay]}
         reply = controller.transfer(packet, fault)
         action = guest.invoke(port, 1, bytes([gap]) + reply[:5])
         require(action == (9 if fault else 8), "Wrong native disposition")
         rows.append([gap, delay, fault, action])
         if action == 8:
             delivered += reply[2:]
+            if stream:
+                stream.forward(reply[2:])
     digest = sha256(delivered).hexdigest()
-    events = device.consume(exe, delivered)
+    events = stream.finish() if stream else device.consume(exe, delivered)
     expected = [[0, 0, 0, 0] for _ in range(10)]
     expected[1] = [-170 if layout == "packed" else -169, -190, 0, 0]
     expected[4] = [0, 0, 0, 1]
@@ -174,14 +180,17 @@ def run(port, image, profiles, consumers):
     return result
 
 
-def experiment(folder, profiles=(), *, screening=False):
-    check_image = screen.build() if screening else None
+def experiment(folder, profiles=(), *, checker=None, mutations=True):
+    require(checker in (None, "screen", "pending"), "Unknown checker")
+    check_image = guest.build_checker(checker) if checker else None
+    if checker:
+        profiles = ["notch"] if checker == "pending" else []
     with (
         tempfile.TemporaryDirectory() as tmp,
         Transcript(
             str(folder / "gate.jsonl"),
             meta={
-                "experiment": "reflex-screen" if screening else "reflex-lab",
+                "experiment": f"reflex-{checker or 'lab'}",
                 "backend": GatePortRig.name,
             },
         ) as log,
@@ -194,10 +203,23 @@ def experiment(folder, profiles=(), *, screening=False):
         port = TranscribingRig(raw, log)
         try:
             lab, hz, cells = guest.prepare(port)
-            if screening:
-                rounds, status, states = train(port, lab, "sleep", False)
+            if checker:
+                rounds, status, states = train(
+                    port, lab, "notch" if checker == "pending" else "sleep", False
+                )
                 require(status == 0 and len(rounds) == 1, "Expected one calibration")
-                result = screen.run(port, check_image, rounds[0], states)
+                if checker == "pending":
+                    result = pending.run(
+                        port,
+                        check_image,
+                        rounds[0],
+                        states,
+                        consumers["thinkpad"],
+                        trial,
+                        mutations=mutations,
+                    )
+                else:
+                    result = screen.run(port, check_image, rounds[0], states)
             else:
                 result = run(port, lab, profiles, consumers)
         finally:
@@ -264,8 +286,17 @@ def main():
     mode.add_argument("--profile", choices=device.PROFILES)
     mode.add_argument(
         "--screen",
-        action="store_true",
+        dest="checker",
+        action="store_const",
+        const="screen",
         help="Compare proposal checks at fixed calibration",
+    )
+    mode.add_argument(
+        "--pending",
+        dest="checker",
+        action="store_const",
+        const="pending",
+        help="Keep a late report pending and check all single-entry table edits",
     )
     parser.add_argument(
         "--trace", action="store_true", help="Show counterexamples and repairs"
@@ -278,21 +309,22 @@ def main():
     )
     args = parser.parse_args()
     profiles = [args.profile] if args.profile else list(device.PROFILES)
-    if args.screen:
-        profiles = []
     if args.out:
         args.out.mkdir(parents=True)
-        result = experiment(args.out, profiles, screening=args.screen)
+        result = experiment(args.out, profiles, checker=args.checker)
         (args.out / "run.json").write_text(json.dumps(result) + "\n")
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            result = experiment(Path(tmp), profiles, screening=args.screen)
-    if args.screen:
+            result = experiment(Path(tmp), profiles, checker=args.checker)
+    if args.checker:
         if args.check:
             require(
                 result == json.loads(args.check.read_text()),
-                "Changed screening results",
+                "Changed checker results",
             )
+        if args.checker == "pending":
+            pending.explain(result, args.trace)
+            return
         for name, admitted, wrong, steps in screen.score(result):
             print(
                 f"{name:10} {admitted} admitted, {wrong} failed independent trials, {steps} simulated instructions"

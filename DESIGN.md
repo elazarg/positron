@@ -2299,6 +2299,17 @@ check of two fields can miss cancelling errors. At [fixed calibration](bench/res
 both mistakes survived local trials. Testing the rejected proposals
 in the second cell as well let us check for mistaken refusals.
 
+Carry the current observation into the rehearsal. If two reports have
+already reached the client and the third is still pending, a new model
+must start from that pending request. In the [continuation trial](bench/results/REFLEX-LAB.md#keeping-a-late-report-pending)
+the operator knows only that the first ready tick lies in the future.
+It forks on the next status, keeps the original deadline and changes a
+local table without repeating either delivery. This depends on a device
+that holds the report until one read and offers a separate status check.
+Moving the first check by one tick exposed an early read in a table
+that had passed every test from its previous starting point. Keep the
+starting conditions with a proposal and recheck it when they change.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

@@ -24,6 +24,7 @@ int main(void) {
         int result = pad_read(&pad, 10 * i, &e);
         if (result == PAD_CANCEL) return 1;
         printf("%d %d %d %d\n", e.dx, e.dy, e.down, e.tap);
+        if (fflush(stdout)) return 1;
     }
     /* One additional, correctly framed multi-contact packet. */
     struct pad_event extra;

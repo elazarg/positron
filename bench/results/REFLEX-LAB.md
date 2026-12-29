@@ -6,7 +6,9 @@ tried the instructions against a local model. A second hart ran the
 selected bytes directly. **Six of eleven scenarios delivered the
 gestures, three ended in refusal and two exposed a wrong prediction
 after the trial had passed review.** The external readiness guard
-blocked both early reads.
+blocked both early reads. A [later trial](#keeping-a-late-report-pending)
+kept the third report pending and revised its timer without replaying
+the first two reports.
 
 [Run one case or repeat the measurements](../../workloads/reflex-lab/README.md)
 with `./positron bench reflex-lab --profile drift --trace` after building.
@@ -171,6 +173,81 @@ two positions apart around the five fields. The witness gives the
 first field. A fresh boot reproduced the measurements. The experiment
 used working changes on `305573fd`. The gate and learner hashes match
 the first experiment.
+
+## Keeping a late report pending
+
+What if the timer expires and the device is still busy? In the first
+**notch** trial, we stopped. In the [new trial](reflex-lab/pending-v1/run.json),
+the class driver had already acknowledged two reports, including a
+movement of `(-169, -190)`. The same driver process kept its state while
+the operator rehearsed a continuation. **All eight recoverable streams
+delivered exactly the original gesture bytes and events.** Two streams
+expired at the deadline. Neither repeated the earlier movement.
+
+We kept the calibration, boundary checks, handler and original delay
+table from **notch**. Only the wake time after eleven idle ticks varied
+between trials. At tick 3 the remaining possibilities were ticks 4–7 or
+no reply by the deadline. The [2,440-byte checker](../../workloads/reflex-lab/examples/pending.rs)
+ran on hart 1 in place of the learner. It received the busy tick and a
+lateness allowance. It had no access to the actual wake time.
+
+The operator began with a second 16-byte table that stopped immediately
+when busy. It revised the table after each failed rehearsal. Hart 2 used
+the original 108 bytes of instructions to consult the new table. Each
+check observed the same outstanding interrupt. Only a positive response
+could authorize a transfer. The retry needed no fresh interrupt or calibration.
+
+| Allowed delay after readiness | Checks if still busy | Total extra checks in five trials | Simulated instructions per repair search | Reads when ready at ticks 4, 5, 6, 7, 8 |
+|---|---|---:|---:|---|
+| None | 4, 5, 6, 7 | 14 | 150 | 4, 5, 6, 7, expired |
+| One tick | 5, 7 | 8 | 54 | 5, 5, 7, 7, expired |
+
+A negative check rules out all earlier wake times. With one tick of
+slack the next check can cover at most two more possible wake times.
+Two checks therefore suffice for the four remaining ticks and one
+cannot cover them all. This relies on readiness persisting until the
+read. The device clock stands still during rehearsal. The experiment
+cannot establish a physical deadline or recovery if another report
+replaces this one. At expiry the harness ended the trial with two
+acknowledged reports. It did not exercise hardware cancellation.
+
+### Which tables could we reuse?
+
+We substituted each of the other nine commands at each of the 16
+entries in the one-tick plan. Hart 1 checked each proposal, including
+any repairs, in 5,208 simulated instructions across the batch. Hart 2
+tried each **original** table against all five possible wakes. These
+720 trials stayed in the fixture. They did not feed the class driver.
+The second row counts only trials the checker would have admitted
+without an edit.
+
+| Selection | Tables | Failed tables | Extra status checks | Transfers | Available reports lost | Late reads | Blocked commands |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Direct | 144 | 45 | 1,071 | 495 | 81 | 3 | 87 |
+| After rehearsal | 99 | 0 | 792 | 396 | 0 | 0 | 0 |
+
+These counts exclude the first busy observation per trial. A late read
+exceeded the one-tick allowance. A blocked command could also lose a
+report. The guard stopped invalid timer requests and nine premature read
+requests. The protocol permits one transfer per interrupt, so no second
+read was possible. The admitted tables all changed unreachable entries.
+For this particular lookup program a direct table analysis could find
+the same mistakes.
+
+**Admission depended on the starting tick.** A request to read when
+busy at tick 4 went untested from tick 3. We deliberately started the
+same table at tick 4 while still busy. The guard blocked the request.
+The resident repaired two entries and the same transfer succeeded at
+tick 6. Reusing the earlier verdict would have been wrong.
+
+Run [the continuation](../../workloads/reflex-lab/README.md#recover-the-third-report)
+with `./positron bench reflex-lab --pending --trace`. The measurement
+used working changes on `5d0e1904`. A fresh boot reproduced the full
+summary byte for byte. In the archive, traces hold
+`[tick, ready, command]` and repairs add the replacement command.
+Each mutation gives the entry, new command, repairs, instruction count
+and five outcomes in wake order. The [tests](../../tests/test_reflex_lab.py)
+check each trace and independently walk the repaired tables.
 
 ## Size and time
 

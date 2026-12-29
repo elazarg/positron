@@ -1,7 +1,10 @@
 """Drive two independent S-mode cells through the existing gate port."""
 
+import json
 import struct
+import subprocess
 import time
+from hashlib import sha256
 from pathlib import Path
 
 from harness.dtb import Dtb
@@ -14,6 +17,7 @@ IMAGE = ROOT / "build/workloads/reflex-lab.elf"
 LAB, CODE = 0x81A00000, 0x81B00000
 RAM, IO = CODE + 4096, CODE + 8192
 CELL = 65536
+TRIAL = LAB + 16384
 STACK = LAB + CELL // 2
 HEADER = struct.Struct("<8IQ")
 WITNESS = struct.Struct("<4B")
@@ -65,6 +69,38 @@ def prepare(port):
     # Only a lower bound. A stack slot can be reserved but never written.
     port.poke(STACK, b"\xa5" * (CELL // 2))
     return image, board["timebase_hz"], cells
+
+
+def build_checker(example):
+    output = subprocess.check_output(
+        [
+            "cargo",
+            "build",
+            "--locked",
+            "--release",
+            "--example",
+            example,
+            "--message-format=json",
+        ],
+        cwd=ROOT / "workloads/reflex-lab",
+    )
+    (path,) = [
+        msg["executable"]
+        for msg in map(json.loads, output.splitlines())
+        if msg.get("executable") and msg["target"]["name"] == example
+    ]
+    return ElfImage.from_file(path)
+
+
+def load_checker(port, image):
+    base, data = image.flat()
+    require(
+        image.entry == base == LAB and base + len(data) <= TRIAL,
+        "Checker location",
+    )
+    port.poke(base, data)
+    require(port.peek(base, len(data)) == data, "Checker readback mismatch")
+    return {"bytes": len(data), "sha256": sha256(data).hexdigest()}
 
 
 def stack_depth(port):
@@ -175,12 +211,13 @@ def install(port, report):
         require(port.peek(addr, len(data)) == data, "Native readback mismatch")
 
 
-def invoke(port, phase, request):
+def invoke(port, phase, request, *, table=RAM):
     # No physical MMIO. The register page is ordinary RAM in hart 2's cell.
     require((phase, len(request)) in ((0, 1), (1, 6)), "Bad adapter request")
+    require(table == RAM or (phase == 0 and table == RAM + 16), "Bad table address")
     before = request.ljust(40, b"\xa5")
     port.poke(IO, before + b"\xff")
-    state = call(port, 2, CODE, a0=IO, a1=RAM, a2=phase)
+    state = call(port, 2, CODE, a0=IO, a1=table, a2=phase)
     require(CODE <= state.pc < CODE + CODE_SIZE, "Unexpected reflex exit")
     after = port.peek(IO, 41)
     require(after[:-1] == before, "Reflex changed its input")

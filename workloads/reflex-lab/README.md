@@ -70,6 +70,43 @@ learned table and model. Use `pad::check_cases` to change the corruption
 mask or damage two fields at once. The native comparison uses only the
 fixed, terminating variants in [screen.py](../../bench/reflex_lab/screen.py).
 
+## Recover the third report
+
+Run the missed change first, then allow the operator to revise its plan
+while the report is pending.
+
+```sh
+./positron bench reflex-lab --profile notch --trace
+./positron bench reflex-lab --pending --trace
+```
+
+The second command takes about two minutes on the test host. Look for
+**wake 7**. The first two reports have already reached the driver.
+Tick 3 passes and the controller is busy. If the report has to be read
+as soon as it becomes available, the next checks are at ticks 4, 5, 6
+and 7. If one tick of lateness is acceptable, checks at 5 and 7 suffice.
+**Wake 8** falls outside the window. Both plans expire at tick 7.
+
+The [resident checker](examples/pending.rs) replaces the learner in the
+same cell. It tries the original edge instructions with another 16-byte
+table, starting from a proposal to give up whenever the device is busy.
+At every proposed poll it forks into ready and still busy. A poll that
+skips too many ticks can miss the earliest possible wake. An early stop
+can lose the report. A counterexample revises one entry and starts the
+check again from the observed busy tick.
+
+During this continuation the harness points `a1` at `0x81b01010` and
+uses the low three bits of register byte 0 for the current tick and bit
+3 for readiness. Outputs 0–7 name an absolute next tick, 8 requests the
+one read and 9 stops. The guard rejects a read while busy and a timer
+that cannot advance. The original delay table and completion path stay
+in place. This assumes a separate status query and a report that waits
+for the reader. Time spent in the operator costs no device ticks here.
+
+The [comparison](../../bench/results/REFLEX-LAB.md#keeping-a-late-report-pending)
+also runs every single-entry edit of the second plan from tick 3. One
+admitted edit asks for a premature read when started at tick 4 instead.
+
 ## Repeat the measurements
 
 ```sh
@@ -78,7 +115,9 @@ out=$(mktemp -d)
 ./positron bench reflex-lab --out "$out/guest" --check "$data/run.json"
 ./positron bench reflex-lab --screen --out "$out/screen" \
   --check bench/results/reflex-lab/screen-v1/run.json
-cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml --lib
+./positron bench reflex-lab --pending --out "$out/pending" \
+  --check bench/results/reflex-lab/pending-v1/run.json
+cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml --lib --example pending
 python3 -m unittest tests.test_reflex_lab tests.test_i2c_pad
 cargo run --release --manifest-path workloads/reflex-lab/Cargo.toml \
   --example sweep > "$out/sweep.csv"
