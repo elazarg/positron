@@ -11,10 +11,10 @@ from tempfile import TemporaryDirectory
 
 from bench.input_lab.wire import FRAME, check
 from bench.operator.note_folder import ObservedFolder
-from bench.portable_keep.service import MAX_TEXT, Service
+from bench.portable_keep.service import HEADER, MAX_TEXT
 from tools import portable
 
-from .protocol import COMMAND, PUSH, REVISION, Connection
+from .protocol import COMMAND, PUSH, REVISION, Connection, Service
 
 HERE = Path(__file__).parent
 
@@ -69,6 +69,7 @@ class Local:
         self.efi, self.cut = efi, cut
         self.wire = []
         self.disclosures = 0
+        self.sent = 0
         efi.start_editor()
 
     async def exchange(self, op, data, validate):
@@ -83,6 +84,9 @@ class Local:
         page = validate(out.raw)
         if page.offset == 0 and page.data.startswith(b"W"):
             self.disclosures += 1
+        if page.data and page.state == "sent":
+            check(page.offset == self.sent, "Repeated or skipped a write page")
+            self.sent += len(page.data)
         if self.cut == (len(self.wire), "after"):
             raise Cut
         return page
@@ -124,6 +128,7 @@ async def one(efi, text, cut=None):
         check(
             (
                 row.state == "verified"
+                and monitor.sent == len(text) + HEADER.size
                 and folder.puts == [1]
                 and folder.reads
                 and len(saved) == 1
@@ -137,6 +142,7 @@ async def one(efi, text, cut=None):
         return {
             "cut": cut,
             "handed_to_link": monitor.disclosures,
+            "write_frame_bytes": monitor.sent,
             "puts": len(folder.puts),
             "reads": len(folder.reads),
             "final": row.state,

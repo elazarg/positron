@@ -33,9 +33,10 @@ discards that draft. The physical test must keep the workspace running.
    The guest can keep typing after a disconnect and the controller can
    recheck the selected attachment. The first page handoff now marks
    the possible write. A disconnect before it leaves the request queued.
-   Check whether both ends can agree on a prefix after a longer transfer
-   breaks, without sending any page twice. Repeat the minute-long outage
-   on KVM and TCG.
+   A longer write can continue when the same attachment has every page
+   sent so far. The [cut checker](bench/keep_radio/score.py) predicts
+   which interruptions still leave the result open. Repeat the full
+   minute-long trial on KVM and TCG.
 4. **Physical copy · next.** Repeat the [paired procedure](bench/keep_radio/README.md#later-on-the-paired-laptops)
    with a temporary ThinkPad folder and reopen the copy from a second
    process. Use synthetic text on this unencrypted link. Keep the Windows

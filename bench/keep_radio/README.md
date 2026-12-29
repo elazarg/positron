@@ -28,12 +28,14 @@ out=$(mktemp -d)
 python3 -m unittest tests.test_keep_radio
 python3 -m bench.keep_radio.cuts > "$out/cuts.json"
 python3 -m bench.keep_radio.cuts --size 4096 > "$out/long.json"
+python3 -m bench.keep_radio.score "$out/cuts.json"
+python3 -m bench.keep_radio.score "$out/long.json"
 ./positron bench keep-radio "$out/radio"
 ```
 
 The last command needs a new output directory. It writes `trial.json`
 and selected KVM screens. Use `--accel tcg` without KVM, or select
-`--case keep`, `lost`, `conflict` or `controller`. For development
+`--case keep`, `lost`, `conflict`, `prefix` or `controller`. For development
 `--seconds 2` shortens the default 60-second outages.
 The expected observations per accelerator are as follows.
 
@@ -42,6 +44,7 @@ The expected observations per accelerator are as follows.
 | keep | A cut inside ATT leaves typing live. A new directory at the selected name gets no text. After one publication, lose the receipt, keep editing, drop part of a read reply, retire the reader and refuse the old suffix. A fresh read verifies the earlier revision. |
 | lost | Lose the write page before it reaches Linux. Leave the result unknown through a second check and the directory empty. |
 | conflict | After publication change `sun` to `sin` outside POSITRON. A successful storage read still leads to a conflict. |
+| prefix | Interrupt a 96-byte note after the first 90 bytes of the write frame. Edit offline, change workers, reconnect and send the last 21 bytes. Reopen the 96-byte revision. |
 | controller | Start at the confirmed dashboard. Stage the exact signed image, reboot once, use the same controller loop as on Linux and return to the dashboard after local exit. |
 
 Each boot checks the consumed slot and the fallback. The simulated USB
@@ -61,13 +64,18 @@ paths with an emulated USB controller.
 
 The first [implementation](https://github.com/elazarg/positron/commit/f51864f54c9e44df41b23c99da3005507d50d542)
 marked a write possible as soon as it prepared a request. To compare
-the two versions, run the short sweep in each checkout. Look for
+that version and the [first handoff](https://github.com/elazarg/positron/commit/a14ef828b60e741142d5ddf08edb97b54337447b),
+run the short sweep in each checkout. Look for
 unresolved cases with zero handoffs. The editor now asks its current
 worker at the first pull for the selected attachment. The request
 buffer holds a 15-byte header. The confirmed text stays with the owner.
-For the 4,096-byte sweep a transfer spans 46 pages. A disconnect between
-those pages currently ends that attempt even when the controller
-received the entire prefix.
+
+The [checker](score.py) derives the exchanges from the request and
+response sizes. It predicts each outcome, including the number of reads
+and the write bytes handed out. Use `--policy prepare` for the original
+three-byte sweep and `--policy handoff` for the second implementation.
+The default expects a 4,096-byte note to survive every interruption
+between its 46 write pages. A lost page still leaves the result open.
 
 ## What crosses the link
 
@@ -87,11 +95,18 @@ returns to the confirmed dashboard.
   16-byte blocks. The editor checks the request number, attachment,
   revision, read number, length and bytes. A receipt can request a read.
   Only a complete comparison can verify a revision.
-* Disconnection discards partial frames. A confirmed request keeps its
-  snapshot and selected attachment. Once a write may have reached the
-  folder, reconnecting or pressing F5 can only query and read. A new
-  service on the same path has a different identity. Restarting the
-  controller loses the open attachment.
+* During a write the editor retains its snapshot and the next unsent
+  offset. Only the same live service can retain the received prefix.
+  On reconnection a poll with flag 4 reports that offset in the reply
+  cursor field. The service compares turn, attachment, length and offset.
+  Its first pull includes `NEXT` and the little-endian CRC32 of the
+  prefix, including the header. The editor checks the buffer against
+  its snapshot before releasing the next page. Authentication still
+  comes from the existing radio protocol. No page is sent twice.
+* If a page goes missing, the service abandons the frame. After a
+  possible publication, reconnecting or pressing F5 can only query and
+  read. Disconnection discards partial answers. Restarting the service
+  loses the attachment even when the path is unchanged.
 * The RV64 worker sees lengths and results, never text or a host path.
   A useful read method can survive worker replacement. A partially
   delivered answer cannot supply evidence for the next read.

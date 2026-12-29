@@ -13,13 +13,12 @@ from bench.dev_cycle import controller
 from bench.input_lab.wire import check
 from bench.input_radio.monitor import Radio
 from bench.input_radio.provision import controller_key, default_key
-from bench.portable_keep.service import Frame, Service
 from bench.readback import linux, workshop
 from bench.readback.revision import CheckedFolder
 from tools.boot_cycle import release
 
 from . import build
-from .protocol import Connection
+from .protocol import Connection, Service
 
 GUIDANCE = {
     "idle": "Check the folder name here. F2 selects it on the Predator.",
@@ -59,11 +58,7 @@ async def follow(
                             request.data == b"sun",
                             "This study only accepts the test word sun",
                         )
-                    reply = (
-                        service.reply(request)
-                        if request
-                        else Frame(b"X", service.binding)
-                    )
+                    reply = service.respond(row, request)
                     if offline and reply.op == b"A":
                         # The editor has handed out W. Withhold the receipt
                         # and keep the original folder open while disconnected.

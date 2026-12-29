@@ -21,7 +21,9 @@ static void page(u32 turn, u32 pos, u8 out[FRAME]) {
     }
     enum keep_state before = box_state.owner.state;
     exchange_page(&box_state, turn, pos, block, out);
-    if (before != box_state.owner.state || (turn && pos >= PUSH)) dirty = 1;
+    if (before != box_state.owner.state || (turn && pos >= PUSH) ||
+        (turn && before == SENT && box_state.sent == box_state.length))
+        dirty = 1;
 }
 
 struct lines {
@@ -50,6 +52,9 @@ static struct lines status(void) {
         return (struct lines){"Waiting for ThinkPad    /    Edits in RAM",
                               "F5  Check the selected folder"};
     case SENT:
+        if (box_state.sent < box_state.length)
+            return (struct lines){"Transfer pending    /    Edits in RAM",
+                                  "Only the selected folder can request the next page"};
         return (struct lines){"Write unverified    /    Edits in RAM",
                               "Waiting for a receipt or a fresh connection"};
     case READING:

@@ -2430,7 +2430,7 @@ The editor holds the revision and the folder's attachment identity. The
 open Linux service remembers whether it spent its one publication attempt.
 A fresh connection can carry a new query for the same work. A different
 directory at the old name cannot supply the answer. Both ends discard
-partial messages and the editor numbers new reads across connections.
+partial answers and the editor numbers new reads across connections.
 This also gives the recovery rule a test. Cut each exchange before
 delivery and again before the reply reaches the controller. Count which
 cuts leave the request unresolved, which hand out bytes twice and which
@@ -2444,6 +2444,15 @@ a new folder query before dispatch. The [mailbox](bench/keep_radio/mailbox.c)
 records the possible effect when the radio first requests the bytes.
 It does so before releasing any part of the snapshot. A lost reply
 to that request leaves delivery uncertain.
+
+Between pages of the same write the two sides have different evidence.
+The editor knows how far it has sent. The service knows how much it
+received. On reconnect the live service can name the attachment,
+request, frame length, next offset and checksum of the prefix. If those
+agree with the editor's immutable snapshot, it can send the next page.
+The service publishes only a complete frame. A lost page leaves a gap.
+The editor will neither fill the gap by sending that page again nor
+treat agreement about a prefix as evidence that a file exists.
 
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and

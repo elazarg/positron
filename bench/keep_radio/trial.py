@@ -16,7 +16,7 @@ from bench.input_lab.wire import check
 from bench.portable_boot.guest import Guest
 from bench.portable_boot.observe import CYAN, DIM, WHITE, wait
 from bench.portable_keep.__main__ import VERIFIED, reopen
-from bench.portable_keep.service import HELLO, Frame, Service
+from bench.portable_keep.service import HELLO, Frame
 from bench.readback import score, study
 from bench.readback.workspace import CONFLICT, UNKNOWN
 from bench.x86_ble import Peer
@@ -25,13 +25,14 @@ from harness.worlds.native.linux import Folder
 from tools import x86_media
 from tools.boot_cycle import build as slots
 
+from . import long
 from .controller import follow
-from .protocol import BLOCK, COMMAND, PUSH, REVISION, Connection
+from .protocol import BLOCK, COMMAND, PUSH, REVISION, Connection, Service
 
 WAIT = "Waiting for ThinkPad    /    Edits in RAM"
 CHECK = "Checking revision 1    /    Edits in RAM"
 CHANGED = "Folder changed    /    Draft in RAM"
-CASES = ("keep", "lost", "conflict", "controller")
+CASES = ("keep", "lost", "conflict", "prefix", "controller")
 
 
 class TestLink(Peer):
@@ -458,6 +459,15 @@ async def run(
                     record.update(
                         boot_next_consumed=True,
                         patch_bytes=receipt["changed_bytes_sent"],
+                    )
+                elif case == "prefix":
+                    record = await long.run(
+                        vm,
+                        radio,
+                        trace,
+                        image,
+                        folder,
+                        output if accel == "kvm" else None,
                     )
                 else:
                     record = await exercise(

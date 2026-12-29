@@ -4,9 +4,10 @@ import struct
 from dataclasses import dataclass
 
 from bench.dev_cycle import controller, protocol
-from bench.input_lab.wire import FRAME, check
+from bench.input_lab.wire import FRAME, check, checksum
 from bench.input_radio.protocol import Monitor
 from bench.portable_keep.service import HEADER, HELLO, MAX_TEXT, Frame
+from bench.portable_keep.service import Service as FolderService
 
 REVISION = 0x84
 COMMAND = struct.Struct("<II16s")
@@ -31,6 +32,7 @@ class Page:
     length: int
     offset: int
     received: int
+    prefix: int
     state: str
     changed: bool
     data: bytes
@@ -39,9 +41,19 @@ class Page:
     def parse(cls, raw):
         check(len(raw) == FRAME, "Incomplete page")
         magic, turn, size, offset, received, state, flags = STATUS.unpack_from(raw)
+        prefix = 0
+        if flags & 4:
+            check(
+                offset == NONE
+                and state == STATES.index("sent")
+                and 0 < received < size
+                and received % PAGE == 0,
+                "Invalid write cursor",
+            )
+            prefix, received = received, 0
         check(
             magic == b"KRP1"
-            and flags < 4
+            and flags < 8
             and state < len(STATES)
             and (size == 0 or (turn and HEADER.size <= size <= HEADER.size + MAX_TEXT))
             and (offset == NONE or (offset < size and offset % PAGE == 0))
@@ -63,14 +75,46 @@ class Page:
             size,
             offset,
             received,
+            prefix,
             STATES[state],
             bool(flags & 2),
             raw[STATUS.size : STATUS.size + n],
         )
 
 
+class Service(FolderService):
+    """Only this live attachment can retain a prefix of the outgoing W."""
+
+    pending = None
+
+    def buffer(self, row):
+        if not row.prefix:
+            self.pending = None
+            return bytearray()
+        if self.pending is not None and self.queried and not self.attempted:
+            turn, length, binding, data = self.pending
+            if (turn, length, binding, len(data)) == (
+                row.turn,
+                row.length,
+                self.binding,
+                row.prefix,
+            ):
+                return data
+        return None
+
+    def respond(self, row, request):
+        self.pending = None
+        if request:
+            return self.reply(request)
+        if row.prefix and self.queried and self.current():
+            # A page was handed out and never arrived. Abandon this
+            # transfer and ask for a fresh check. Never ask for it again.
+            return Frame(b"O", 0, 0, slot=0)
+        return Frame(b"X", self.binding)
+
+
 class Connection:
-    """All per-connection frame assembly ends when the connection does."""
+    """One authenticated connection. Storage authority lives in the service."""
 
     def __init__(self, monitor):
         self.monitor = monitor
@@ -95,11 +139,16 @@ class Connection:
     async def request(self, row, service):
         """Collect a whole request. Never deliver a prefix to the folder."""
         check(row.length and not row.received, "No pending request")
-        body = bytearray()
-        for offset in range(0, row.length, PAGE):
+        body = service.buffer(row)
+        if body is None:
+            return None
+        for offset in range(len(body), row.length, PAGE):
             if not service.current():
                 return None
-            page = await self.page(row.turn, offset, struct.pack("<Q", service.binding))
+            claim = struct.pack("<Q", service.binding)
+            if row.prefix and offset == row.prefix:
+                claim += b"NEXT" + checksum(body)
+            page = await self.page(row.turn, offset, claim)
             check(
                 (page.turn, page.length, page.received) == (row.turn, row.length, 0),
                 "Request changed during transfer",
@@ -108,6 +157,10 @@ class Connection:
                 return None  # The owner refused this attachment.
             check(page.offset == offset, "Unexpected request offset")
             body.extend(page.data)
+            if len(body) < row.length:
+                check(body[:1] == b"W" and page.state == "sent", "Unexpected prefix")
+                service.pending = row.turn, row.length, service.binding, body
+        service.pending = None
         op, slot, revision, size, number, binding = HEADER.unpack_from(body)
         data = bytes(body[HEADER.size :])
         request = Frame(op, binding, revision, number, data, slot)
@@ -137,7 +190,10 @@ class Connection:
             page = await self.page(
                 row.turn, PUSH + offset, raw[offset : offset + BLOCK]
             )
-            check(page.offset == NONE, "Unexpected request data in receipt")
+            check(
+                page.offset == NONE and not page.prefix,
+                "Unexpected request data in receipt",
+            )
             if offset + BLOCK >= len(raw):
                 check(
                     not page.received and (not page.length or page.turn > row.turn),
@@ -155,5 +211,5 @@ class Connection:
         if not row.length:
             return row
         request = await self.request(row, service)
-        reply = service.reply(request) if request else Frame(b"X", service.binding)
+        reply = service.respond(row, request)
         return await self.answer(row, reply, service)

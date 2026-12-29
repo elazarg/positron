@@ -14,7 +14,7 @@ application specific to this image. Only local keys can select a folder,
 confirm text, change the worker or leave the session. Use synthetic
 ASCII throughout. The link has authentication and no confidentiality.
 
-1. Drop the link during an incomplete message. Check that typing still
+1. Drop the link during an incomplete query. Check that typing still
    changes the visible draft and that reconnecting starts from a whole
    request. No text can pass before local confirmation.
 2. Select an empty Linux folder, confirm `sun`, then change the attachment.
@@ -41,3 +41,24 @@ and folders. No personal session data belongs in a recording.
 
 The next independent question is how the real two laptops behave.
 Guest success cannot answer it or qualify a portable release.
+
+## Follow-up after the first two cut sweeps
+
+The first implementation spent the write while preparing its header.
+Moving that decision to the first page removed four unresolved cuts
+on a three-byte note. The 4,096-byte run then exposed a second loss.
+If the link closes between two pages, both ends can still hold the
+same prefix of a single write.
+
+Predict the remaining failures from the frame sizes. A 15-byte header
+plus 4,096 bytes needs 46 pages of at most 90 bytes. At each of the
+45 interior boundaries, the same live attachment should be able to
+request the next page. Losing any one page after handoff should still
+leave the result open. Reject a missing or damaged prefix, a new
+attachment, and any attempt to repeat a page. Never carry a partial
+read answer across connections.
+
+Check both sides of every exchange against [these predictions](score.py).
+Then interrupt a 96-byte note between pages in the signed guest.
+Keep editing, change workers and reconnect. Expect a single copy of
+the original 96 bytes and the longer note on screen.

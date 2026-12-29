@@ -8,10 +8,10 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 from bench.input_lab.wire import FRAME
-from bench.keep_radio import build, controller, cuts, protocol, trial
-from bench.keep_radio.protocol import BLOCK, PAGE, PUSH, Connection
+from bench.keep_radio import build, controller, cuts, protocol, score, trial
+from bench.keep_radio.protocol import BLOCK, PAGE, PUSH, Connection, Service
 from bench.operator.note_folder import ObservedFolder
-from bench.portable_keep.service import HEADER, MAX_TEXT, Frame, Service
+from bench.portable_keep.service import HEADER, MAX_TEXT, Frame
 from tools import build_x86, kloc, portable
 
 
@@ -89,6 +89,11 @@ class Profile(unittest.TestCase):
             page(received=4112),
             page(state=8),
             page(flags=4),
+            page(length=100, received=PAGE, state=3, flags=8),
+            page(length=100, received=PAGE, state=4, flags=4),
+            page(length=100, received=PAGE, offset=0, state=3, flags=4),
+            page(length=100, received=PAGE - 1, state=3, flags=4),
+            page(length=PAGE, received=PAGE, state=3, flags=4),
         ):
             with self.assertRaises(ValueError):
                 protocol.Page.parse(raw)
@@ -143,6 +148,10 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
             [row["cut"] for row in sweep["cuts"] if row["final"] != "verified"],
             [(8, "after")],
         )
+        self.assertEqual(score.replay(sweep), {"verified": 25, "uncertain": 1})
+        sweep["cuts"][-1]["reads"] += 1
+        with self.assertRaisesRegex(ValueError, "Unexpected outcome"):
+            score.replay(sweep)
 
     async def test_controller_reauthenticates_without_repeating_publication(self):
         radio = AsyncMock()
@@ -227,6 +236,98 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await self.link.poll()).length)
         self.assertEqual(self.folder.puts, [1])
         self.assertEqual(self.folder.read(1), data)
+
+    async def cut_before_next_page(self, side="before"):
+        monitor = self.link.monitor
+        # Poll, pull the next page, then interrupt the following pull.
+        monitor.cut = len(monitor.wire) + 3, side
+        with self.assertRaises(cuts.Cut):
+            await self.link.serve(self.service)
+        self.reconnect()
+        self.assertFalse(self.folder.puts)
+        return await self.link.poll()
+
+    async def test_resume_each_page_through_multiple_reconnects(self):
+        data = b"abc" * 111
+        await self.confirm(data)
+        for i in (1, 2, 3):
+            row = await self.cut_before_next_page()
+            self.assertEqual(row.prefix, i * PAGE)
+            self.assertEqual(len(self.service.pending[-1]), row.prefix)
+            self.assertTrue(self.key(14))
+        self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertIsNone(self.service.pending)
+        self.assertEqual((await self.link.serve(self.service)).state, "verified")
+        self.assertEqual(
+            (self.link.monitor.disclosures, self.link.monitor.sent),
+            (1, len(data) + HEADER.size),
+        )
+        self.assertEqual(self.folder.puts, [1])
+        self.assertEqual(self.folder.read(1), data)
+
+    async def test_missing_page_cannot_be_requested_again(self):
+        await self.confirm(b"abc" * 111)
+        row = await self.cut_before_next_page("after")
+        self.assertEqual(row.prefix, 2 * PAGE)
+        self.assertEqual(len(self.service.pending[-1]), PAGE)
+        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertIsNone(self.service.pending)
+        self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertEqual(self.link.monitor.sent, 2 * PAGE)
+        self.assertFalse(self.folder.puts)
+
+    async def test_corrupt_prefix_cannot_collect_a_suffix(self):
+        await self.confirm(b"abc" * 111)
+        await self.cut_before_next_page()
+        self.service.pending[-1][-1] ^= 1
+        with self.assertRaises(ConnectionError):
+            await self.link.serve(self.service)
+        self.assertEqual(self.link.monitor.sent, PAGE)
+        self.reconnect()
+        self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertFalse(self.folder.puts)
+
+    async def test_partial_write_refuses_read_data_and_receipts(self):
+        for fake in (
+            Frame(b"D", self.binding, number=1, data=b"abc" * 111),
+            Frame(b"A", self.binding),
+        ):
+            with self.subTest(fake.op):
+                self.link = Connection(cuts.Local(self.efi))
+                await self.confirm(b"abc" * 111)
+                row = await self.cut_before_next_page()
+                with self.assertRaises(ConnectionError):
+                    await self.link.page(row.turn, PUSH, fake.encode()[:BLOCK])
+                self.assertEqual((await self.link.poll()).state, "uncertain")
+                self.reconnect()
+                self.assertEqual((await self.link.serve(self.service)).state, "reading")
+                self.assertEqual(
+                    (await self.link.serve(self.service)).state, "uncertain"
+                )
+                self.assertFalse(self.folder.puts)
+
+    async def test_new_service_cannot_continue_on_the_same_directory(self):
+        await self.confirm(b"abc" * 111)
+        await self.cut_before_next_page()
+        other = Service(self.folder)
+        blocked = await self.link.serve(other)
+        self.assertTrue(blocked.changed)
+        self.assertFalse(other.pending or other.attempted or self.folder.puts)
+        self.assertEqual(self.link.monitor.sent, PAGE)
+
+    async def test_a_second_page_changes_the_interruption_boundary(self):
+        for size in (PAGE - HEADER.size, PAGE - HEADER.size + 1):
+            result = await cuts.sweep(self.efi, size)
+            score.replay(result)
+            missed = [
+                row["cut"] for row in result["cuts"] if row["final"] == "uncertain"
+            ]
+            expected = [(8, "after")]
+            if size + HEADER.size > PAGE:
+                expected.append((9, "after"))
+            self.assertEqual(missed, expected)
 
     async def test_wrong_attachment_never_pulls_a_write_page(self):
         await self.confirm()

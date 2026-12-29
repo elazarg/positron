@@ -13,7 +13,10 @@ static u64 attachment(const u8 *p) {
     for (unsigned i = 0; i < 8; ++i) id |= (u64)p[i] << (8 * i);
     return id;
 }
-static void clear(struct mailbox *m) { m->length = m->sent = m->received = m->expected = 0; }
+static void clear(struct mailbox *m) {
+    m->length = m->sent = m->received = m->expected = 0;
+    m->resuming = 0;
+}
 static void withdraw(struct mailbox *m) {
     clear(m);
     unavailable(&m->owner);
@@ -43,9 +46,18 @@ static void refresh(struct mailbox *m) {
     } else if (state == SELECTED || state == QUEUED || state == UNCERTAIN)
         issue(m, 'Q');
 }
+static int partial_write(const struct mailbox *m) {
+    return m->owner.state == SENT && m->sent && m->sent < m->length && !m->received;
+}
 void link_event(struct mailbox *m, int online) {
-    withdraw(m);
     m->online = online;
+    /* This is still the same immutable outbound request. Preserve its
+     * cursor, never an incoming answer or a second chance at a page. */
+    if (partial_write(m)) {
+        m->resuming = 1;
+        return;
+    }
+    withdraw(m);
     if (online) refresh(m);
 }
 
@@ -81,6 +93,22 @@ static void advance(struct mailbox *m) {
     if (p.step == CHECK && accept(k, p)) issue(m, 'R');
 }
 
+static u8 outgoing(const struct mailbox *m, unsigned at) {
+    return at < HEADER ? m->request[at] : (u8)m->owner.snapshot.text[at - HEADER];
+}
+
+/* The parent has authenticated the request. A checksum catches a
+ * damaged or mixed prefix in the controller's assembly buffer. */
+static int continuation(const struct mailbox *m, const u8 *p) {
+    if (p[0] != 'N' || p[1] != 'E' || p[2] != 'X' || p[3] != 'T') return 0;
+    unsigned crc = ~0u;
+    for (unsigned i = 0; i < m->sent; ++i) {
+        crc ^= outgoing(m, i);
+        for (int j = 0; j < 8; ++j) crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320u : 0);
+    }
+    return ~crc == (short_field(p + 4) | short_field(p + 6) << 16);
+}
+
 static int pull(struct mailbox *m, u8 *out) {
     if (!m->sent && m->request[0] == 'W') {
         /* Ask the current worker. Record possible publication immediately
@@ -88,10 +116,8 @@ static int pull(struct mailbox *m, u8 *out) {
         struct proposal p = propose(&m->owner);
         if (p.step != PUT || !accept(&m->owner, p)) return 0;
     }
-    for (unsigned i = 0; i < PAGE && m->sent < m->length; ++i) {
-        unsigned at = m->sent++;
-        out[i] = at < HEADER ? m->request[at] : (u8)m->owner.snapshot.text[at - HEADER];
-    }
+    m->resuming = 0;
+    for (unsigned i = 0; i < PAGE && m->sent < m->length; ++i) out[i] = outgoing(m, m->sent++);
     return 1;
 }
 
@@ -107,13 +133,14 @@ static int complete(struct mailbox *m) {
         withdraw(m);
         return 1;
     }
-    if (m->sent != m->length) return 0;
-    clear(m);
-    if (op == 'W' && *p == 'O' && !id && !p[1] && !p[2] && !n && !number) {
+    /* No matching prefix, or publication failed with an unknown effect. */
+    if (op == 'W' && k->state == SENT && *p == 'O' && !id && !p[1] && !p[2] && !n && !number) {
         withdraw(m);
         refresh(m);
         return 1;
     }
+    if (m->sent != m->length) return 0;
+    clear(m);
     if (!id || p[1] != 1 || (op != 'H' && id != m->binding)) return 0;
     if ((op == 'H' || op == 'Q') && *p == 'O' && !n && !number && p[2] <= 1) {
         if (op == 'H') m->binding = id;
@@ -138,6 +165,7 @@ static int push(struct mailbox *m, unsigned offset, const u8 *data) {
     if (offset != m->received) return 0;
     if (!offset) {
         m->expected = HEADER + short_field(data + 3);
+        if (m->sent != m->length && m->expected != HEADER) return 0;
         if (m->expected > sizeof(m->reply)) return 0;
     }
     for (unsigned i = 0; i < BLOCK; ++i) {
@@ -157,7 +185,7 @@ void exchange_page(struct mailbox *m, u32 turn, u32 pos, const u8 data[BLOCK], u
     int rejected = 0;
     if (!turn) {
         if (pos != 1) rejected = 1;
-    } else if (turn != m->turn || !m->length)
+    } else if (!m->online || turn != m->turn || !m->length)
         rejected = 1;
     else if (pos >= PUSH) {
         if (!push(m, pos - PUSH, data)) {
@@ -167,7 +195,11 @@ void exchange_page(struct mailbox *m, u32 turn, u32 pos, const u8 data[BLOCK], u
     } else if (pos != m->sent || pos >= m->length || m->received)
         rejected = 1;
     else if (m->request[0] == 'H' || attachment(data) == m->binding) {
-        if (pull(m, out + BLOCK))
+        if (m->resuming && !continuation(m, data + 8)) {
+            rejected = 1;
+            withdraw(m);
+            refresh(m);
+        } else if (pull(m, out + BLOCK))
             offset = pos;
         else {
             rejected = 1;
@@ -185,4 +217,8 @@ void exchange_page(struct mailbox *m, u32 turn, u32 pos, const u8 data[BLOCK], u
     put_short(out + 12, m->received);
     out[14] = m->owner.state;
     out[15] = rejected | (m->changed << 1);
+    if (!turn && m->resuming) {
+        out[15] |= 4;
+        put_short(out + 12, m->sent);
+    }
 }

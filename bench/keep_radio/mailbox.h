@@ -10,7 +10,7 @@ struct mailbox {
     struct keep owner;
     u64 binding;
     u32 turn, number, length, sent, received, expected;
-    int online, changed;
+    int online, changed, resuming;
     u8 request[HEADER], reply[HEADER + MAX_TEXT];
 };
 void link_event(struct mailbox *, int);
