@@ -1,0 +1,130 @@
+{
+  "bands": [
+    {
+      "through_bytes": 512,
+      "all": {
+        "priors": 511,
+        "first": 5,
+        "fallbacks": 16,
+        "predictions": 161
+      },
+      "adapter": {
+        "priors": 12,
+        "first": 4,
+        "fallbacks": 7,
+        "predictions": 12
+      }
+    },
+    {
+      "through_bytes": 1024,
+      "all": {
+        "priors": 511,
+        "first": 4,
+        "fallbacks": 8,
+        "predictions": 53
+      },
+      "adapter": {
+        "priors": 12,
+        "first": 3,
+        "fallbacks": 5,
+        "predictions": 9
+      }
+    },
+    {
+      "through_bytes": 1536,
+      "all": {
+        "priors": 511,
+        "first": 4,
+        "fallbacks": 8,
+        "predictions": 53
+      },
+      "adapter": {
+        "priors": 12,
+        "first": 3,
+        "fallbacks": 5,
+        "predictions": 9
+      }
+    },
+    {
+      "through_bytes": 2048,
+      "all": {
+        "priors": 511,
+        "first": 3,
+        "fallbacks": 4,
+        "predictions": 17
+      },
+      "adapter": {
+        "priors": 11,
+        "first": 2,
+        "fallbacks": 3,
+        "predictions": 6
+      }
+    },
+    {
+      "through_bytes": 2560,
+      "all": {
+        "priors": 511,
+        "first": 4,
+        "fallbacks": 8,
+        "predictions": 53
+      },
+      "adapter": {
+        "priors": 12,
+        "first": 3,
+        "fallbacks": 5,
+        "predictions": 9
+      }
+    },
+    {
+      "through_bytes": 3072,
+      "all": {
+        "priors": 511,
+        "first": 3,
+        "fallbacks": 4,
+        "predictions": 17
+      },
+      "adapter": {
+        "priors": 12,
+        "first": 2,
+        "fallbacks": 3,
+        "predictions": 6
+      }
+    },
+    {
+      "through_bytes": 3584,
+      "all": {
+        "priors": 511,
+        "first": 3,
+        "fallbacks": 4,
+        "predictions": 17
+      },
+      "adapter": {
+        "priors": 11,
+        "first": 2,
+        "fallbacks": 3,
+        "predictions": 6
+      }
+    },
+    {
+      "through_bytes": 4096,
+      "all": {
+        "priors": 511,
+        "first": 2,
+        "fallbacks": 2,
+        "predictions": 5
+      },
+      "adapter": {
+        "priors": 10,
+        "first": 1,
+        "fallbacks": 1,
+        "predictions": 3
+      }
+    }
+  ],
+  "all_sizes": {
+    "priors": 511,
+    "first": 5,
+    "fallbacks": 16,
+    "predictions": 276
+  }
+}

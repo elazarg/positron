@@ -158,6 +158,8 @@ It follows rejections in the current check and retains the charged
 successors for a repeat check of that revision. An uncharged result
 stops the check. An incompatible reply or worker failure discards
 the method. See [read permissions and limits](../readback/README.md#use-the-revision-itself).
+The [recorded table](../results/CONTROL-LANGUAGE.md#what-a-replacement-reader-needs)
+compares both tests with the earlier guest decisions.
 
 ### Compare labels
 

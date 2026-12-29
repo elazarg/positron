@@ -65,6 +65,66 @@ A free slot yielded `append`. A full folder yielded `wait`. The actual
 [planner](../../harness/keep.py) observes capacity again. Keep that
 check and the underlying observations.
 
+## What a replacement reader needs
+
+Suppose the [resident planner](../readback/README.md#use-the-revision-itself)
+wants a 512-byte transfer to check three bytes of text. Consider three
+reasons for proposing that transfer on the same attachment.
+
+| Evidence available before the read | First span | Further spans on successive refusals | Could the bytes arrive without a storage charge? |
+| --- | ---: | --- | --- |
+| No alignment declaration | 512 | 1,024, 2,048, 4,096 | Yes |
+| A declaration of 512-byte alignment | 512 | None | Yes |
+| A retained 512-byte method after a charged read | 512 | None | No, within this family |
+
+Passing only the first command loses the recovery decision. Passing
+the complete sequence still loses the distinction between an expected
+failure and a contradiction. In both cases the real reader withholds
+uncharged bytes. A positive prediction alone cannot verify the text.
+
+At clean commit `1b8c28a7` we ran the [same Rust function](../../workloads/reflex-lab/examples/readback/plan.rs)
+on the host. A belief here is a nonempty subset of nine possible
+machines, represented by a nine-bit mask. We exported the [4,088
+decisions](control-language/1b8c28a7/decisions.csv) for 511 masks and
+eight size intervals. Every alignment produces a constant span within
+each 512-byte interval. A separate [Python enumeration](../control_language/reads.py)
+checked each alignment and all three successor masks. All 164 reads in
+the earlier [72 guest model cases](readback/210e97df/trial.json) agreed
+on the requested span and the three successors.
+
+The [counts](control-language/1b8c28a7/summary.json) below restrict
+the inputs to masks the current adapter can actually give the planner.
+We start with the possible declarations, follow refusals and allow a
+successful method to be used again on the same revision. Each column
+counts distinct answers among those beliefs.
+
+| Bytes in revision | Beliefs | Next span | Full sequence | Sequence with possible replies at each step |
+| --- | ---: | ---: | ---: | ---: |
+| 1–512 | 12 | 4 | 7 | 12 |
+| 513–1,024 | 12 | 3 | 5 | 9 |
+| 1,025–1,536 | 12 | 3 | 5 | 9 |
+| 1,537–2,048 | 11 | 2 | 3 | 6 |
+| 2,049–2,560 | 12 | 3 | 5 | 9 |
+| 2,561–3,072 | 12 | 2 | 3 | 6 |
+| 3,073–3,584 | 11 | 2 | 3 | 6 |
+| 3,585–4,096 | 10 | 1 | 1 | 3 |
+
+For a separate question, let a worker receive **any** of the 511
+masks and ask about each size independently. A single description
+usable across sizes needs five distinct answers for the next span
+(including stop), 16 for the sequences and 276 for the sequences
+with predictions. The four bits for machines capable of a charged read
+already determine the sequences. Each successive rejection eliminates
+the machines that would have accepted the previous span.
+
+Even the last question only asks which replies are possible. It does
+not ask which machines survive each reply. Yet 276 possibilities
+already require nine bits in a fixed-width field. **Keep the original
+mask for that interface.** A worker answering a narrower question
+can receive a shorter view. This bound depends on the supplied
+machine family and the questions. It says nothing about arbitrary
+firmware, likelihoods, actual RAM saved or read grants across revisions.
+
 ## Reproduce
 
 Run from the project root. The first comparison includes all rows,
@@ -78,6 +138,17 @@ python3 -m bench.control_language.scope --record "$out/histories.jsonl" >"$out/s
 cmp "$out/histories.jsonl" "$data/histories.jsonl"
 cmp "$out/summary.json" "$data/summary.json"
 python3 -m unittest tests.test_control_scope tests.test_control_language_evidence
+```
+
+For the read decisions use the pinned Rust toolchain. The second
+command checks the archived table without a compiler or guest.
+
+```sh
+data=bench/results/control-language/1b8c28a7
+python3 -m bench.control_language.reads "$data/decisions.csv"
+cargo run --quiet --locked --manifest-path workloads/reflex-lab/Cargo.toml \
+  --example readback -- --decisions | cmp - "$data/decisions.csv"
+python3 -m unittest tests.test_control_reads
 ```
 
 The [examples](../control_language/README.md#hide-a-fact) let you
