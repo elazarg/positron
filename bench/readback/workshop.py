@@ -171,6 +171,11 @@ class Workers:
         self.started = True
         return resident
 
+    def retire(self):
+        # A timed-out VM may still be running. Release this private QEMU
+        # instance even if the interruption happened during preparation.
+        self.port.inner.close()
+
     def measurement(self):
         if self.started and self.machine.running:
             try:
@@ -187,7 +192,8 @@ def workshop(work):
     checker = guest.build_checker("readback")
     path = str(work / "gate.jsonl")
     with Transcript(path, meta={"experiment": "workspace-readback"}) as log:
-        raw = GatePortRig(GatePortConfig(kernel=str(guest.GATE)))
+        # Local QEMU only. Bound each gate reply, including withdrawal.
+        raw = GatePortRig(GatePortConfig(kernel=str(guest.GATE), timeout=2.0))
         port = TranscribingRig(raw, log)
         try:
             workers = Workers(port, checker)

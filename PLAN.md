@@ -150,8 +150,10 @@ matched all 25 learned disk reads and saved 44 probes. The
 uses a declaration when available. Otherwise the permitted read itself
 can test an alignment. [Stopping the RV64 guest](bench/results/READBACK.md#when-the-reader-disappears)
 between checks preserved the read method. Stopping it during a check
-left the result unknown until a new guest checked a fresh read. The
-editor and Linux service stayed up. The physical workspace still
+left the result unknown until a new guest checked a fresh read.
+The [recovery test](bench/readback/README.md#replace-the-read-guest)
+also pauses the virtual CPUs while the process stays alive. The
+editor and Linux service must stay up. The physical workspace still
 needs a transport between machines.
 
 ### How the pieces fit

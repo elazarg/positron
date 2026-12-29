@@ -1,4 +1,4 @@
-/* Optional comparison. The resident never receives this contract. */
+/* The adapter can use a declaration to limit possible read alignments. */
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <stdio.h>

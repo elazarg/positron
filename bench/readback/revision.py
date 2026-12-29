@@ -88,9 +88,17 @@ class CheckedFolder(Folder):
                 lambda span: self._read(number, span),
                 self.last["reads"],
             )
-        except (subprocess.SubprocessError, RuntimeError, VerbError, RigClosed) as exc:
+        except (
+            RigClosed,
+            TimeoutError,
+            subprocess.SubprocessError,
+            RuntimeError,
+            VerbError,
+        ) as exc:
             # A successful transfer can still lose the decision that follows it.
             self.last["worker_error"] = type(exc).__name__
+            if isinstance(exc, (RigClosed, TimeoutError)):
+                self.fresh.retire()
             raise OSError("Read worker unavailable") from exc
         self.last["forwarded"] = True
         self.prior = live

@@ -90,8 +90,60 @@ The [workshop](workshop.py) starts the replacement on demand. It
 reloads the planner and compares the clock, cell protection registers,
 checker digest and on-disk gate digest with the initial setup. Look
 for `generations` in each run. The stack sample, when present, is
-from the last process. Replacing the editor, restarting the Linux
-service, a hung worker and power failure are outside these tests.
+from the last process.
+
+The twelve-boot recording stops the process. A separate regression
+also pauses its virtual CPUs after a transfer. The process is still
+alive, so checking for exit alone would keep returning to a silent
+guest. The service discards the guest and the retained method on a
+lost gate or a timeout. The next check starts a replacement and
+requires another transfer. Each gate reply has a two-second budget,
+including commands to erase the handler. The entire operation can
+take longer. No timeout grants another write.
+
+```sh
+python3 -m unittest tests.test_storage_read.Revision.test_replace_the_whole_rv64_guest
+```
+
+The regression uses a real RV64 guest and supplies the reading of
+three bytes with a 512-byte charge. It verifies both that the failed
+reply has no data and that recovery performs a new read. Replacing
+the editor, restarting the Linux service, a blocked host filesystem
+call and power failure are outside these tests.
+
+### Try a pause in the editor
+
+On a Linux disk that passes the [ordinary storage check](../portable_keep/README.md#require-a-storage-read),
+run this example after building the gate and reflex lab. The temporary
+test hook pauses only the private read guest, after the first charged
+transfer and before the completion check. It lasts for this process.
+
+```sh
+folder=$(mktemp -d "$HOME/positron-pause.XXXXXXXX")
+python3 - "$folder" <<'PY'
+import sys
+from unittest.mock import patch
+from bench.readback.revision import CheckedFolder
+from harness.worlds import portable
+
+read = CheckedFolder._read
+
+def pause_first(folder, number, span):
+    result = read(folder, number, span)
+    if folder.fresh.generation == 1 and result.charge == span:
+        folder.fresh.machine.qmp.execute("stop")
+    return result
+
+with patch.object(CheckedFolder, "_read", pause_first):
+    raise SystemExit(portable.main(["--keep-in", sys.argv[1], "--require-storage-read"]))
+PY
+cat "$folder/positron-00000001.txt"
+```
+
+Use **Esc**, type `violet`, press **F2** and **F3**, then type `sky`.
+Wait for **Result unknown**. Press **F5**. Look for **Earlier revision
+verified** with `violetsky` still on screen. Close the window. Only
+`violet` should be in the numbered file.
 
 ## What to look for
 

@@ -65,11 +65,14 @@ class Option(unittest.TestCase):
                 self.assertEqual(peer.reply(read).op, b"N")
             self.assertIsNone(folder.prior)
             folder.fresh.assert_called_once()
+            folder.fresh.retire.assert_called_once()
+            folder.fresh.reset_mock()
             with patch(
                 "bench.readback.linux.declared",
                 side_effect=subprocess.TimeoutExpired("helper", 2),
             ):
                 self.assertEqual(peer.reply(read).op, b"N")
+            folder.fresh.retire.assert_not_called()
             self.assertEqual(peer.reply(write).op, b"X")
             self.assertEqual(os.listdir(folder.fd), [folder.filename(1)])
 
@@ -206,19 +209,39 @@ class Revision(unittest.TestCase):
             self.assertEqual(folder.last["source"], "retained")
             self.assertEqual(declaration.call_count, 1)
 
-            def interrupt(number, span):
-                self.fresh.machine.stop()
-                return sample
+            def pause():
+                machine = self.fresh.machine
+                machine.qmp.execute("stop")
+                self.assertEqual(
+                    machine.qmp.execute("query-status")["status"], "paused"
+                )
+                self.assertTrue(machine.running)
 
-            folder._read = Mock(side_effect=interrupt)
-            self.assertEqual(check(3).op, b"N")
-            self.assertIsNone(folder.prior)
-            self.assertFalse(self.fresh.machine.running)
-            self.assertEqual(folder.last["worker_error"], "RigClosed")
-            folder._read = Mock(return_value=sample)
-            self.assertEqual(check(4).data, b"sun")
-            self.assertEqual(self.fresh.generation, original + 2)
-            self.assertEqual(declaration.call_count, 2)
+            def interrupted_check(n, stop):
+                before = self.fresh.machine
+                generation = self.fresh.generation
+                calls = declaration.call_count
+
+                def interrupt(number, span):
+                    stop()
+                    return sample
+
+                folder._read = Mock(side_effect=interrupt)
+                response = check(n)
+                self.assertEqual((response.op, response.data), (b"N", b""))
+                self.assertIsNone(folder.prior)
+                self.assertFalse(before.running)
+                self.assertEqual(folder.last["worker_error"], "RigClosed")
+                self.assertEqual(folder.last["reads"][0]["charged"], 512)
+                self.assertEqual(self.fresh.generation, generation)
+                folder._read = Mock(return_value=sample)
+                self.assertEqual(check(n + 1).data, b"sun")
+                folder._read.assert_called_once_with(1, 512)
+                self.assertEqual(self.fresh.generation, generation + 1)
+                self.assertEqual(declaration.call_count, calls + 1)
+
+            interrupted_check(3, self.fresh.machine.stop)
+            interrupted_check(5, pause)
             self.assertEqual(folder.puts, [1])
             self.assertEqual(peer.reply(write).op, b"X")
             score.replay_live(folder.attempts, 3)

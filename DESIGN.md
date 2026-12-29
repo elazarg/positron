@@ -2416,6 +2416,14 @@ attempt within the same read grant. A missing observation leaves the
 result open. Extending this strategy to a write or to a device that
 consumes input on a read would require a new argument about its effects.
 
+Silence leaves both the cause and the result unresolved. The folder
+service can still retire a silent read guest because the service owns
+that VM and the VM has no authority to publish a revision. A timeout
+discards the method for this attachment. A subsequent check starts
+with a new guest and obtains fresh evidence. This recovery depends on
+the editor and the folder service retaining the original request and
+the fact that the write was already issued.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a
