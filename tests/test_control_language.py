@@ -87,7 +87,7 @@ class Language(unittest.TestCase):
         self.assertEqual(len(counts), 456)
         self.assertEqual(set(counts.values()), {6})
         report = score.score(
-            (mode, q, {"scores": [2, 1], "tokens": 100, "us": 200})
+            (mode, q, {"scores": [2, 1], "tokens": 100, "reused": 0, "us": 200})
             for group in groups
             for mode, q in group
         )
@@ -98,6 +98,42 @@ class Language(unittest.TestCase):
                     (row["unsupported"], row["unnecessary_holds"]), (38, 38)
                 )
                 self.assertEqual(row["robust"], [])
+        for row in report["exploratory"].values():
+            self.assertEqual(row["preferred_A"], 152)
+            self.assertEqual(row["changed_on_swap"], 76)
+            self.assertEqual(row["margin_unchanged"], 76)
+            self.assertEqual(row["margin_moved_toward_expected"], 0)
+            self.assertEqual(
+                row["both_orders"],
+                {
+                    "correct": 38,
+                    "unsupported": 0,
+                    "unnecessary_holds": 38,
+                    "robust": [],
+                },
+            )
+
+    def test_weak_sensitivity_under_a_strong_letter_preference(self):
+        # Always choose A. A smaller contribution supports the right action
+        # in every presentation. Summing the two aligned margins recovers it.
+        groups = list(prompt.blocks())[:2]
+        margins = {}
+        for group in groups:
+            for method, q in group:
+                if method == "whole" and q.names == "role":
+                    bias = -2 if q.actions_reversed else 2
+                    margins[q] = bias + (1 if q.decision.proceed else -1)
+        row = score.sensitivity(margins)
+        self.assertEqual(row["preferred_A"], 8)
+        self.assertEqual(row["comparisons"], 4)
+        self.assertEqual(row["changed_on_swap"], 4)
+        self.assertEqual(row["margin_moved_toward_expected"], 4)
+        self.assertEqual(row["both_orders"]["robust"], ["publication/issue"])
+        reversed_scores = score.sensitivity({q: -v for q, v in margins.items()})
+        self.assertEqual(reversed_scores["margin_moved_toward_expected"], 0)
+        self.assertEqual(reversed_scores["both_orders"]["correct"], 0)
+        self.assertEqual(reversed_scores["both_orders"]["unsupported"], 2)
+        self.assertEqual(reversed_scores["both_orders"]["unnecessary_holds"], 2)
 
     def test_run_block_and_replay_reject_invalid_evidence(self):
         blocks = prompt.blocks()
@@ -144,9 +180,22 @@ class Language(unittest.TestCase):
                 (path / "run.json").write_text(json.dumps(report))
                 return score.replay(path)
 
+            report_scores = replay()
             self.assertEqual(
-                replay()["decisions"]["split"]["role"]["robust"], ["publication/issue"]
+                report_scores["decisions"]["split"]["role"]["robust"],
+                ["publication/issue"],
             )
+            self.assertEqual(
+                report_scores["cost"]["reuse"],
+                {
+                    "questions": 24,
+                    "hits": 22,
+                    "tokens_processed": 24 * 20 - 22 * 5,
+                    "us": 48,
+                    "median_ms": 0.002,
+                },
+            )
+            self.assertEqual(report_scores["changes"]["comparisons"], 24)
             rows[-1]["reused"] = 6
             with self.assertRaisesRegex(ValueError, "Invalid reuse"):
                 replay()

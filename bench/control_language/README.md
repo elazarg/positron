@@ -179,6 +179,27 @@ against split. Test whether reuse saves time without changing the
 split decisions. Reversed runs check order sensitivity and do not add
 new questions. No timing threshold grants permission to act.
 
+### Check for answer order effects
+
+The [replay](score.py) also reports an exploratory check added after
+seeing a preference for A in the first three blocks. Its inputs are
+the first fresh whole evaluations. The comparison above remains fixed.
+
+* Count how often A scores higher. Swap the two options while holding
+  the evidence fixed and count how often the chosen action changes.
+* Hold both orders fixed and change one fact. Count how often the
+  score for proceeding minus the score for holding is higher in the
+  case that permits proceeding. A change in that direction can fall
+  short of changing the answer.
+* Sum those differences across both option orders for one case.
+  Recommend proceeding if the sum is positive. A fixed additive
+  preference for one letter cancels. This costs two evaluations.
+  Report these 76 decisions separately, including pairs correct on
+  both sides in both field orders.
+
+The replay also totals warm time and tokens actually decoded by each
+method over both passes. Every prompt is still tokenized in full.
+
 ### Reproduce the CPU trial
 
 Use the [pinned Linux build and weights](../operator/E3_LOCAL.md#rebuild-the-development-setup).
