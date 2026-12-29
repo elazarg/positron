@@ -1,6 +1,8 @@
 """Cross-check the anonymous controller experiment against a clocked device."""
 
 import csv
+import io
+import json
 import os
 import shutil
 import subprocess
@@ -8,9 +10,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from bench.reflex_lab import audit, controllers, device, guest
+from bench.reflex_lab import audit, controllers, device, guest, score
 from bench.reflex_lab.__main__ import experiment
 from bench.reflex_lab.controllers import CHALLENGES, FAMILY, Controller, probe
+
+RESULTS = guest.ROOT / "bench/results/reflex-lab/discover-cff16fec"
 
 
 def transitions(table):
@@ -31,6 +35,20 @@ class ControllerDiscovery(unittest.TestCase):
         self.assertEqual(dev.tick(2), 0)
         self.assertEqual(dev.tick(None), 1)
         self.assertEqual(dev.service(), [2])
+
+    def test_observing_after_the_read_distinguishes_the_two_slots(self):
+        # Post-run diagnostic only. Neither planner had this experiment.
+        for spec, expected in ((FAMILY[44], [1, 1]), (CHALLENGES["mute"], [1, 0])):
+            observations = []
+            for read in (False, True):
+                peer = Controller(spec)
+                peer.tick(0)
+                self.assertEqual(peer.tick(1), 1)
+                if read:
+                    self.assertEqual(peer.service(), [0])
+                observations.append(peer.tick(None))
+                self.assertEqual(peer.service(), [1])
+            self.assertEqual(observations, expected)
 
     def test_arrival_precedes_read_and_zero_is_a_real_tag_in_a_stream(self):
         for spec, batch in (
@@ -130,6 +148,7 @@ class ControllerDiscovery(unittest.TestCase):
             cwd=guest.ROOT,
             text=True,
         )
+        self.assertEqual(output, (RESULTS / "host.csv").read_text())
         actual = list(csv.DictReader(output.splitlines()))
         expected = [
             {k: str(v) for k, v in r.items() if k != "survivors"}
@@ -137,6 +156,53 @@ class ControllerDiscovery(unittest.TestCase):
             if r["policy"] != "fixed"
         ]
         self.assertEqual(actual, expected)
+
+    def test_recorded_trials_and_all_host_controls(self):
+        run = json.loads((RESULTS / "run.json").read_text())
+        out = io.StringIO()
+        score.write(run, out)
+        self.assertEqual(out.getvalue(), (RESULTS / "comparison.csv").read_text())
+        curves = {
+            (r["slack"], r["policy"]): r
+            for r in run["audit"]["curves"]
+            if r["budget"] == 4
+        }
+        for r in csv.DictReader(out.getvalue().splitlines()):
+            if r["policy"] != "wire":
+                self.assertEqual(
+                    int(r["unsafe"])
+                    + int(r["fixture_failed"])
+                    + int(r["pattern_failed"]),
+                    0,
+                )
+            reference = curves.get((int(r["slack"]), r["policy"]))
+            if reference:
+                for key in ("probes", "survivors", "services"):
+                    self.assertEqual(int(r[key]), reference[key])
+        for r in run["trials"]:
+            if r["controller"] == "mute" and r["policy"] == "task":
+                self.assertEqual(r["native"]["missed"], [1, 4, 10, 15])
+                self.assertNotIn("events", r["native"])
+                self.assertIsNotNone(r["replay"]["first_failure"])
+            if isinstance(r["controller"], int):
+                self.assertGreater(r["selection"]["live"].bit_count(), 1)
+
+    def test_reject_tampered_observations_and_lost_history(self):
+        for defect in ("probes", "history", "service", "duplicate"):
+            with self.subTest(defect=defect):
+                run = json.loads((RESULTS / "run.json").read_text())
+                trial = run["trials"][0]
+                if defect == "probes":
+                    trial["selection"]["probes"][0][1] ^= 1
+                elif defect == "history":
+                    table = trial["selection"]["table"]
+                    run["programs"][str(table)]["transitions"][0][1] ^= 1
+                elif defect == "service":
+                    trial["native"]["delivered"][0][1] += 1
+                else:
+                    run["trials"][1] = trial
+                with self.assertRaises(ValueError):
+                    score.check_trials(run)
 
     @unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
     @unittest.skipUnless(

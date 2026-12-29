@@ -83,7 +83,10 @@ delivery. A [separate comparison](bench/results/REFLEX-LAB.md#which-mistakes-did
 found a bug that appeared only when two fields changed together.
 In the [queue and slot demo](workloads/reflex-lab/README.md#which-machine-differences-matter)
 the resident chooses what to ask an unfamiliar controller. Changing
-only the deadline can change which questions it asks.
+only the deadline changes which questions it asks. [All 64 modeled
+controllers](bench/results/CONTROLLER-DISCOVERY.md) worked under both
+deadlines while their identities remained ambiguous. A device that
+went silent after a read fooled calibration and lost four reports.
 These experiments use QEMU and synthetic input, separate from portable UEFI.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**

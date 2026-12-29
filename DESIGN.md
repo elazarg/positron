@@ -2336,6 +2336,25 @@ reset between experiments, reliable observations and an unchanging
 controller. The selected 56-byte handler retains two notification bits.
 It needs neither the model family nor the planner while serving input.
 
+An observation can depend on the operator's last action. In the
+[muted slot trial](bench/results/CONTROLLER-DISCOVERY.md#when-the-act-of-reading-changes-the-wire)
+reading a packet suppressed the next notification. The calibration
+interface always reset after a read. Every experiment it allowed gave
+the same answer on an ordinary slot. A consistent belief can therefore
+exclude the real machine from the start. The experiments a simulator
+can propose and the observations a real adapter can return both limit
+what the operator can learn.
+
+There is no need to nest a whole simulator for each outside actor.
+Give the rehearsal a way to predict what that actor might do next and
+what would become visible. A queue needs a few state variables. For a
+person, silence after a prompt might mean they are busy, they missed it
+or they want to leave the task alone. If keeping a draft works in all
+three cases, the operator can keep it while the reason remains unknown.
+Sending the draft still requires permission. A prediction of the user's
+response supplies no such permission. The trial above models firmware
+only, with deterministic replies. It makes no test of human behavior.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

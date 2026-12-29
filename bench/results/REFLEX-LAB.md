@@ -8,7 +8,9 @@ gestures, three ended in refusal and two exposed a wrong prediction
 after the trial had passed review.** The external readiness guard
 blocked both early reads. A [later trial](#keeping-a-late-report-pending)
 kept the third report pending and revised its timer without replaying
-the first two reports.
+the first two reports. The [controller discovery trial](CONTROLLER-DISCOVERY.md)
+then removed the assumption that a pending report would wait for
+the reader. A second packet could replace it.
 
 [Run one case or repeat the measurements](../../workloads/reflex-lab/README.md)
 with `./positron bench reflex-lab --profile drift --trace` after building.

@@ -121,13 +121,17 @@ worst-case number of further checks. The simulator caught all 45 failing
 table edits from that starting tick. One admitted table failed from
 another tick.
 
-The [controller discovery protocol](bench/reflex_lab/DISCOVERY.md)
-allows a new report to replace the first. The [resident](workloads/reflex-lab/README.md#which-machine-differences-matter)
-can spend up to four observations on an unknown controller and generate
-a driver for the remaining possibilities. Compare its decisions on
-all 64 machines and both deadlines with fixed probes and probes chosen
-to identify the controller. Include devices with behavior outside the
-model family. Keep physical input and the two-laptop workspace separate.
+The [controller discovery trial](bench/results/CONTROLLER-DISCOVERY.md)
+allowed a new report to replace the first. Four probes sufficed on
+64 modeled controllers at both deadlines. Choosing questions for the
+job saved requests over trying to identify the machine. Fixed questions
+tied the immediate service cost. One device outside the family silenced
+its wire after a read and defeated all available calibration probes.
+
+Next, allow another observation after service before resetting. Check
+whether the resident can discover that its own action changes the next
+signal. Keep the original failure and test new behaviors separately.
+Physical input and the two-laptop workspace remain separate.
 
 ### How the pieces fit
 

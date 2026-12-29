@@ -123,7 +123,10 @@ four-tick experiment chosen by the resident. A wire observation costs
 one probe, as does a read of the first available tag. The number at
 the left counts the machines still possible **before** each question.
 Compare the two attachments at the same deadline, then change only
-the deadline. Does it ever pay to ask about storage?
+the deadline. With one tick of slack the queue takes eleven reports
+in eight requests. The slot needs eleven. The [full results](../../bench/results/CONTROLLER-DISCOVERY.md)
+include an extra device that passed the same calibration and lost four
+packets.
 
 The full run omits `--pair`. It takes several minutes because the harness
 stops a hart at every observation and every service decision. The first
@@ -177,6 +180,11 @@ out=$(mktemp -d)
   --check bench/results/reflex-lab/screen-v1/run.json
 ./positron bench reflex-lab --pending --out "$out/pending" \
   --check bench/results/reflex-lab/pending-v1/run.json
+discovery=bench/results/reflex-lab/discover-cff16fec
+python3 -m bench.reflex_lab.score "$discovery/run.json" > "$out/comparison.csv"
+cmp "$out/comparison.csv" "$discovery/comparison.csv"
+./positron bench reflex-lab --discover --out "$out/discovery" \
+  --check "$discovery/run.json"
 cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml \
   --lib --example pending --example discover
 python3 -m unittest tests.test_reflex_lab tests.test_reflex_discovery tests.test_i2c_pad
