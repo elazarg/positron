@@ -636,7 +636,10 @@ earlier results.
   ownership refusal and reads back the exact shared grant and authority.
   Still pending are a run on the
   BeagleV-Fire, a storm test of the PLIC drain loop, and DMA confinement.
-- **1b, done.** CI requires the gate boot suite, builds four EFI variants
+- **1b, done.** The [first CI job](bench/RELIABILITY.md#before-the-emulator-tests)
+  builds the portable and study images against their budgets. A newer
+  push supersedes the branch run. The next check covers recording
+  history across both pushes. CI requires the gate boot suite, builds four EFI variants
   and boots the self-test, touch dashboard, Bluetooth model and unknown-radio
   fallback in TCG. The [test cleanup check](README.md#test-coverage) covers
   serial captures, resident observer logs and inventory transcripts.

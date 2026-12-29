@@ -124,6 +124,40 @@ python3 -m unittest tests.test_gate_stack tests.test_copy_handoff tests.test_vis
   tests.test_operator_e3.RecoveryChecks tests.test_operator_e3.PublishedRun
 ```
 
+## Before the emulator tests
+
+The [first CI job](../.github/workflows/ci.yml) checks both guide archives,
+the raw recording history, gate sizes and ten portable and study budgets.
+Run the following on a full checkout. The EFI builds use Clang 21 and
+LLD 21 in CI. They require no emulator, paired files or signing key.
+
+```sh
+python3 -m bench.wifi_handbook --staged
+python3 -m tools.evidence_index --check-immutable 10fd0498
+python3 -m tools.kloc --stage stage2
+python3 -m tools.kloc --root gate/x86
+python3 -m tools.ci_images --studies
+```
+
+The [builders](../tools/ci_images.py) compile the portable kit, a
+development entry with an empty dashboard pin, Input Lab under both
+wrappers, and the copy editor and its transport. They also compare
+the embedded Input Lab manifests. Substituting the `bench/input_lab`
+directory from `c7a7c290` into a disposable copy reproduced the
+[oversized workspace](results/INPUT-LAB.md#the-panel-renders-the-trace).
+The repaired workspace used 1,939 of 2,000 lines. This check says
+nothing about input delivery or a successful transfer.
+
+The [concurrency group](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+is specific to the workflow, event and Git ref. A new push cancels
+superseded work on the branch. A pull request keeps its own run.
+Every replacement checks raw history back to the immutability rule,
+including edits later undone. Only a completed run supplies a verdict
+for that commit. The summary names failing tests alongside recorded
+timing verdicts. No live test is retried by this workflow.
+
+## Full run
+
 For the full run follow the [build instructions](../README.md#running)
 and the [CI workflow](../.github/workflows/ci.yml). It builds the
 pinned Lean model, RV64 workloads, board payload and four EFI variants.

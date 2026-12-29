@@ -1,11 +1,51 @@
-"""Rebuild the x86 CI images twice and compare the manifest, loader and disk bytes."""
+"""Check study sizes or compare two builds of each x86 CI image."""
 
+import argparse
 import tempfile
 from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import build_x86, portable
+from tools import build_x86, kloc, portable
+
+
+def study_lines():
+    """Run the actual builders without signing, provisioning or booting anything."""
+    from bench.dev_cycle import build as cycle
+    from bench.dev_cycle import startup
+    from bench.input_radio import build as observer
+    from bench.keep_radio import build as copy
+
+    # The observer and one-use trial both embed the standalone Input Lab.
+    _, observed = observer.bundle()
+    _, trial = cycle.bundle()
+    if observed["control"] != trial["control"]:
+        raise ValueError("Different Input Lab builds in the observer and trial")
+    lab = observed["control"]["lines"]
+    _, editor = copy.bundle()
+    files, kit = portable.bundle()
+    # Only the generated fingerprint changes with the paired dashboard.
+    _, entry = startup.entry({**files, portable.NATIVE: b""})
+    return {
+        "portable kit": kit["lines"],
+        "development entry": entry["lines"],
+        "lab workspace": lab["workspace"],
+        "lab panel": lab["lab"],
+        "lab provider": lab["provider"],
+        "lab observer": observed["observer"]["lines"],
+        "lab host": trial["host"]["lines"],
+        "lab trial": trial["trial"]["lines"],
+        "copy workspace": editor["workspace"]["lines"],
+        "copy trial": editor["trial"]["lines"],
+    }
+
+
+def check_studies():
+    limit = kloc.BUDGETS["stage1"]
+    for name, lines in study_lines().items():
+        print(f"{name}: {lines} / {limit} lines")
+        if not 0 < lines <= limit:
+            raise ValueError(f"Invalid size for {name}: {lines} lines")
 
 
 def build_twice(name, flags):
@@ -22,7 +62,16 @@ def build_twice(name, flags):
     return sha256(media).hexdigest()
 
 
-if __name__ == "__main__":
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--studies",
+        action="store_true",
+        help="Check the portable and study images only",
+    )
+    if parser.parse_args().studies:
+        check_studies()
+        return
     first = portable.distribution()
     if first != portable.distribution():
         raise ValueError("Portable builds differ")
@@ -32,3 +81,7 @@ if __name__ == "__main__":
         print(
             mode, build_twice(mode, {} if mode == "uefi" else {mode: True}), flush=True
         )
+
+
+if __name__ == "__main__":
+    main()

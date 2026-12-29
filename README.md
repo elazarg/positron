@@ -802,8 +802,10 @@ machine or missing historical observations. The [supervisor tests](bench/operato
 check which client window can judge a trial and when a rollback leaves
 the result unknown.
 
-The [workflow](.github/workflows/ci.yml) reports current host test totals
-and skips, runs the RV64 gate boot suite with skips treated as failures,
+The [workflow](.github/workflows/ci.yml) first checks the gate budgets and
+[builds the small EFI images](bench/RELIABILITY.md#before-the-emulator-tests).
+It reports test totals, skips and failing test names,
+runs the RV64 gate boot suite with skips treated as failures,
 and builds four EFI images. It boots the x86 self-test, Bluetooth and
 touch dashboard experiments under TCG.
 Run `python3 -m tools.ci_tests tests.test_gate_boot` after building.

@@ -5,13 +5,14 @@ set -euo pipefail
 release=noble
 case "${1-}" in
     efi) packages=(clang lld qemu-system-x86 ovmf) ;;
+    studies) release=resolute; packages=(clang-21 lld-21) ;;
     board) packages=(qemu-system-misc libelf-dev libyaml-dev zlib1g-dev libssl-dev) ;;
     suite)
         release=resolute
         packages=(clang-21 lld-21 qemu-system-x86 qemu-system-riscv ovmf zstd linux-firmware-intel-wireless
                   nasm mtools fuse3 dosbox-x xvfb xauth bubblewrap)
         ;;
-    *) echo "usage: bash tools/ci_linux.sh efi|board|suite" >&2; exit 2 ;;
+    *) echo "usage: bash tools/ci_linux.sh efi|studies|board|suite" >&2; exit 2 ;;
 esac
 
 temp=${RUNNER_TEMP:?run only in CI}

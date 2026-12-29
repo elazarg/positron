@@ -335,6 +335,8 @@ It checks intervening commits, the index and the working tree. A missing
 ancestor, edited recording, removal or rename fails the check. Top-level
 Markdown reports remain editable. A new path still needs review for a
 distinct run directory, an appropriate index entry and faithful content.
+The [first CI job](../RELIABILITY.md#before-the-emulator-tests) checks
+the full history from `10fd0498` so a superseded push still counts.
 
 ## Ledgers
 

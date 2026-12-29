@@ -8,8 +8,47 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  preflight:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.13.18'
+      - name: Check guide sizes and every recording since the immutability rule
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 -m bench.wifi_handbook --staged
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then git merge-base --is-ancestor "$BASE" HEAD; fi
+          # Include pushes whose workflows were superseded, even if an edit was undone.
+          python3 -m tools.evidence_index --check-immutable 10fd04985d7c42e975accc8c8550d043b72d7bb8
+      - name: Check the RV64 and x86 gate budgets
+        run: |
+          python3 -m tools.kloc --stage stage2
+          python3 -m tools.kloc --root gate/x86
+      - name: Build the portable kit, development entry, Input Lab and copy trial
+        env:
+          CLANG: clang-21
+          LLD_LINK: lld-link-21
+        run: |
+          set -o pipefail
+          bash tools/ci_linux.sh studies
+          python3 -m tools.ci_images --studies | tee "$RUNNER_TEMP/lines"
+          sed 's/^/- /' "$RUNNER_TEMP/lines" >> "$GITHUB_STEP_SUMMARY"
+          git diff --exit-code -- '*.json'
+
   tests:
+    needs: preflight
     runs-on: ubuntu-26.04
     timeout-minutes: 65
     steps:
@@ -20,13 +59,6 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.13.18'
-      - name: Check both committed guide sizes and recording history
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          python3 -m bench.wifi_handbook --staged
-          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then BASE=10fd049; fi
-          python3 -m tools.evidence_index --check-immutable "$BASE"
       - name: Install simulation and native test dependencies
         run: |
           bash tools/ci_linux.sh suite
@@ -76,13 +108,14 @@ jobs:
         if: always()
         run: |
           if [[ -f "$RUNNER_TEMP/tests.log" ]]; then
-            grep -E '^(Ran [0-9]+ tests|OK|FAILED|platform exception:|skipped )' "$RUNNER_TEMP/tests.log" >> "$GITHUB_STEP_SUMMARY"
+            grep -E '^(Ran [0-9]+ tests|OK|FAILED|FAIL: |ERROR: |platform exception:|skipped )' "$RUNNER_TEMP/tests.log" >> "$GITHUB_STEP_SUMMARY"
           fi
           if [[ -d "$RUNNER_TEMP/suite" ]]; then
             grep -h '^timing evidence: ' "$RUNNER_TEMP"/suite/*.log >> "$GITHUB_STEP_SUMMARY" || true
           fi
 
   x86:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -123,6 +156,7 @@ jobs:
         run: python3 -m tools.ci_tests tests.test_x86_world_live
 
   formal:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -146,6 +180,7 @@ jobs:
           python3 -m tools.ci_tests tests.test_conformance.ProjectionTests tests.test_conformance.CheckerTests
 
   gate:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

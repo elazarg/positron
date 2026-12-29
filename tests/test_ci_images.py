@@ -5,6 +5,20 @@ from tools import build_x86, ci_images
 
 
 class CheckImages(unittest.TestCase):
+    def test_study_sizes_include_the_limit_and_reject_missing_or_oversized_images(self):
+        limit = ci_images.kloc.BUDGETS["stage1"]
+        for size in (0, limit + 1):
+            with (
+                patch.object(
+                    ci_images,
+                    "study_lines",
+                    return_value={"host": limit, "trial": size},
+                ),
+                patch("builtins.print"),
+                self.assertRaisesRegex(ValueError, "trial"),
+            ):
+                ci_images.check_studies()
+
     def test_each_pair_needs_two_verified_consistent_builds(self):
         output = build_x86.OUTPUT
         for reports, disks in (([1, 2], [b"a", b"a"]), ([1, 1], [b"a", b"b"])):
