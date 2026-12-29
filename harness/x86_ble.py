@@ -356,7 +356,12 @@ class Bluetooth:
 
     async def close(self):
         if self.client is not None:
-            await self.client.disconnect()
+            from bleak.exc import BleakError
+
+            try:
+                await self.client.disconnect()
+            except BleakError as exc:
+                raise ConnectionError("Bluetooth disconnect unconfirmed") from exc
             self.client = None
 
     async def reconnect(self):

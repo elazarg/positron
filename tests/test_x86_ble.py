@@ -229,6 +229,20 @@ class ProtocolTests(unittest.TestCase):
             writes, [(ble.CHARACTERISTIC, part, True) for part in ble.fragments(bytes(23))]
         )
 
+    def test_disconnect_error_reaches_the_same_boundary_as_a_failed_transfer(self):
+        link = ble.Bluetooth("fixture")
+        client = link.client = AsyncMock()
+        client.disconnect.side_effect = [RuntimeError("BlueZ unavailable"), None]
+        with patch.dict(
+            "sys.modules", {"bleak.exc": type("Mock", (), {"BleakError": RuntimeError})}
+        ):
+            with self.assertRaises(ConnectionError):
+                asyncio.run(link.close())
+            # The next reconnect closes the previous client before opening a new one.
+            asyncio.run(link.close())
+        self.assertEqual(client.disconnect.await_count, 2)
+        self.assertIsNone(link.client)
+
 
 @unittest.skipUnless(
     os.name == "posix" and shutil.which("cc") and os.uname().machine == "x86_64",

@@ -244,6 +244,43 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
             )
         radio.close.assert_awaited_once()
 
+    async def test_uncertain_disconnect_neither_skips_pause_nor_claims_an_outage(self):
+        radio = AsyncMock()
+        radio.close.side_effect = [ConnectionError("BlueZ"), EOFError()]
+        events = []
+
+        def notify(message):
+            events.append(message)
+            if message == "idle":
+                self.key(12)
+                self.key(13, b"sun")
+
+        async def pause(seconds):
+            self.assertLess(sleep.await_count, 12, "Controller made no progress")
+            if seconds == 60:
+                self.assertEqual((self.folder.puts, self.folder.reads), ([1], []))
+                self.reconnect()
+
+        with (
+            patch.object(Connection, "open", return_value=self.link) as identify,
+            patch.object(controller.asyncio, "sleep", side_effect=pause) as sleep,
+        ):
+            state = await controller.follow(
+                radio,
+                bytes(16),
+                bytes(512),
+                self.service,
+                offline=60,
+                reconnects=0,
+                notify=notify,
+            )
+        self.assertEqual(state, "verified")
+        self.assertEqual(identify.await_count, 2)
+        self.assertEqual([c.args[0] for c in sleep.await_args_list].count(60), 1)
+        self.assertEqual((self.folder.puts, self.folder.reads), ([1], [1]))
+        self.assertNotIn("Offline after publication", events)
+        self.assertEqual(events.count("Bluetooth disconnect unconfirmed."), 2)
+
     async def test_live_binding_outlasts_repeated_scan_failures(self):
         radio = AsyncMock()
         radio.reconnect.side_effect = [
@@ -274,6 +311,7 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
     async def test_retry_stops_on_cancellation_or_wrong_identity(self):
         for error in (asyncio.CancelledError(), ValueError("Wrong trial")):
             radio = AsyncMock()
+            radio.close.side_effect = OSError("Teardown failed")
             with (
                 self.subTest(error=error),
                 patch.object(Connection, "open", side_effect=error),

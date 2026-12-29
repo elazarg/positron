@@ -16,6 +16,9 @@ Its EFI Bluetooth driver used a simulated USB radio. The [current
 trial](bench/results/KEEP-RADIO.md#a-lost-page-and-a-lost-receipt-need-different-answers)
 also recovered a lost page after the original service confirmed it
 had never attempted the write. Keep that service running across outages.
+If it reports an unconfirmed disconnect, the pause still runs and
+the [controller](bench/keep_radio/README.md#later-on-the-paired-laptops)
+rechecks the trial before continuing.
 The physical link still needs a two-laptop test.
 The [design](DESIGN.md) explains the operator's role.
 

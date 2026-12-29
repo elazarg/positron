@@ -35,12 +35,14 @@ python3 -m bench.keep_radio.score "$out/cuts.json"
 python3 -m bench.keep_radio.score "$out/long.json"
 ./positron bench keep-radio "$out/radio"
 ./positron bench keep-radio "$out/plain" --case controller --seconds 0
+./positron bench keep-radio "$out/teardown" --case teardown
 ```
 
-The guest commands each need a new output directory. Both write
+The guest commands each need a new output directory. Each writes
 `trial.json`. The full run includes selected KVM screens.
 Use `--accel tcg` without KVM, or select
-`--case keep`, `lost`, `conflict`, `prefix` or `controller`. For development
+`--case keep`, `lost`, `conflict`, `prefix` or `controller`. The separate
+`teardown` case requires a positive pause. For development
 `--seconds 2` shortens the default 60-second outages.
 The expected observations per accelerator are as follows.
 
@@ -51,6 +53,7 @@ The expected observations per accelerator are as follows.
 | conflict | After publication change `sun` to `sin` outside POSITRON. A successful storage read still leads to a conflict. |
 | prefix | Interrupt a 96-byte note after the first 90 bytes of the write frame. Edit offline, change workers, reconnect and send the last 21 bytes. Reopen the 96-byte revision. |
 | controller | Start at the confirmed dashboard, stage the signed image and reboot once. During an outage fail 14 consecutive scan attempts before reconnecting. Check the fallback after local exit. With `--seconds 0` skip the outage and failed scans. |
+| teardown | Refuse to disconnect after publication. Type `rise` while the link is still up and the receipt is missing. Close on reconnection and verify under a new session. Lose confirmation of the final close. |
 
 Each boot checks the consumed slot and the fallback. The simulated USB
 can change at startup as the selector clears the trial and firmware
@@ -140,6 +143,16 @@ covers the matching dashboard, signing files, read-only **route** and
 the confirmed dashboard with other USB accessories disconnected.
 Use only a lab where the test text can be public.
 
+Before moving the stick you can test the storage path with disposable
+files under your home directory, a simulated radio and temporary keys.
+Choose a new output directory. Neither command contacts a physical radio.
+
+```sh
+./positron build gate reflex-lab
+out=$(mktemp -d)
+./positron bench keep-radio "$out/controller" --case controller --disk "$HOME"
+```
+
 The following **start** command writes the inactive trial slot on that
 stick and requests one restart. It retains the existing installation,
 volume, dashboard and boot checks. It does not change the confirmed
@@ -166,11 +179,15 @@ uv run --no-project --with bleak==3.1.0 python -m bench.keep_radio.controller se
 
 1. Check the folder shown on the ThinkPad. Type `sun` on the Predator.
    **F2** selects the folder. **F2** again cancels. **F3** confirms.
-2. The ThinkPad closes the connection after publication and withholds
-   the receipt. While offline add `rise` to the draft. Watch for
+2. The ThinkPad requests disconnection after publication and withholds
+   the receipt. During the pause add `rise` to the draft. Watch for
    **Earlier revision verified** and **Current edits in RAM** after
    reconnection. F4 replaces the local decision worker. **F5** checks
    again if a read was unavailable. Keep later edits on screen.
+   **Bluetooth disconnect unconfirmed** means the link may still be
+   up. The controller waits just as long and retries the close before
+   connecting again. Record this separately from an observed outage.
+   A warning after verification applies to the final disconnect only.
 3. Once the controller reports verification, independently run
    `cat "$folder/positron-00000001.txt"` on the ThinkPad. Expect only
    `sun`. Record the visible result separately. No controller message
@@ -182,3 +199,9 @@ uv run --no-project --with bleak==3.1.0 python -m bench.keep_radio.controller se
 If the controller exits early, inspect the original directory for a
 possible copy. A missing receipt cannot justify another write. Keep
 the editor open until you have taken care of the unsaved changes.
+
+The [BlueZ backend](https://github.com/hbldh/bleak/blob/v3.1.0/bleak/backends/bluezdbus/client.py#L378-L390)
+can lose its own connection before it knows whether the peripheral
+disconnected. Run `python3 -m unittest tests.test_x86_ble.ProtocolTests tests.test_keep_radio.Mailbox`
+to exercise the error paths, including a failed close during cancellation
+or rejection of the wrong trial. These tests need no radio.

@@ -2460,6 +2460,14 @@ cuts leave the request unresolved, which hand out bytes twice and which
 actually publish a file. Silence alone cannot distinguish a lost write
 from a lost receipt.
 
+A request to disconnect can also have an unknown outcome. The controller
+withholds the receipt and pauses even if the backend cannot confirm the
+close. It reports the uncertainty, keeps the service alive and requires
+a new authenticated session before more folder traffic. An error during
+final disconnect cannot erase a verification, an identity rejection or
+cancellation. The [separate trial](bench/keep_radio/README.md#repeat-the-guest-trial)
+keeps the first connection open on purpose.
+
 An observation can also rule out an effect. Between preparing a
 header and giving the radio its first page, the editor still knows
 that no confirmed bytes have left. An interruption there permits

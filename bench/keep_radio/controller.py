@@ -39,6 +39,16 @@ def announce(message):
     print(GUIDANCE.get(message, message), flush=True)
 
 
+async def disconnect(link, notify):
+    """A failed close says nothing about the file or the pending decision."""
+    try:
+        await link.close()
+    except (OSError, EOFError):
+        notify("Bluetooth disconnect unconfirmed.")
+        return False
+    return True
+
+
 async def follow(
     link, key, image, service, *, offline=0, reconnects=None, notify=announce
 ):
@@ -64,10 +74,12 @@ async def follow(
                     reply = service.respond(row, request)
                     if offline and reply.op == b"A":
                         # The editor has handed out W. Withhold the receipt
-                        # and keep the original folder open while disconnected.
+                        # and keep the original folder open throughout the pause.
                         channel = None
-                        await link.close()
-                        notify("Offline after publication")
+                        if await disconnect(link, notify):
+                            notify("Offline after publication")
+                        else:
+                            notify("Pausing requests after publication.")
                         await asyncio.sleep(offline)
                         offline = 0
                         continue
@@ -102,7 +114,7 @@ async def follow(
                 notify("Link interrupted. Checking the trial again.")
                 await asyncio.sleep(1)
     finally:
-        await link.close()
+        await disconnect(link, notify)
 
 
 async def start(backup, image):
@@ -140,7 +152,7 @@ async def serve(path, image, offline):
             )
             if offline:
                 announce(
-                    f"After publication the link will be offline for {offline} seconds."
+                    f"After publication, requesting disconnect and pausing for {offline} seconds."
                 )
             state = await follow(
                 Radio(None), key, image, Service(folder), offline=offline

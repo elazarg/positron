@@ -55,9 +55,30 @@ class TestLink(Peer):
             self.connected = False
 
 
+class UnconfirmedClose(TestLink):
+    """One error before disconnection, one after. Leave the radio up on the first."""
+
+    refused = None
+    pause = None
+
+    async def close(self):
+        if not self.connected:
+            return
+        if self.refused is None:
+            self.refused = time.monotonic()
+            raise ConnectionError("Failed to disconnect")
+        if self.connections == 1:
+            self.pause = time.monotonic() - self.refused
+        await super().close()
+        if self.connections == 2:
+            raise EOFError("No confirmation on final close")
+
+
 async def paired(vm, peer, key, image, folder, hold):
     """Only the local QMP keyboard can respond to the controller's progress."""
     events = []
+    teardown = isinstance(peer, UnconfirmedClose)
+    pending = "Write unverified    /    Edits in RAM"
 
     def notify(message):
         events.append(message)
@@ -80,6 +101,14 @@ async def paired(vm, peer, key, image, folder, hold):
                 lambda s: s.note("sunrise ") and s.says(16, s.h - 40, UNKNOWN, CYAN),
                 "offline edits",
             )
+        if message == "Pausing requests after publication.":
+            check(teardown and peer.connected, "Expected a live connection")
+            vm.press(*"rise")
+            wait(
+                vm.capture,
+                lambda s: s.note("sunrise ") and s.says(16, s.h - 40, pending, CYAN),
+                "edits while still connected",
+            )
 
     vm.press(*"sun", "f6")
     async with asyncio.timeout(hold + 120):
@@ -90,7 +119,7 @@ async def paired(vm, peer, key, image, folder, hold):
     check(
         state == "verified"
         and peer.connections == 1 + bool(hold)
-        and misses == (14 if hold else 0),
+        and misses == (14 if hold and not teardown else 0),
         "Wrong controller result",
     )
     wait(
@@ -118,8 +147,8 @@ async def paired(vm, peer, key, image, folder, hold):
         "Controller reopen failed",
     )
     score.replay_live(folder.attempts, 3)
-    return {
-        "case": "controller",
+    record = {
+        "case": "teardown" if teardown else "controller",
         "failed_scans": misses,
         "events": events,
         "connections": peer.connections,
@@ -130,6 +159,20 @@ async def paired(vm, peer, key, image, folder, hold):
         "reopened": "sun",
         "final": state,
     }
+    if teardown:
+        check(
+            events.count("Bluetooth disconnect unconfirmed.") == 2
+            and events.count("Pausing requests after publication.") == 1
+            and "Offline after publication" not in events
+            and peer.pause is not None
+            and peer.pause >= hold,
+            "Missing disconnect evidence",
+        )
+        record.update(
+            seconds_to_retry=round(peer.pause, 3),
+            observed=[["sunrise", pending], ["sunrise", VERIFIED]],
+        )
+    return record
 
 
 async def exercise(vm, peer, key, image, folder, hold, case, output):
@@ -404,7 +447,7 @@ def consumed(raw, opened, at):
 async def run(
     accel, key, kit, confirmed, image, fresh, binary, disk, hold, case, output
 ):
-    launch = case == "controller"
+    launch = case in ("controller", "teardown")
     if launch:
         entry, _ = startup.profile(kit[0])
         trace = secrets.token_bytes(16)
@@ -467,9 +510,12 @@ async def run(
                         and stall.resets(radio.monitor) == ["guest-reset"],
                         "Wrong trial restart",
                     )
-                    record = await paired(
-                        vm, TestLink(radio), trace, image, folder, hold
+                    link = (
+                        UnconfirmedClose(radio)
+                        if case == "teardown"
+                        else TestLink(radio)
                     )
+                    record = await paired(vm, link, trace, image, folder, hold)
                     record.update(
                         boot_next_consumed=True,
                         patch_bytes=receipt["changed_bytes_sent"],

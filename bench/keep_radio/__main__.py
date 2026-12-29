@@ -20,10 +20,12 @@ async def main():
     parser.add_argument("--accel", choices=("kvm", "tcg", "both"), default="both")
     parser.add_argument("--disk", type=Path, default=build_x86.ROOT / "build")
     parser.add_argument("--seconds", type=int, default=60)
-    parser.add_argument("--case", choices=trial.CASES)
+    parser.add_argument("--case", choices=(*trial.CASES, "teardown"))
     args = parser.parse_args()
     if args.seconds < 0:
         parser.error("Choose a nonnegative outage duration")
+    if args.case == "teardown" and not args.seconds:
+        parser.error("A disconnect failure requires a positive pause")
     out = args.out
     out.mkdir(parents=True)
     image, manifest = build.bundle()
