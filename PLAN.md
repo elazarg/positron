@@ -128,9 +128,10 @@ job saved requests over trying to identify the machine. Fixed questions
 tied the immediate service cost. One device outside the family silenced
 its wire after a read and defeated all available calibration probes.
 
-Next, allow another observation after service before resetting. Check
-whether the resident can discover that its own action changes the next
-signal. Keep the original failure and test new behaviors separately.
+The [next protocol](bench/reflex_lab/EFFECTS.md) allows an observation
+after service before resetting. Compare the value of that experiment
+with the value of a one-bit read result at run time. Require a common
+handler to meet the deadline on arbitrarily long arrival streams.
 Physical input and the two-laptop workspace remain separate.
 
 ### How the pieces fit

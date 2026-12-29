@@ -2345,6 +2345,15 @@ exclude the real machine from the start. The experiments a simulator
 can propose and the observations a real adapter can return both limit
 what the operator can learn.
 
+When an action can change a later input, replaying one recorded
+sequence of signals on every candidate can give a false assurance.
+Fork before the action. Apply each candidate's request to its own copy
+of the controller and let that copy generate the next signal. A
+[controlled experiment](bench/reflex_lab/EFFECTS.md) varies the
+ability to intervene during calibration separately from the handler's
+access to read results. Its evidence for a predicted effect is a pair
+of experiments differing only in the intervening read.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a
