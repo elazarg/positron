@@ -6,14 +6,16 @@
 The [paired trial](bench/results/KEEP-RADIO.md#predator-to-thinkpad)
 verified the original `sun` after a minute offline while the owner saw
 `sunrise` on the Predator. Only the first three bytes survived exit.
-The next test is to reopen the later draft and cursor after losing the
-editor itself. The [public kit](worlds/portable/README.md) still keeps
+In a [separate VM](bench/results/KEEP-MEDIA.md) the later draft and
+cursor survived a simulated power cut. The next step is to let the
+user end the session locally and recover the same work.
+The [public kit](worlds/portable/README.md) still keeps
 notes in RAM. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
 discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | Save a separate checkpoint on explicitly selected disposable media. Kill the guest and reopen the draft in a fresh boot. Keep the confirmed copy and the recovery copy distinguishable. |
+| Local work | [Try two boots](bench/keep_media/README.md#try-two-boots). Add keyboard shutdown with a chance to cancel. Check the journal and stop device traffic before reset. Keep the Windows disk and boot slots out of the experiment. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
 | Background | [How the pieces fit](#how-the-pieces-fit) · [Hardware backlog](#hardware-status-and-backlog) · [Repair history](#repair-history) · [Milestone record](#2-milestones) |
@@ -56,6 +58,14 @@ discards the draft.
    Local exit returned to the original dashboard with no pending boot.
    Keep synthetic text on this unencrypted link and keep the Windows
    drive out of discovery, storage, checks and recovery.
+5. **Local checkpoint · passed in KVM and TCG.** The [offline editor](bench/results/KEEP-MEDIA.md)
+   kept one revision, the later draft and the cursor on a second
+   disposable USB image. The [CPU worker](bench/keep_media/worker/README.md)
+   counted the draft without media access. A fresh boot opened the
+   latest complete checkpoint and checked the revision without writing.
+   Firmware readback alone lost 26,112 bytes on a volatile disk.
+   Direct USB synchronization preserved them. A physical store, removal
+   during a transfer and concurrent pointer use remain open.
 
 ### Physical input
 

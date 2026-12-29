@@ -11,7 +11,8 @@ operator can run on another computer or move some decisions onto the machine.
 ThinkPad switched off. The [first physical copy](bench/results/KEEP-RADIO.md#predator-to-thinkpad)
 survived a minute offline. The Predator showed `sunrise` and verified
 the earlier revision. A second process on the ThinkPad found just
-`sun`. The next step is to recover the newer draft after a restart.
+`sun`. A [separate guest](bench/keep_media/README.md#try-two-boots)
+can recover the newer draft after a restart using a second USB image.
 
 [<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)
 
@@ -23,6 +24,7 @@ the earlier revision. A second process on the ThinkPad found just
 | --- | --- |
 | [Portable v0.13.9](worlds/portable/README.md) | Boot an x86-64 UEFI PC, inspect devices and type a note in RAM. The ThinkPad has working keyboard and pointer input. [USB transfer recovery](bench/results/PORTABLE-BOOT.md#usb-transfer-recovery) has been tested in guests. |
 | [Copy experiment](bench/results/KEEP-RADIO.md) | One physical copy survived a missing receipt and a Bluetooth disconnect. KVM and TCG also recovered a lost page and a [failed read](bench/results/KEEP-RADIO.md#when-the-first-read-fails). The signed trial needs the same editor and service to stay alive. |
+| [Local work and restart](bench/results/KEEP-MEDIA.md) | Count text offline, checkpoint a later draft, then recover it and check the original revision on a fresh VM boot. With a volatile cache, one firmware path lost all six writes despite successful readback. |
 | [RV64 gate](gate/README.md) | Current gate **3600/4000** lines. QEMU runs workloads and tests live replacement. The [board test](gate/PLATFORM.md) remains open. The portable EFI app runs independently. |
 | [Resident simulator](workloads/reflex-lab/README.md) | RV64 code learns a device model and rehearses proposed handlers. [Unseen device history](bench/results/CONTROLLER-MEMORY.md) can still defeat the chosen handler. |
 | [Control language](bench/results/CONTROL-LANGUAGE.md) | A scripted reader recovered 456 decisions from the printed facts. A local model chose A on 455 of them. The model has no authority to act. |

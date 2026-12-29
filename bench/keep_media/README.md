@@ -1,0 +1,124 @@
+# Recover a scratchpad on a second USB stick in QEMU
+
+This opt-in study boots the [portable editor](../../worlds/portable/desktop.c)
+and [revision owner](../../worlds/portable/keep.c) with a local CPU worker.
+No companion computer, radio or inference service is available in the guest.
+It can keep one confirmed revision and later checkpoints of a changing draft.
+
+**Use invented text.** The two sticks are temporary images. The workspace
+is plaintext. The [fault disk](../../harness/devices/faultdisk.py) runs
+behind a local [NBD server](../../harness/devices/nbd_backend.py) on the host.
+The guest sees USB. Closing the study erases both images. Neither command
+accepts a physical device, an existing disk image or a mounted folder.
+
+## Try two boots
+
+On Linux, install the [portable build tools and QEMU](../../worlds/portable/README.md#try-it),
+OVMF with the 4 MiB firmware pair and the QEMU GTK display. The test profile
+needs an x86-64 CPU with RDRAND. Use `--accel tcg` for emulation.
+
+```sh
+python3 -m bench.keep_media.demo --accel kvm
+```
+
+1. In QEMU type `sun`. Press **F2** to select the empty USB store and
+   **F3** to confirm the text. The header keeps the confirmed text visible.
+   **F6** should report three characters and one line.
+2. Add `rise`. **F6** now counts the extension. Press **Left** four times
+   to put the cursor between `sun` and `rise`. Press **F4** to checkpoint
+   the draft and cursor. Type a space and leave the editor open.
+3. Press **Enter** in the terminal. It kills QEMU, discards unflushed
+   writes and starts another VM. Check for a new **BOOT** label,
+   **FROM** with the previous label, `sunrise` restored, and **Earlier
+   revision verified on restart**. The uncheckpointed space should be gone.
+4. Type a space again. The draft should now be `sun rise`. **F6** counts
+   eight characters. **F4** can checkpoint it. Press **Enter** in the
+   terminal again to discard the demonstration.
+
+**F2** cancels a selection before confirmation. **F4** writes only the
+checkpoint. **F5** requests a new read when the revision is unresolved.
+It cannot recreate a missing or partial revision. **F6** checks the
+[current draft](worker/README.md) in RAM. The keyboard and editor still
+work without the second stick. Edits alone never write to it. If displaying
+a frame fails, storage keys are ignored until a successful repaint.
+Press the key again after the screen updates.
+
+## Reproduce the power cuts
+
+Use the same prerequisites. The measured runs are headless. Each needs
+a new output directory and records `trial.json` and selected screens.
+
+```sh
+python3 -m unittest tests.test_keep_media tests.test_media_worker
+out=$(mktemp -d)
+python3 -m bench.keep_media "$out/kvm" --accel kvm
+python3 -m bench.keep_media "$out/tcg" --accel tcg
+```
+
+Compare [the measurements and controls](../results/KEEP-MEDIA.md).
+Firmware, accelerator and guest compiler versions matter. A new trigger
+location or a different cache policy can change which request a numbered
+fault hits. The harness checks the stopped request and the resulting
+medium. Inspect both if it fails.
+
+## Scope of the write permission
+
+The [fixture](fixture.py) boots a read-only USB image on the first port of
+one QEMU xHCI controller. The application derives the second port from
+the boot device's [UEFI device path](https://uefi.org/specs/UEFI/2.10/10_Protocols_Device_Path_Protocol.html).
+It requires an exact [path match](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html)
+and QEMU USB identity. It never enumerates disks. No internal drive is
+attached. A fresh, public 16-byte trial ID pairs the app with a dedicated
+1 MiB removable image. The ID is a routing check. It cannot authenticate a
+device or distinguish a clone.
+
+The [direct path](device.c) declines an existing block driver and asks
+to open the free USB interface by driver. It never disconnects a competing
+owner. It checks endpoints, removable status, capacity and the volume
+header. Each record read and both parts of a write require the original
+header. A mismatched marker drops the binding. POSITRON sends [USB bulk-only commands](transport.h) including
+SCSI cache synchronization. A bad tag, short transfer or invalid status
+ends access until reboot. A well-formed failed command discards the data
+and leaves room for another check. The
+[USB transport specification](https://www.usb.org/sites/default/files/usbmassbulk_10.pdf#page=14)
+describes these status fields. The separate comparison image uses
+[UEFI Block I/O](https://uefi.org/specs/UEFI/2.11/13_Protocols_Media_Access.html),
+including `FlushBlocks`. There is no automatic switch between paths.
+
+## What survives
+
+| Starting sector | Contents |
+| ---: | --- |
+| 0 | `USBNOTE1`, trial ID and zero padding. Never written by the guest. |
+| 64 and 96 | Alternating checkpoints. Both carry the confirmed snapshot and destination, a possible attempt at revision 1, the draft, cursor, sequence and writer's boot label. |
+| 128 | Revision 1. Only the confirmed snapshot goes here. |
+
+Each [record](journal.c) occupies 17 sectors of 512 bytes. An 8 KiB prefix
+is followed by a final sector containing the SHA-256 digest of the preceding
+bytes. A successful readback must agree with the intended bytes. On **F3**
+the owner records a possible write in memory, writes and checks the first
+checkpoint, checks the empty revision again and attempts the publication
+once. A new **F4** requires the current checkpoint's digest to match the
+one held by the editor. The other slot receives the update.
+
+A fresh VM reads the two slots independently. A complete checkpoint can
+outlive a damaged sibling. Two valid records must have consecutive
+sequences and agree on the snapshot. An unreadable slot blocks recovery,
+since it might be newer. The new owner restores the request as uncertain
+and checks revision 1 separately. It acquires fresh handles and an empty
+worker cache. No saved verdict, outstanding worker proposal or past grant
+can dispatch a write. A new checkpoint still needs **F4**.
+
+An unverified checkpoint can block the next save. If the write reached
+the stick but its readback failed, the running editor still expects the
+old generation. It refuses to overwrite a newer one. Keep the editor
+open if the current changes matter. A restart can resolve which
+checkpoint survived, but loses any later work held only in RAM.
+
+This study assumes one trusted writer and disposable media. A checksum
+cannot detect a coherent rollback of the whole volume. The guest relies
+on firmware USB services, graphics and keyboard input. It does not test
+physical flash retention, arbitrary unplug timing, a wired mouse during
+storage access or a responsive editor during a blocked synchronous call.
+The public portable release, the paired copy trial and the SanDisk
+maintenance slots are unchanged.

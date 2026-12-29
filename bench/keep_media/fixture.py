@@ -1,0 +1,73 @@
+"""Disposable x86 guest with a read-only boot stick and an optional fault disk."""
+
+import subprocess
+import tempfile
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+from bench.portable_boot.guest import Guest
+from harness import x86_boot
+from harness.devices.faultdisk import FaultDisk
+from harness.devices.nbd_backend import NbdBackend
+from harness.rig.qmp import QmpClient
+from harness.worlds.portable import firmware
+
+
+@contextmanager
+def fixture(initial):
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "volume.img"
+        path.write_bytes(initial)
+        disk = FaultDisk(path)
+        backend = NbdBackend(disk)
+        try:
+            yield backend
+        finally:
+            backend.close()
+            disk.close()
+        if backend.errors:
+            raise ValueError(f"USB fault backend failed: {backend.errors}")
+
+
+@contextmanager
+def guest(
+    image, accel, backend=None, *, volatile=True, port=2, removable=True, window=False
+):
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        firmware(work)
+        (work / "usb.img").write_bytes(image)
+        args = x86_boot._argv(accel, standalone=True)
+        args[args.index("qemu-xhci,id=xhci")] += ",addr=6,p2=4,p3=4"
+        args[args.index("VGA")] = "VGA,xres=1280,yres=800"
+        if window:
+            args[args.index("-display") + 1] = "gtk,zoom-to-fit=on"
+            args += ["-name", "POSITRON disposable USB trial", "-monitor", "none"]
+        args[
+            args.index("usb-storage,bus=xhci.0,drive=stick,removable=on,bootindex=1")
+        ] += ",port=1"
+        if backend:
+            backend.disk.restore_power()
+            args += backend.qemu_drive("trial")
+            if not volatile:
+                args[-1] = args[-1].replace("cache=writeback", "cache=writethrough")
+            args += [
+                "-device",
+                f"usb-storage,bus=xhci.0,port={port},drive=trial,removable={'on' if removable else 'off'}",
+            ]
+        with subprocess.Popen(args, cwd=work) as proc:
+            try:
+                path = str(work / "qmp.sock")
+                QmpClient.wait_for_socket(path, time.monotonic() + 8)
+                with QmpClient(path) as qmp:
+                    if qmp.execute("query-kvm")["enabled"] != (accel == "kvm"):
+                        raise ValueError("Unexpected accelerator")
+                    yield Guest(qmp, work)
+            finally:
+                proc.kill()
+                proc.wait(timeout=8)
+                if backend:
+                    if not backend.wait_disconnected(8):
+                        raise TimeoutError("USB server still connected")
+                    backend.disk.lose_cache()

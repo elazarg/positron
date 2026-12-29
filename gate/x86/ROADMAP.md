@@ -262,12 +262,13 @@ using its host's network or filesystem proves only the hosted case.
    endpoint. Require a new request about this boot and a completed
    answer followed by a checked local action. Report link, service
    and model availability separately.
-3. **Keep work across boot.** Add a private workspace journal and a
-   revision store on removable media, separate from the boot files
-   and update slots. Interrupt a write and a readback. Recover the
-   task under a new boot identity, recheck the destination, and
-   distinguish a verified revision from a missing or partial one.
-   Test the wired mouse during access. The [existing updater](../../bench/BOOT-CYCLE.md)
+3. **Keep work across boot.** The [two-stick guest](../../bench/results/KEEP-MEDIA.md)
+   exercised steps 1 and 3 together. F6 counted the draft offline.
+   The direct driver flushed the checkpoint before publishing, and a
+   new boot checked the revision after interrupted writes and reads.
+   Repeat with local shutdown, an active wired mouse, removal during
+   access and an explicitly selected physical test device. Check actual
+   persistence after power loss. The [existing updater](../../bench/BOOT-CYCLE.md)
    provides no document store.
 4. **Run inference locally.** With both radios off, load a measured
    CPU model as a replaceable service. Keep the weights and working

@@ -2500,6 +2500,24 @@ and send the confirmed snapshot in a new frame. This depends on a
 single synchronous service with no outstanding background publication.
 Even an empty directory after a failed call cannot recover this right.
 
+Across a reboot, the [local USB study](bench/keep_media/README.md#what-survives)
+keeps the request, a possible publication attempt and a checkpoint
+of the draft and cursor. The confirmed bytes and later edits can
+disagree. The owner alternates two checkpoint slots, checking the
+previous generation before advancing. The publication has a separate
+slot. A fresh owner starts uncertain, opens the expected device again
+and compares the publication with the confirmed bytes. Finding a
+checkpoint can recover work even when the publication is missing.
+It gives no permission to repeat the publication. The local worker's
+cached count and outstanding decisions disappear on restart.
+
+A storage model needs to distinguish volatile and retained bytes.
+Both can produce the same immediate read. In the [power cut experiment](bench/results/KEEP-MEDIA.md)
+firmware reported success on the flush, yet a new guest recovered
+nothing. A disk witness saw no synchronization request on that path.
+The direct path sent the request explicitly. The screen distinguishes
+readback by the writer from verification by a later boot.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

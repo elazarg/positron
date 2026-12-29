@@ -1,0 +1,32 @@
+/* One dedicated trial volume. All offsets are in 512-byte sectors. */
+#ifndef POSITRON_MEDIA_JOURNAL_H
+#define POSITRON_MEDIA_JOURNAL_H
+#include "keep.h"
+
+enum { SECTOR = 512, FIRST = 64, SECOND = 96, REVISION = 128, SECTORS = 17 };
+enum result {
+    NO_STORE,
+    EMPTY,
+    BAD_LOG,
+    ISSUE_FAILED,
+    MISSING,
+    PARTIAL,
+    UNREADABLE,
+    CONFLICT,
+    MATCH
+};
+struct workspace {
+    struct keep request;
+    unsigned long long boot, origin;
+    unsigned char saved[32];
+    unsigned sequence;
+    enum result result;
+    int recovered, fallback, dirty, save_failed, issue_error;
+};
+extern const unsigned char trial_id[16];
+extern const unsigned direct_usb;
+int read_slot(unsigned sector, void *data);
+int write_slot(unsigned sector, const void *data);
+void open_store(struct workspace *, struct note *);
+void media_key(struct workspace *, const struct note *, unsigned scan);
+#endif

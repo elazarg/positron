@@ -1,0 +1,187 @@
+/* One confirmed request, two alternating checkpoints and one immutable revision.
+ * Reopen by reconstructing the request, never by restoring authority or a verdict. */
+#include "journal.h"
+
+typedef unsigned char byte;
+struct record {
+    byte owner[16];
+    unsigned sector, sequence, revision, size, length, cursor;
+    unsigned long long boot;
+    char snapshot[MAX_TEXT], draft[MAX_TEXT];
+    byte padding[432], digest[32];
+};
+_Static_assert(sizeof(struct record) == SECTORS * SECTOR, "disk layout");
+void sha256(const byte *, unsigned, byte *);
+
+static int equal(const void *a, const void *b, unsigned size) {
+    const byte *p = a, *q = b;
+    for (unsigned i = 0; i < size; ++i)
+        if (p[i] != q[i]) return 0;
+    return 1;
+}
+
+static void transfer(void *dst, const void *src, unsigned size) {
+    byte *p = dst;
+    const byte *q = src;
+    for (unsigned i = 0; i < size; ++i)
+        p[i] = q[i];
+}
+
+static int blank(const void *data, unsigned size) {
+    const byte *p = data;
+    for (unsigned i = 0; i < size; ++i)
+        if (p[i]) return 0;
+    return 1;
+}
+
+static int valid_text(const char *s, unsigned n) {
+    if (n > MAX_TEXT) return 0;
+    for (unsigned i = 0; i < n; ++i)
+        if (s[i] != '\n' && (s[i] < ' ' || s[i] > '~')) return 0;
+    return blank(s + n, MAX_TEXT - n);
+}
+
+static unsigned slot(unsigned count) { return count & 1 ? FIRST : SECOND; }
+
+static int valid(const struct record *r, unsigned sector) {
+    byte sum[32];
+    sha256((const byte *)r, sizeof(*r) - sizeof(sum), sum);
+    return equal(sum, r->digest, sizeof(sum)) && equal(r->owner, trial_id, 16) &&
+           r->sector == sector && r->boot && r->sequence && r->revision == 1 &&
+           (sector == REVISION ? r->sequence == 1 && !r->length : slot(r->sequence) == sector) &&
+           r->size && valid_text(r->snapshot, r->size) && valid_text(r->draft, r->length) &&
+           r->cursor <= r->length && blank(r->padding, sizeof(r->padding));
+}
+
+/* Static scratch belongs to the single writer. Recheck both slots before
+ * advancing. An unreadable slot might be newer than its readable sibling. */
+static _Alignas(SECTOR) struct record first, second, copy;
+static const struct record *latest(int *fallback) {
+    const struct record *a = valid(&first, FIRST) ? &first : 0;
+    const struct record *b = valid(&second, SECOND) ? &second : 0;
+    if (a && b) {
+        if (a->size != b->size || !equal(a->snapshot, b->snapshot, a->size)) return 0;
+        if (a->sequence > b->sequence) return a->sequence - b->sequence == 1 ? a : 0;
+        return b->sequence - a->sequence == 1 ? b : 0;
+    }
+    if (!a || a->sequence != 1 || !blank(&second, sizeof(second))) *fallback = 1;
+    return a ? a : b;
+}
+
+static int read_log(void) { return read_slot(FIRST, &first) && read_slot(SECOND, &second); }
+
+static int empty_log(void) {
+    return blank(&first, sizeof(first)) && blank(&second, sizeof(second));
+}
+
+/* There is no "verified" bit on disk. Each process, including a new boot,
+ * must supply a fresh read of the other region to the portable owner. */
+static void verify(struct workspace *w) {
+    struct keep *k = &w->request;
+    offer(k, k->destination, 1);
+    if (!accept(k, propose(k))) return;
+    if (!read_slot(REVISION, &copy))
+        w->result = UNREADABLE;
+    else if (blank(&copy, sizeof(copy)))
+        w->result = MISSING;
+    else if (!valid(&copy, REVISION))
+        w->result = PARTIAL;
+    else if (read_back(k, k->peer, copy.revision, copy.snapshot, copy.size)) {
+        w->result = k->state == VERIFIED ? MATCH : CONFLICT;
+        return;
+    } else
+        w->result = UNREADABLE;
+    unavailable(k);
+}
+
+/* Start with new zeroed state. The full volume ID is checked on each
+ * transfer. Peer 1 is the only adapter binding in this boot. */
+void open_store(struct workspace *w, struct note *draft) {
+    struct keep *k = &w->request;
+    replace_worker(k, (struct worker){local_choice});
+    if (!w->boot || !read_log()) return;
+    w->result = BAD_LOG;
+    if (empty_log()) {
+        if (!read_slot(REVISION, &copy) || !blank(&copy, sizeof(copy))) return;
+        offer(k, 1, 0);
+        w->result = EMPTY;
+        return;
+    }
+    const struct record *r = latest(&w->fallback);
+    if (!r || r->boot == w->boot) return;
+    w->origin = r->boot;
+    transfer(w->saved, r->digest, sizeof(w->saved));
+    draft->size = r->length;
+    transfer(draft->text, r->draft, r->length);
+    draft->cursor = r->cursor;
+    k->snapshot.size = r->size;
+    transfer(k->snapshot.text, r->snapshot, r->size);
+    k->revision = r->revision;
+    k->destination = 1;
+    k->state = UNCERTAIN;
+    w->sequence = r->sequence;
+    w->recovered = 1;
+    verify(w);
+}
+
+static int save(struct workspace *w, const struct note *draft) {
+    struct record *r = &copy;
+    const struct keep *k = &w->request;
+    if (!valid_text(k->snapshot.text, k->snapshot.size) || !k->snapshot.size ||
+        !valid_text(draft->text, draft->size) || draft->cursor > draft->size ||
+        w->sequence == ~0U || !read_log())
+        return 0;
+    if (w->sequence) {
+        int fallback = 0;
+        const struct record *last = latest(&fallback);
+        if (!last || last->sequence != w->sequence ||
+            !equal(last->digest, w->saved, sizeof(w->saved)) ||
+            !same_revision(&k->snapshot, last->snapshot, last->size))
+            return 0;
+    } else if (!empty_log() || !read_slot(REVISION, &copy) || !blank(&copy, sizeof(copy)))
+        return 0;
+    transfer(r->owner, trial_id, 16);
+    r->sequence = w->sequence + 1;
+    r->boot = w->boot;
+    r->sector = slot(r->sequence);
+    r->revision = k->revision;
+    transfer(r->snapshot, k->snapshot.text, MAX_TEXT);
+    r->size = k->snapshot.size;
+    transfer(r->draft, draft->text, MAX_TEXT);
+    r->length = draft->size;
+    r->cursor = draft->cursor;
+    for (unsigned i = 0; i < sizeof(r->padding); ++i)
+        r->padding[i] = 0;
+    sha256((const byte *)r, sizeof(*r) - sizeof(r->digest), r->digest);
+    if (!write_slot(r->sector, r) || !read_slot(r->sector, &first) || !equal(&first, r, sizeof(*r)))
+        return 0;
+    w->sequence = r->sequence;
+    transfer(w->saved, r->digest, sizeof(w->saved));
+    w->dirty = w->fallback = w->recovered = 0;
+    return 1;
+}
+
+static void issue(struct workspace *w, const struct note *draft) {
+    struct keep *k = &w->request;
+    if (!confirm_copy(k, draft)) return;
+    w->result = ISSUE_FAILED;
+    offer(k, k->destination, 0);
+    if (!accept(k, propose(k)) || !save(w, draft)) return;
+    /* The previous save committed a possible attempt before publication.
+     * Never send subsequent edits to this slot, even if its reply is lost. */
+    copy.sector = REVISION;
+    copy.length = copy.cursor = 0;
+    for (unsigned i = 0; i < MAX_TEXT; ++i)
+        copy.draft[i] = 0;
+    sha256((const byte *)&copy, sizeof(copy) - sizeof(copy.digest), copy.digest);
+    w->issue_error = !read_slot(REVISION, &second) || !blank(&second, sizeof(second)) ||
+                     !write_slot(REVISION, &copy);
+    verify(w);
+}
+
+void media_key(struct workspace *w, const struct note *draft, unsigned scan) {
+    if (scan == 12 && w->result == EMPTY) select_store(&w->request);
+    if (scan == 13 && w->result == EMPTY) issue(w, draft);
+    if (scan == 14 && w->sequence && w->dirty) w->save_failed = !save(w, draft);
+    if (scan == 15 && w->sequence && w->request.state == UNCERTAIN) verify(w);
+}

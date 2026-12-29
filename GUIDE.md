@@ -35,6 +35,14 @@ after a Bluetooth disconnect. It requires the provisioned development
 machines and accepts only synthetic test text. Later edits disappear
 on exit.
 
+To [try recovery after a power cut](bench/keep_media/README.md#try-two-boots),
+run `python3 -m bench.keep_media.demo`. The disposable VM starts with
+two virtual USB sticks and no network. Type `sun`, press **F2** and
+**F3**, add `rise`, then press **F6** for a local count and **F4** for
+a checkpoint. Press Enter in the launching terminal to kill the guest
+and boot again. A new editor should recover `sunrise` and check `sun`
+separately. Ending the demo discards the images.
+
 On Linux with QEMU, OVMF and the [build tools](worlds/portable/README.md#try-it),
 try the same EFI application in a window, or add `--console` to use
 the terminal. The second command builds a kit for a spare FAT32 stick.
