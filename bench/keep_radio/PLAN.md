@@ -39,8 +39,10 @@ internal drive counters and image, along with the folder operations,
 RV64 observations and visible text. Use temporary disk images, keys
 and folders. No personal session data belongs in a recording.
 
-The next independent question is how the real two laptops behave.
-Guest success cannot answer it or qualify a portable release.
+The [paired session](../results/KEEP-RADIO.md#predator-to-thinkpad)
+tested step 3 with a real keyboard and radios. A separate process
+checked the file and the owner checked the visible draft. The study
+still depends on a live editor and service.
 
 ## Follow-up after the first two cut sweeps
 
@@ -80,7 +82,8 @@ Exercise an unavailable directory at offer, query and write inspection.
 After any call to `put`, even one raising an exception without leaving
 a file, subsequent checks can only read. Test controller recovery past
 the old 12-retry limit after withholding a real receipt in the guest.
-The physical link and long-term connection behavior remain untested.
+The physical session tested a confirmed disconnect. Long-term connection
+behavior and a refused disconnect on the laptops remain open.
 
 ## What can F5 settle after a failed read?
 

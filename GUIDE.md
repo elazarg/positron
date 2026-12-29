@@ -1,7 +1,7 @@
 # POSITRON operating guide
 
 See the [project overview](README.md) for what runs today and the
-[work plan](PLAN.md#immediate-work) for the next two-laptop test.
+[work plan](PLAN.md#immediate-work) for the next steps on the Predator.
 Each measurement below describes the linked trial and its version.
 
 | I want to | Start here |
@@ -27,6 +27,13 @@ Add [`--require-storage-read`](bench/portable_keep/README.md#require-a-storage-r
 to have an RV64 resident check for a fresh Linux storage read before
 the editor verifies the bytes. If that guest exits or stops answering,
 the next check can start a replacement while the editor stays open.
+
+The [paired study](bench/keep_radio/README.md#on-the-paired-laptops)
+uses a separate signed scratchpad on the Predator. In [one run](bench/results/KEEP-RADIO.md#predator-to-thinkpad)
+the owner saw `sunrise` while the ThinkPad verified the earlier `sun`
+after a Bluetooth disconnect. It requires the provisioned development
+machines and accepts only synthetic test text. Later edits disappear
+on exit.
 
 On Linux with QEMU, OVMF and the [build tools](worlds/portable/README.md#try-it),
 try the same EFI application in a window, or add `--console` to use
@@ -392,8 +399,8 @@ the notebook and a background Wi-Fi program use separate reports. A
 copy finished over the simulated Bluetooth link while the radio program
 was idle. The dashboard waited until typing ended to show its update.
 Run `python3 -m bench.notebook_service` to repeat this in QEMU. The stick
-still boots generation 13. A physical transfer with the new editor
-remains untested.
+still boots generation 13. A physical transfer with the generation 17
+editor remains untested.
 
 The workspaces and the machine inspector share the Predator dashboard’s
 [monitoring language](harness/monitor/README.md). **Now** shows the

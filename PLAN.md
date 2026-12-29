@@ -2,22 +2,20 @@
 
 ## Immediate work
 
-**29 December 2026 · Keep one request alive in the portable workspace.**
-Boot the same distribution on either laptop. On the Predator, select
-a ThinkPad folder and ask to keep `sun`. Continue typing `sunrise` while
-the ThinkPad is offline. When it returns, verify one copy of `sun`.
-The screen should say **Earlier revision verified · Current edits in RAM**.
-
-The [VM trial](bench/results/WORKSPACE.md#the-portable-scratchpad-keeps-one-revision)
-completed the first two steps in one portable session. The public kit
-still has a RAM-only scratchpad. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
-discards that draft. The physical test must keep the workspace running.
+**30 December 2026 · Keep working on the Predator without the ThinkPad.**
+The [paired trial](bench/results/KEEP-RADIO.md#predator-to-thinkpad)
+verified the original `sun` after a minute offline while the owner saw
+`sunrise` on the Predator. Only the first three bytes survived exit.
+The next test is to reopen the later draft and cursor after losing the
+editor itself. The [public kit](worlds/portable/README.md) still keeps
+notes in RAM. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
+discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Next physical test | [Run the paired trial](bench/keep_radio/README.md#later-on-the-paired-laptops). Record the Predator display, the ThinkPad readback and whether the disconnect was confirmed. |
+| Local work | Save a separate checkpoint on explicitly selected disposable media. Kill the guest and reopen the draft in a fresh boot. Keep the confirmed copy and the recovery copy distinguishable. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
-| Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). Neither blocks the paired trial. |
+| Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
 | Background | [How the pieces fit](#how-the-pieces-fit) · [Hardware backlog](#hardware-status-and-backlog) · [Repair history](#repair-history) · [Milestone record](#2-milestones) |
 
 ### One request from confirmation to readback
@@ -46,14 +44,17 @@ discards that draft. The physical test must keep the workspace running.
    the controller recovered after 14 failed scans. USB Bluetooth was
    simulated. With the [first connection still open](bench/results/KEEP-RADIO.md#when-closing-the-link-fails)
    the controller waited a minute, retried the disconnect and verified
-   the same copy. Record which case happens on the paired machines.
+   the same copy.
    After a failed first read, [F5](bench/results/KEEP-RADIO.md#when-the-first-read-fails)
    verified the earlier revision on the current connection in both
    guests, with and without a prior radio outage.
-4. **Physical copy · next.** Repeat the [paired procedure](bench/keep_radio/README.md#later-on-the-paired-laptops)
-   with a temporary ThinkPad folder. Record both the editor's result
-   and the [second process's check](bench/keep_radio/README.md#what-the-second-process-checks)
-   of that folder. Use synthetic text on this unencrypted link. Keep the Windows
+4. **Physical copy · passed once.** The [paired procedure](bench/keep_radio/README.md#on-the-paired-laptops)
+   used the same signed image as the guest. The ThinkPad confirmed
+   disconnection and authenticated the trial again after 61.484 s.
+   The editor verified revision 1. The [second process](bench/keep_radio/README.md#what-the-second-process-checks)
+   found only `sun`. The owner saw `sunrise` and **Earlier revision verified**.
+   Local exit returned to the original dashboard with no pending boot.
+   Keep synthetic text on this unencrypted link and keep the Windows
    drive out of discovery, storage, checks and recovery.
 
 ### Physical input
@@ -186,8 +187,9 @@ left the result unknown until a new guest checked a fresh read.
 The [interactive check](bench/results/READBACK.md#when-the-reader-stays-alive-but-goes-silent)
 recovered after a pause with the process still alive. The
 editor and Linux service must stay up. The [Bluetooth study](bench/keep_radio/README.md)
-exercises this check through the EFI driver in a guest. The paired
-machines still need a physical run.
+exercises this check through the EFI driver in guests and in
+[one physical session](bench/results/KEEP-RADIO.md#predator-to-thinkpad).
+The RV64 guest still runs on the ThinkPad.
 
 The [control language trial](bench/control_language/README.md) asks
 which distinctions a replacement worker must retain. In [208 hosted

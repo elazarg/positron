@@ -4,10 +4,10 @@ This is a separate one-boot study for the paired development machines.
 The keyboard and draft stay on the Predator. A process on the ThinkPad
 offers one empty directory and keeps it open across connections. A
 second QEMU guest runs the [RV64 simulator](../readback/README.md#use-the-revision-itself)
-to choose and check a fresh read. The [study plan](PLAN.md) separates
-what we can demonstrate in a guest from what needs the two laptops.
-The [recordings](../results/KEEP-RADIO.md) cover both accelerators,
-including the signed boot with and without the deliberate outage.
+to choose and check a fresh read. In the [physical trial](../results/KEEP-RADIO.md#predator-to-thinkpad)
+the ThinkPad kept `sun` while the owner saw `sunrise` on the Predator.
+The [study plan](PLAN.md) and [guest recordings](../results/KEEP-RADIO.md)
+cover additional faults under KVM and TCG.
 
 **Use invented text only. The link is authenticated and unencrypted.**
 Anyone able to observe the traffic could learn the confirmed text.
@@ -148,9 +148,10 @@ returns to the confirmed dashboard.
   A useful read method can survive worker replacement. A partially
   delivered answer cannot supply evidence for the next read.
 
-## Later, on the paired laptops
+## On the paired laptops
 
-This path still needs a physical trial. Use the provisioned ThinkPad,
+To repeat the [30 December trial](../results/KEEP-RADIO.md#predator-to-thinkpad),
+use the provisioned ThinkPad,
 its private installation record, the matching checkout and the dedicated
 development SanDisk on the Predator. The [development guide](../dev_cycle/README.md#run-a-cycle)
 covers the matching dashboard, signing files, read-only **route** and

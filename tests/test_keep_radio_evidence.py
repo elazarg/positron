@@ -72,6 +72,54 @@ class RadioEvidence(unittest.TestCase):
         self.assertEqual(row["internal_read_bytes_while_editing"], 0)
 
 
+class PairedEvidence(unittest.TestCase):
+    def test_trial_identity_and_return(self):
+        run = load(ROOT / "3d2c7904/physical.json")
+        guest = load(RECHECK / "trial.json")["manifest"]
+        image, publication = run["trial"], run["publication"]
+        self.assertEqual(run["version"], guest["version"])
+        self.assertEqual(image["sha256"], guest["trial"]["sha256"])
+        self.assertEqual(image["length"], guest["trial"]["bytes"])
+        self.assertEqual(publication["candidate_sha256"], image["sha256"])
+        self.assertEqual(publication["done"], publication["total"])
+        self.assertEqual(publication["total"], image["length"])
+        self.assertEqual(publication["fault"], 0)
+        self.assertEqual((publication["target"], publication["incoming"]), (0, 3))
+        self.assertEqual((image["slot"], image["sequence"], image["kind"]), (0, 3, 1))
+        self.assertTrue(run["boot_next_verified"] and run["restart_acknowledged"])
+        boot = run["after"]
+        self.assertEqual(boot, run["before"])
+        self.assertEqual((boot["slot"], boot["sequence"], boot["kind"]), (1, 2, 2))
+        self.assertEqual((boot["seq_a"], boot["kind_a"], boot["selected"]), (0, 0, 0))
+        self.assertEqual((boot["seq_b"], boot["kind_b"], boot["fault"]), (2, 2, 0))
+
+    def test_disconnect_then_two_checks_and_a_local_observation(self):
+        run = load(ROOT / "3d2c7904/physical.json")
+        t = run["controller_seconds"]
+        self.assertTrue(run["disconnect_confirmed"])
+        self.assertEqual(run["requested_pause_seconds"], 60)
+        self.assertGreaterEqual(t["reconnected"] - t["offline_after_publication"], 60)
+        events = (
+            "connected",
+            "offered",
+            "selected",
+            "checking_folder",
+            "offline_after_publication",
+            "reconnected",
+            "reading",
+            "editor_verified",
+            "independent_match",
+        )
+        self.assertEqual(sorted(t, key=t.get), list(events))
+        self.assertEqual(
+            run["folder"]["entries"],
+            [{"name": "positron-00000001.txt", "bytes": 3, "text": "sun"}],
+        )
+        self.assertEqual(run["predator"]["source"], "owner observation")
+        self.assertEqual(run["predator"]["draft"], "sunrise")
+        self.assertEqual(run["predator"]["status"], "Earlier revision verified")
+
+
 class GuestEvidence(RadioEvidence):
     directory = RUN
     recheck = False

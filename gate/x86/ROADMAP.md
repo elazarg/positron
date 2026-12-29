@@ -4,7 +4,7 @@ The [implementation plan](../../PLAN.md#immediate-work) sets the order.
 This guide gives the hardware checks. Keep local interaction usable
 without a supported radio, companion computer or laptop driver.
 
-The [public v0.13.6 kit](../../worlds/portable/README.md#try-it) boots
+The [public v0.13.9 kit](../../worlds/portable/README.md#try-it) boots
 the portable map. The [development SanDisk](../../bench/dev_cycle/README.md)
 starts the confirmed v0.13.4 dashboard on the Predator unless you choose
 **P** for portable at startup. A pending trial can run once before the
@@ -32,13 +32,12 @@ without moving the stick. Firmware selected the stick for one boot.
 This covers operator-triggered maintenance. A local shutdown that
 handles unsaved work is still open, as is full-image delivery over Wi-Fi.
 
-**1C** supplies the hardware checks for the [portable copy test](../../PLAN.md#immediate-work).
-The [QEMU notebook](../../bench/results/WORKSPACE.md#a-disconnected-minute-on-x86)
-kept a local draft through a minute offline and a change of decision
-worker. Its installer expects an earlier receiver. Try the revision
-service while the portable session still owns the draft. Keep the
-native dashboard available for maintenance. The Wi-Fi guide transfers
-exercise a different direction and workload.
+**1C** has one [physical copy](../../bench/results/KEEP-RADIO.md#predator-to-thinkpad).
+The signed editor on the Predator stayed open for a minute without a
+connection. It verified `sun` on the ThinkPad with `sunrise` still
+in the editor and returned to the confirmed dashboard. The same
+service held the folder open throughout the trial. Replacing that
+service and recovering the later draft require separate checks.
 
 | Area | User-visible result | Test that closes the step |
 |---|---|---|

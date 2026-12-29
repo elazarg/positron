@@ -1,0 +1,85 @@
+{
+  "date_local": "2026-12-30",
+  "base": "3d2c7904da5d1671250edce2a8563bddd4baf71a",
+  "dirty_tree": true,
+  "version": "v0.13.20-link",
+  "dashboard": "v0.13.4",
+  "before": {
+    "usb": 18,
+    "expected_port": 18,
+    "fault": 0,
+    "reboot_blocked": 0,
+    "selected": 0,
+    "slot": 1,
+    "sequence": 2,
+    "kind": 2,
+    "sha256": "20396d5dbdf6d5c2c5c77a72ccd01d78c0ad9c15066fe7e44a08044365146011",
+    "seq_a": 0,
+    "kind_a": 0,
+    "seq_b": 2,
+    "kind_b": 2
+  },
+  "trial": {
+    "sequence": 3,
+    "slot": 0,
+    "kind": 1,
+    "length": 57856,
+    "sha256": "286b5223d5f7351cca45fc1312cb15197e659db1fcbdc3f3d7451f9aa2910142"
+  },
+  "publication": {
+    "target": 0,
+    "incoming": 3,
+    "fault": 0,
+    "changed_bytes_sent": 57049,
+    "done": 57856,
+    "total": 57856,
+    "writes": 16,
+    "syncs": 3,
+    "candidate_sha256": "286b5223d5f7351cca45fc1312cb15197e659db1fcbdc3f3d7451f9aa2910142"
+  },
+  "boot_next_verified": true,
+  "restart_acknowledged": true,
+  "requested_pause_seconds": 60,
+  "disconnect_confirmed": true,
+  "controller_seconds": {
+    "connected": 8.755,
+    "offered": 9.567,
+    "selected": 22.435,
+    "checking_folder": 24.52,
+    "offline_after_publication": 26.86,
+    "reconnected": 88.344,
+    "reading": 89.155,
+    "editor_verified": 90.295,
+    "independent_match": 92.878
+  },
+  "folder": {
+    "filesystem": "ext4",
+    "entries": [
+      {
+        "name": "positron-00000001.txt",
+        "bytes": 3,
+        "text": "sun"
+      }
+    ]
+  },
+  "predator": {
+    "source": "owner observation",
+    "draft": "sunrise",
+    "status": "Earlier revision verified"
+  },
+  "after": {
+    "usb": 18,
+    "expected_port": 18,
+    "fault": 0,
+    "reboot_blocked": 0,
+    "selected": 0,
+    "slot": 1,
+    "sequence": 2,
+    "kind": 2,
+    "sha256": "20396d5dbdf6d5c2c5c77a72ccd01d78c0ad9c15066fe7e44a08044365146011",
+    "seq_a": 0,
+    "kind_a": 0,
+    "seq_b": 2,
+    "kind_b": 2
+  }
+}

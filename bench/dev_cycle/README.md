@@ -13,7 +13,7 @@ portable map. The native dashboard and signed trials own their input.
 The confirmed generation 13 dashboard is **v0.13.4** in slot B. The
 current builder prepares **v0.13.15-lab** for slot A for one boot.
 It [returned to B in two guests](../results/INPUT-LAB.md#the-panel-renders-the-trace).
-The latest [physical trial](../results/INPUT-RADIO.md#predator-repeat)
+The latest [physical input trial](../results/INPUT-RADIO.md#predator-repeat)
 used **v0.13.14-lab**. The controller
 publishes a signed trial and requests one restart. Before execution the
 selector clears the trial record and verifies that it is empty. Returning
@@ -23,7 +23,9 @@ can remain in the reusable window until overwritten.
 
 The [copy study](../keep_radio/README.md) uses the same one-use slot
 for a separate keyboard workspace. It has its own start and folder
-commands. Only the Predator keyboard can leave that editor.
+commands. Only the Predator keyboard can leave that editor. The
+[physical copy](../results/KEEP-RADIO.md#predator-to-thinkpad) used
+v0.13.20-link once and returned to the same confirmed B.
 
 This is the [paired development profile](../results/INPUT-RADIO.md#development-cycle).
 The [two-file control](../input_lab/README.md) remains the right experiment

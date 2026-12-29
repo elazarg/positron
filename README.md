@@ -7,22 +7,22 @@ POSITRON is an experimental operating system. A small program called the
 code to install, what it may touch and how to check the outcome. The
 operator can run on another computer or move some decisions onto the machine.
 
-**[Current goal](PLAN.md#immediate-work)** · Keep one request alive across
-two laptops. Confirm `sun` on the Predator, keep typing `sunrise` while the
-ThinkPad is offline, then verify the original three bytes on the ThinkPad.
-A [second process](bench/keep_radio/README.md#what-the-second-process-checks)
-checks the selected folder independently. The later edits still need saving.
+**[Current goal](PLAN.md#immediate-work)** · Use the Predator with the
+ThinkPad switched off. The [first physical copy](bench/results/KEEP-RADIO.md#predator-to-thinkpad)
+survived a minute offline. The Predator showed `sunrise` and verified
+the earlier revision. A second process on the ThinkPad found just
+`sun`. The next step is to recover the newer draft after a restart.
 
 [<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)
 
-*Signed guest with a simulated USB radio. The [two-laptop trial](bench/keep_radio/README.md#later-on-the-paired-laptops) is still ahead.*
+*The signed editor in QEMU. The [two-laptop run](bench/keep_radio/README.md#on-the-paired-laptops) used a real keyboard and Bluetooth link.*
 
 ## Status
 
 | What runs | What we know |
 | --- | --- |
 | [Portable v0.13.9](worlds/portable/README.md) | Boot an x86-64 UEFI PC, inspect devices and type a note in RAM. The ThinkPad has working keyboard and pointer input. [USB transfer recovery](bench/results/PORTABLE-BOOT.md#usb-transfer-recovery) has been tested in guests. |
-| [Copy experiment](bench/results/KEEP-RADIO.md) | KVM and TCG verified one copy after a lost page, a missing receipt or a minute offline. [F5](bench/results/KEEP-RADIO.md#when-the-first-read-fails) recovered after a failed read. The signed trial needs the same editor and service to stay alive. |
+| [Copy experiment](bench/results/KEEP-RADIO.md) | One physical copy survived a missing receipt and a Bluetooth disconnect. KVM and TCG also recovered a lost page and a [failed read](bench/results/KEEP-RADIO.md#when-the-first-read-fails). The signed trial needs the same editor and service to stay alive. |
 | [RV64 gate](gate/README.md) | Current gate **3600/4000** lines. QEMU runs workloads and tests live replacement. The [board test](gate/PLATFORM.md) remains open. The portable EFI app runs independently. |
 | [Resident simulator](workloads/reflex-lab/README.md) | RV64 code learns a device model and rehearses proposed handlers. [Unseen device history](bench/results/CONTROLLER-MEMORY.md) can still defeat the chosen handler. |
 | [Control language](bench/results/CONTROL-LANGUAGE.md) | A scripted reader recovered 456 decisions from the printed facts. A local model chose A on 455 of them. The model has no authority to act. |

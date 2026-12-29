@@ -1,9 +1,53 @@
 # What survives a lost Bluetooth connection?
 
-**29 December 2026.** The editor can keep a confirmed revision and a
-different live draft through a radio outage. It can also resume a write
-between two pages. The useful question is how many bytes each side
-can account for. A connection going away tells us very little by itself.
+**30 December 2026.** The Predator verified a copy of `sun` on the
+ThinkPad after a minute offline. The owner saw `sunrise` still open
+and **Earlier revision verified** on the Predator. A second process on
+the ThinkPad found exactly one file, containing the original three bytes.
+
+## Predator to ThinkPad
+
+One [physical session](keep-radio/3d2c7904/physical.json) used the
+[paired procedure](../keep_radio/README.md#on-the-paired-laptops) and
+one restart. The controller checked the confirmed v0.13.4 dashboard,
+sent 57,049 changed bytes and verified all 57,856 bytes in slot A on
+the enrolled SanDisk. The signed v0.13.20-link image matched the
+[guest image](keep-radio/dfb3f863/trial.json) byte for byte by SHA-256.
+The checkout was based on `3d2c7904` with concurrent study edits,
+including extra input cues in the controller's shared receipt parser.
+
+The owner started the radio on the scratchpad, typed `sun` and selected
+and confirmed the offered folder. The service kept that ext4 directory
+open, published revision 1, withheld its receipt and requested a
+disconnect. The Bluetooth backend confirmed the close. The owner was
+prompted to add `rise` during the pause.
+
+| Seconds from the disconnect notice | Observation on the ThinkPad |
+| ---: | --- |
+| 0.000 | The service reported offline after publication and waited 60 seconds. |
+| 61.484 | A new authenticated connection matched the signed trial. |
+| 62.295 | The editor requested a check of revision 1. |
+| 63.435 | The editor reported verification after a fresh read. |
+| 66.018 | An independent process reopened the selected directory and found only `positron-00000001.txt` containing `sun`. |
+
+Times come from a monotonic clock on the unbuffered controller output.
+The interval includes discovery and authentication. It gives no precise
+radio airtime. The [read worker](../readback/revision.py) ran in RV64
+QEMU on the ThinkPad. Only a checked storage read could supply the
+bytes for the editor to compare. This run retained no per-read counters.
+
+The owner confirmed the final draft and status separately. The controller
+cannot see the live text, the display or when the four keys were pressed.
+After local exit, a fresh inspection found the original dashboard
+digest, slot B at sequence 2, an empty A record and no pending boot.
+The later edits were discarded on exit. The physical firmware's storage
+traffic was not instrumented.
+
+This was one scheduled outage with both processes alive, a short public
+test word and an authenticated, unencrypted link. The public portable
+kit still keeps its notes in RAM. Lost pages, failed storage reads,
+replacement workers and repeated interruptions have separate guest
+or native evidence below.
 
 ## A lost page and a lost receipt need different answers
 
@@ -37,7 +81,8 @@ sequence 2, with unchanged boot order and no internal writes or discards.
 These results require the editor and service to stay alive. A new process
 cannot make a claim about what its predecessor did. A write operation
 that raised an error can have unknown effects. Its one attempt stays
-spent. The physical radios and the two-laptop copy remain untested.
+spent. The [physical session](#predator-to-thinkpad) withheld a receipt
+after publication. It did not drop a write page.
 
 ## When the first read fails
 
@@ -168,8 +213,8 @@ virtual internal drive recorded boot reads and no writes or discards.
 The editing interval added no internal reads or USB write bytes.
 
 These observations say nothing about internal disk access by physical
-firmware. The two laptops, the physical radio, sustained throughput,
-power loss and controller process loss remain untested. The lab link
+firmware. Sustained throughput, power loss and controller process
+loss remain untested on the laptops. The lab link
 is authenticated and unencrypted. Only invented text belongs on it.
 The public portable release is unchanged.
 
@@ -291,5 +336,7 @@ The last test needs Linux and a C compiler. The evidence tests
 reconstruct read decisions, check screen hashes and compare the
 recorded folder outcomes, boot state and drive counters.
 The [study plan](../keep_radio/PLAN.md) describes the interventions.
-The [paired procedure](../keep_radio/README.md#later-on-the-paired-laptops)
-is a separate physical operation.
+The [paired procedure](../keep_radio/README.md#on-the-paired-laptops)
+is a separate physical operation. The evidence test compares its summary
+with the guest image, checks event order and confirms matching boot
+records. It cannot reconstruct the owner's screen observation.

@@ -31,7 +31,7 @@ GUIDANCE = {
     "folder changed": "Restore the original folder. F5 checks again.",
     "folder unavailable": "Cannot inspect the folder. Keep the draft open. F5 checks again.",
     "different": "Conflict. No further writes.",
-    "verified": "The editor verified revision 1. Later edits remain in RAM.",
+    "verified": "The editor verified revision 1.",
 }
 
 
