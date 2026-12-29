@@ -60,6 +60,9 @@ the original Linux service must still be running. A RAM filesystem
 may return the correct text and still leave this request unresolved.
 This experiment cannot certify survival of power loss. The ordinary
 `--keep-in` preview only requires matching bytes from the bound store.
+The [interruption trial](../results/READBACK.md#when-the-reader-disappears)
+shows the draft during an outage and after a replacement guest checks
+the earlier revision.
 
 ## Reproduce
 

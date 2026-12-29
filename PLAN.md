@@ -148,9 +148,11 @@ A second check caught a missing storage charge. Declared alignment
 matched all 25 learned disk reads and saved 44 probes. The
 [optional preview](bench/portable_keep/README.md#require-a-storage-read)
 uses a declaration when available. Otherwise the permitted read itself
-can test an alignment. Exercise [whole guest loss](bench/readback/README.md#replace-the-read-guest)
-between checks and during one. The open Linux folder and running editor
-must survive. This adapter adds no transport to the physical workspace.
+can test an alignment. [Stopping the RV64 guest](bench/results/READBACK.md#when-the-reader-disappears)
+between checks preserved the read method. Stopping it during a check
+left the result unknown until a new guest checked a fresh read. The
+editor and Linux service stayed up. The physical workspace still
+needs a transport between machines.
 
 ### How the pieces fit
 

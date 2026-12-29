@@ -1,15 +1,72 @@
 # How should POSITRON check a copy?
 
-**29 December 2026.** A portable editor let a scripted user keep typing
-while a second machine learned how to read the confirmed revision.
-A change in the read path returned exactly the right bytes. The
-resident caught a missing storage charge and withheld them. A fresh
-check recovered the earlier revision without another write.
+**29 December 2026.** The editor kept the draft and the confirmed
+revision. The open folder remembered a way to read that revision.
+We stopped the entire RV64 guest that had learned it. A replacement
+could use the method, but still had to check a fresh read.
 
 **On this ThinkPad we should ask the filesystem first.** The resident
 found the same request sizes as the declared alignment. Discovering
 them cost more than reading each note once. The part worth keeping
 on both paths is checking the result of each live operation.
+The [interactive option](../portable_keep/README.md#require-a-storage-read)
+uses the revision itself for that check.
+
+## When the reader disappears
+
+The original trial [below](#one-request) used a separate file to
+learn how to read. The follow-up dropped that file and tested what
+survives the loss of the machine running the planner. We ran the
+same x86 desktop binary under KVM and TCG. The editor and Linux
+service kept running throughout each interruption.
+
+* **Between checks.** Linux had published `sun` once. We dropped the
+  first successful read reply and stopped the RV64 guest. The Linux
+  service passed the surviving set of possible behaviors to a new
+  guest. It rehearsed and installed the 60-byte program, requested
+  another read and checked it. The [editor](readback/210e97df/between.png)
+  verified `sun` while the draft said `sunrise`.
+* **During a check.** This time we stopped the guest just after Linux
+  returned all three bytes and charged 512 bytes on the second read.
+  The resident never checked that completion. The service withheld
+  the data and discarded its prior. The editor displayed **Result
+  unknown**. The script could still [type another letter](readback/210e97df/offline.png)
+  and erase it. F5 obtained the alignment again and a replacement
+  guest checked a third read. Only then did the editor
+  [verify the earlier revision](readback/210e97df/inflight.png).
+
+The [recording](readback/210e97df/trial.json) covers twelve editor
+boots, including both interruptions on KVM and TCG. The four stops
+produced five successive RV64 guest processes. Across all twelve
+boots a separate process reopened the single file and found `sun`.
+Neither virtual desktop disk recorded any writes or discards.
+
+## Using the read itself
+
+The follow-up's 3,384-byte resident predicts what it would learn from
+a rejection, a read without a charge or a read with a matching charge.
+Only a rejected size can lead directly to a larger request. A correct
+count and charge allow the editor to compare the bytes with its own
+confirmed snapshot. These are separate decisions. Substituting `sin`
+after a successful check still caused a [conflict](readback/210e97df/conflict.png).
+
+On ext4 the first and second sweeps each took **25 reads and 55,808
+requested bytes**, with no calibration files or probes. All 25
+lengths qualified on both sweeps. [The totals](readback/210e97df/costs.csv)
+tie both the declared alignment and fixed 512-byte rounding. On tmpfs
+the resident received the right counts with zero charge on both
+sweeps and withheld every result. The thread and partition counters
+agreed for all 182 ext4 observations with both counters, including
+27 zeros. These results give no evidence of a speed advantage.
+
+**What did remembering buy?** We withheld the declaration in a
+separate, modeled comparison. Of nine behaviors at eight lengths,
+32 cases allowed a charged read and 40 did not. For the 32 successful
+cases, the first sweep issued 56 requests including 24 rejections.
+The second sweep on the same attachments issued 32. Requested bytes
+fell from 145,408 to 96,256. Both sweeps charged 96,256 bytes.
+This saving occurred in the supplied models. On the ThinkPad the
+declaration already gave the right size on the first try.
 
 ## One request
 
@@ -84,7 +141,7 @@ to know if the smallest transfer worked.
 
 ## What the result establishes
 
-The 3,024-byte resident runs a finite search over a supplied family.
+The original 3,024-byte resident runs a finite search over a supplied family.
 It tested its emitted instructions at all 4,096 sizes before installation.
 A host enumeration checked the actual questions and surviving models.
 The recorded artificial controls cover all nine models in each of
@@ -101,24 +158,35 @@ Only the thread delta was used to decide. A charge cannot establish
 power-loss durability or prove which bytes came from the physical
 medium. The service and counters are trusted. Path changes and lost
 replies were injected. Hardware firmware, a physical link between
-laptops and learning across restarts remain untested.
+laptops and retaining a method across a Linux service restart remain
+untested. The replacement trial stops a process. It does not test a
+hung processor or restarting the desktop.
 
 ## Reproduce
 
 The [protocol](../readback/PLAN.md) at `2dfebb1a` followed a preliminary
-host check. Both full runs used clean commit `70304b48` on one ThinkPad
+host check. Both original runs used clean commit `70304b48` on one ThinkPad
 with Linux 7.0.0-56-generic, QEMU 10.2.1 and Clang 21.1.8. The
 [JSON](readback/70304b48/trial.json) and six screen files matched
 byte for byte across runs. One copy is archived. The JSON SHA-256 is
 `8b60798294ad1b679a7de94643356c90a21ecd18b46371a184a63b8727e8f262`.
-The local gate transcript was validated and discarded.
 
-Follow the [run guide](../readback/README.md) for a live trial.
-To check the recorded choices and reproduce the table from this tree,
-run the following from the project root.
+The follow-up was designed after seeing those results. Both runs at
+clean commit `210e97df` on the same ThinkPad produced identical JSON,
+CSV and nine screens. The [JSON](readback/210e97df/trial.json) SHA-256 is
+`dd19798a3f59976148610994e4cd9baeb239d4257a4e3efc548034cd0bbb618c`.
+The runner validated and discarded local gate transcripts.
+
+Follow the [run guide](../readback/README.md) for a live trial. Use
+[`--revision-only`](../readback/README.md#use-the-revision-itself) for
+the follow-up. To check the recorded choices and reproduce both
+tables from this tree, run the following from the project root.
 
 ```sh
-data=bench/results/readback/70304b48
-python3 -m bench.readback.score "$data/trial.json" | cmp - "$data/costs.csv"
+for run in 70304b48 210e97df
+do
+    data=bench/results/readback/$run
+    python3 -m bench.readback.score "$data/trial.json" | cmp - "$data/costs.csv" || exit 1
+done
 python3 -m unittest tests.test_readback tests.test_readback_evidence
 ```

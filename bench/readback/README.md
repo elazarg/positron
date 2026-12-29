@@ -67,6 +67,8 @@ whatever the filesystem declares. In the editor trial the first
 transfer waits while the desktop receives the next key. This mode
 creates no scratch file in the selected folder. The benchmark still
 runs separate fixed read controls on its disposable test files.
+See the [measured costs](../results/READBACK.md#using-the-read-itself)
+for the difference between declared and modeled alignments.
 
 ## Replace the read guest
 
@@ -78,7 +80,9 @@ replacing the decision worker inside the editor.
   before the editor receives a reply. The Linux folder can retain a
   method. A new guest must still obtain and check a fresh transfer.
 * **inflight** stops it after Linux returns the bytes and charge on the
-  second read, before the RV64 completion check. Look at `offline.png`.
+  second read, before the RV64 completion check. Compare
+  [offline.png](../results/readback/210e97df/offline.png) with
+  [inflight.png](../results/readback/210e97df/inflight.png).
   The editor must process another character and a backspace while
   the worker is absent. F5 starts a new check from the declaration.
 
@@ -106,7 +110,7 @@ the screen pixels. Check the actual file from a fresh Linux process.
 | ram | Use a memory filesystem throughout | Result unknown |
 
 Look for `learning.png`, `withdrawn.png` and the four final screens on
-KVM, plus the two replacement screens in revision-only mode. The
+KVM, plus the offline screen and two replacement screens in revision-only mode. The
 [runner](workspace.py) checks both virtual disks for writes
 and discards. F4 expedites retry or expiry of the old request, just as
 in the preview. F5 asks the same attachment to offer its current state.

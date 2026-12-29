@@ -105,7 +105,10 @@ In the [storage trial](bench/results/READBACK.md) the editor remained
 available while a second guest learned how to read one confirmed
 revision from the ThinkPad's Linux store. It caught a change that
 returned all the right bytes with no storage charge. Asking Linux for
-alignment achieved the same read sizes without calibration.
+alignment achieved the same read sizes without calibration. When we
+[stopped the read guest](bench/results/READBACK.md#when-the-reader-disappears)
+mid-check, the editor let us keep typing. A replacement guest verified
+the earlier copy on a fresh read without repeating the write.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)

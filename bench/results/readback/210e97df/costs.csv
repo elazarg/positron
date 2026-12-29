@@ -1,0 +1,14 @@
+store,method,probes,probe_bytes,reads,read_bytes,qualified
+disk,cold,0,0,25,55808,25
+disk,repeat,0,0,25,55808,25
+disk,buffered,0,0,25,51203,0
+disk,declared,0,0,25,55808,25
+disk,exact,0,0,25,51203,8
+disk,page,0,0,25,102400,25
+disk,sector,0,0,25,55808,25
+ram,cold,0,0,25,55808,0
+ram,repeat,0,0,25,55808,0
+ram,buffered,0,0,25,51203,0
+ram,exact,0,0,25,51203,0
+ram,page,0,0,25,102400,0
+ram,sector,0,0,25,55808,0
