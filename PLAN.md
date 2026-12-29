@@ -632,6 +632,8 @@ earlier results.
   The [duplicate activation check](gate/README.md#recheck-the-transition-boundary)
   now isolates the actuator from the successor's timer and verifies the
   exact phase and surviving authority on the first duplicate.
+  The live RAM check uses the same isolation, names the hart on each
+  ownership refusal and reads back the exact shared grant and authority.
   Still pending are a run on the
   BeagleV-Fire, a storm test of the PLIC drain loop, and DMA confinement.
 - **1b, done.** CI requires the gate boot suite, builds four EFI variants

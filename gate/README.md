@@ -267,6 +267,22 @@ continues to poll the deadline. The first duplicate must return
 authority. The test then checks rollback and the next identity.
 Each transition test starts a fresh guest with the default timer.
 
+The [exclusive live RAM test](../tests/test_gate_boot.py) uses the
+same first-tick setting for the spinning owners on harts 3 and 2.
+One [CI run](https://github.com/elazarg/positron/actions/runs/52410528417/job/162121170855)
+returned `BUSY` with detail 3 during an ownership check. A
+[second run](https://github.com/elazarg/positron/actions/runs/52530866974/job/162523695434)
+returned `BUSY` with detail 2 on the exact transfer. The replies
+are consistent with the timer path. They cannot distinguish it from
+a failed hart handshake. The test sends each activation once. The
+unrestricted and overlapping owners must each yield `BAD_ARGS` with
+detail 3. A partial shared grant must name hart 2. After the exact
+transfer the test reads back the entire grant and the new authority.
+
+```sh
+python3 -m tools.ci_tests tests.test_gate_boot.TestGateTransition.test_port_requires_exclusive_live_ram_and_exact_auxiliary_transfer
+```
+
 The live QEMU checks include four busy harts, a park followed by a mismatched
 cell hash, and a readback of the bottom KiB in each active stack slot. They
 also cover PLIC routes and exact PMP spans, refused device addresses in both

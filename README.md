@@ -919,9 +919,10 @@ discover -s tests -t .` does.
 
 The [RV64 store tests](tests/test_gate_boot.py) wait for the guest to
 publish its result before parking the hart and checking the value.
-The [duplicate activation test](gate/README.md#recheck-the-transition-boundary)
-keeps the successor's first timer interrupt outside the provisional
-window so the actuator checks the phase on the first duplicate.
+The [activation tests](gate/README.md#recheck-the-transition-boundary)
+keep the spinning owners' first timer interrupts outside the test
+window so the actuator can check the first request. They verify
+the exact phase on a duplicate and the shared grant after transfer.
 The [live conformance tests](tests/test_conformance.py) run alone because
 a `BUSY` activation can leave a transition [undetermined](formal/README.md).
 That reply stays in the trace and still fails the test. Repeat these checks

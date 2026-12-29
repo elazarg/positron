@@ -1745,6 +1745,9 @@ class TestGateTransition(GateCase):
         identity = self.rig.prepare()
         descriptor, _ = self._stage(identity.generation, SPIN, deadline_us=1_000_000)
         self.rig.poke(SCRATCH, SPIN)
+        # A spinning hart can answer ACTIVATE from its timer trap with BUSY
+        # before ownership is examined. Give the actuator the first request.
+        self.assertEqual(self.rig.tick(schema.TICK_MAX_US), schema.TICK_MAX_US)
         for cell, pc in ((0, SCRATCH), (CELL_SETTING, descriptor.pc)):
             self.rig.sysreg("pmpcell", "w", cell, hart=3)
             self.rig.run(3, pc, {}, Priv.S)
@@ -1758,10 +1761,12 @@ class TestGateTransition(GateCase):
         self.rig.run(2, SCRATCH, {}, Priv.S)
         with self.assertRaises(VerbError) as partial:
             self.rig.activate(identity.capability, replace(descriptor, shared_cell=SHARED_BASE | 12))
-        self.assertEqual(partial.exception.reason, Nak.BAD_ARGS)
+        self.assertEqual((partial.exception.reason, partial.exception.detail), (Nak.BAD_ARGS, 2))
         self.rig.activate(identity.capability, replace(descriptor, shared_cell=SHARED_SETTING))
         self.rig.ack(identity.generation)
         self.rig.finalize(identity.generation)
+        self.assertEqual(self.rig.sysreg("pmpshared", hart=2), SHARED_SETTING)
+        self.assertEqual(self.rig.sysreg("authority"), identity.generation)
 
     def test_park_from_busy_machine_then_hash_rollback_leaves_stack_margin(self):
         symbols = ElfImage.from_file(GATE).symbols
