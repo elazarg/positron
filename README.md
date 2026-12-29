@@ -96,10 +96,12 @@ the resident finds a counterexample to its own proposal on each device
 and revises it before use. A [longer history](bench/results/CONTROLLER-MEMORY.md#a-longer-history-escapes)
 still fooled the revised driver on four consecutive arrivals.
 These experiments use QEMU and synthetic input, separate from portable UEFI.
-In the [storage trial](bench/readback/README.md) the same simulator
-works alongside the portable VM workspace. It tries a read method for
-one revision while the editor remains available. The storage service
-runs on Linux.
+
+In the [storage trial](bench/results/READBACK.md) the editor remained
+available while a second guest learned how to read one confirmed
+revision from the ThinkPad's Linux store. It caught a change that
+returned all the right bytes with no storage charge. Asking Linux for
+alignment achieved the same read sizes without calibration.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)

@@ -142,11 +142,11 @@ A third past read still caused silent losses. Test whether a separate
 arrival count or an explicit device contract can bound that risk.
 Physical input and the two-laptop workspace remain separate.
 
-The [storage integration test](bench/readback/README.md) gives the
-resident a Linux read interface while the user edits a note in the VM.
-Check the cost of probes against declared alignment. Keep a separate
-observation of storage reads after learning. The ordinary copy preview
-still requires a byte comparison.
+The [storage integration test](bench/results/READBACK.md) kept a VM
+draft editable while RV64 chose a read method for the confirmed note.
+A second check caught a missing storage charge. Declared alignment
+matched all 25 learned disk reads and saved 44 probes. Try the declared
+method first when available. Keep the live check and byte comparison.
 
 ### How the pieces fit
 

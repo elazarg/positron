@@ -6,6 +6,8 @@ copy request in an x86 UEFI guest. A second guest runs POSITRON's
 program it constructs for this request. Linux supplies two disposable
 stores. See the [experiment design](PLAN.md) for the decision rule.
 
+[Read the results](../results/READBACK.md) or repeat the measurements below.
+
 ## Run it
 
 Use a Linux host with the [portable build tools](../../worlds/portable/README.md#try-it),
@@ -19,6 +21,7 @@ The benchmark creates and removes **new** private subdirectories.
 ./positron build gate reflex-lab
 out=$(mktemp -d)
 ./positron bench readback "$out/run"
+python3 -m bench.readback.score "$out/run/trial.json"
 python3 -m unittest tests.test_readback tests.test_portable_keep
 ```
 
