@@ -119,6 +119,20 @@ class Effects(unittest.TestCase):
         self.assertEqual(offset, len(matrix))
 
     @unittest.skipUnless(shutil.which("cargo"), "Requires Cargo")
+    def test_compact_search_preserves_the_cost_and_table_in_every_belief(self):
+        # The Rust comparison rejects even a different tie on the same cost.
+        rows = list(csv.DictReader(host("--candidates").decode().splitlines()))
+        self.assertEqual(
+            [tuple(map(int, r.values())) for r in rows],
+            [
+                (0, 0, 2187, 256, 9, 9, 0, 0),
+                (0, 1, 2187, 4096, 45, 31, 0, 0),
+                (1, 0, 2187, 256, 12, 12, 661, 661),
+                (1, 1, 2187, 4096, 48, 34, 601, 601),
+            ],
+        )
+
+    @unittest.skipUnless(shutil.which("cargo"), "Requires Cargo")
     def test_all_budgets_and_fixed_questions(self):
         output = host().decode()
         self.assertEqual(output, (RESULTS / "host.csv").read_text())

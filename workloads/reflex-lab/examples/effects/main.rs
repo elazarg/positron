@@ -57,6 +57,22 @@ fn main() {
     use machine::{Model, BITS, COUNT};
     use plan::{Belief, NO_WITNESS};
     let argument = std::env::args().nth(1);
+    if argument.as_deref() == Some("--candidates") {
+        println!(
+            "slack,feedback,beliefs,previous,candidates,winners,repeat_changed,repeat_costlier"
+        );
+        for can_wait in [false, true] {
+            for feedback in [false, true] {
+                let row = Planner::compare(Task { can_wait, feedback });
+                print!("{},{}", can_wait as u8, feedback as u8);
+                for value in row {
+                    print!(",{value}");
+                }
+                println!();
+            }
+        }
+        return;
+    }
     if argument.as_deref() == Some("--matrix") {
         // Independent tests compare all outcomes, including the unsafe
         // and non-minimal tables that are absent from a winning tree.

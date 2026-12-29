@@ -2367,6 +2367,14 @@ the handler can distinguish a quiet tick after an empty read from one
 after a successful read. Even a discarded result can affect what the
 device does next. Include it in the model when the handler cannot see it.
 
+The [handler search](bench/reflex_lab/EFFECTS.md#follow-up-after-examining-the-winners)
+can use a much smaller vocabulary than the simulator. A six-bit index
+generates a proposal. Its meaning depends on the clock and completion
+interface. The host checks the cost and winning table against all
+possible programs of this form for every partial assignment. The
+resident still rehearses the emitted code against the surviving
+machines. Recheck the generator when the family or cost rule changes.
+
 An observed history can remain consistent with the model after a
 failure. On [two controllers with longer memories](bench/results/READ-EFFECTS.md#could-the-driver-see-the-loss)
 every lost stream looked like a successful stream with fewer arrivals.

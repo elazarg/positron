@@ -194,8 +194,10 @@ callbacks. The two [summaries](reflex-lab/effects-9432cafd/run.json)
 were byte-identical. Repetition checks reproducibility on the same
 inputs. It adds no independent devices.
 
-Follow the [build guide](../../workloads/reflex-lab/README.md#watch-the-operator-change-its-mind)
-and run from a checkout containing this report.
+Follow the [build guide](../../workloads/reflex-lab/README.md#watch-the-operator-change-its-mind).
+Use a checkout of the original planner at `dfb3f863` for the binary
+comparison below. The [current guide](../../workloads/reflex-lab/README.md#generate-the-candidates)
+describes the smaller search and the comparison of behavior.
 
 ```sh
 data=bench/results/reflex-lab/effects-9432cafd

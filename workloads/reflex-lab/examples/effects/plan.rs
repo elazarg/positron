@@ -1,6 +1,6 @@
 //! Derive the available experiments, then compare their downstream costs.
 use super::handler;
-use super::machine::{Model, Task, BITS, COUNT, TABLES};
+use super::machine::{Model, Task, BITS, COUNT};
 
 pub const STOP: u8 = 64;
 pub const NO_WITNESS: u8 = 255;
@@ -142,6 +142,19 @@ pub struct Selection {
     pub code: handler::Code,
 }
 
+// One pair of bits per previous outcome, indexed by the wire. Most
+// winners repeat the same six bits in both clock phases. With slack a
+// queue can also wait through one phase, then service after a skip.
+// This family is specific to these models, deadlines and tie-breaks.
+// The host comparison checks it against every table in this domain.
+fn candidates(task: Task) -> impl Iterator<Item = u16> {
+    let start = if task.can_wait { 1 } else { 4 };
+    let end = if task.feedback { 64 } else { 16 };
+    (start..end)
+        .filter(|half| half & 3 != 0)
+        .map(|half| if half < 4 { half } else { half | (half << 6) })
+}
+
 impl Planner {
     pub const fn new(task: Task) -> Self {
         Self {
@@ -153,18 +166,18 @@ impl Planner {
 
     // Compute once before receiving any observations. Stream one policy
     // at a time through all beliefs instead of saving a model/policy grid.
-    #[inline(never)]
     pub fn build(&mut self) {
+        self.search(candidates(self.task));
+    }
+
+    #[inline(never)]
+    fn search(&mut self, tables: impl Iterator<Item = u16>) {
         self.probes = Probe::derive();
-        let splits: [i16; GROUPS] = core::array::from_fn(split);
         let mut costs = [0u32; GROUPS];
-        for table in 0..TABLES {
-            // With completions hidden these four bits are unreachable.
-            // Leaving them clear gives the first table in each tie.
-            if !self.task.feedback && table & 0xc30 != 0 {
-                continue;
-            }
-            for (i, &s) in splits.iter().enumerate() {
+        for table in tables {
+            // With few tables, recompute the split and save 2,187 i16s.
+            for i in 0..GROUPS {
+                let s = split(i);
                 let cost = if s >= 0 {
                     Model(s as u8).cost(self.task, table).unwrap_or(u32::MAX)
                 } else {
@@ -179,6 +192,40 @@ impl Planner {
         }
         // Polling every tick is always an available solution.
         assert!(!self.best.contains(&u32::MAX));
+    }
+
+    #[cfg(not(target_os = "none"))]
+    pub fn compare(task: Task) -> [usize; 6] {
+        use super::machine::TABLES;
+        // The old search omitted unreachable bits for hidden completions.
+        // Include even those tables in the reference and compare both cost
+        // and exact winning instructions (ties go to the lower table).
+        let mut reference = Self::new(task);
+        reference.search(0..TABLES);
+        let mut compact = Self::new(task);
+        compact.build();
+        let mut repeated = Self::new(task);
+        repeated.search(candidates(Task {
+            can_wait: false,
+            ..task
+        }));
+        let mut winners = std::collections::BTreeSet::new();
+        let mut changed = 0;
+        let mut costlier = 0;
+        for (i, &entry) in reference.best.iter().enumerate() {
+            assert_eq!(compact.best[i], entry, "mismatch at belief {i}");
+            winners.insert(entry & 4095);
+            changed += usize::from(repeated.best[i] != entry);
+            costlier += usize::from(repeated.best[i] >> 12 > entry >> 12);
+        }
+        [
+            GROUPS,
+            if task.feedback { TABLES as usize } else { 256 },
+            candidates(task).count(),
+            winners.len(),
+            changed,
+            costlier,
+        ]
     }
 
     pub fn decide(&self, live: Belief, left: u8, intervene: bool) -> Choice {

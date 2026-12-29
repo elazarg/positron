@@ -231,6 +231,42 @@ state adds no new obligation. A lost or overdue report rejects the
 table. This covers arbitrarily long streams **within the supplied
 family**.
 
+### Generate the candidates
+
+The [planner](examples/effects/plan.rs) can search far fewer tables
+than the 4,096 possible 12-bit patterns. Give it two bits per outcome
+of the last tick. Each pair selects service on a low wire, a high
+wire, both or neither. Repeat the six bits in both clock phases.
+Skip patterns that never service after a skip, since the device can
+start in that state. When completion is hidden the high pair stays
+zero. With one tick of slack, also allow just the low pair in phase
+zero and no service in phase one. This gives a queue a chance to
+batch reads. The resident still emits and checks all 64 bytes.
+
+Run the [comparison](../../bench/reflex_lab/EFFECTS.md#follow-up-after-examining-the-winners)
+from the repository root. A mismatch in either cost or the selected
+table stops the run. The last two columns count changes and higher
+costs if we leave out the three rules that serve in just one phase.
+
+```sh
+cargo run --release --locked --manifest-path workloads/reflex-lab/Cargo.toml \
+  --example effects -- --candidates
+python3 -m unittest tests.test_reflex_effects
+```
+
+For the [startup comparison](../../bench/reflex_lab/startup.py), build
+the gate and lab as above. Use a local build of the old planner.
+The runner checks its bytes against the original recording.
+
+```sh
+old=$(mktemp -d)
+git worktree add --detach "$old/original" dfb3f863
+(cd "$old/original/workloads/reflex-lab" && cargo build --release --locked --example effects)
+python3 -m bench.reflex_lab.startup \
+  "$old/original/build/cargo/riscv64imac-unknown-none-elf/release/examples/effects" >"$old/boots.json"
+git worktree remove "$old/original"
+```
+
 Use the separate short streams for cost. Each table pays for requests
 on every eight-tick source pattern at both starting phases, including
 the two priming calls and all trailing calls. The [host check](../../bench/reflex_lab/effect_audit.py)
@@ -355,8 +391,8 @@ cmp "$out/comparison.csv" "$discovery/comparison.csv"
 effects=bench/results/reflex-lab/effects-9432cafd
 python3 -m bench.reflex_lab.effect_score "$effects/run.json" > "$out/effects.csv"
 cmp "$out/effects.csv" "$effects/comparison.csv"
-./positron bench reflex-lab --effects --out "$out/effects" \
-  --check "$effects/run.json"
+./positron bench reflex-lab --effects --out "$out/effects"
+python3 -m bench.reflex_lab.effect_score "$out/effects/run.json" | cmp - "$effects/comparison.csv"
 memory=bench/results/reflex-lab/memory-03716ae3
 python3 -m bench.reflex_lab.memory_score "$memory/run.json" > "$out/memory.csv"
 cmp "$out/memory.csv" "$memory/comparison.csv"

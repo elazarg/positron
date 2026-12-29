@@ -120,3 +120,28 @@ conditions within this experiment. Success would establish learning
 inside a supplied one-step model of feedback. It would leave open
 longer memory, changing firmware, real bus timing, physical access and
 a safe way to perform these interventions on an actual device.
+
+## Follow-up after examining the winners
+
+Can a resident search a smaller vocabulary of handlers and keep the
+entire decision for every possible belief? The [original PicoTTS
+study](https://github.com/byin-cwi/pico-tts-687/tree/d512c7cd42459a43e01ce12ddee5745e445bb6f5/legacy-687)
+uses a byte to select four approximate weights. Its size excludes the
+runtime. The [later version](https://github.com/byin-cwi/pico-tts-687/tree/d512c7cd42459a43e01ce12ddee5745e445bb6f5)
+includes synthesis code and requires NumPy and phonetic input. We
+borrow the idea of generating candidates from a short index. No voice
+data, external decoder or numerical approximation enters the driver.
+
+We derived the generator by inspecting the winners. This tests a finite
+domain we already know. Check every partial assignment against the
+full search, including which table wins a tie. Remove the rules that
+wait an entire clock phase and count the changed choices. Repeat the
+original guest exercise including both out-of-family failures. Keep
+the full model, observation budget and handler checks unchanged.
+
+Count the loaded bytes including the generator, stack depth and
+model evaluations. Measure host time from starting hart 1 to seeing
+the ready breakpoint. Use six pairs of fresh guests, reversing order
+on alternate pairs. Report the first call too. This includes port and
+emulator costs. It excludes compilation, boot, upload, observations
+and service. It cannot predict a physical interrupt deadline.

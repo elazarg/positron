@@ -3,6 +3,7 @@
 
 pub const BITS: usize = 7;
 pub const COUNT: u8 = 1 << BITS;
+#[cfg(not(target_os = "none"))]
 pub const TABLES: u16 = 1 << 12;
 const SLOT: u8 = 1 << 6;
 
