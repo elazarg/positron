@@ -33,11 +33,11 @@ discards that draft. The physical test must keep the workspace running.
    after reader replacement and returned to the confirmed dashboard.
    A longer write resumed when the same live service had every page
    sent so far. In the [4,096-byte sweep](bench/results/KEEP-RADIO.md#when-can-the-editor-keep-sending)
-   all 46 lost pages left the result unknown at `60f21e07`. The
-   [new trial](bench/keep_radio/PLAN.md#recover-when-the-live-service-can-rule-out-publication)
-   asks the original service whether it attempted publication. It keeps
-   the binding alive across failed scans. The USB Bluetooth controller
-   was simulated.
+   the original service could rule out a write after each of 46 lost
+   pages. All 626 cuts verified with one publication each. In the
+   [signed trial](bench/results/KEEP-RADIO.md#a-lost-page-and-a-lost-receipt-need-different-answers)
+   the controller recovered after 14 failed scans. USB Bluetooth was
+   simulated.
 4. **Physical copy · next.** Repeat the [paired procedure](bench/keep_radio/README.md#later-on-the-paired-laptops)
    with a temporary ThinkPad folder and reopen the copy from a second
    process. Use synthetic text on this unencrypted link. Keep the Windows

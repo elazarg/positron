@@ -10,6 +10,7 @@ from bench.readback import score as readback
 
 ROOT = Path(__file__).resolve().parents[1] / "bench/results/keep-radio"
 RUN = ROOT / "60f21e07"
+RECHECK = ROOT / "dfb3f863"
 
 
 def load(path):
@@ -24,6 +25,8 @@ class CutEvidence(unittest.TestCase):
             ("a14ef828", "handoff", 4096, 535, 91, 0),
             ("60f21e07", "resume", 3, 25, 1, 0),
             ("60f21e07", "resume", 4096, 580, 46, 0),
+            ("dfb3f863", "recheck", 3, 26, 0, 0),
+            ("dfb3f863", "recheck", 4096, 626, 0, 0),
         ):
             with self.subTest(rev=rev, size=size):
                 trial = load(ROOT / rev / ("cuts.json" if size == 3 else "long.json"))
@@ -35,22 +38,33 @@ class CutEvidence(unittest.TestCase):
                 self.assertEqual(
                     sum(not row["handed_to_link"] for row in trial["cuts"]), early
                 )
+                if policy == "recheck":
+                    retried = [r for r in trial["cuts"] if r["handed_to_link"] == 2]
+                    self.assertEqual(len(retried), 1 if size == 3 else 46)
+                    self.assertTrue(
+                        all(r["confirmed_no_attempt"] == 1 for r in retried)
+                    )
+                    self.assertTrue(all(r["puts"] == 1 for r in trial["cuts"]))
 
     def test_image_cost(self):
         for manifest, child, trial in (
             (load(ROOT / "f51864f5/build.json"), 44544, 61440),
             (load(ROOT / "a14ef828/build.json"), 40448, 57344),
             (load(RUN / "trial.json")["manifest"], 40448, 57344),
+            (load(RECHECK / "trial.json")["manifest"], 40960, 57856),
         ):
             self.assertEqual(manifest["workspace"]["bytes"], child)
             self.assertEqual(manifest["trial"]["bytes"], trial)
 
 
 class GuestEvidence(unittest.TestCase):
+    directory = RUN
+    recheck = False
+
     @classmethod
     def setUpClass(cls):
-        cls.full = load(RUN / "trial.json")
-        cls.plain = load(RUN / "plain.json")
+        cls.full = load(cls.directory / "trial.json")
+        cls.plain = load(cls.directory / "plain.json")
 
     def test_screens_and_control(self):
         self.assertEqual(self.full["requested_seconds"], 60)
@@ -60,22 +74,15 @@ class GuestEvidence(unittest.TestCase):
             self.full["resident"]["checker"], self.plain["resident"]["checker"]
         )
         self.assertEqual(self.full["resident"]["checker"]["bytes"], 3384)
+        screens = {"changed", "offline", "verified", "partial", "lost", "conflict"}
+        if self.recheck:
+            screens.add("recovered")
+        self.assertEqual({f"{name}.png" for name in screens}, set(self.full["screens"]))
         self.assertEqual(
             {
-                f"{name}.png"
-                for name in (
-                    "changed",
-                    "offline",
-                    "verified",
-                    "partial",
-                    "lost",
-                    "conflict",
-                )
+                p.name: sha256(p.read_bytes()).hexdigest()
+                for p in self.directory.glob("*.png")
             },
-            set(self.full["screens"]),
-        )
-        self.assertEqual(
-            {p.name: sha256(p.read_bytes()).hexdigest() for p in RUN.glob("*.png")},
             self.full["screens"],
         )
 
@@ -101,16 +108,15 @@ class GuestEvidence(unittest.TestCase):
                     )
                     self.assertEqual(row["internal_write_or_discard_attempts"], 0)
                     self.assertEqual(row["internal_read_bytes_while_editing"], 0)
-                    self.assertEqual(row["publications"], [] if case == "lost" else [1])
-                    self.assertEqual(
-                        row["reads"], {"keep": [1, 1], "lost": []}.get(case, [1])
-                    )
-                    self.assertEqual(
-                        row["final"],
-                        {"lost": "uncertain", "conflict": "different"}.get(
-                            case, "verified"
-                        ),
-                    )
+                    stranded = case == "lost" and not self.recheck
+                    if stranded:
+                        writes, reads, final = [], [], "uncertain"
+                    else:
+                        writes, reads = [1], [1, 1] if case == "keep" else [1]
+                        final = "different" if case == "conflict" else "verified"
+                    self.assertEqual(row["publications"], writes)
+                    self.assertEqual(row["reads"], reads)
+                    self.assertEqual(row["final"], final)
                     size = 96 if case == "prefix" else 3
                     self.assertEqual(len(row["attempts"]), len(row["reads"]))
                     readback.replay_live(row["attempts"], size)
@@ -130,7 +136,7 @@ class GuestEvidence(unittest.TestCase):
                             (row["size"], row["reopened_bytes"], row["draft_append"]),
                             (96, 96, "rise"),
                         )
-                    elif case == "lost":
+                    elif stranded:
                         self.assertTrue(row["lost_write_page"])
                         self.assertEqual(
                             [r[2:] for r in row["requests"] if r[1] == "R"],
@@ -140,6 +146,31 @@ class GuestEvidence(unittest.TestCase):
                         self.assertEqual(
                             row["reopened"], "sin" if case == "conflict" else "sun"
                         )
+                        if case == "lost":
+                            self.assertTrue(row["lost_write_page"])
+                            self.assertEqual(
+                                [r[1:] for r in row["requests"][-4:]],
+                                [
+                                    ["R", 1, "U"],
+                                    ["Q", 0, "O"],
+                                    ["W", 0, "A"],
+                                    ["R", 2, "D"],
+                                ],
+                            )
+                            self.assertIn(
+                                [
+                                    "sunrise",
+                                    "Readback unavailable    /    Result unknown",
+                                ],
+                                row["observed"],
+                            )
+                            self.assertEqual(
+                                row["observed"][-1],
+                                [
+                                    "sunrise",
+                                    "Earlier revision verified  /  Current edits in RAM",
+                                ],
+                            )
 
     def test_lost_receipt_and_worker_change(self):
         for row in self.full["runs"]:
@@ -180,3 +211,16 @@ class GuestEvidence(unittest.TestCase):
                     row["events"].count("Offline after publication"), drops
                 )
                 self.assertEqual(row["events"][-1], "verified")
+                if self.recheck:
+                    self.assertEqual(row["failed_scans"], 14 * drops)
+                    self.assertEqual(
+                        row["events"].count(
+                            "Link interrupted. Checking the trial again."
+                        ),
+                        14 * drops,
+                    )
+
+
+class RecheckEvidence(GuestEvidence):
+    directory = RECHECK
+    recheck = True

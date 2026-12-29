@@ -5,6 +5,40 @@ different live draft through a radio outage. It can also resume a write
 between two pages. The useful question is how many bytes each side
 can account for. A connection going away tells us very little by itself.
 
+## A lost page and a lost receipt need different answers
+
+At clean commit `dfb3f863` we repeated the [five signed trials](keep-radio/dfb3f863/trial.json)
+and the [uninterrupted control](keep-radio/dfb3f863/plain.json)
+on KVM and TCG. With `v0.13.20-link` both editors recovered when the
+only page carrying `sun` went missing. The screen first showed **Result
+unknown** with `sunrise` open. The same live service then answered
+the first numbered read with `U`. It had never called the folder's
+write operation. After another empty-slot check, the editor sent the
+frozen three bytes again. Linux published once. Read 2 and a separate
+process both found `sun`.
+
+| [Before the check](keep-radio/dfb3f863/lost.png) | [After the second read](keep-radio/dfb3f863/recovered.png) |
+| --- | --- |
+| ![A lost page leaves the result unknown](keep-radio/dfb3f863/lost.png) | ![The earlier revision is verified with sunrise open](keep-radio/dfb3f863/recovered.png) |
+
+After a lost receipt the service had already called the write operation.
+The editor checked the copy with a new reader after 60.127 seconds
+offline on KVM and 60.134 on TCG. It sent no second write. A different
+file still produced a conflict. The editor occupied 40,960 bytes and
+the parent 57,856 bytes, each 512 more than in the preceding trial.
+
+In the dashboard case the Linux controller saw 14 consecutive failed
+scans after a minute offline. On each accelerator it reconnected and
+verified the only copy. The fixture raised a link error on each scan
+and exercised the controller's real retry delay. It did not spend
+14 physical scans on air. All twelve sessions returned to slot B,
+sequence 2, with unchanged boot order and no internal writes or discards.
+
+These results require the editor and service to stay alive. A new process
+cannot make a claim about what its predecessor did. A write operation
+that raised an error can have unknown effects. Its one attempt stays
+spent. The physical radios and the two-laptop copy remain untested.
+
 ## One revision on screen and on disk
 
 At clean commit `60f21e07` we booted the signed `v0.13.19-link` trial
@@ -93,6 +127,8 @@ never reached Linux. We reconnected the same two parties after each cut.
 | [First page](keep-radio/a14ef828/long.json) · `a14ef828` | 4,096 | 313 | 626 | 535 | 91 | 0 |
 | [Agreed prefix](keep-radio/60f21e07/cuts.json) · `60f21e07` | 3 | 13 | 26 | 25 | 1 | 0 |
 | [Agreed prefix](keep-radio/60f21e07/long.json) · `60f21e07` | 4,096 | 313 | 626 | 580 | 46 | 0 |
+| [Check for an attempt](keep-radio/dfb3f863/cuts.json) · `dfb3f863` | 3 | 13 | 26 | 26 | 0 | 0 |
+| [Check for an attempt](keep-radio/dfb3f863/long.json) · `dfb3f863` | 4,096 | 313 | 626 | 626 | 0 | 0 |
 
 The first four avoidable failures came after the editor had prepared
 a write but before it handed out a single byte. It can still query the
@@ -102,13 +138,18 @@ reads directly from the frozen revision. Removing the extra buffer
 reduced the [editor image](keep-radio/f51864f5/build.json) from 44,544
 to [40,448 bytes](keep-radio/a14ef828/build.json).
 
-The longer note explains the remaining difference. With its 15-byte
+The longer note explains the gap at `60f21e07`. With its 15-byte
 header the write occupies 46 pages. There are 45 places to disconnect
 between pages with every byte accounted for. All 45 recovered once
 the editor and the same live service could compare their positions
 and a checksum of the prefix. In the other 46 cases a whole page was
 missing. The editor had already handed it out. It left the result
 unknown and never sent the page again.
+
+At `dfb3f863`, all 46 of those cases and the single lost short page
+required two frame starts. Every second start followed a fresh `U`.
+Losing the final page of the long frame cost 8,222 bytes handed to
+the link in all. Exactly one call reached the folder in each case.
 
 Every verified cut produced one copy. Every unknown cut left the
 directory empty. The harness could see that directory directly.
@@ -128,12 +169,14 @@ the actual recovery path again and replaced the local worker at each
 disconnect. It checked 476 pairs of cuts for three bytes, 1,026 for 96
 and 1,962 for 180. These are test cases only. The archived sweeps
 above each have a single cut.
+At `dfb3f863` the additional recovery exchanges increased these
+counts to 496, 1,090 and 2,100. All 3,686 pairs verified with one write.
 
 ## Reproduce
 
 Follow the [guest guide](../keep_radio/README.md#repeat-the-guest-trial)
-at `60f21e07`. Run the following control in a new directory if using
-that checkout. The current guide already includes the control.
+at `dfb3f863`. For the preceding trial use `60f21e07` and add the
+following control in a new directory.
 
 ```sh
 ./positron bench keep-radio "$out/plain" --case controller --seconds 0
@@ -153,6 +196,7 @@ run the following from the repository root.
 ```sh
 python3 -m unittest tests.test_keep_radio_evidence
 python3 -m bench.keep_radio.score --policy resume bench/results/keep-radio/60f21e07/long.json
+python3 -m bench.keep_radio.score bench/results/keep-radio/dfb3f863/long.json
 python3 -m unittest tests.test_keep_radio.Recovery
 ```
 
