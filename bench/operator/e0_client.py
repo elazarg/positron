@@ -37,7 +37,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from bench.operator.e0_records import Budgets, window_stats  # noqa: E402
+from bench.operator.e0_records import Budgets, window_bounds, window_stats  # noqa: E402
 from bench.rawnet import RawTcpPeer  # noqa: E402
 
 PROMPT = b"positron> "
@@ -134,6 +134,7 @@ def run(args: argparse.Namespace) -> int:
         inflight: dict[str, Any] | None = None
         buffer = bytearray()
         next_slot = 0
+        _, schedule_end = window_bounds(header, args.windows - 1, budgets)
         drain_until = None
 
         while True:
@@ -159,9 +160,11 @@ def run(args: argparse.Namespace) -> int:
                     awaiting.append(slot)
                     continue
             if inflight is None and next_slot >= planned:
-                # Give replies to timed-out requests a moment to be retained.
+                # The supervisor stops sampling on "end". A quick last reply
+                # can arrive a slot early. Keep the full monitoring window and
+                # still allow late replies to drain past it after a timeout.
                 if drain_until is None:
-                    drain_until = now + (int(0.3e9) if awaiting else 0)
+                    drain_until = max(schedule_end, now + (300_000_000 if awaiting else 0))
                 if now >= drain_until:
                     break
             if inflight is not None:

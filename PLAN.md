@@ -681,6 +681,8 @@ earlier results.
   use the recorded readback time to select the first full window.
   Early rollback keeps a prediction unknown. On ordinary shutdown the
   journal now covers the rig's closing note under the same 0.5 s limit.
+  The E0 echo client keeps the sampler running through the final
+  window even when the last reply arrives early.
   A resident copy of the scripted
   worker [shadows the external one](bench/results/OPERATOR-E4-RESIDENT.md)
   with no authority. Five [live agent pilots](bench/operator/MEDIATED.md) now cover

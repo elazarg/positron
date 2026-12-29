@@ -22,8 +22,8 @@ from typing import Any
 from unittest import mock
 
 from bench import operator_e0
+from bench.operator import e0_client, e0_score, e0_worker
 from bench.operator import e0_protocol as protocol
-from bench.operator import e0_score, e0_worker
 from bench.operator.e0_records import (
     Budgets,
     decode_profile,
@@ -2047,6 +2047,55 @@ class SuccessorPolicy(Case):
         self.assertLess(len(ids), len(full["observations"]))
         self.assertLessEqual(len(ids), TIGHT["context_observations"])
         self.assertEqual(e0_worker.decide(narrow), e0_worker.decide(full))
+
+
+class ClientScheduleTests(Case):
+    """Drive the real client loop with one slot and a monotonic fake clock."""
+
+    def run_client(self, reply_ms: int) -> list[dict]:
+        clock = Clock()
+        path = self.dir / "receipts.jsonl"
+        peer = mock.Mock()
+        due = None
+
+        def send(request):
+            nonlocal due
+            due = clock.now + reply_ms * 1_000_000
+            peer.receive.return_value = request.removeprefix(b"echo ") + e0_client.PROMPT
+
+        def wait(read, _write, _exception, seconds):
+            nonlocal due
+            if due is not None and due <= clock.now + seconds * S:
+                clock.now, due = due, None
+                return read, [], []
+            clock.advance(seconds)
+            return [], [], []
+
+        peer.send.side_effect = send
+        with (mock.patch.object(e0_client, "time", monotonic_ns=clock),
+              mock.patch.object(e0_client, "select", select=wait),
+              mock.patch.object(e0_client, "socket"),
+              mock.patch.object(e0_client.signal, "signal"),
+              mock.patch.object(e0_client, "RawTcpPeer", return_value=peer)):
+            result = e0_client.main(["--cable-fd", "0", "--receipts", str(path),
+                                     "--lead-s", "0", "--windows", "1", "--window-s", "1",
+                                     "--rate", "1", "--timeout-ms", "850"])
+        self.assertEqual(result, 0)
+        peer.send.assert_called_once()
+        return list(map(json.loads, path.read_text().splitlines()))
+
+    def test_fast_last_reply_does_not_close_the_window_early(self) -> None:
+        header, slot, end = self.run_client(1)
+        self.assertEqual(slot["outcome"], "correct")
+        self.assertLess(slot["reply_ns"] - header["t0_ns"], 2_000_000)
+        self.assertGreaterEqual(end["mono_ns"], header["t0_ns"] + S)
+        self.assertLess(end["mono_ns"], header["t0_ns"] + S + 1_000_000)
+
+    def test_a_timeout_still_drains_late_replies_past_the_window(self) -> None:
+        header, slot, late, end = self.run_client(1100)
+        self.assertEqual(slot["outcome"], "timeout")
+        self.assertEqual((late["kind"], late["slot"], late["correct"]), ("late", 0, True))
+        self.assertGreaterEqual(end["mono_ns"] - header["t0_ns"], 1_150_000_000)
 
 
 class ClosingTests(Case):

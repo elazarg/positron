@@ -112,6 +112,11 @@ def operator_timing(test: unittest.TestCase, folder: Path, result: dict,
     receipts = parse_receipts(path.read_text().splitlines())
     sampler = [json.loads(line) for line in (folder / "sampler.jsonl").read_text().splitlines()]
     windows, host = recount(test, receipts, sampler, budget, count)
+    if not records:
+        # Both the original echo supervisor and its successor can close as
+        # soon as the client signals completion. E3 has a separate settle step.
+        test.assertIs(type(receipts.end.get("mono_ns")), int)
+        test.assertGreaterEqual(receipts.end["mono_ns"], windows[-1]["end_ns"])
     terms = result["terms"]
     host_grade = "fail" if "slow_windows" in host else "pass"
     client = "".join("+" if w["passed"] else "-" for w in windows)

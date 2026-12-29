@@ -280,9 +280,16 @@ Five kinds of process take part in a run.
 |---|---|---|
 | Supervisor | [e0_supervisor.py](e0_supervisor.py) | The QEMU session and gate port, the journal, the sampler, the worker generation and every timeout. One thread, so port use is serialised. |
 | Worker | [e0_worker.py](e0_worker.py) | One socket to the supervisor. It is replaced whenever it dies or stays silent for 20 s (30 s through the adapter). |
-| Client | [e0_client.py](e0_client.py) | The emulated network cable and a private receipt log. It sends the supervisor one summary per closed window. |
+| Client | [e0_client.py](e0_client.py) | The emulated network cable and a private receipt log. It sends a summary when every request in a window has an outcome. |
 | Machine | QEMU | Gate, network driver, TCP stream and the echo shell on four harts. |
 | Injector | [operator_e0.py](../operator_e0.py) | Test equipment inside the supervisor process: kills workers at named points and withholds bridge replies. |
+
+The last request starts 10 ms before the end of a five-second window.
+Its reply can complete the summary while the supervisor still owes
+monitoring time. The client waits until the scheduled end before sending
+`end` to either supervisor. If replies are outstanding after a timeout,
+it also keeps the existing 300 ms allowance to record late replies.
+Neither wait changes any request's latency or outcome.
 
 A worker can send six messages, defined in [e0_protocol.py](e0_protocol.py).
 A message with an unknown field or an argument outside the stated ranges is

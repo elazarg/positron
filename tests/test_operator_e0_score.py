@@ -1783,6 +1783,7 @@ class HostCarried(unittest.TestCase):
         receipts = evidence["receipts"]
         receipts.header["deadline_ms"] = 50.0
         receipts.end["reason"] = "complete"
+        receipts.end["mono_ns"] = T0 + 30 * S
         with tempfile.TemporaryDirectory() as work:
             run = Path(work)
             private = run / "private"
@@ -1810,6 +1811,11 @@ class HostCarried(unittest.TestCase):
                         changed[field] = not changed[field]
                     with self.subTest(field=field, median=median), self.assertRaises(AssertionError):
                         live_timing.operator_timing(self, run, changed, 6)
+            # A complete sampler log must not mask an early client end.
+            receipts.end["mono_ns"] -= 1
+            (private / "receipts.jsonl").write_text("\n".join(map(json.dumps, rows)))
+            with self.assertRaises(AssertionError):
+                live_timing.operator_timing(self, run, result, 6)
 
 
 class HostFigures(unittest.TestCase):

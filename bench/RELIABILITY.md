@@ -86,6 +86,14 @@ private decision metadata apart from shareable observations.
   `python3 -m unittest tests.test_operator_e0.ClosingTests tests.test_interactive_world.ShutdownTests`
   to exercise a simulated 700 ms delay and interrupted cleanup.
   The live E0 tests compare the count with the complete transcript.
+  In a handover test the sampler stopped 1.38 ms before the final
+  window ended. The [echo client](operator/e0_client.py) now waits for
+  that boundary even when the last reply is fast. Run
+  `python3 -m unittest tests.test_operator_e0.ClientScheduleTests`
+  for a fast reply and a reply that arrives after a timeout. After
+  `./positron build`, run `python3 -m unittest tests.test_operator_e0.LiveTests`
+  to check client and sampler coverage in QEMU. The gap between
+  supervisors still fails the monitoring requirement.
   [E2](results/OPERATOR-E2.md) checks the boot timeline against the
   client's record. A truncated positive prefix cannot settle the remaining work.
 * [E3](results/OPERATOR-E3.md#what-can-be-recomputed) retains the
