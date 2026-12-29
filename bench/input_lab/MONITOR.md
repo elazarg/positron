@@ -51,7 +51,15 @@ repeated "not ready" replies from stationary data and read errors.
 DATA=bench/results/input-lab/v0.13.8
 python3 -m bench.input_lab.monitor --frames "$DATA/peer.frames" --details
 python3 -m bench.input_lab.monitor --frames "$DATA/bound.frames"
+DATA=bench/results/input-lab/v0.13.16/kvm
+python3 -m bench.input_lab.monitor --frames "$DATA/distance-x.frames" --details
+python3 -m bench.input_lab.monitor --frames "$DATA/mirror-x.frames"
 ```
+
+The last pair starts with two possible X fields. In the first trace
+only one of them reverses. In the second both reverse and the trial
+stops. For **Right and back** and **Down and back** the reader can
+follow the question, but only a local **Enter** can complete it.
 
 The [reader](monitor.py) accepts a photo, a movie or an explicitly
 selected camera. The optional packages below run on the observer only.
@@ -62,7 +70,7 @@ cycling. The input task still runs while the frame number is held.
 Record a completed attempt for a stable snapshot.
 
 ```sh
-uv run --no-project --with pillow --with zxing-cpp python -m bench.input_lab.monitor --pictures "$DATA/bound-trace.png"
+uv run --no-project --with pillow --with zxing-cpp python -m bench.input_lab.monitor --pictures bench/results/input-lab/v0.13.8/bound-trace.png
 uv run --no-project --with opencv-python-headless --with zxing-cpp python -m bench.input_lab.monitor --video trial.mp4
 uv run --no-project --with opencv-python-headless --with zxing-cpp python -m bench.input_lab.monitor --camera 0
 ```
@@ -145,6 +153,15 @@ The receiver checks bounds, matching overlapping bytes, completeness and
 verdict before reporting replay success. A single frame may describe only
 the initial survey or a running attempt. Missing pieces stay unresolved.
 
+The v0.13.16 recorder adds `0xF1` immediately after the anonymous layout
+in the byte stream. Each decision then carries one byte for each axis's
+candidate count, X then Y, after the total report count. Cues 11 and 12
+request a horizontal or vertical return stroke. Either can lead to the
+other before the click cue. The 106-byte frame size and previous cue
+numbers stay the same. A trace without the marker replays with the
+original rule. The [comparison](../results/INPUT-LAB.md#which-field-reverses)
+includes both formats.
+
 The [host replay](replay.py) checks a complete trace with a
 [small C runner](replay.c) linked to the unchanged estimator and layout
 code. It recomputes the USB candidates from the first packet length.
@@ -157,8 +174,8 @@ after every decision. The host never reissues a firmware action.
 Starting with v0.13.9, the [assisted kit](../input_radio/README.md)
 can forward the same recorded bytes via Bluetooth. The first source
 byte uses bit 6 for a Bluetooth choice and bit 7 for USB. Cue events
-131 and 132 identify USB and Bluetooth respectively. The local rule
-receives the same advance operation in each case.
+131 and 132 identify USB and Bluetooth respectively. They can advance
+ordinary cues. Replay rejects either as the end of a return stroke.
 
 A terminal event with measured work may have a 37-byte timing footer.
 Byte 0xF0 precedes a 32-bit tick estimate for 1 ms, then four 64-bit

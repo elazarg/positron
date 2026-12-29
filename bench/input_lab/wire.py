@@ -19,6 +19,8 @@ CUES = (
     "passed",
     "stopped",
     "menu",
+    "right and back",
+    "down and back",
 )
 SOURCES = ("discovery", "touchpad", "USB mouse", "relative", "absolute")
 LINKS = ("network", "pxe", "wifi2", "bluetooth", "ble", "dbc")

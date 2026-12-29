@@ -118,7 +118,7 @@ class Transport(unittest.TestCase):
                 ),
                 [raw] * 3,
             )
-        for pos, val in ((10, 0), (14, 1), (18, 11), (19, 4), (101, 99)):
+        for pos, val in ((10, 0), (14, 1), (18, 13), (19, 4), (101, 99)):
             damaged = bytearray(raw[:-4])
             damaged[pos] = val
             with self.assertRaises(ValueError):
@@ -132,7 +132,7 @@ class Transport(unittest.TestCase):
             struct.unpack("<6sIBc", cmd[:12]), (b"PSIC01", item.session, 10, b"3")
         )
         self.assertEqual(cmd[-4:], checksum(cmd[:-4]))
-        for phase in range(11):
+        for phase in range(13):
             msg = replace(item, cue=phase)
             self.assertEqual(msg.command("reset")[11], ord("r"))
             for action in ("1", "4", "next", "l", "t", "esc", "quit", "reset now"):

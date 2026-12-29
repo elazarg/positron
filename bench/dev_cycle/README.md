@@ -11,8 +11,8 @@ pointer and press **R** if it remains still. This applies to the
 portable map. The native dashboard and signed trials own their input.
 
 The confirmed generation 13 dashboard is **v0.13.4** in slot B. The
-current builder prepares **v0.13.15-lab** for slot A for one boot.
-It [returned to B in two guests](../results/INPUT-LAB.md#the-panel-renders-the-trace).
+current builder prepares **v0.13.16-lab** for slot A for one boot.
+It [returned to B in two guests](../results/INPUT-LAB.md#which-field-reverses).
 The latest [physical input trial](../results/INPUT-RADIO.md#predator-repeat)
 used **v0.13.14-lab**. The controller
 publishes a signed trial and requests one restart. Before execution the
@@ -153,6 +153,8 @@ With zero USB mice in the inventory, send **2** from this controller.
 Wait for **Plug in one USB mouse** and connect just one standalone USB
 boot mouse. A local **W** starts the same wait. **R** cancels. The
 [cue guide](../input_lab/README.md#run-it-on-a-pc) covers the task.
+**Right and back** and **Down and back** need one local **Enter**
+after the whole movement. The controller can observe those prompts.
 After a raw USB pass, press **Enter** and click **Processor** on the map.
 Leave it selected until the viewer reports Processor. Move the mouse
 quickly, click Bluetooth, then press **R** to return to the input menu.

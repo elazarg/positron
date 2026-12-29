@@ -34,12 +34,14 @@ the input, look for an already decoded route, and keep the physical
 assignment unknown. The [monitor](../input_lab/MONITOR.md) can
 replay packets through the rule on another computer.
 
-The next question is whether Ganglion can choose the informative
-action. A silent switch could be absent, filtered or confused with a
-different control. A new probe should separate those explanations.
-Keep the user's input separate from the controller's stimulus. Reserve
-an independent reading to check a candidate mapping before using it.
-The present trial chooses the cues in advance and installs no binding.
+The [return stroke](../results/INPUT-LAB.md#which-field-reverses) is one
+question the machine can choose. A position and a distance counter both
+grow as the user moves right. On a return stroke only the position
+should reverse. The learner asks for that movement only while there is
+a tie. Two fields that keep moving together still leave it unresolved.
+The owner checks the frozen assignment on later strokes and a target
+before using it on the map. A silent switch remains a different problem.
+It could be absent, filtered or confused with a different control.
 
 ## What changes in the design
 

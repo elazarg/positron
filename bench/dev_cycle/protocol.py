@@ -60,7 +60,11 @@ class Receipt:
             "Not a one-shot lab trial",
         )
         check(
-            cue < len(CUES) and returning < 2 and on_map < 2 and card <= 8,
+            cue < len(CUES)
+            and (cue <= 10 or (magic == b"POSLAB02" and not on_map))
+            and returning < 2
+            and on_map < 2
+            and card <= 8,
             "Unknown trial state",
         )
         used = METADATA.size

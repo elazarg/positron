@@ -8,7 +8,7 @@ stopped before raw reports reached the learner. **v0.13.8-lab** added a
 assignment. The [ordinary portable build](../../worlds/portable/README.md)
 is separate from the study.
 
-**v0.13.15-lab** is the two-file control for the
+**v0.13.16-lab** is the two-file control for the
 [Bluetooth experiment](../input_radio/README.md). A separate parent
 application supplies the optional radio. These instructions describe
 the control. The [assisted physical trials](../results/INPUT-RADIO.md#on-the-predator)
@@ -16,11 +16,12 @@ identified two access failures and five silent trials. The new
 [mouse handoff](#borrow-a-usb-mouse) tests one way to get past a
 refused open. The screenshot below shows the earlier menu.
 
-The [new panel](../results/INPUT-LAB.md#the-panel-renders-the-trace)
-accepts trace frames from the workspace and draws its own QR codes.
-Keep the application and `MOUSE.DRV` from the same ZIP together.
-The private interface changed. The recorded frame format stayed the
-same. This revision has been tested in QEMU only.
+The [panel](../results/INPUT-LAB.md#the-panel-renders-the-trace)
+can ask for a [return stroke](../results/INPUT-LAB.md#which-field-reverses)
+if more than one field could be the same axis. Its QR trace records
+the surviving candidates. Use the current monitor and keep the
+application and `MOUSE.DRV` from one ZIP together. This revision has
+only guest and native test results.
 
 The [development stick](../dev_cycle/README.md) runs the same input
 module in a one-use trial. It has separate dashboard and radio support.
@@ -31,7 +32,7 @@ guide for startup, return, recovery and restoration.
 
 Leave external pointing devices unplugged. Choose the UEFI stick in
 the one-time boot menu (**F12** on the lab laptops). Leave the stick in.
-Look for **INPUT LAB / V0.13.15-LAB**. A regular map without the lab means
+Look for **INPUT LAB / V0.13.16-LAB**. A regular map without the lab means
 the experiment did not start. Open **D** to check the module status. The
 lab needs a keyboard and a working graphics service. It has no pairing,
 network or automatic handoff to a laptop dashboard.
@@ -48,11 +49,13 @@ network or automatic handoff to a laptop dashboard.
    with the square in focus is sufficient for the ThinkPad monitor.
    Capture the result before pressing **R** or choosing another source.
 2. If a trial opens, follow **one prompt at a time**. Rest, move right,
-   move down, then click twice without moving. Use one long, straight
-   stroke per direction. Stop before pressing **Enter** to finish each
-   step. There is no wall-clock deadline. A step stops after 8,192 reports.
-   Use the physical primary button if there is one. If asked, hold it
-   for two seconds and release. The program checks the press and release edges.
+   then move down. Use one long straight stroke per direction. Stop
+   before pressing **Enter** after each prompt. If asked for **Right
+   and back** or **Down and back**, make one long stroke out and one
+   straight back, then press **Enter on this PC** once. Wait for **Click
+   twice** before using the primary button. If asked, hold the button
+   for two seconds and release. There is no wall-clock deadline.
+   Each cue permits 8,192 reports and the trial permits 65,536 in total.
 3. After the assignment freezes, move left, then up. At the target move
    the dot into the box and press and release inside. The target runs
    without an Enter press. Photograph **Check passed** or **No assignment**.
@@ -168,8 +171,10 @@ A console that combines devices can still obscure which moved.
 
 The [rule](learn.c) seeks selective motion with a consistent direction
 and a separate switch that stayed quiet during movement. There is no
-training corpus or stored calibration. A missing or ambiguous click gets
-one different cue. A change of packet size, overrun or source loss
+training corpus or stored calibration. If motion is ambiguous, try the
+axis with more candidates first, with at most one return stroke per
+axis. A missing or ambiguous click gets one different cue. A change
+of packet size, overrun or source loss
 invalidates the attempt. The baseline firmware services already know the
 fields and remain in charge on returning to the map. Only the raw paths
 can deliver a newly inferred mapping to the workspace.
@@ -184,9 +189,16 @@ with `usb-redir`. Reading the emulated display uses no camera packages.
 
 ```sh
 python3 -m bench.input_lab.build
-python3 -m unittest tests.test_input_lab tests.test_input_monitor
+python3 -m unittest tests.test_input_lab tests.test_input_monitor tests.test_input_sweeps
 python3 -m bench.input_lab.run --output build/input-guest
+python3 -m bench.input_lab.sweeps build/input-sweeps
 ```
+
+The last command needs local Git history through `3d2c7904`. It
+rebuilds the previous control using only its listed inputs and checks
+the individual source hashes. The same simulated pad drives both
+versions. See [the replay](MONITOR.md#read-a-recording-on-the-thinkpad)
+for the individual reports and decisions.
 
 The [builder](build.py) puts the two-file ZIP, manifest and guest image
 under `build/x86/input-lab/`. Use the two files from the ZIP together

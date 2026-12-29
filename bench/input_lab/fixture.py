@@ -5,7 +5,8 @@ from tools import build_x86, portable, x86_media
 from . import build
 
 
-def image(files, *, restartable=False, trace_key=None):
+def image(files, *, restartable=False, trace_key=None, auxiliary="clock"):
+    field = ("clock", "distance-x", "distance-y", "mirror-x").index(auxiliary)
     workspace = files[x86_media.PATH]
     root = build_x86.ROOT
     inputs = {
@@ -23,6 +24,7 @@ def image(files, *, restartable=False, trace_key=None):
         inputs[header] = (root / header).read_bytes()
     inputs["workspace"] = workspace
     inputs["payload.c"] = (
+        f"const unsigned auxiliary = {field};\n"
         f"const unsigned length = {len(workspace)};\n"
         '__asm__(".section .rdata,\\"dr\\"\\n.globl workspace\\nworkspace:\\n.incbin \\"workspace\\"\\n.text");'
     ).encode()

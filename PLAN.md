@@ -137,6 +137,13 @@ separately. Record missing services and any per-machine edits. Repeat
 on the integrated build. The [learned mouse](bench/results/INPUT-RADIO.md#predator-repeat)
 and the ordinary mouse driver need separate evidence.
 
+In [v0.13.16-lab](bench/results/INPUT-LAB.md#which-field-reverses)
+the guest asks which axis needs another stroke. A directional field
+reversed on the return while an invented distance counter kept growing.
+An exact duplicate remained ambiguous. Check real noise, lifts and
+multiple contacts before relying on this rule for the built-in pad.
+First the device must supply raw reports.
+
 ### A resident simulator for proposed reflexes
 
 **29 December 2026 · First RV64 trial complete.** The

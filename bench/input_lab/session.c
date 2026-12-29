@@ -7,11 +7,16 @@ static struct session state;
 static int live, dropped;
 static int refresh_services, resume_map;
 
+static void start_trial(struct trial *t) {
+    forget(t);
+    t->adaptive = 1;
+}
+
 static int reset(void) {
     state.plug = live = 0;
     if (io->borrowed()) refresh_services = 1;
     if (!io->detach()) return 0;
-    forget(&state.trial);
+    start_trial(&state.trial);
     state.source = MENU;
     state.paused = state.watching = state.page = state.detail = 0;
     state.notice = *io->returned == RETURNED ? "Original mouse driver restored."
@@ -212,7 +217,7 @@ static int practice(void) {
                    ((!remote && (key.code == 'w' || key.code == 'W')) ||
                     (managed && key.code == '2' && !state.survey.found[USB_RAW]))) {
             state.watching = state.paused = state.detail = state.page = turns = 0;
-            forget(t);
+            start_trial(t);
             state.notice = io->arm(&t->layout);
             if (!state.notice) {
                 state.survey.found[USB_RAW] = 0;
@@ -228,7 +233,7 @@ static int practice(void) {
             state.notice = "Requesting the USB mouse from firmware...";
             repaint();
             trace_start(&state.survey, USB_RAW, 0);
-            forget(t);
+            start_trial(t);
             state.notice = io->handoff(&t->layout, mode);
             trace_access(t, !state.notice);
             if (!state.notice) state.source = USB_RAW;
@@ -236,7 +241,7 @@ static int practice(void) {
             enum source kind = key.code - '0';
             state.paused = state.detail = state.page = tick = 0;
             trace_start(&state.survey, kind, remote);
-            forget(t);
+            start_trial(t);
             state.notice = io->begin(kind, &t->layout);
             trace_access(t, !state.notice);
             if (!state.notice) state.source = kind;

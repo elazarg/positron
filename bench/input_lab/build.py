@@ -9,7 +9,7 @@ from pathlib import Path
 
 from tools import build_x86, kloc, portable, x86_media
 
-VERSION = "v0.13.15-lab"
+VERSION = "v0.13.16-lab"
 OUT = build_x86.OUTPUT / "input-lab"
 ARCHIVE = f"positron-input-{VERSION}.zip"
 SHARED = (

@@ -124,8 +124,18 @@ def describe(result):
     for row in result.get("decisions", []):
         count = row["total"] - previous
         previous = row["total"]
+        explanation = ""
+        if "candidates" in row and row["cue"] in (
+            "down",
+            "right and back",
+            "down and back",
+        ):
+            x, y = row["candidates"]
+            explanation = f"   candidates X {x} Y {y}"
+            if row["next"] in ("right and back", "down and back"):
+                explanation += "   use local Enter"
         lines.append(
-            f"{row['cue']:>8}   {count:>5} reports   {row['cause']:<12}  ->  {row['next']}"
+            f"{row['cue']:>8}   {count:>5} reports   {row['cause']:<12}  ->  {row['next']}{explanation}"
         )
     if result.get("reason") == "silent" and result.get("decisions"):
         last = result["decisions"][-1]

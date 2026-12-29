@@ -151,13 +151,16 @@ the internal drive must stay out of reach. [Firmware itself can
 write to an EFI partition](bench/results/PORTABLE-BOOT.md#firmware-and-disk-activity)
 even without a boot application.
 
-**[Input Lab v0.13.15](bench/input_lab/README.md)** tests a rule with
+**[Input Lab v0.13.16](bench/input_lab/README.md)** tests a rule with
 no training on the target. Its two-file control runs without pairing.
 **I** shows firmware records and **T** opens the [trace](bench/input_lab/MONITOR.md).
 The [separate observer](bench/input_radio/README.md) can read decisions
-and advance prompts over Bluetooth. The [study panel now draws its own QR codes](bench/results/INPUT-LAB.md#the-panel-renders-the-trace).
-KVM and TCG agreed on all 30 reports and seven decisions with and
-without the observer. This revision has only run in guests.
+and advance ordinary prompts over Bluetooth. When an axis has several
+candidates, follow the [return stroke](bench/results/INPUT-LAB.md#which-field-reverses)
+shown on screen. Only the local keyboard can complete that step. The
+[previous panel](bench/results/INPUT-LAB.md#the-panel-renders-the-trace)
+matched all 30 reports and seven decisions with and without the observer.
+The new questions have only run in software tests.
 
 The dedicated SanDisk has [portable v0.13.9](bench/results/PORTABLE-BOOT.md#usb-transfer-recovery).
 The ThinkPad [applies queued releases](bench/dev_cycle/README.md#refresh-the-enrolled-sandisk)

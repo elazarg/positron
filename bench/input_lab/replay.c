@@ -15,17 +15,20 @@ static unsigned word(unsigned n) {
     return result;
 }
 static int check(const struct trial *t) {
-    if (next() != t->stage || next() != t->reason) return 0;
+    if (next() != cue(t) || next() != t->reason) return 0;
     for (int i = 0; i < 2; i++) {
         if (next() != (unsigned)(t->axis[i] + 1) || next() != (unsigned)(t->sign[i] + 1)) return 0;
     }
     return next() == (unsigned)(t->button + 1) && next() == (unsigned)t->extra &&
-           word(4) == t->total;
+           word(4) == t->total &&
+           (!t->adaptive || (next() == t->choices[0] && next() == t->choices[1]));
 }
 
 int main(void) {
     struct trial t;
     forget(&t);
+    t.adaptive = next();
+    if (t.adaptive > 1) return 2;
     struct layout *l = &t.layout;
     l->bytes = next();
     l->count = next();

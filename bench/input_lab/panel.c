@@ -17,7 +17,8 @@ static const char *const sources[] = {"", "Touchpad", "USB mouse", "Relative", "
 static const char *const paths[] = {"", "HID I/O", "USB I/O", "FIRMWARE", "FIRMWARE"};
 static const char *const steps[] = {
     "Rest the pointer", "Move right", "Move down",        "Click twice",  "Hold, then release",
-    "Move left",        "Move up",    "Click the target", "Check passed", "No assignment"};
+    "Move left",        "Move up",    "Click the target", "Check passed", "No assignment",
+    [SWEEP_X] = "Right and back", [SWEEP_Y] = "Down and back"};
 static const char *const prompts[] = {
     "Leave the device still for a moment. Release all buttons.",
     "Make one long stroke to the right. Stop before pressing Enter.",
@@ -28,7 +29,9 @@ static const char *const prompts[] = {
     "Mapping frozen. Make one long stroke up.",
     "Move the dot into the box. Press and release inside it.",
     "Both directions and a new click matched. Take a photo before leaving.",
-    ""};
+    "",
+    [SWEEP_X] = "Slide right, then left to the start. Use one long stroke each way.",
+    [SWEEP_Y] = "Slide down, then up to the start. Use one long stroke each way."};
 static const char *const reasons[] = {
     "",
     "No movement reports. Check the source or try a different path.",
@@ -37,7 +40,8 @@ static const char *const reasons[] = {
     "The new movement disagreed with the assignment or was too short.",
     "Button unclear or pressed during a direction check.",
     "Source lost, report changed or input queue interrupted.",
-    "Too many reports in one step. Restart the trial."};
+    "Report limit reached. Restart the trial.",
+    "The return stroke could not isolate one axis. No mapping installed."};
 
 static void rect(int x, int y, int w, int h, u32 color) {
     sink->rect(view, x, y, w, h, color);
@@ -231,15 +235,24 @@ static void page(const struct session *s) {
              : i == HOLD && !t->extra ? LINE
              : i < p                  ? GREEN
                                       : LINE);
-    big(40, 104, p == STOPPED ? AMBER : p == PASSED ? GREEN : WHITE, steps[p]);
-    small(40, 138, WHITE, p == STOPPED ? reasons[t->reason] : prompts[p]);
-    if (p == TARGET)
+    big(40, 104, p == STOPPED ? AMBER : p == PASSED ? GREEN : WHITE, steps[cue(t)]);
+    small(40, 138, WHITE, p == STOPPED ? reasons[t->reason] : prompts[cue(t)]);
+    if (t->probe) {
+        unsigned axis = t->probe - SWEEP_X;
+        x = number(40, 174, axis ? "VERTICAL CANDIDATES   " : "HORIZONTAL CANDIDATES   ",
+                   t->choices[axis]);
+        number(x + 32, 174, "NEW REPORTS   ", t->sweeps[axis]);
+        rect(40, 200, 560, 1, LINE);
+        small(40, 225, CYAN, "Which field changes direction on the way back?");
+        small(40, 249, WHITE, "A distance counter can keep growing. The pointer should reverse.");
+        small(40, 273, DIM, "Stop moving before pressing Enter on this computer.");
+    } else if (p == TARGET)
         goal(t);
     else {
         x = number(40, 171, "REPORTS  ", t->total);
         x = number(x + 24, 171, "BYTES  ", t->layout.bytes);
         x = number(x + 24, 171, "CANDIDATES  ", t->layout.count);
-        x = number(x + 24, 171, "EXTRA CUES  ", t->extra);
+        x = number(x + 24, 171, "EXTRA CUES  ", t->extra + !!t->sweeps[0] + !!t->sweeps[1]);
         if (t->layout.id) number(x + 24, 171, "ID  ", t->layout.id);
         field(t, 40, "X BIT / WIDTH   ", t->axis[0], t->sign[0]);
         field(t, 230, "Y BIT / WIDTH   ", t->axis[1], t->sign[1]);
@@ -284,7 +297,7 @@ static void monitor(const struct session *s) {
     hex(small(476, 62, DIM, "TRIAL  "), 62, a->id, 8);
     x = small(264, 88, CYAN, trace.source ? sources[trace.source] : "Discovery");
     const char *action = s->plug        ? "Waiting for plug"
-                         : s->source    ? steps[s->trial.stage]
+                         : s->source    ? steps[cue(&s->trial)]
                          : trace.source ? "Could not start"
                                         : "Choose 1-4";
     small(x + 14, 88, s->notice || a->cue == STOPPED ? AMBER : WHITE, action);

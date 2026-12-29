@@ -21,6 +21,7 @@ RESULTS = ROOT / "bench/results/input-lab"
 CURRENT = RESULTS / "v0.13.8"
 MONITORED = "6572cb9077e234061201c3860f1f47d9d78a2e8d"
 FIRST = "2244d255c1c25b0268116bf9eaf398de99ca880b"
+FIXED = "3d2c7904da5d1671250edce2a8563bddd4baf71a"
 
 
 @unittest.skipUnless(shutil.which("cc"), "C compiler")
@@ -59,6 +60,9 @@ class Native(unittest.TestCase):
 
     def test_256_shuffled_unlabelled_layouts_and_refusals(self):
         self.exercise("input_lab")
+
+    def test_ambiguous_axes_and_three_field_replay(self):
+        self.exercise("input_sweeps")
 
     def test_firmware_controls_and_lost_edges(self):
         self.exercise("input_lab_source")
@@ -421,7 +425,21 @@ class Evidence(unittest.TestCase):
         self.check_evidence(RESULTS, "v0.13.7-lab", inputs)
 
     def test_guest_and_readback_are_the_same_untrained_build(self):
-        inputs = build.snapshot()
+        # v0.13.16-lab changes the calibration rule. Check the exact
+        # v0.13.15-lab control that still ran the initial estimator.
+        require_revision(self, FIXED)
+        inputs = {
+            name: subprocess.check_output(
+                ["git", "cat-file", "blob", FIXED + ":" + name], cwd=ROOT
+            )
+            for name in build.INPUTS
+        }
+        fixed = json.loads((RESULTS / "v0.13.15/control.json").read_text())["manifest"]
+        self.assertEqual(fixed["inputs"], volume.summary(inputs))
+        self.assertEqual(
+            build.snapshot()["bench/input_lab/layout.c"],
+            inputs["bench/input_lab/layout.c"],
+        )
         earlier = json.loads((RESULTS / "rehearsal.json").read_text())["manifest"]
         for path in (
             "bench/input_lab/learn.c",

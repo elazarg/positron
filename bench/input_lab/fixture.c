@@ -5,6 +5,7 @@
 
 extern const u8 workspace[];
 extern const u32 length;
+extern const u32 auxiliary;
 static const struct guid hid = {
     0x3ea93936, 0x6bf4, 0x49d6, {0xaa, 0x50, 0xd9, 0xf5, 0xb9, 0xad, 0x8c, 0xff}};
 static const struct guid path_id = {
@@ -23,7 +24,7 @@ static callback output;
 static void *context;
 static struct services *host;
 static void *timer;
-static unsigned held, active, ticks;
+static unsigned held, active, ticks, travelled_x, travelled_y;
 static int x = 2048, y = 2048;
 
 static u64 describe_pad(void *p, u64 *size, u8 *data) {
@@ -35,7 +36,10 @@ static u64 describe_pad(void *p, u64 *size, u8 *data) {
 }
 
 static void send(void) {
-    u64 bits = ++ticks & 65535;
+    /* Same descriptor in every boot. Only the behaviour of its first
+     * field differs. A perfect copy cannot be separated by any stroke. */
+    unsigned first[] = {++ticks, travelled_x, travelled_y, (unsigned)x};
+    u64 bits = first[auxiliary] & 65535;
     bits |= active << 16;
     bits |= (u64)y << 19;
     bits |= (u64)x << 31;
@@ -55,6 +59,8 @@ static void tick(void *event, void *unused) {
     if (!output) return;
     struct relative r;
     while (report(&r) > 0) {
+        travelled_x += r.x < 0 ? -r.x : r.x;
+        travelled_y += r.y < 0 ? -r.y : r.y;
         x = bounded(x + r.x);
         y = bounded(y - r.y);
         if (!r.left)

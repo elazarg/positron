@@ -53,13 +53,17 @@ def click(vm, held=False):
     vm.mouse(0, 0, False)
 
 
-def fit(vm, pad=False, swapped=False, *, key=None):
+def first_strokes(vm, pad=False, swapped=False, *, key=None):
     next_step(vm, "Rest the pointer", key or ("1" if pad else "2"))
     label(vm, 20, 56, "HID I/O" if pad else "USB I/O", CYAN)
     next_step(vm, "Move right")
     stroke(vm, "down" if swapped else "right")
     next_step(vm, "Move down")
     stroke(vm, "right" if swapped else "down")
+
+
+def fit(vm, pad=False, swapped=False, *, key=None):
+    first_strokes(vm, pad, swapped, key=key)
     next_step(vm, "Click twice")
     click(vm)
     click(vm)

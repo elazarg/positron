@@ -273,8 +273,12 @@ The [input experiment](bench/input_lab/README.md) reuses the portable
 map and its resident mouse interface. The lab replaces the usual
 mouse module and the native pin is empty. On binding, the user picks
 one stream. The module asks for movement and may request one longer
-press. A local rule sees anonymous field boundaries and
-values. It freezes its assignment before checking opposite strokes
+press. A local rule sees anonymous field boundaries and values. If two
+fields track the same motion, [one return stroke](bench/results/INPUT-LAB.md#which-field-reverses)
+can separate a directional signal from cumulative distance. Ask only
+about an ambiguous axis, starting with the one with more candidates.
+An unresolved tie ends the attempt. The rule freezes its three field
+choices before checking independent opposite strokes
 and a new click. Only a raw source that completes those checks can
 send inferred motion through the module. A refresh discards the
 assignment and preserves the note. Firmware-decoded input remains a

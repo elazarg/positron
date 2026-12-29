@@ -1,0 +1,1042 @@
+{
+  "source": "build",
+  "manifest": {
+    "version": "v0.13.16-lab",
+    "inputs": {
+      "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+      "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+      "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+      "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+      "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+      "bench/input_lab/monitor.h": "e3b1132580d48cda8059a295913fd7311e164ea07393151d938e997df4ab1f01",
+      "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "bench/input_lab/metadata.c": "a7d2661ed13795879cf85520d77f2a8413515197ff7fa3636e1bc1a6cbc333a8",
+      "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+      "gate/x86/portable/main.c": "80648c4933fa33de0dbf6324ca6212c2614b09d4f673a0c614f4cfb2eba33b05",
+      "gate/x86/portable/discover.c": "6f419f33f39651bbc1791c7756378efec55fd27bdc5a6cc92a5c296fb95a355e",
+      "gate/x86/portable/graphics.c": "e23fd67b696d42e240fc97440a0149998bac5f04bb5024bc03db843680126576",
+      "gate/x86/portable/text.c": "69e43f9aca95e3334b5d7d18e8ddf300db1037e6d9ea5662636ff5ecbb948c66",
+      "gate/x86/portable/media.c": "c947f9d5bf68aa9a30564fdf216923281f7f3f26d281ee53684a840a99b82cdd",
+      "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+      "bench/input_lab/observer.c": "9d96d70f0b42464e714b6f41d3af7f144a87307ad1d63d6bb352d08983bdc057",
+      "bench/input_lab/access.h": "513c46f50f0c0a40c319cbf816ebca192a09a19523b640d2585fafa9b2d8c02b",
+      "bench/input_lab/trial.h": "51933ba168455f311b1552853e00ee4ed2a3ce201b49d60d149c6b664efdad5b",
+      "bench/input_lab/layout.c": "a155759672d9f9b0a3c59815baffd55abe30d652169999e68320c84f02b52ad4",
+      "bench/input_lab/source.c": "a2cb4fd51bc50cac59acbc6761c78dbf32533f5087bd9ade2c4c93c22770f809",
+      "bench/input_lab/handoff.c": "971303fcbcd24b564ddc2aab0f56feec170ce2575ee9f7680a307ea4056cae2d",
+      "bench/input_lab/input.h": "dcbbd5f98957a6ba44f7ea180503ca5bc91db470b36bcd0b86ea0100ce6b102c",
+      "bench/input_lab/attach.c": "4b6bc31e75d14f59663f84a9e0018ce386fe2367a8d3aa8eef66afac3c0d9a7f",
+      "bench/input_lab/learn.c": "494bcd113bb6042665126d098a364e1268385130812cc1f0be8ad313d9cdf2ce",
+      "bench/input_lab/trace.c": "990b8779bf6c2e7dc4d2291d2976e790a840248bf14404889adbef8ed7bb1598",
+      "bench/input_lab/optical.c": "3283a7ccd5d4ca16c32e0b7f53ace0dd126375512298a8847f24f1a4603ee1ce",
+      "bench/input_lab/panel.c": "a865435fd23d288bd49619aeeb60d140a5522b7bd813b99fea8bebe0738fb897",
+      "bench/input_lab/session.c": "ea4496478db81d7f77f2b9bc9b80de138ec94649f30bf310f943469837f4b5fc"
+    },
+    "lines": {
+      "workspace": 1939,
+      "lab": 1681,
+      "provider": 1253,
+      "shared": 395,
+      "distinct": 3977
+    },
+    "provider": {
+      "bytes": 14336,
+      "sha256": "b84a1cedfecf9c1e7da3fc1db962f9981fcd1f9eea794206f302b80fd94d67a5"
+    },
+    "pins": {
+      "mouse": "aa109b4c4829f1c1286345c668349081f0370d4b1751e6102c11c61c9d426deb",
+      "native_bytes": 0
+    },
+    "files": {
+      "EFI/BOOT/BOOTX64.EFI": {
+        "bytes": 29696,
+        "sha256": "68458c9d8ee54af77b4aa9b9a3bf0a055dd28b0ed5bb443de65b4f1614cd30a6"
+      },
+      "EFI/BOOT/MOUSE.DRV": {
+        "bytes": 41984,
+        "sha256": "aa109b4c4829f1c1286345c668349081f0370d4b1751e6102c11c61c9d426deb"
+      }
+    },
+    "image_sha256": "3206ae6e184aeebb8168723c7b8828953acb2dc68fcc69e1211c275736282499",
+    "kit_sha256": "9abf585b173ad69ea1afc34c0d736ae3bb8030240fa0170dbb7efaf75093ee9d"
+  },
+  "runs": {
+    "kvm": [
+      {
+        "case": "usb",
+        "result": {
+          "fields": [
+            "8 / 8",
+            "16 / 8",
+            "0 / 1"
+          ],
+          "trace": {
+            "verdict": "passed",
+            "reason": "none",
+            "fields": [
+              [
+                8,
+                8,
+                1
+              ],
+              [
+                16,
+                8,
+                1
+              ],
+              [
+                0,
+                1,
+                1
+              ]
+            ],
+            "samples": 30,
+            "replay": "matched"
+          },
+          "inverted_y": false,
+          "counts": [
+            0,
+            5,
+            5,
+            4,
+            0,
+            5,
+            5,
+            6
+          ],
+          "selected": "PROCESSOR",
+          "note_retained": true
+        },
+        "image_sha256": "3206ae6e184aeebb8168723c7b8828953acb2dc68fcc69e1211c275736282499",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1280,
+          800
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "synthetic-pad",
+        "result": {
+          "fields": [
+            "31 / 12",
+            "19 / 12",
+            "16 / 1"
+          ],
+          "trace": {
+            "verdict": "passed",
+            "reason": "none",
+            "fields": [
+              [
+                31,
+                12,
+                1
+              ],
+              [
+                19,
+                12,
+                -1
+              ],
+              [
+                16,
+                1,
+                1
+              ]
+            ],
+            "samples": 34,
+            "replay": "matched"
+          },
+          "inverted_y": true,
+          "counts": [
+            0,
+            5,
+            5,
+            4,
+            3,
+            5,
+            5,
+            7
+          ],
+          "selected": "PROCESSOR",
+          "note_retained": true,
+          "repeated_quick_clicks": "rejected",
+          "longer_hold": "passed",
+          "owned_usb": "open_denied",
+          "matched_catalog_records": 2
+        },
+        "image_sha256": "0b60fd46a5f08e55d7794ced4d0b45aaa63b30135d37234f55776ba2d311c3ac",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1280,
+          800
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "controls",
+        "result": {
+          "missing": "unavailable",
+          "empty_firmware_controls": 2,
+          "two_mice": "rejected",
+          "swapped": "rejected",
+          "removed_while_pressed": "rejected",
+          "native": "absent"
+        },
+        "image_sha256": "3206ae6e184aeebb8168723c7b8828953acb2dc68fcc69e1211c275736282499",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1280,
+          800
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "absent",
+        "result": {
+          "driver": "Not installed",
+          "native": "absent",
+          "edit": "ok"
+        },
+        "image_sha256": "abf13d93c303bf56ae9e6e338aa3fcac8f02ed3fbb17edad494475eda6d07a1d",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1920,
+          1080
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 205824,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 205824,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "damaged",
+        "result": {
+          "driver": "File check failed",
+          "native": "absent",
+          "edit": "ok"
+        },
+        "image_sha256": "99712df2e8a773bf550345cf45d3b58117de5c88938f71b7d29885dc5f45a53e",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1920,
+          1080
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "monitor",
+        "result": {
+          "verdict": "passed",
+          "reason": "none",
+          "fields": [
+            [
+              8,
+              8,
+              1
+            ],
+            [
+              16,
+              8,
+              1
+            ],
+            [
+              0,
+              1,
+              1
+            ]
+          ],
+          "samples": 30,
+          "replay": "matched",
+          "matched_bytes": 685,
+          "opt_in": true,
+          "local_stop": true,
+          "unplug": "recovered",
+          "bad_commands": 5,
+          "timeouts": 157,
+          "frames": 170
+        },
+        "image_sha256": "3206ae6e184aeebb8168723c7b8828953acb2dc68fcc69e1211c275736282499",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1280,
+          800
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      }
+    ],
+    "tcg": [
+      {
+        "case": "usb",
+        "result": {
+          "fields": [
+            "8 / 8",
+            "16 / 8",
+            "0 / 1"
+          ],
+          "trace": {
+            "verdict": "passed",
+            "reason": "none",
+            "fields": [
+              [
+                8,
+                8,
+                1
+              ],
+              [
+                16,
+                8,
+                1
+              ],
+              [
+                0,
+                1,
+                1
+              ]
+            ],
+            "samples": 30,
+            "replay": "matched"
+          },
+          "inverted_y": false,
+          "counts": [
+            0,
+            5,
+            5,
+            4,
+            0,
+            5,
+            5,
+            6
+          ],
+          "selected": "PROCESSOR",
+          "note_retained": true
+        },
+        "image_sha256": "3206ae6e184aeebb8168723c7b8828953acb2dc68fcc69e1211c275736282499",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1280,
+          800
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "synthetic-pad",
+        "result": {
+          "fields": [
+            "31 / 12",
+            "19 / 12",
+            "16 / 1"
+          ],
+          "trace": {
+            "verdict": "passed",
+            "reason": "none",
+            "fields": [
+              [
+                31,
+                12,
+                1
+              ],
+              [
+                19,
+                12,
+                -1
+              ],
+              [
+                16,
+                1,
+                1
+              ]
+            ],
+            "samples": 34,
+            "replay": "matched"
+          },
+          "inverted_y": true,
+          "counts": [
+            0,
+            5,
+            5,
+            4,
+            3,
+            5,
+            5,
+            7
+          ],
+          "selected": "PROCESSOR",
+          "note_retained": true,
+          "repeated_quick_clicks": "rejected",
+          "longer_hold": "passed",
+          "owned_usb": "open_denied",
+          "matched_catalog_records": 2
+        },
+        "image_sha256": "0b60fd46a5f08e55d7794ced4d0b45aaa63b30135d37234f55776ba2d311c3ac",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1280,
+          800
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "controls",
+        "result": {
+          "missing": "unavailable",
+          "empty_firmware_controls": 2,
+          "two_mice": "rejected",
+          "swapped": "rejected",
+          "removed_while_pressed": "rejected",
+          "native": "absent"
+        },
+        "image_sha256": "3206ae6e184aeebb8168723c7b8828953acb2dc68fcc69e1211c275736282499",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1280,
+          800
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "absent",
+        "result": {
+          "driver": "Not installed",
+          "native": "absent",
+          "edit": "ok"
+        },
+        "image_sha256": "abf13d93c303bf56ae9e6e338aa3fcac8f02ed3fbb17edad494475eda6d07a1d",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1920,
+          1080
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 205824,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 205824,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "damaged",
+        "result": {
+          "driver": "File check failed",
+          "native": "absent",
+          "edit": "ok"
+        },
+        "image_sha256": "99712df2e8a773bf550345cf45d3b58117de5c88938f71b7d29885dc5f45a53e",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1920,
+          1080
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      },
+      {
+        "case": "monitor",
+        "result": {
+          "verdict": "passed",
+          "reason": "none",
+          "fields": [
+            [
+              8,
+              8,
+              1
+            ],
+            [
+              16,
+              8,
+              1
+            ],
+            [
+              0,
+              1,
+              1
+            ]
+          ],
+          "samples": 30,
+          "replay": "matched",
+          "matched_bytes": 685,
+          "opt_in": true,
+          "local_stop": true,
+          "unplug": "recovered",
+          "bad_commands": 5,
+          "timeouts": 157,
+          "frames": 170
+        },
+        "image_sha256": "3206ae6e184aeebb8168723c7b8828953acb2dc68fcc69e1211c275736282499",
+        "qemu": {
+          "micro": 1,
+          "minor": 2,
+          "major": 10
+        },
+        "mode": [
+          1280,
+          800
+        ],
+        "initial": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "drives": {
+          "stick": {
+            "rd_bytes": 271360,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          },
+          "internal": {
+            "rd_bytes": 4096,
+            "wr_operations": 0,
+            "wr_bytes": 0,
+            "failed_wr_operations": 0,
+            "invalid_wr_operations": 0,
+            "unmap_operations": 0,
+            "failed_unmap_operations": 0,
+            "invalid_unmap_operations": 0
+          }
+        },
+        "unchanged": true
+      }
+    ]
+  }
+}

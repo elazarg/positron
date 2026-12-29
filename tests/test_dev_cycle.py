@@ -381,6 +381,19 @@ class Receipt(ReceiptFrames, unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             protocol.Receipt.parse(raw[:-1])
 
+    def test_local_probe_on_current_trial_only_before_map(self):
+        raw = bytearray(self.active_map())
+        raw[60] = 11
+        with self.assertRaises(ValueError):
+            protocol.Receipt.parse(raw)
+        raw[62:] = bytes(FRAME - 62)
+        for cue in (11, 12):
+            raw[60] = cue
+            self.assertEqual(protocol.Receipt.parse(raw).cue, cue)
+        raw[60] = 13
+        with self.assertRaises(ValueError):
+            protocol.Receipt.parse(raw)
+
     async def test_verified_return_is_specific_to_image_trial_and_cue(self):
         sent = []
         owner = self

@@ -95,6 +95,7 @@ void trace_access(const struct trial *t, int ok) {
         word(f.bit, 2);
         byte(f.width | f.relative << 5 | f.negative << 6);
     }
+    if (t->adaptive) byte(0xf1); /* New cue vocabulary and candidate counts. */
 }
 
 void trace_packet(const struct packet *p) {
@@ -109,7 +110,7 @@ void trace_packet(const struct packet *p) {
 void trace_decision(const struct trial *t, unsigned cause) {
     if (trace.stream.done) return;
     byte(128 + cause);
-    byte(t->stage);
+    byte(cue(t));
     byte(t->reason);
     for (int i = 0; i < 2; ++i) {
         byte(t->axis[i] + 1);
@@ -118,12 +119,16 @@ void trace_decision(const struct trial *t, unsigned cause) {
     byte(t->button + 1);
     byte(t->extra);
     word(t->total, 4);
+    if (t->adaptive) {
+        byte(t->choices[0]);
+        byte(t->choices[1]);
+    }
     word(trace.stream.idle, 4);
     word(io->reply->waiting, 4);
     word(io->reply->still, 4);
     word(io->reply->errors, 4);
     detail();
-    trace.stream.cue = t->stage;
+    trace.stream.cue = cue(t);
     if (t->stage >= PASSED && !trace.stream.done) {
         if (per_ms && work) {
             byte(0xf0);

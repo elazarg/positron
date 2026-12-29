@@ -10,6 +10,69 @@ unavailable. Firmware denied the lab access to the mouse interface.
 That attempt stopped before assignment. A [later physical USB
 trial](INPUT-RADIO.md#learning-from-a-physical-mouse) reached a map click.
 
+## Which field reverses?
+
+**30 December 2026, v0.13.16-lab.** On a straight stroke a position
+and a distance counter can both increase. In a [paired comparison](input-lab/v0.13.16/sweeps.json)
+the previous module stopped after ten reports. The new one saw the same
+ten, kept both possibilities and asked for **Right and back**. One
+field changed direction. The other kept increasing. Swapping the
+ambiguous axis changed the question to **Down and back**.
+
+[<img src="input-lab/v0.13.16/question.png" width="600" alt="Input Lab asks which of two fields reverses direction during a right and back stroke">](input-lab/v0.13.16/question.png)
+
+| Simulated pad | Reports per guest | KVM and TCG outcome |
+| --- | ---: | --- |
+| Horizontal distance, [v0.13.15](input-lab/v0.13.16/kvm/fixed.frames) | 10 | Stopped with unclear axes. |
+| [Horizontal distance](input-lab/v0.13.16/kvm/distance-x.frames) | 44 | Asked for a horizontal return. Passed and selected Processor. |
+| [Vertical distance](input-lab/v0.13.16/kvm/distance-y.frames) | 44 | Asked for a vertical return. Passed and selected Processor. |
+| [Second copy of X](input-lab/v0.13.16/kvm/mirror-x.frames) | 20 | Both reversed. No mapping installed. |
+| [Wrong direction on a later check](input-lab/v0.13.16/kvm/wrong-way.frames) | 32 | Rejected the frozen mapping when the expected left stroke went right. |
+
+The [rule](../input_lab/learn.c) asks first about the axis with more
+candidates. It tries each ambiguous axis at most once. Count motion
+in the original direction as positive. A candidate with at least six
+positive changes and no negative change looks like a distance counter.
+For a reversal, require at least three changes each way, no rebound
+and total distances within a factor of three. A silent or inconclusive
+candidate stops the attempt. The trial still needs a unique switch,
+two new direction checks and a target click. Only the chosen X, Y and
+button fields feed those checks and the live map. The successful
+assignments used bit 31 for X, bit 19 with reversed sign for Y and bit
+16 for the switch. All ten boots accepted the keyboard note `sun`.
+
+In the [12 ordinary controls](input-lab/v0.13.16/control.json) the
+existing mouse and pad cases needed no return stroke. Two [signed
+rehearsals](input-lab/v0.13.16/cycle.json) recovered interrupted monitor
+and map reads, selected Processor and returned to the confirmed B
+dashboard. The virtual internal disk recorded no writes or discards.
+The workspace, panel with provider and provider alone counted 1,939,
+1,681 and 1,253 lines respectively. The earlier control came from
+`3d2c7904`. We measured the new code before committing it.
+
+The [native tests](../../tests/native/input_sweeps.c) vary field
+positions, polarities and up to two distracting fields per axis.
+All 12,096 layouts passed. On 774,144 later reports the three-field
+handler agreed with a full scan. This checks their answers, without
+measuring speed. The devices, keypresses and movements were simulated.
+We have no raw Predator touchpad reports, no user error rate and no
+evidence that these thresholds suit short or uneven real strokes.
+
+Run the [guest comparison](../input_lab/README.md#reproduce), then
+[replay the traces](../input_lab/MONITOR.md#read-a-recording-on-the-thinkpad).
+The observer checks the candidate counts and which question was asked.
+To repeat the two signed boots use the [development prerequisites](../dev_cycle/README.md)
+and a new directory.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.dev_cycle.rehearse --output "$out/cycle" --drop-read --drop-map-read
+cc -std=c11 -Wall -Wextra -Werror -O1 -fsanitize=address,undefined \
+  -fno-omit-frame-pointer -Ibench/input_lab tests/native/input_sweeps.c \
+  bench/input_lab/learn.c bench/input_lab/layout.c -o "$out/sweeps"
+UBSAN_OPTIONS=halt_on_error=1 "$out/sweeps"
+```
+
 ## The panel renders the trace
 
 **29 December 2026, v0.13.15-lab.** The study workspace had grown to

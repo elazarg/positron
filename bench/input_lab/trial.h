@@ -14,7 +14,10 @@ struct layout {
     unsigned count, bytes, id;
 };
 enum stage { QUIET, EAST, SOUTH, PRESS, HOLD, WEST, NORTH, TARGET, PASSED, STOPPED };
-enum reason { NONE, SILENT, SHORT, UNCLEAR, BAD_DIRECTION, WRONG_BUTTON, CHANGED, EXCESS };
+/* Preserve the original ten cue numbers and 10 for the menu. A probe
+ * extends calibration. No field may be fitted on the later checks. */
+enum { SWEEP_X = 11, SWEEP_Y };
+enum reason { NONE, SILENT, SHORT, UNCLEAR, BAD_DIRECTION, WRONG_BUTTON, CHANGED, EXCESS, TIED };
 struct score {
     int positive, negative, distance, changes;
 };
@@ -24,6 +27,10 @@ struct record {
 };
 struct motion {
     int x, y, down;
+};
+struct sweep {
+    unsigned away, back;
+    int outward, inward, rebound;
 };
 struct trial {
     struct layout layout;
@@ -35,12 +42,16 @@ struct trial {
     struct score check[2];
     struct motion cursor;
     int armed, fresh, extra;
+    int adaptive;
+    unsigned probe, choices[2], sweeps[2];
+    struct sweep test[MAX_FIELDS];
 };
 enum { BOUND_X = 230, BOUND_Y = 52, GOAL_X = 114, GOAL_Y = 10, GOAL_W = 92, GOAL_H = 36 };
 
 void forget(struct trial *);
 void refuse(struct trial *, enum reason);
 void advance(struct trial *);
+unsigned cue(const struct trial *);
 int feed(struct trial *, const u8 *, unsigned, struct motion *);
 int boot_fields(struct layout *, unsigned);
 int touch_fields(struct layout *, const u8 *, unsigned);

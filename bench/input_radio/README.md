@@ -1,6 +1,6 @@
 # Watch the input trial over Bluetooth
 
-Input Lab v0.13.15 has two stand-alone configurations. The [control](../input_lab/README.md)
+Input Lab v0.13.16 has two stand-alone configurations. The [control](../input_lab/README.md)
 runs from two files with no radio software. The **assisted** stick adds
 an EFI parent and a private observer key. Its parent starts the entire
 control application from memory. Both configurations use the same
@@ -8,8 +8,9 @@ control application from memory. Both configurations use the same
 knows two Intel radio products. Only the control is suitable for a
 claim about the whole boot having no device-specific support.
 
-[The panel comparison](../results/INPUT-LAB.md#the-panel-renders-the-trace)
-checked the current frame interface under KVM and TCG.
+[Return strokes](../results/INPUT-LAB.md#which-field-reverses) use the same
+frame size as [the panel comparison](../results/INPUT-LAB.md#the-panel-renders-the-trace)
+and add candidate counts to the trace. Update the monitor with the lab.
 [The earlier guest comparison](../results/INPUT-RADIO.md) includes a cold radio,
 a warm radio, a local stop, loss of the radio, failed starts and a faster
 input sequence. The [physical run](../results/INPUT-RADIO.md#on-the-predator)
@@ -47,7 +48,8 @@ handoff keys remain local.
 3. For interactive control, use `--control` in place of `--watch`. Enter
    `1` through `4` to pick a source from the menu, `next` to complete a cue,
    `reset` to discard the trial or `quit` to disconnect the observer.
-   The equivalent single request is `--action 3`. A console operator can
+   **Right and back** and **Down and back** require a local **Enter**.
+   The equivalent single source request is `--action 3`. A console operator can
    still press the local keys. The first authenticated observation puts
    **BT MONITOR LIVE** on the screen. A request refers to the observed
    trial and cue. Watch the **next** observation for its effect. After a

@@ -18,6 +18,7 @@ WHY = (
     "unclear button",
     "source or format changed",
     "report limit",
+    "unresolved sweep",
 )
 ACCESS = (
     "opened",
@@ -128,7 +129,10 @@ def parse(data, cue, *, reports=False, final=True):
         "Unexpected layout",
     )
     fields = take(3 * count)
-    commands = bytearray(header + fields)
+    adaptive = data[pos : pos + 1] == b"\xf1"
+    if adaptive:
+        take(1)
+    commands = bytearray([int(adaptive)]) + header + fields
     result.update(
         report_id=identity,
         decisions=[],
@@ -143,7 +147,7 @@ def parse(data, cue, *, reports=False, final=True):
     stage = 0
     seen = 0
     while pos < len(data):
-        if stage >= 8 and data[pos] == 0xF0:
+        if stage in (8, 9) and data[pos] == 0xF0:
             check(final and seen and len(data) - pos == 37, "Invalid timing footer")
             rate, work, worst, fastest, choose = struct.unpack("<I4Q", take(37)[1:])
             check(
@@ -162,7 +166,7 @@ def parse(data, cue, *, reports=False, final=True):
                 "max_advance_us": round(1000 * choose / rate, 3),
             }
             break
-        check(stage < 8, "Events after verdict")
+        check(stage not in (8, 9), "Events after verdict")
         op = number()
         commands.append(128 if op in (131, 132) else op)
         if 1 <= op <= 64:
@@ -174,12 +178,22 @@ def parse(data, cue, *, reports=False, final=True):
                 result["reports"].append({"cue": CUES[stage], "bytes": body.hex()})
             continue
         check(op in (128, 129, 130, 131, 132), "Unexpected trial event")
+        check(stage < 11 or op < 131, "Probe requires local input")
         state = take(12)
         commands += state
         after, reason, x, xsign, y, ysign, button, extra, total = struct.unpack(
             "<8BI", state
         )
-        check(after <= 9 and reason < len(WHY), "Unknown decision")
+        check(
+            (after <= 9 or (adaptive and after in (11, 12)))
+            and reason < (len(WHY) if adaptive else 8),
+            "Unknown decision",
+        )
+        extra_state = {}
+        if adaptive:
+            counts = take(2)
+            commands += counts
+            extra_state["candidates"] = list(counts)
         check(total <= seen <= total + 1, "Report count mismatch")
         result["decisions"].append(
             {
@@ -188,6 +202,7 @@ def parse(data, cue, *, reports=False, final=True):
                     op - 128
                 ],
                 "next": CUES[after],
+                **extra_state,
                 "reason": WHY[reason],
                 "choice": {
                     "x": x - 1,
@@ -208,7 +223,7 @@ def parse(data, cue, *, reports=False, final=True):
         stage = after
     result["last_report"] = last
     if not final:
-        check(stage == cue and stage < 8, "Unexpected state before verdict")
+        check(stage == cue and stage not in (8, 9), "Unexpected state before verdict")
         result.update(samples=seen, awaiting=CUES[stage], replay="in progress")
         return result
     check(stage == cue and stage in (8, 9), "Missing final verdict")
