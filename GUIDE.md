@@ -183,6 +183,10 @@ copy to the user required five. Neither example needs a model.
 The [read planner](bench/results/CONTROL-LANGUAGE.md#what-a-replacement-reader-needs)
 can choose the same command under three different beliefs. Those
 beliefs disagree about which replies to expect and how to recover.
+For the [label comparison](bench/control_language/README.md#check-the-reader-and-the-presentation-separately),
+a scripted reader given the five rules recovered all 456 answers from
+the printed vocabulary and values. The model has to interpret the rules
+as well.
 
 **Keep when ready** lets the [native editor](worlds/native/README.md#keep-when-ready)
 and the [browser tab](worlds/tab/README.md#keep-when-ready) hold one

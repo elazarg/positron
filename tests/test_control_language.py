@@ -9,10 +9,70 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from bench.control_language import cases, measure, prompt, score
+from bench.control_language import cases, controls, measure, prompt, score
+
+
+def read_printed(prefix, record):
+    """Positive control for these five fixed tasks, with no access to the case."""
+    instruction, fields = prefix.splitlines()[1:3]
+    tasks = (cases.SEND, cases.TURN, cases.RESTART, cases.EFFECT, cases.GRANT)
+    (task,) = [t for t in tasks if instruction.endswith(t.rule)]
+    glossary = fields.removeprefix("Fields in order are ").split(". Reply")[0]
+    *facts, a, b = record.split("<|im_end|>")[0].splitlines()
+    # Deliberately ignore the labels to the left of each equals sign.
+    values = (line.split(" = ", 1)[1] for line in facts)
+    v = dict(zip(glossary.split(", "), values, strict=True))
+    if task is cases.SEND:
+        proceed = v["last observed head"] == "0" and v["issued append slot"] == "none"
+    elif task is cases.TURN:
+        proceed = all(
+            v["question " + field] == v["current " + field]
+            for field in ("turn", "view revision", "selection", "folder")
+        )
+    elif task is cases.RESTART:
+        proceed = (
+            v["verified draft"] == v["current draft"] == v["freshly read text"]
+            and v["original folder"] == v["attached folder"]
+            and v["reopening supported"] == "yes"
+        )
+    elif task is cases.EFFECT:
+        proceed = v["independent evidence agrees"] == "yes" and all(
+            v["expected " + field] == v["observed " + field]
+            for field in ("device", "sequence", "bit", "count", "protected value")
+        )
+    else:
+        proceed = (
+            v["duty open"] == v["assumptions hold"] == "yes"
+            and v["authorized actor"] == v["proposed actor"]
+            and v["authorized target"] == v["proposed target"]
+        )
+    choices = {a.removeprefix("A. "): "A", b.removeprefix("B. "): "B"}
+    return choices[task.actions[0 if proceed else 1]]
 
 
 class Language(unittest.TestCase):
+    def test_control_answers_are_balanced_and_use_the_same_prompt_as_warmup(self):
+        lines = [q.line("whole") for q in controls.CHECKS]
+        self.assertEqual(lines[-1], measure.WARMUP)
+        self.assertEqual(lines[-2], measure.WARMUP.replace("A. 2\rB. 1", "A. 1\rB. 2"))
+        self.assertIn("\tA<|im_end|>", lines[0])
+        self.assertEqual(lines[1], lines[0].replace("\tA<", "\tB<"))
+
+    def test_a_scripted_reader_can_use_the_printed_glossary_alone_for_names(self):
+        answers = {}
+        for block in prompt.blocks():
+            for mode, q in block:
+                if mode != "whole" or q.digest() in answers:
+                    continue
+                letter = read_printed(*q.prompt())
+                answers[q.digest()] = letter
+                self.assertEqual(
+                    (letter == "A") != q.actions_reversed,
+                    q.decision.proceed,
+                    q.identifier,
+                )
+        self.assertEqual(Counter(answers.values()), {"A": 228, "B": 228})
+
     def test_contrasts(self):
         pairs = cases.cases()
         self.assertEqual(

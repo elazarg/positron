@@ -194,8 +194,10 @@ defeated even the full description used in that trial.
 For the [read planner](bench/results/CONTROL-LANGUAGE.md#what-a-replacement-reader-needs),
 16 descriptions sufficed for the sequences of reads. Preserving the
 predicted replies across all sizes and priors still needed nine bits.
-On 19 pairs of decisions, compare program names, explicit roles
-and numbered fields with identical evidence. Measure the cost of
+On 19 pairs of decisions a [scripted reader](bench/control_language/README.md#check-the-reader-and-the-presentation-separately)
+matched all 456 presentations using the ordered glossary. Compare
+program names, explicit roles and numbered fields with the same
+evidence on a CPU model. Measure the cost of
 reusing only a fixed glossary and check whether earlier observations
 influence later decisions. Keep this offline and advisory.
 

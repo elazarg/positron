@@ -239,6 +239,26 @@ the first fresh whole evaluations. The comparison above remains fixed.
 The replay also totals warm time and tokens actually decoded by each
 method over both passes. Every prompt is still tokenized in full.
 
+### Check the reader and the presentation separately
+
+The first pass showed a strong preference for A. Two subsequent controls
+check different possible explanations. They do not enter the primary score.
+
+* Can a reader recover the answer from what we printed? A [scripted
+  reader](../../tests/test_control_language.py) knows the five rules.
+  It identifies the rule by the printed instruction and uses the glossary
+  to name the values, ignoring everything left of the equals signs. It
+  finds the resulting action in the two printed choices. Run
+  `python3 -m unittest tests.test_control_language`. All 456 choices matched
+  their owners, including 228 of each letter. This relies on preserving
+  field order and covers only these synthetic cases.
+* Can the same runner prefer B? After the main trial, give it two
+  [single-letter copying tasks](controls.py) and the numerical warmup
+  in both orders. Expect A, B, B, A. Each uses a fresh whole prompt.
+  Compare the mounted file hashes with the main trial. A preference
+  for B on simple prompts would establish that the scoring path can
+  select B. It would say little about understanding machine operations.
+
 ### Reproduce the CPU trial
 
 Use the [pinned Linux build and weights](../operator/E3_LOCAL.md#rebuild-the-development-setup).
@@ -251,6 +271,7 @@ sh bench/control_language/build.sh
 out=$(mktemp -d)
 python3 -m bench.control_language --measure "$out/trial"
 python3 -m bench.control_language --replay "$out/trial"
+python3 -m bench.control_language.controls > "$out/controls.json"
 ```
 
 The runner uses four CPU threads. Each block gets a fresh process
