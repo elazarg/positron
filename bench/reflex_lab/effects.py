@@ -37,12 +37,10 @@ def expected_code(table):
 class Resident:
     """Build the common search once. Only probe replies depend on the attachment."""
 
-    def __init__(self, port, image, slack, ack):
+    def __init__(self, port, image, **regs):
         self.port = port
         self.symbols = image.symbols
-        self.state = guest.call(
-            port, 1, image.entry, sp=guest.LAB + guest.CELL, a0=slack, a1=ack
-        )
+        self.state = guest.call(port, 1, image.entry, sp=guest.LAB + guest.CELL, **regs)
         require(
             self.state.pc == self.symbols["_ready"], "Planner initialization failed"
         )
@@ -50,18 +48,16 @@ class Resident:
     def resume(self, **regs):
         self.state = guest.call(self.port, 1, self.state.pc + 4, **regs)
 
-    def learn(self, intervene, answer, budget=audit.BUDGET):
+    def search(self, mode, answer, budget, questions, models):
         if self.state.pc == self.symbols["_selected"]:
             self.resume()
         require(self.state.pc == self.symbols["_ready"], "Planner not ready")
-        self.resume(a0=8 * intervene + budget)
+        self.resume(a0=mode)
         probes = []
         while self.state.pc == self.symbols["_observe"]:
             q, known, value = self.state.x[10:13]
-            require(
-                q < (64 if intervene else 32) and len(probes) < budget, "Bad experiment"
-            )
-            require(known < 128 and not (value & ~known), "Invalid belief")
+            require(q in questions and len(probes) < budget, "Bad experiment")
+            require(known < models and not (value & ~known), "Invalid belief")
             require(all(p[0] != q for p in probes), "Repeated experiment")
             result = answer(q)
             probes.append([q, result, known, value])
@@ -77,16 +73,24 @@ class Resident:
         )
         code = self.port.peek(addr, PROGRAM.size)
         require(code == expected_code(table), "Unrecognized callback")
-        require(w == 255 or w < 32, "Invalid witness")
-        pair = None if w == 255 else [w & 15, w >> 4, 1 - (w >> 4)]
         return {
             "probes": probes,
             "known": known,
             "value": value,
             "table": table,
             "services": cost,
-            "witness": pair,
+            "extra": w,
         }, code
+
+    def learn(self, intervene, answer, budget=audit.BUDGET):
+        choice, code = self.search(
+            8 * intervene + budget, answer, budget, range(64 if intervene else 32), 128
+        )
+        if code is not None:
+            w = choice.pop("extra")
+            require(w == 255 or w < 32, "Invalid witness")
+            choice["witness"] = None if w == 255 else [w & 15, w >> 4, 1 - (w >> 4)]
+        return choice, code
 
 
 def invoke(port, wire, phase, completed):
@@ -113,7 +117,7 @@ def measure(port, table):
     return transitions
 
 
-def native(port, exe, model, slack, ack, transitions):
+def native(port, exe, model, slack, ack, transitions, factory):
     frames = [frame for frame, fault in device.frames("thinkpad") if fault is None]
     forwarded = bytearray()
     port.poke(guest.RAM, b"\0")
@@ -126,14 +130,36 @@ def native(port, exe, model, slack, ack, transitions):
         0,
         lambda bit, phase, done: invoke(port, bit, phase, done),
         packets=dict(zip(TICKS, frames, strict=True)),
+        factory=factory,
         forward=forwarded.extend,
     )
     require(
-        row == feedback.replay(model, slack, ack, transitions, TICKS, 16),
+        row
+        == feedback.replay(model, slack, ack, transitions, TICKS, 16, factory=factory),
         "Measured transitions disagree with the continuous stream",
     )
     row.update(device.receipt(exe, frames, forwarded))
     return row
+
+
+def execute(port, exe, programs, row, code, slack, ack, factory):
+    table = row["selection"]["table"]
+    model = row["model"]
+    key = str(table)
+    port.poke(guest.CODE, code)
+    try:
+        require(port.peek(guest.CODE, len(code)) == code, "Code readback failed")
+        if key not in programs:
+            programs[key] = {
+                "sha256": sha256(code).hexdigest(),
+                "transitions": measure(port, table),
+            }
+        require(sha256(code).hexdigest() == programs[key]["sha256"], "Program changed")
+        transitions = programs[key]["transitions"]
+        row["native"] = native(port, exe, model, slack, ack, transitions, factory)
+    finally:
+        guest.withdraw(port)
+    row["replay"] = feedback.patterns(model, slack, ack, transitions, factory=factory)
 
 
 def trial(resident, exe, programs, model, slack, ack, intervene):
@@ -152,24 +178,7 @@ def trial(resident, exe, programs, model, slack, ack, intervene):
         if choice["witness"] is not None:
             q = choice["witness"][0]
             row["observed"] = [feedback.probe(model, q), feedback.probe(model, q | 32)]
-        table = choice["table"]
-        key = str(table)
-        port.poke(guest.CODE, code)
-        try:
-            require(port.peek(guest.CODE, len(code)) == code, "Code readback failed")
-            if key not in programs:
-                programs[key] = {
-                    "sha256": sha256(code).hexdigest(),
-                    "transitions": measure(port, table),
-                }
-            require(
-                sha256(code).hexdigest() == programs[key]["sha256"], "Program changed"
-            )
-            transitions = programs[key]["transitions"]
-            row["native"] = native(port, exe, model, slack, ack, transitions)
-        finally:
-            guest.withdraw(port)
-        row["replay"] = feedback.patterns(model, slack, ack, transitions)
+        execute(port, exe, programs, row, code, slack, ack, feedback.Peer)
     require(
         choice == audit.select(model, slack, ack, intervene),
         f"Search disagreement on {model}, slack {slack}, feedback {ack}, intervention {intervene}",
@@ -183,7 +192,7 @@ def run(port, image, exe, *, pair=False):
     programs, refusals, trials = {}, {}, []
     for slack in (0, 1):
         for ack in (0, 1):
-            resident = Resident(port, image, slack, ack)
+            resident = Resident(port, image, a0=slack, a1=ack)
             if not refusals:
                 for reason, value in (("missing", 255), ("impossible", 2)):
                     result, code = resident.learn(1, lambda q, v=value: v)

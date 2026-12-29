@@ -14,6 +14,36 @@ from .controllers import TICKS
 from .guest import CELL, LAB, TRIAL, require
 
 
+def fixture():
+    return dict(
+        zip(TICKS, (p for p, f in device.frames("thinkpad") if f is None), strict=True)
+    )
+
+
+def check_stream(run, row, key, packets, slack, ack, factory):
+    table = row["selection"]["table"]
+    program = run["programs"][str(table)]
+    code = effects.expected_code(table)
+    require(program["sha256"] == sha256(code).hexdigest(), f"Code {key}")
+    transitions = program["transitions"]
+    require(
+        transitions == [[table >> k & 1] * 2 for k in range(12)],
+        f"Transitions {key}",
+    )
+    native = feedback.replay(
+        row["model"], slack, ack, transitions, TICKS, 16, factory=factory
+    )
+    delivered = b"".join(packets[tag] for tag, _ in native["delivered"])
+    native["intact"] = delivered == b"".join(packets.values())
+    native["forwarded_sha256"] = sha256(delivered).hexdigest()
+    if native["intact"]:
+        native["events"] = device.expected_events("thinkpad")
+    require(row["native"] == native, f"Fixture {key}")
+    replay = feedback.patterns(row["model"], slack, ack, transitions, factory=factory)
+    require(row["replay"] == replay, f"Replay {key}")
+    return replay
+
+
 def check_trials(run, *, pair=False):
     require(
         run["budget"] == audit.BUDGET and run["audit"] == audit.sweep(), "Changed sweep"
@@ -26,9 +56,7 @@ def check_trials(run, *, pair=False):
         for name, value in (("missing", 255), ("impossible", 2))
     }
     require(run["refusals"] == expected, "Changed refusal")
-    packets = dict(
-        zip(TICKS, (p for p, f in device.frames("thinkpad") if f is None), strict=True)
-    )
+    packets = fixture()
     names = feedback.PAIR if pair else (*feedback.FAMILY, *feedback.EXTRAS)
     needed = set(product(names, range(2), range(2), range(2)))
     used = set()
@@ -54,23 +82,7 @@ def check_trials(run, *, pair=False):
             require(row.get("observed") == actual, f"Observation {key}")
         table = choice["table"]
         used.add(str(table))
-        program = run["programs"][str(table)]
-        code = effects.expected_code(table)
-        require(program["sha256"] == sha256(code).hexdigest(), f"Code {key}")
-        transitions = program["transitions"]
-        require(
-            transitions == [[table >> k & 1] * 2 for k in range(12)],
-            f"Transitions {key}",
-        )
-        native = feedback.replay(model, slack, ack, transitions, TICKS, 16)
-        delivered = b"".join(packets[tag] for tag, _ in native["delivered"])
-        native["intact"] = delivered == b"".join(packets.values())
-        native["forwarded_sha256"] = sha256(delivered).hexdigest()
-        if native["intact"]:
-            native["events"] = device.expected_events("thinkpad")
-        require(row["native"] == native, f"Fixture {key}")
-        replay = feedback.patterns(model, slack, ack, transitions)
-        require(row["replay"] == replay, f"Replay {key}")
+        replay = check_stream(run, row, key, packets, slack, ack, feedback.Peer)
         if model in feedback.FAMILY:
             require(model & choice["known"] == choice["value"], f"Lost model {key}")
             require(

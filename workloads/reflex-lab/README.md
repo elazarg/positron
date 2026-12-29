@@ -248,6 +248,72 @@ cargo run --locked --release --manifest-path workloads/reflex-lab/Cargo.toml \
   --example effects -- 74
 ```
 
+## When does a driver need a longer history?
+
+Try the two devices that defeated the previous controller model.
+
+```sh
+./positron bench reflex-lab --memory --pair --trace
+```
+
+Start at **streak, Revise at 9**. The earlier three questions
+suggested reading on a high wire. Look for questions 37 and 103. Both
+end with a packet ready at tick 3 and a successful read at tick 2.
+Question 103 also arranged a successful read at tick 1. The wire
+changes from high to low. The resident reports the first question
+where the proposed instructions would have skipped a ready packet.
+
+It can fix this without adding a register. Read on either signal after
+receiving data. Keep following a high wire after a skipped or empty
+read. The resident emits table `0xeba` in the [same 16 instructions](examples/effects/handler.rs).
+The host replays the earlier proposal. Only the newly checked handler
+is eligible to run on hart 2.
+
+The [protocol](../../bench/reflex_lab/MEMORY.md) fixes an immediate
+deadline. Each tick has three possible service outcomes, skip, empty
+and data. The [slot](../../bench/reflex_lab/memory_model.py) remembers
+two of them. A wire response to a new arrival thus has nine entries.
+There are 512 possible arrival maps. Each also has 512 possible maps
+for quiet ticks. Probes always end on an arrival. The counts printed
+in the trace refer only to the arrival maps.
+
+The handler sees just the latest outcome. For each possible latest
+outcome the [planner](examples/memory/plan.rs) checks whether the
+three arrival predictions agree across all older outcomes. One
+unmeasured bit is enough to leave both signals possible. A disagreement
+also forces a read on both signals. On agreement the handler can skip
+on the opposite signal. This is a local requirement for **every**
+history, even one the handler might never reach from empty.
+
+**Plan at 4** lets the resident choose its initial experiments under
+that requirement. **Revise at 9** spends its first three observations
+on the previous proposal, then chooses further tests. Both numbers
+are upper limits. A pair of conflicting replies can make the third
+test of that group unnecessary. The resident calculates which question
+to ask by minimizing expected requests, then observations and
+calibration reads. It runs the instructions in its interpreter and
+checks coverage again before handing over the final program.
+
+For each last outcome, the search needs the number of replies in
+agreement so far (zero to three) or the fact that they disagree. This
+gives 125 cases for planning. The actual replies stay in the belief
+and set the polarity of the emitted rule. Compare [the host search](../../bench/reflex_lab/memory_audit.py),
+which keeps explicit sets of arrival maps. Run the Rust planner alone
+with a model number, or omit `-- 255` to print all budgets.
+
+```sh
+cargo run --locked --release --manifest-path workloads/reflex-lab/Cargo.toml \
+  --example memory -- 255
+out=$(mktemp -d)
+./positron bench reflex-lab --memory --trace --out "$out/guest"
+python3 -m bench.reflex_lab.memory_score "$out/guest/run.json"
+```
+
+The full guest run covers all arrival maps on a slot with a low idle
+wire, plus one longer history. The planner never learns that idle
+behavior. Its costs average over all quiet maps. A device that
+remembers three data reads can still fool every available probe.
+
 ## Repeat the measurements
 
 ```sh
@@ -269,9 +335,9 @@ cmp "$out/effects.csv" "$effects/comparison.csv"
 ./positron bench reflex-lab --effects --out "$out/effects" \
   --check "$effects/run.json"
 cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml \
-  --lib --example pending --example discover --example effects
+  --lib --example pending --example discover --example effects --example memory
 python3 -m unittest tests.test_reflex_lab tests.test_reflex_discovery \
-  tests.test_reflex_effects tests.test_i2c_pad
+  tests.test_reflex_effects tests.test_reflex_memory tests.test_i2c_pad
 cargo run --release --manifest-path workloads/reflex-lab/Cargo.toml \
   --example sweep > "$out/sweep.csv"
 cmp "$out/sweep.csv" "$data/sweep.csv"
@@ -329,7 +395,7 @@ atomic in logical time and may execute at most 32 instructions here.
 An illegal operation, missing effect or exhausted budget stops the
 search. No interpreter access falls through to the surrounding machine.
 
-The original timing experiment uses this interface. The two controller
+The original timing experiment uses this interface. The controller
 experiments above reuse the addresses with their own smaller contracts.
 
 | Location | Meaning |

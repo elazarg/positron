@@ -2378,6 +2378,14 @@ must read on either signal at an immediate deadline. It can still
 skip elsewhere. A longer history in the operator's model need not
 increase the deployed handler's memory.
 
+The [resident planner](workloads/reflex-lab/examples/memory/plan.rs)
+uses the same observations in two ways. Their values decide which
+wire level to trust. The number in agreement, or a contradiction,
+decides whether another question in this group could save a read.
+Compacting the search that way depends on equally weighted wire rules
+and a fixed deadline. The operator retains the original observations
+to check the chosen instructions.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

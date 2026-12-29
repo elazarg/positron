@@ -9,43 +9,17 @@ use machine::Task;
 use plan::Planner;
 
 #[cfg(target_os = "none")]
+mod port;
+#[cfg(target_os = "none")]
+use resident::effects as entry;
+#[cfg(target_os = "none")]
 mod resident {
+    use super::port;
     use super::*;
-    use core::arch::{asm, global_asm};
-
-    global_asm!(
-        ".section .text.entry",
-        ".globl _lab_start",
-        "_lab_start: call effects",
-        ".option push",
-        ".option norvc",
-        ".globl _ready",
-        "_ready: ebreak",
-        "ret",
-        ".globl _observe",
-        "_observe: ebreak",
-        "ret",
-        ".globl _selected",
-        "_selected: ebreak",
-        "ret",
-        ".option pop",
-    );
-
-    extern "C" {
-        fn _ready() -> u64;
-        fn _observe(question: u64, known: u64, value: u64) -> u64;
-        fn _selected(
-            code: *const u32,
-            known: u64,
-            value: u64,
-            table: u64,
-            services: u64,
-            witness: u64,
-        );
-    }
+    use port::{_observe, _ready, _selected};
 
     #[unsafe(no_mangle)]
-    extern "C" fn effects(slack: u64, feedback: u64) -> ! {
+    pub(super) extern "C" fn effects(slack: u64, feedback: u64) -> ! {
         assert!(slack <= 1 && feedback <= 1);
         let mut planner = Planner::new(Task {
             can_wait: slack == 1,
@@ -75,11 +49,6 @@ mod resident {
                 unsafe { _selected(core::ptr::null(), 0, 0, 0, 0, 0) }
             }
         }
-    }
-
-    #[panic_handler]
-    fn panic(_: &core::panic::PanicInfo) -> ! {
-        unsafe { asm!("ebreak", options(noreturn)) }
     }
 }
 

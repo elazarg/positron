@@ -12,7 +12,7 @@ from harness.transcript.replay import validate
 from harness.transcript.writer import Transcript
 from harness.verbs.transcribe import TranscribingRig
 
-from . import device, discovery, effects, guest, pending, screen
+from . import device, discovery, effects, guest, memory, pending, screen
 from .guest import require
 
 LAYOUTS = {
@@ -31,7 +31,7 @@ LAYOUTS = {
 
 
 NEXT_GAP = 5
-SEARCHES = {"discover": discovery, "effects": effects}
+SEARCHES = {"discover": discovery, "effects": effects, "memory": memory}
 
 
 def trial(port, states, report, layout, exe, stream=None):
@@ -306,6 +306,13 @@ def main():
         help="Learn how a read changes the next notification",
     )
     mode.add_argument(
+        "--memory",
+        dest="checker",
+        action="store_const",
+        const="memory",
+        help="Challenge a short controller model by varying an earlier read",
+    )
+    mode.add_argument(
         "--pending",
         dest="checker",
         action="store_const",
@@ -315,7 +322,7 @@ def main():
     parser.add_argument(
         "--pair",
         action="store_true",
-        help="Run just the two example controllers with --discover or --effects",
+        help="Run just the two example controllers with --discover, --effects or --memory",
     )
     parser.add_argument(
         "--trace", action="store_true", help="Show probes, counterexamples and repairs"
@@ -328,7 +335,7 @@ def main():
     )
     args = parser.parse_args()
     if args.pair and args.checker not in SEARCHES:
-        parser.error("--pair requires --discover or --effects")
+        parser.error("--pair requires --discover, --effects or --memory")
     profiles = [args.profile] if args.profile else list(device.PROFILES)
     if args.out:
         args.out.mkdir(parents=True)

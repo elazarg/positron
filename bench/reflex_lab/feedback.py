@@ -7,7 +7,29 @@ EXTRAS = ("stretch", "streak")
 PAIR = (106, 74)  # ordinary slot and the previous trial's muted slot
 
 
-class Peer(controllers.Controller):
+class History(controllers.Controller):
+    """Single-tick pipeline with the last two actual service outcomes."""
+
+    def __init__(self, buffer):
+        super().__init__(controllers.Spec(1, buffer, 12))
+        self.previous = self.last = 0
+
+    def signal(self, ready):
+        raise NotImplementedError
+
+    def tick(self, tag):
+        ready = super().tick(tag)
+        wire = self.signal(ready)
+        self.previous, self.last = self.last, 0
+        return int(wire)
+
+    def service(self):
+        batch = super().service()
+        self.last = 2 if batch else 1
+        return batch
+
+
+class Peer(History):
     def __init__(self, model):
         if model in EXTRAS:
             buffer = "latest"
@@ -17,12 +39,10 @@ class Peer(controllers.Controller):
             raise ValueError("Unknown controller")
         # The original adapter provides storage and a one-tick pipeline.
         # Its ready indication stays private to this device.
-        super().__init__(controllers.Spec(1, buffer, 12))
+        super().__init__(buffer)
         self.model = model
-        self.previous = self.last = 0
 
-    def tick(self, tag):
-        ready = super().tick(tag)
+    def signal(self, ready):
         recent = (self.previous == 2, self.last == 2)
         if self.model == "stretch":
             wire = ready and not any(recent)
@@ -31,13 +51,7 @@ class Peer(controllers.Controller):
         else:
             function = (self.model >> (2 * self.last)) & 3
             wire = (function >> ready) & 1
-        self.previous, self.last = self.last, 0
-        return int(wire)
-
-    def service(self):
-        batch = super().service()
-        self.last = 2 if batch else 1
-        return batch
+        return wire
 
 
 def probe(model, q):
@@ -54,8 +68,10 @@ def probe(model, q):
     return bit
 
 
-def episode(model, slack, feedback, sources, length, phase, decide, **kwargs):
-    peer = Peer(model)
+def episode(
+    model, slack, feedback, sources, length, phase, decide, *, factory=Peer, **kwargs
+):
+    peer = factory(model)
     completions = []
 
     def callback(wire, clock):
@@ -70,7 +86,9 @@ def episode(model, slack, feedback, sources, length, phase, decide, **kwargs):
     return row
 
 
-def replay(model, slack, feedback, transitions, sources, length, phase=0):
+def replay(
+    model, slack, feedback, transitions, sources, length, phase=0, *, factory=Peer
+):
     previous = 0
 
     def decide(wire, clock, completed):
@@ -79,12 +97,14 @@ def replay(model, slack, feedback, transitions, sources, length, phase=0):
         action, previous = transitions[key]
         return action
 
-    return episode(model, slack, feedback, sources, length, phase, decide)
+    return episode(
+        model, slack, feedback, sources, length, phase, decide, factory=factory
+    )
 
 
-def patterns(model, slack, feedback, transitions):
+def patterns(model, slack, feedback, transitions, *, factory=Peer):
     return controllers.all_patterns(
         lambda sources, phase: replay(
-            model, slack, feedback, transitions, sources, 8, phase
+            model, slack, feedback, transitions, sources, 8, phase, factory=factory
         )
     )

@@ -41,6 +41,8 @@ class ReflexLab(unittest.TestCase):
                 "discover",
                 "--example",
                 "effects",
+                "--example",
+                "memory",
             ],
             cwd=guest.ROOT,
             check=True,
