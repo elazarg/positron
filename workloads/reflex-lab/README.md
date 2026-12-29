@@ -332,6 +332,11 @@ and supplies the live result.
 cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml --example readback
 ```
 
+On the host, [export the decisions](../../bench/control_language/README.md#hand-a-read-to-another-worker)
+with `--decisions` to compare the next read, the full sequence after
+rejections and the replies a worker should expect. They can require
+different information about the same set of candidate machines.
+
 ## Repeat the measurements
 
 ```sh

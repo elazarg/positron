@@ -2500,6 +2500,13 @@ attempt. The editor needs the distinction to explain what happened.
 Even a description that preserves today's next action may fail when
 the folder fills up. Keep the underlying evidence for later questions.
 
+The [revision reader](bench/control_language/README.md#hand-a-read-to-another-worker)
+illustrates three different questions about a belief. Two beliefs may
+prescribe the same first read and differ on the next read after a
+refusal. They can even prescribe the same sequence yet disagree on
+whether an uncharged result was possible. A reader that needs to
+detect a contradiction must keep the predictions as well as the plan.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

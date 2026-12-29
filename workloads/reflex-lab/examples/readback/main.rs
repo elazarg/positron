@@ -41,6 +41,19 @@ extern "C" fn entry() -> ! {
 
 #[cfg(not(target_os = "none"))]
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--decisions") {
+        // One size in each interval with identical read spans. A zero unit
+        // means the planner declined the read and made no predictions.
+        println!("size,prior,unit,reject,quiet,charged");
+        for size in (1..=plan::MAX).step_by(plan::BLOCK.into()) {
+            for prior in 1..=plan::ALL {
+                let (unit, [reject, quiet, charged]) =
+                    plan::attempt(size, prior).unwrap_or_default();
+                println!("{size},{prior},{unit},{reject},{quiet},{charged}");
+            }
+        }
+        return;
+    }
     for size in [3, 513, 1537, 4096] {
         let live = plan::learn(size, plan::ALL, |q, before| {
             println!("{size} bytes: {before:09b} ask {q} blocks");

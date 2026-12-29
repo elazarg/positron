@@ -122,6 +122,43 @@ capacity. Identical records now yield different proposals. The real
 planner checks the offer again before writing. Retain the original
 evidence and owner checks even when a shorter view suffices today.
 
+### Hand a read to another worker
+
+The [RV64 planner](../../workloads/reflex-lab/examples/readback/plan.rs)
+chooses a read span for one confirmed revision. An alignment declaration
+and an earlier successful read can both suggest a 512-byte read. Which
+of them predicted that the bytes might arrive without a storage charge?
+Would either justify trying a longer read after a refusal?
+
+Use the same planner on the host. The CSV contains the size, prior set
+of machines, selected alignment in blocks and the three successor sets
+for rejection, uncharged and charged completion. A zero alignment means
+stop. The [independent check](reads.py) uses the Python model to verify
+every field before counting how many different answers are possible.
+
+```sh
+out=$(mktemp -d)
+cargo run --quiet --locked --manifest-path workloads/reflex-lab/Cargo.toml \
+  --example readback -- --decisions >"$out/decisions.csv"
+python3 -m bench.control_language.reads "$out/decisions.csv"
+python3 -m unittest tests.test_control_reads
+```
+
+Count descriptions for three questions. The first names the next
+span in bytes or a stop. The second names the whole sequence of
+spans the planner would propose on successive rejections. The third
+adds whether rejection and uncharged completion are possible at each
+of those steps. Charged completion is possible at every proposed read.
+None of these descriptions authorizes a read, replaces the actual
+length and content checks or specifies the exact surviving machines.
+
+The general test covers every nonempty subset of nine models. The
+adapter test starts with an alignment declaration or no declaration.
+It follows rejections in the current check and retains the charged
+successors for a repeat check of that revision. An uncharged result
+stops the check. An incompatible reply or worker failure discards
+the method. See [read permissions and limits](../readback/README.md#use-the-revision-itself).
+
 ### Compare labels
 
 **Does a reader use the distinction?** Give a CPU model the same rule,

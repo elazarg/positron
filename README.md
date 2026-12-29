@@ -170,6 +170,8 @@ to see which questions still have a definite answer. In [208 hosted
 histories](bench/results/CONTROL-LANGUAGE.md) the worker needed two
 distinct readback results to choose its next step. Explaining the
 copy to the user required five. Neither example needs a model.
+The [read planner](bench/control_language/README.md#hand-a-read-to-another-worker)
+also distinguishes the next command from the replies it predicts.
 
 **Keep when ready** lets the [native editor](worlds/native/README.md#keep-when-ready)
 and the [browser tab](worlds/tab/README.md#keep-when-ready) hold one

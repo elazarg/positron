@@ -70,6 +70,10 @@ runs separate fixed read controls on its disposable test files.
 See the [measured costs](../results/READBACK.md#using-the-read-itself)
 for the difference between declared and modeled alignments.
 
+To see what a replacement needs to remember, [compare the planner's
+answers](../control_language/README.md#hand-a-read-to-another-worker)
+for every possible prior. The host export runs without QEMU or a device.
+
 ## Replace the read guest
 
 The `--revision-only` variant includes two more editor boots per

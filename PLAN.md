@@ -164,6 +164,9 @@ which distinctions a replacement worker must retain. In [208 hosted
 histories](bench/results/CONTROL-LANGUAGE.md) five fields preserved the
 next step, copy state and restart state. Changing available space
 defeated even the full description used in that trial.
+The [read planner exercise](bench/control_language/README.md#hand-a-read-to-another-worker)
+compares the information needed for one read, later attempts and the
+set of possible replies.
 On 19 pairs of decisions, compare program names, explicit roles
 and numbered fields with identical evidence. Measure the cost of
 reusing only a fixed glossary and check whether earlier observations
