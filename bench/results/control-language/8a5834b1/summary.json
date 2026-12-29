@@ -1,0 +1,146 @@
+{
+  "histories": 208,
+  "visible": 112,
+  "shortest": {
+    "step": [
+      [
+        "issued",
+        "observation",
+        "cancelled",
+        "same_store"
+      ]
+    ],
+    "copy": [
+      [
+        "issued",
+        "observation",
+        "cancelled"
+      ]
+    ],
+    "restart": [
+      [
+        "observation",
+        "same_draft",
+        "same_store"
+      ]
+    ],
+    "together": [
+      [
+        "issued",
+        "observation",
+        "cancelled",
+        "same_draft",
+        "same_store"
+      ]
+    ],
+    "explanation": [
+      [
+        "issued",
+        "observation",
+        "cancelled"
+      ]
+    ],
+    "contents": []
+  },
+  "vocabulary": {
+    "step": {
+      "terms": [
+        [
+          "different",
+          "match",
+          "missing"
+        ],
+        [
+          "in progress",
+          "unavailable",
+          "unchecked"
+        ]
+      ],
+      "records": 8
+    },
+    "copy": {
+      "terms": [
+        [
+          "match"
+        ],
+        [
+          "different",
+          "missing"
+        ],
+        [
+          "in progress",
+          "unavailable",
+          "unchecked"
+        ]
+      ],
+      "records": 6
+    },
+    "restart": {
+      "terms": [
+        [
+          "match"
+        ],
+        [
+          "different",
+          "in progress",
+          "missing",
+          "unavailable",
+          "unchecked"
+        ]
+      ],
+      "records": 8
+    },
+    "together": {
+      "terms": [
+        [
+          "match"
+        ],
+        [
+          "different",
+          "missing"
+        ],
+        [
+          "in progress",
+          "unavailable",
+          "unchecked"
+        ]
+      ],
+      "records": 20
+    },
+    "explanation": {
+      "terms": [
+        [
+          "different"
+        ],
+        [
+          "in progress"
+        ],
+        [
+          "match"
+        ],
+        [
+          "missing"
+        ],
+        [
+          "unavailable",
+          "unchecked"
+        ]
+      ],
+      "records": 9
+    }
+  },
+  "unresolved_contents": 48,
+  "outside_scope": {
+    "facts": {
+      "issued": false,
+      "returned": false,
+      "observation": "unchecked",
+      "cancelled": false,
+      "same_draft": true,
+      "same_store": true,
+      "worker": 1
+    },
+    "one_slot": "append",
+    "full": "wait"
+  }
+}

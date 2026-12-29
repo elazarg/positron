@@ -63,7 +63,8 @@ same check. Only a later observation distinguishes them.
 
 Use the [hosted editor and a synthetic folder](scope.py). Leave a field
 out to retain every history compatible with the others. No model or
-external store is needed.
+external store is needed. The [recorded cases](../results/CONTROL-LANGUAGE.md)
+show why the question determines which observations can share a word.
 
 ```sh
 python3 -m bench.control_language.scope
