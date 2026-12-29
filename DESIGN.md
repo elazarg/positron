@@ -1422,6 +1422,16 @@ before delivering a ready notification to the synchronous driver.
 The development inventory displays controller power separately from
 endpoint ownership. Neither measurement establishes pad power.
 
+The [battery reader](bench/power/README.md#what-the-reader-accepts)
+maps a supported firmware declaration to dependencies on a byte
+snapshot. Binding a field supplies its location. A separate observation
+supplies the attachment, time, region and valid bytes. Check all
+dependencies of a method together. One missing voltage byte can
+invalidate a status package while the capacity declaration and adapter
+reading remain usable. Withhold an old value even if it was once
+valid. The test adapter can read only supplied bytes. Firmware
+execution and embedded controller access require separate work.
+
 The [binding](gate/x86/i2c_pad/binding.c) joins the controller's catalog
 entry to a unique child by device GUID, index and revision. It refuses
 ambiguous records, child relationships on the endpoint and existing

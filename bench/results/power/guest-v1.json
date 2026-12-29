@@ -1,0 +1,139 @@
+{
+  "source": "Synthetic SSDTs and supplied controller snapshots only",
+  "efi_bytes": 7680,
+  "efi_sha256": "99c7ceed6cf06996027368ffbb7ba08c39a5382ef3729cbfa1586a5fc61f1086",
+  "table_sha256": {
+    "regular": "25a7eafdd011d8d8bd69ff99dc35189cc9ca407544fb1c80854968dbd090e436",
+    "extended": "5eafa6ec3a3ce3e08b810ddbbc0e3d480f057af7cee3c4ff59a1d5453f42280f",
+    "indirect": "c60ad3265eaf3499859235a61db5bc3884eaa57ced0ed393917e30811bfdf65e",
+    "oracle": "ab4115c35a5148d76a35204ec63edf9690f639078cc7dc57444e8587ae1b665e"
+  },
+  "acpica_both_layouts": {
+    "charging": {
+      "online": 1,
+      "bay": 31,
+      "unit": 0,
+      "full": 40000,
+      "status": [
+        2,
+        2000,
+        20000,
+        14200
+      ]
+    },
+    "unplug": {
+      "online": 0,
+      "bay": 31,
+      "unit": 0,
+      "full": 40000,
+      "status": [
+        1,
+        8000,
+        19999,
+        14200
+      ]
+    },
+    "under load": {
+      "online": 0,
+      "bay": 31,
+      "unit": 0,
+      "full": 40000,
+      "status": [
+        1,
+        25000,
+        16800,
+        14200
+      ]
+    },
+    "reconnect": {
+      "online": 1,
+      "bay": 31,
+      "unit": 0,
+      "full": 40000,
+      "status": [
+        8,
+        0,
+        32000,
+        14200
+      ]
+    },
+    "charge units": {
+      "online": 1,
+      "bay": 31,
+      "unit": 1,
+      "full": 5000,
+      "status": [
+        2,
+        250,
+        3000,
+        14200
+      ]
+    }
+  },
+  "boots": {
+    "kvm basic": {
+      "prompt": "_BIF 32+20",
+      "samples": 22
+    },
+    "kvm moved fields": {
+      "prompt": "_BIX 32+20",
+      "samples": 22
+    },
+    "kvm missing": {
+      "prompt": "unsupported",
+      "samples": 0
+    },
+    "kvm expression": {
+      "prompt": "unsupported",
+      "samples": 0
+    },
+    "kvm ambiguous": {
+      "prompt": "unsupported",
+      "samples": 0
+    },
+    "tcg basic": {
+      "prompt": "_BIF 32+20",
+      "samples": 22
+    },
+    "tcg moved fields": {
+      "prompt": "_BIX 32+20",
+      "samples": 22
+    },
+    "tcg missing": {
+      "prompt": "unsupported",
+      "samples": 0
+    },
+    "tcg expression": {
+      "prompt": "unsupported",
+      "samples": 0
+    },
+    "tcg ambiguous": {
+      "prompt": "unsupported",
+      "samples": 0
+    }
+  },
+  "console": {
+    "charging": "AC online charging 50% 20000/40000 mWh 2000 mW age 25ms",
+    "unplug": "AC offline discharging 49% 19999/40000 mWh 8000 mW age 25ms",
+    "under load": "AC offline discharging 42% 16800/40000 mWh 25000 mW age 25ms",
+    "reconnect": "AC online idle limited 80% 32000/40000 mWh 0 mW age 25ms",
+    "charge units": "AC online charging 60% 3000/5000 mAh 250 mA age 25ms",
+    "unknown quantity": "AC online charging ?% ?/40000 mWh ? mW age 25ms",
+    "zero": "AC offline discharging critical 0% 0/40000 mWh 2000 mW age 25ms",
+    "missing status byte": "AC online state ? ?% ?/40000 mWh ? mW failed _BST age 25ms",
+    "missing unit byte": "AC online charging ?% failed info age 25ms",
+    "missing adapter byte": "AC ? charging 50% 20000/40000 mWh 2000 mW failed _PSR age 25ms",
+    "read failed": "AC ? battery ? failed _PSR _STA age 25ms",
+    "absent pack": "AC online battery absent age 25ms",
+    "bad source": "AC ? charging 50% 20000/40000 mWh 2000 mW age 25ms",
+    "bad charge flags": "AC online state ? ?% ?/40000 mWh ? mW age 25ms",
+    "unknown units": "AC online charging ?% age 25ms",
+    "above full": "AC online charging ?% 40001/40000 mWh 2000 mW age 25ms",
+    "other attachment": "wrong source",
+    "wrong region": "wrong source",
+    "clock reversal": "bad time",
+    "last fresh": "AC online charging 50% 20000/40000 mWh 2000 mW age 5000ms",
+    "expired": "stale age 5001ms",
+    "recovered": "AC offline discharging 25% 10000/40000 mWh 9000 mW age 0ms"
+  }
+}

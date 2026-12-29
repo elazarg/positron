@@ -43,6 +43,11 @@ a checkpoint. Press Enter in the launching terminal to kill the guest
 and boot again. A new editor should recover `sunrise` and check `sun`
 separately. Ending the demo discards the images.
 
+To check [AC and battery reporting](bench/power/README.md#try-it), run
+`python3 -m bench.power --accel tcg` with the ACPICA tools. The test
+feeds a guest synthetic snapshots, including a failed read and a real
+zero in the test data. It never queries the host battery.
+
 On Linux with QEMU, OVMF and the [build tools](worlds/portable/README.md#try-it),
 try the same EFI application in a window, or add `--console` to use
 the terminal. The second command builds a kit for a spare FAT32 stick.

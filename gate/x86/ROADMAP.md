@@ -212,7 +212,10 @@ field edits and assets.
 
 ## Power and local work
 
-**Power.** Resolve the active ACPI namespace, audit dependencies on the
+**Power.** The [first reader](../../bench/results/POWER.md) distinguished
+a failed read from 0% across two synthetic SSDTs. ACPICA agreed on ten
+complete examples. Its operation region was a supplied byte array.
+On the Predator, resolve the active ACPI namespace, audit dependencies on the
 embedded controller and serialize access. The firmware contains
 [`_PSR`, `_BST` and `_BIF`](https://uefi.org/specs/ACPI/6.5/10_Power_Source_and_Power_Meter_Devices.html)
 as literal names. Start with adapter online state, charging or discharging,

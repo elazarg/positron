@@ -17,6 +17,7 @@ discards the draft.
 | --- | --- |
 | Local work | [Try two boots](bench/keep_media/README.md#try-two-boots). Add keyboard shutdown with a chance to cancel. Check the journal and stop device traffic before reset. Keep the Windows disk and boot slots out of the experiment. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
+| Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
 | Background | [How the pieces fit](#how-the-pieces-fit) · [Hardware backlog](#hardware-status-and-backlog) · [Repair history](#repair-history) · [Milestone record](#2-milestones) |
 
@@ -595,8 +596,10 @@ investigate the earlier missed beacons and check
 recovery after a real disconnect and sustained bidirectional delivery
 of incompressible data.
 Radio startup, verification, calibration and reset still run per trial.
-Prioritize the disconnected local workspace. AC and battery readout
-remain open. Windows associates the Philips HDMI monitor
+Prioritize the disconnected local workspace. The [power study](bench/power/README.md)
+resolved two simulated battery layouts and withheld failed or stale
+readings. Physical AC and battery readout remain open.
+Windows associates the Philips HDMI monitor
 with the GTX 1660 Ti. The [display experiment](bench/results/DISPLAYS.md)
 passed on Windows and two virtual UEFI outputs. The [SanDisk readback](bench/results/DISPLAYS.md#sandisk-readback)
 also passed in QEMU. The [Predator boot](bench/results/DISPLAYS.md#predator-boot)
