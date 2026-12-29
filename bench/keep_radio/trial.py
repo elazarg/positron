@@ -221,11 +221,22 @@ async def exercise(vm, peer, key, image, folder, hold, case, output):
         record["replacement_refused"] = True
     query = Frame(b"Q", binding)
     await exchange(query, Frame(b"O", binding, 0))
+    if case == "keep":
+        # The controller has seen a pending W but no page of its body.
+        # Reconnect and require another check before the first dispatch.
+        pending = await link.poll()
+        check(pending.state == "queued" and pending.length == 18, "Premature dispatch")
+        radio.disconnect()
+        shown("sun", WAIT)
+        check(not service.attempted and not folder.puts, "Publication before pull")
+        link = await connect()
+        await exchange(query, Frame(b"O", binding, 0))
+        record["interrupted_before_pull"] = True
     if case == "lost":
         # The owner handed the final W page to ATT, but Linux never saw
         # the complete request. The editor has no evidence of absence.
         row = await link.poll()
-        check(row.state == "sent", "No pending write")
+        check(row.state == "queued" and row.length == 18, "No pending write")
         peer.drop = True
         try:
             await link.request(row, service)
@@ -253,6 +264,7 @@ async def exercise(vm, peer, key, image, folder, hold, case, output):
         row, receipt = await receive(Frame(b"W", binding, data=b"sun"))
         check(receipt == Frame(b"A", binding), "No publication")
         if case == "keep":
+            shown("sun", "Write unverified    /    Edits in RAM")
             radio.disconnect()
             start = time.monotonic()
             print("  lost receipt, offline", hold, "seconds", flush=True)

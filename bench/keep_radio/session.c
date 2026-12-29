@@ -19,8 +19,9 @@ static void page(u32 turn, u32 pos, u8 out[FRAME]) {
         dirty = 1;
         return;
     }
+    enum keep_state before = box_state.owner.state;
     exchange_page(&box_state, turn, pos, block, out);
-    if (turn && pos >= PUSH) dirty = 1;
+    if (before != box_state.owner.state || (turn && pos >= PUSH)) dirty = 1;
 }
 
 struct lines {

@@ -33,7 +33,6 @@ static void issue(struct mailbox *m, u8 op) {
     put_short(p + 3, n);
     put_short(p + 5, op == 'R' ? ++m->number : 0);
     for (unsigned i = 0; i < 8; ++i) p[7 + i] = m->binding >> (8 * i);
-    for (unsigned i = 0; i < n; ++i) p[HEADER + i] = m->owner.snapshot.text[i];
     m->length = HEADER + n;
 }
 static void refresh(struct mailbox *m) {
@@ -72,8 +71,28 @@ int local_key(struct mailbox *m, unsigned scan, const struct note *draft) {
 
 static void advance(struct mailbox *m) {
     struct keep *k = &m->owner;
+    /* An offer prepares only a header. A cut here still permits a fresh
+     * query, even if the controller received the new length and turn. */
+    if (k->state == QUEUED) {
+        issue(m, 'W');
+        return;
+    }
     struct proposal p = propose(k);
-    if (accept(k, p)) issue(m, p.step == PUT ? 'W' : 'R');
+    if (p.step == CHECK && accept(k, p)) issue(m, 'R');
+}
+
+static int pull(struct mailbox *m, u8 *out) {
+    if (!m->sent && m->request[0] == 'W') {
+        /* Ask the current worker. Record possible publication immediately
+         * before handing out the first page, never on a status poll. */
+        struct proposal p = propose(&m->owner);
+        if (p.step != PUT || !accept(&m->owner, p)) return 0;
+    }
+    for (unsigned i = 0; i < PAGE && m->sent < m->length; ++i) {
+        unsigned at = m->sent++;
+        out[i] = at < HEADER ? m->request[at] : (u8)m->owner.snapshot.text[at - HEADER];
+    }
+    return 1;
 }
 
 /* Even the last page of W is only a possible effect. A receipt can
@@ -148,9 +167,12 @@ void exchange_page(struct mailbox *m, u32 turn, u32 pos, const u8 data[BLOCK], u
     } else if (pos != m->sent || pos >= m->length || m->received)
         rejected = 1;
     else if (m->request[0] == 'H' || attachment(data) == m->binding) {
-        offset = pos;
-        for (unsigned i = 0; i < PAGE && m->sent < m->length; ++i)
-            out[BLOCK + i] = m->request[m->sent++];
+        if (pull(m, out + BLOCK))
+            offset = pos;
+        else {
+            rejected = 1;
+            withdraw(m);
+        }
     }
     out[0] = 'K';
     out[1] = 'R';

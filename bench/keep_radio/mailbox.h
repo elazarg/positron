@@ -11,7 +11,7 @@ struct mailbox {
     u64 binding;
     u32 turn, number, length, sent, received, expected;
     int online, changed;
-    u8 request[HEADER + MAX_TEXT], reply[HEADER + MAX_TEXT];
+    u8 request[HEADER], reply[HEADER + MAX_TEXT];
 };
 void link_event(struct mailbox *, int);
 int local_key(struct mailbox *, unsigned, const struct note *);

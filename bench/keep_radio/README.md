@@ -27,6 +27,7 @@ a host Bluetooth connection or a real internal drive in the guest.
 out=$(mktemp -d)
 python3 -m unittest tests.test_keep_radio
 python3 -m bench.keep_radio.cuts > "$out/cuts.json"
+python3 -m bench.keep_radio.cuts --size 4096 > "$out/long.json"
 ./positron bench keep-radio "$out/radio"
 ```
 
@@ -57,6 +58,16 @@ before its answer reaches the controller. Each run has a new directory,
 a new editor and at most one interruption. The sweep excludes Bluetooth
 timing, authentication and the RV64 reader. The guest tests cover those
 paths with an emulated USB controller.
+
+The first [implementation](https://github.com/elazarg/positron/commit/f51864f54c9e44df41b23c99da3005507d50d542)
+marked a write possible as soon as it prepared a request. To compare
+the two versions, run the short sweep in each checkout. Look for
+unresolved cases with zero handoffs. The editor now asks its current
+worker at the first pull for the selected attachment. The request
+buffer holds a 15-byte header. The confirmed text stays with the owner.
+For the 4,096-byte sweep a transfer spans 46 pages. A disconnect between
+those pages currently ends that attempt even when the controller
+received the entire prefix.
 
 ## What crosses the link
 

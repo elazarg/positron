@@ -127,7 +127,10 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await self.link.poll()).length)
         self.assertTrue(self.key(13, data))
         self.assertFalse(self.key(13, b"sunrise"))
-        self.assertEqual((await self.link.serve(self.service)).state, "sent")
+        pending = await self.link.serve(self.service)
+        self.assertEqual(
+            (pending.state, pending.length), ("queued", HEADER.size + len(data))
+        )
 
     async def test_interruption_on_either_side_of_each_exchange(self):
         sweep = await cuts.sweep(self.efi)
@@ -135,6 +138,10 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sweep["baseline"]["final"], "verified")
         self.assertTrue(
             all(row["puts"] <= row["handed_to_link"] <= 1 for row in sweep["cuts"])
+        )
+        self.assertEqual(
+            [row["cut"] for row in sweep["cuts"] if row["final"] != "verified"],
+            [(8, "after")],
         )
 
     async def test_controller_reauthenticates_without_repeating_publication(self):
@@ -229,12 +236,13 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.link.request(row, other))
         refused = await self.link.serve(other)
         self.assertTrue(refused.changed)
-        self.assertEqual(refused.state, "uncertain")
+        self.assertEqual(refused.state, "queued")
         self.assertFalse(self.folder.puts)
         self.reconnect()
+        self.assertEqual((await self.link.serve(self.service)).state, "queued")
         self.assertEqual((await self.link.serve(self.service)).state, "reading")
-        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
-        self.assertFalse(self.folder.puts)
+        self.assertEqual((await self.link.serve(self.service)).state, "verified")
+        self.assertEqual(self.folder.puts, [1])
 
     async def test_query_can_resume_write_can_only_be_checked(self):
         await self.link.serve(self.service)
@@ -249,7 +257,7 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ConnectionError):
             await self.link.answer(stale, Frame(b"O", self.binding, 0), self.service)
         current = await self.link.serve(self.service)
-        self.assertEqual(current.state, "sent")
+        self.assertEqual(current.state, "queued")
         self.assertEqual(
             await self.link.request(current, self.service),
             Frame(b"W", self.binding, data=b"sun"),

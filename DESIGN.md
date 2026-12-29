@@ -2437,6 +2437,14 @@ cuts leave the request unresolved, which hand out bytes twice and which
 actually publish a file. Silence alone cannot distinguish a lost write
 from a lost receipt.
 
+An observation can also rule out an effect. Between preparing a
+header and giving the radio its first page, the editor still knows
+that no confirmed bytes have left. An interruption there permits
+a new folder query before dispatch. The [mailbox](bench/keep_radio/mailbox.c)
+records the possible effect when the radio first requests the bytes.
+It does so before releasing any part of the snapshot. A lost reply
+to that request leaves delivery uncertain.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

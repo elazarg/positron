@@ -1,5 +1,6 @@
-"""Disconnect on either side of every application exchange for one short note."""
+"""Disconnect on either side of every application exchange for one note."""
 
+import argparse
 import asyncio
 import ctypes
 import json
@@ -10,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from bench.input_lab.wire import FRAME, check
 from bench.operator.note_folder import ObservedFolder
-from bench.portable_keep.service import Service
+from bench.portable_keep.service import MAX_TEXT, Service
 from tools import portable
 
 from .protocol import COMMAND, PUSH, REVISION, Connection
@@ -87,7 +88,7 @@ class Local:
         return page
 
 
-async def one(efi, cut=None):
+async def one(efi, text, cut=None):
     monitor = Local(efi, cut)
     link = Connection(monitor)
     confirmed = dropped = False
@@ -106,7 +107,7 @@ async def one(efi, cut=None):
                 continue
             if row.state == "idle" and not confirmed:
                 check(
-                    efi.press(12, b"", 0) and efi.press(13, b"sun", 3),
+                    efi.press(12, b"", 0) and efi.press(13, text, len(text)),
                     "Local confirmation",
                 )
                 confirmed = True
@@ -126,7 +127,7 @@ async def one(efi, cut=None):
                 and folder.puts == [1]
                 and folder.reads
                 and len(saved) == 1
-                and saved[0].read_bytes() == b"sun"
+                and saved[0].read_bytes() == text
             )
             or (
                 row.state == "uncertain" and not (saved or folder.puts or folder.reads)
@@ -142,17 +143,26 @@ async def one(efi, cut=None):
         }, monitor.wire
 
 
-async def sweep(efi):
-    baseline, wire = await one(efi)
+async def sweep(efi, size=3):
+    check(1 <= size <= MAX_TEXT, "Choose 1 to 4096 bytes")
+    text = (b"sunrise" * (1 + size // 7))[:size]
+    baseline, wire = await one(efi, text)
     trials = []
     for index in range(1, len(wire) + 1):
         for side in ("before", "after"):
-            row, seen = await one(efi, (index, side))
+            row, seen = await one(efi, text, (index, side))
             check(wire[:index] == seen[:index], "Run diverged before intervention")
             trials.append(row)
-    return {"baseline": baseline, "exchanges": wire, "cuts": trials}
+    return {"size": size, "baseline": baseline, "exchanges": wire, "cuts": trials}
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--size", type=int, default=3)
+    args = parser.parse_args()
     with TemporaryDirectory() as tmp:
-        print(json.dumps(asyncio.run(sweep(compile_editor(Path(tmp)))), indent=2))
+        print(
+            json.dumps(
+                asyncio.run(sweep(compile_editor(Path(tmp)), args.size)), indent=2
+            )
+        )

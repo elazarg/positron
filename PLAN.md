@@ -31,10 +31,11 @@ discards that draft. The physical test must keep the workspace running.
 3. **Bluetooth transport · in rehearsal.** The [one-use editor](bench/keep_radio/README.md)
    carries folder frames over a separate authenticated message type.
    The guest can keep typing after a disconnect and the controller can
-   recheck the selected attachment. Check every interruption around
-   the first handoff of confirmed bytes. An unissued request should
-   survive loss of the connection. Once a write could have landed,
-   permit only fresh reads. Repeat the minute-long outage on KVM and TCG.
+   recheck the selected attachment. The first page handoff now marks
+   the possible write. A disconnect before it leaves the request queued.
+   Check whether both ends can agree on a prefix after a longer transfer
+   breaks, without sending any page twice. Repeat the minute-long outage
+   on KVM and TCG.
 4. **Physical copy · next.** Repeat the [paired procedure](bench/keep_radio/README.md#later-on-the-paired-laptops)
    with a temporary ThinkPad folder and reopen the copy from a second
    process. Use synthetic text on this unencrypted link. Keep the Windows
@@ -155,8 +156,9 @@ between checks preserved the read method. Stopping it during a check
 left the result unknown until a new guest checked a fresh read.
 The [interactive check](bench/results/READBACK.md#when-the-reader-stays-alive-but-goes-silent)
 recovered after a pause with the process still alive. The
-editor and Linux service must stay up. The physical workspace still
-needs a transport between machines.
+editor and Linux service must stay up. The [Bluetooth study](bench/keep_radio/README.md)
+exercises this check through the EFI driver in a guest. The paired
+machines still need a physical run.
 
 ### How the pieces fit
 
