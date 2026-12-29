@@ -37,9 +37,9 @@ discards that draft. The physical test must keep the workspace running.
    pages. All 626 cuts verified with one publication each. In the
    [signed trial](bench/results/KEEP-RADIO.md#a-lost-page-and-a-lost-receipt-need-different-answers)
    the controller recovered after 14 failed scans. USB Bluetooth was
-   simulated. A separate [disconnect test](bench/keep_radio/README.md#repeat-the-guest-trial)
-   distinguishes a pause with the first connection still open from a
-   confirmed outage. Record which one happens on the paired machines.
+   simulated. With the [first connection still open](bench/results/KEEP-RADIO.md#when-closing-the-link-fails)
+   the controller waited a minute, retried the disconnect and verified
+   the same copy. Record which case happens on the paired machines.
 4. **Physical copy · next.** Repeat the [paired procedure](bench/keep_radio/README.md#later-on-the-paired-laptops)
    with a temporary ThinkPad folder and reopen the copy from a second
    process. Use synthetic text on this unencrypted link. Keep the Windows

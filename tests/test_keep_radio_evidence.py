@@ -57,7 +57,21 @@ class CutEvidence(unittest.TestCase):
             self.assertEqual(manifest["trial"]["bytes"], trial)
 
 
-class GuestEvidence(unittest.TestCase):
+class RadioEvidence(unittest.TestCase):
+    def check_boot(self, row):
+        for key in (
+            "trial_consumed",
+            "usb_identical_after_start",
+            "boot_order_unchanged",
+            "internal_identical",
+        ):
+            self.assertTrue(row[key])
+        self.assertEqual((row["returned_slot"], row["returned_sequence"]), (1, 2))
+        self.assertEqual(row["internal_write_or_discard_attempts"], 0)
+        self.assertEqual(row["internal_read_bytes_while_editing"], 0)
+
+
+class GuestEvidence(RadioEvidence):
     directory = RUN
     recheck = False
 
@@ -96,18 +110,7 @@ class GuestEvidence(unittest.TestCase):
             for row in report["runs"]:
                 case = row["case"]
                 with self.subTest(case=case, accel=row["accelerator"]):
-                    for key in (
-                        "trial_consumed",
-                        "usb_identical_after_start",
-                        "boot_order_unchanged",
-                        "internal_identical",
-                    ):
-                        self.assertTrue(row[key])
-                    self.assertEqual(
-                        (row["returned_slot"], row["returned_sequence"]), (1, 2)
-                    )
-                    self.assertEqual(row["internal_write_or_discard_attempts"], 0)
-                    self.assertEqual(row["internal_read_bytes_while_editing"], 0)
+                    self.check_boot(row)
                     stranded = case == "lost" and not self.recheck
                     if stranded:
                         writes, reads, final = [], [], "uncertain"
@@ -224,3 +227,75 @@ class GuestEvidence(unittest.TestCase):
 class RecheckEvidence(GuestEvidence):
     directory = RECHECK
     recheck = True
+
+
+class CloseEvidence(RadioEvidence):
+    def test_confirmed_outage_and_unconfirmed_disconnect(self):
+        original = load(RECHECK / "trial.json")
+        warning = "Bluetooth disconnect unconfirmed."
+        pause = "Pausing requests after publication."
+        connected = "Connected to the signed workspace"
+        for case in ("controller", "teardown"):
+            report = load(ROOT / "fa748f07" / f"{case}.json")
+            self.assertEqual(report["requested_seconds"], 60)
+            self.assertEqual(report["manifest"], original["manifest"])
+            self.assertEqual(
+                report["resident"]["checker"], original["resident"]["checker"]
+            )
+            self.assertCountEqual(
+                [row["accelerator"] for row in report["runs"]], ["kvm", "tcg"]
+            )
+            for row in report["runs"]:
+                with self.subTest(case=case, accel=row["accelerator"]):
+                    self.check_boot(row)
+                    self.assertEqual(row["case"], case)
+                    self.assertTrue(row["boot_next_consumed"])
+                    self.assertGreater(row["patch_bytes"], 0)
+                    self.assertEqual(row["connections"], 2)
+                    self.assertEqual(row["publications"], [1])
+                    self.assertEqual(row["reads"], [1])
+                    self.assertEqual(row["reopened"], "sun")
+                    self.assertEqual(row["final"], "verified")
+                    (attempt,) = row["attempts"]
+                    self.assertTrue(attempt["forwarded"])
+                    readback.replay_live(row["attempts"], 3)
+                    events = row["events"]
+                    self.assertEqual(events.count(connected), 2)
+                    if case == "controller":
+                        self.assertNotIn(warning, events)
+                        self.assertNotIn(pause, events)
+                        self.assertEqual(events.count("Offline after publication"), 1)
+                        self.assertEqual(
+                            events.count("Link interrupted. Checking the trial again."),
+                            14,
+                        )
+                        self.assertEqual(row["failed_scans"], 14)
+                        self.assertEqual(events[-1], "verified")
+                    else:
+                        self.assertNotIn("Offline after publication", events)
+                        self.assertEqual(row["failed_scans"], 0)
+                        self.assertGreaterEqual(row["seconds_to_retry"], 60)
+                        self.assertEqual(
+                            events,
+                            [
+                                connected,
+                                "idle",
+                                "queued",
+                                warning,
+                                pause,
+                                connected,
+                                "reading",
+                                "verified",
+                                warning,
+                            ],
+                        )
+                        self.assertEqual(
+                            row["observed"],
+                            [
+                                ["sunrise", "Write unverified    /    Edits in RAM"],
+                                [
+                                    "sunrise",
+                                    "Earlier revision verified  /  Current edits in RAM",
+                                ],
+                            ],
+                        )

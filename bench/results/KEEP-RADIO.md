@@ -39,6 +39,30 @@ cannot make a claim about what its predecessor did. A write operation
 that raised an error can have unknown effects. Its one attempt stays
 spent. The physical radios and the two-laptop copy remain untested.
 
+## When closing the link fails
+
+At clean commit `fa748f07` we kept the same signed image inputs as
+`dfb3f863` and changed how the Linux controller handles a disconnect
+error. There are two ways for the service to withhold the receipt
+for a minute. They leave different evidence on each side.
+
+| What happened after Linux published `sun` | What the user could see with `sunrise` open | How the controller resumed |
+| --- | --- | --- |
+| [Confirmed disconnect](keep-radio/fa748f07/controller.json) | Result unknown | Waited a minute, survived 14 simulated scan failures and reconnected. |
+| [Disconnect refused](keep-radio/fa748f07/teardown.json) | Write unverified, edits in RAM | Reported the unconfirmed disconnect. Retried the close after 60.424 s on KVM and 60.378 s on TCG, then reconnected. |
+
+In the second case the first link stayed up throughout the pause.
+The controller lost confirmation of the final disconnect too, this
+time after verification. The second warning left the result intact.
+An unconfirmed disconnect gives no evidence of time offline.
+
+All four sessions authenticated a second connection, published once,
+read the slot once and verified the earlier revision with later edits
+still in RAM. A separate Linux process reopened only `sun` on ext4.
+All returned to the confirmed slot B, sequence 2. The writable internal
+disk fixture saw no reads during editing and no writes or discards
+at any point. These were injected faults on an emulated USB radio.
+
 ## One revision on screen and on disk
 
 At clean commit `60f21e07` we booted the signed `v0.13.19-link` trial
@@ -173,6 +197,16 @@ At `dfb3f863` the additional recovery exchanges increased these
 counts to 496, 1,090 and 2,100. All 3,686 pairs verified with one write.
 
 ## Reproduce
+
+To compare closure outcomes, use the [guest prerequisites](../keep_radio/README.md#repeat-the-guest-trial)
+at `fa748f07` with a home filesystem that supports direct I/O.
+
+```sh
+./positron build gate reflex-lab
+out=$(mktemp -d)
+./positron bench keep-radio "$out/teardown" --case teardown --disk "$HOME"
+./positron bench keep-radio "$out/controller" --case controller --disk "$HOME"
+```
 
 Follow the [guest guide](../keep_radio/README.md#repeat-the-guest-trial)
 at `dfb3f863`. For the preceding trial use `60f21e07` and add the

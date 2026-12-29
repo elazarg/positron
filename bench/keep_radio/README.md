@@ -55,6 +55,10 @@ The expected observations per accelerator are as follows.
 | controller | Start at the confirmed dashboard, stage the signed image and reboot once. During an outage fail 14 consecutive scan attempts before reconnecting. Check the fallback after local exit. With `--seconds 0` skip the outage and failed scans. |
 | teardown | Refuse to disconnect after publication. Type `rise` while the link is still up and the receipt is missing. Close on reconnection and verify under a new session. Lose confirmation of the final close. |
 
+Compare the [two recorded outcomes](../results/KEEP-RADIO.md#when-closing-the-link-fails).
+The controller can complete the copy in either case. Only a confirmed
+disconnect tests an actual loss of the link.
+
 Each boot checks the consumed slot and the fallback. The simulated USB
 can change at startup as the selector clears the trial and firmware
 updates the FAT timestamps for that file. Once the editor opens the
