@@ -14,6 +14,16 @@ from harness.rig.qmp import QmpClient
 from harness.worlds.portable import firmware
 
 
+class MediaGuest(Guest):
+    def __init__(self, qmp, work, process):
+        super().__init__(qmp, work)
+        self.process = process
+
+    def wait_for_exit(self, timeout=None):
+        if self.process.wait(timeout=timeout):
+            raise RuntimeError("The disposable guest exited with an error")
+
+
 @contextmanager
 def fixture(initial):
     with tempfile.TemporaryDirectory() as directory:
@@ -32,13 +42,23 @@ def fixture(initial):
 
 @contextmanager
 def guest(
-    image, accel, backend=None, *, volatile=True, port=2, removable=True, window=False
+    image,
+    accel,
+    backend=None,
+    *,
+    volatile=True,
+    port=2,
+    removable=True,
+    window=False,
+    allow_reset=False,
 ):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         firmware(work)
         (work / "usb.img").write_bytes(image)
         args = x86_boot._argv(accel, standalone=True)
+        if window or allow_reset:
+            args.remove("-no-reboot")
         args[args.index("qemu-xhci,id=xhci")] += ",addr=6,p2=4,p3=4"
         args[args.index("VGA")] = "VGA,xres=1280,yres=800"
         if window:
@@ -63,9 +83,10 @@ def guest(
                 with QmpClient(path) as qmp:
                     if qmp.execute("query-kvm")["enabled"] != (accel == "kvm"):
                         raise ValueError("Unexpected accelerator")
-                    yield Guest(qmp, work)
+                    yield MediaGuest(qmp, work, proc)
             finally:
-                proc.kill()
+                if proc.poll() is None:
+                    proc.kill()
                 proc.wait(timeout=8)
                 if backend:
                     if not backend.wait_disconnected(8):

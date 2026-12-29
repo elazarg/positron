@@ -3,8 +3,11 @@
 #include <string.h>
 
 #include "../../bench/keep_media/journal.c"
+#include "../../gate/x86/portable/efi.h"
+#include "../../bench/keep_media/finish.h"
 
 const byte trial_id[16] = {1};
+const unsigned direct_usb = 1;
 static struct record a, b, revision;
 static unsigned limit, torn, fail_read, fail_after, fail_flush, writes, reads;
 static struct workspace w;
@@ -338,10 +341,100 @@ static void rechecks(void) {
     assert(writes == 3 && w.save_failed && w.sequence == 1);
 }
 
+static int online, stop_ok, reset_count, stop_count;
+static u32 reset_kind;
+int transport_ready(void) { return online; }
+int finish_usb(void) {
+    assert(online);
+    ++stop_count;
+    if (stop_ok) online = 0;
+    return stop_ok;
+}
+
+static void reset_guest(u32 kind, u64 status, u64 size, const void *data) {
+    assert(!online && stop_ok && !status && !size && !data);
+    ++reset_count;
+    reset_kind = kind;
+}
+
+static void finish_controls(void) {
+    static struct runtime rt = {
+        .header = {.signature = 0x56524553544e5552ULL, .size = sizeof(rt)}, .reset = reset_guest};
+    struct key menu = {.scan = 20}, power = {.code = 'p'}, restart = {.code = 'R'};
+    fresh();
+    runtime = &rt;
+    online = 1;
+    reads = 0;
+    assert(end_key(menu, 1, &w, &draft) && ending == BLOCKED && end_status());
+    assert(end_key(power, 1, &w, &draft) && !reads && !stop_count);
+    confirm();
+    assert(can_finish(&w));
+    writes = reads = 0;
+    rt.header.size--;
+    assert(end_key(menu, 1, &w, &draft) && ending == EDITING && !end_status());
+    rt.header.size++;
+    assert(end_key(menu, 0, &w, &draft) && ending == EDITING);
+    assert(end_key(menu, 1, &w, &draft) && ending == ASK);
+    assert(end_key(power, 0, &w, &draft) && !stop_count);
+    assert(end_key(menu, 1, &w, &draft) && ending == ASK);
+    assert(end_key(menu, 1, &w, &draft) && ending == EDITING);
+    assert(!end_key(power, 1, &w, &draft) && !stop_count && !reads);
+    w.dirty = 1;
+    assert(end_key(menu, 1, &w, &draft) && ending == UNSAVED);
+    assert(end_key(restart, 1, &w, &draft) && !stop_count && !reads);
+    w.dirty = 0;
+    w.issue_error = 1;
+    assert(!can_finish(&w));
+    w.issue_error = 0;
+    w.save_failed = 1;
+    assert(!can_finish(&w));
+    w.save_failed = 0;
+    w.checking = 1;
+    assert(!can_finish(&w));
+    w.checking = 0;
+    struct record log = a, saved = revision;
+    for (int i = 0; i < 6; ++i) {
+        assert(end_key(menu, 1, &w, &draft) && ending == ASK);
+        if (i == 0) draft.cursor--;
+        if (i == 1) draft.text[0] = 'S';
+        if (i == 2) fail_read = SECOND;
+        if (i == 3) {
+            a.cursor--;
+            seal(&a);
+        }
+        if (i == 4) {
+            revision.boot++;
+            seal(&revision);
+        }
+        if (i == 5) revision.snapshot[0] = 'x';
+        assert(end_key(restart, 1, &w, &draft) && ending == READ_FAILED && store_stale);
+        assert(!writes && !stop_count && !reset_count);
+        draft.cursor = 3;
+        draft.text[0] = 's';
+        fail_read = 0;
+        a = log;
+        revision = saved;
+    }
+    assert(end_key(menu, 1, &w, &draft) && ending == ASK);
+    assert(end_key(restart, 1, &w, &draft) && ending == SYNC_FAILED && !store_stale);
+    assert(!reset_count && stop_count == 1);
+    stop_ok = 1;
+    for (int i = 0; i < 2; ++i) {
+        online = 1;
+        ending = EDITING;
+        reads = 0;
+        assert(end_key(menu, 1, &w, &draft) && ending == ASK);
+        assert(end_key(i ? restart : power, 1, &w, &draft) && ending == RETURNED);
+        assert(!writes && reads == 3 && reset_count == i + 1 && reset_kind == (i ? 0u : 2u));
+        assert(!end_key(menu, 1, &w, &draft) && !power_available());
+    }
+}
+
 int main(void) {
     cuts();
     damage();
     stale();
     extremes();
     rechecks();
+    finish_controls();
 }

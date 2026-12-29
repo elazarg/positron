@@ -3,9 +3,9 @@
 #include "journal.h"
 #include "worker/worker.h"
 #include "graphics.c"
+#include "finish.h"
 
 void bind_fixture(void *, struct services *);
-int transport_ready(void);
 static struct desktop desk = {.view = NOTE};
 static struct workspace book;
 static struct display output;
@@ -15,6 +15,8 @@ static const struct guid graphics_id = {
     0x9042a9de, 0x23dc, 0x4a38, {0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a}};
 
 static const char *revision(void) {
+    if (book.sequence && !transport_ready()) return "USB stopped    /    Edits in RAM";
+    if (store_stale) return "Last storage check failed    /    F10  Try again";
     switch (book.result) {
     case NO_STORE:
         return book.boot ? "Trial USB unavailable    /    RAM only"
@@ -113,14 +115,18 @@ static void paint(int fresh) {
     }
     rect(0, l.h - 54, l.w, 54, BG);
     label(16, l.h - 47, CYAN, revision());
-    label(16, l.h - 32, WHITE, checkpoint());
+    const char *prompt = end_status();
+    label(16, l.h - 32, WHITE, prompt ? prompt : checkpoint());
     label(16, l.h - 17, WHITE, worker);
+    if (!in_menu(ending) && power_available())
+        label(l.w - 112, l.h - 17, CYAN, "F10  End session");
     shown = present(&output, fresh || !shown);
 }
 
 static void keypress(struct key k) {
     static const unsigned keys[] = {0, UP, DOWN, RIGHT, LEFT, HOME, END, 0, DEL};
     struct note *n = &desk.draft;
+    if (end_key(k, shown, &book, n)) return;
     unsigned size = n->size, cursor = n->cursor;
     if (k.scan && k.scan < sizeof(keys) / sizeof(keys[0]))
         action(&desk, keys[k.scan]);
@@ -146,6 +152,7 @@ u64 media_main(void *image, struct system *sys) {
     if (!bs->wait || !bs->watchdog || bs->watchdog(0, 0x10000, 0, 0) ||
         !display_mode(&output, interface(bs, 0, &graphics_id)))
         return UNSUPPORTED;
+    runtime = sys->runtime;
     book.boot = boot_label();
     if (book.boot) bind_fixture(image, bs);
     open_store(&book, &desk.draft);

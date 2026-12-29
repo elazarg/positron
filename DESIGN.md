@@ -2542,6 +2542,17 @@ nothing. A disk witness saw no synchronization request on that path.
 The direct path sent the request explicitly. The screen distinguishes
 readback by the writer from verification by a later boot.
 
+The [session menu](bench/keep_media/finish.h) separates a local
+request to stop from the last observation that makes stopping safe.
+Opening the menu and cancelling require no storage traffic. The final
+key requires a visible prompt, a clean draft and fresh checks of both
+journal slots and the confirmed revision. An unreported change in
+the draft or cursor also fails the comparison. The synchronous USB
+driver must identify, synchronize and release the device before
+firmware can receive a power request. A failed check leaves the
+editor running. [A separate witness](bench/results/KEEP-MEDIA.md#ending-the-session-from-the-keyboard)
+observes the reset or shutdown and the next boot's contents.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

@@ -31,6 +31,7 @@ def sources(identity, direct=True):
         "bench/keep_media/transport.h",
         "bench/keep_media/journal.c",
         "bench/keep_media/journal.h",
+        "bench/keep_media/finish.h",
         "bench/keep_media/session.c",
         "bench/keep_media/worker/worker.c",
         "bench/keep_media/worker/worker.h",

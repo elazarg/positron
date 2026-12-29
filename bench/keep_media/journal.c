@@ -88,6 +88,7 @@ static void verify(struct workspace *w) {
         w->result = PARTIAL;
     else if (read_back(k, k->peer, copy.revision, copy.snapshot, copy.size)) {
         w->result = k->state == VERIFIED ? MATCH : CONFLICT;
+        if (w->result == MATCH) transfer(w->verified, copy.digest, sizeof(w->verified));
         return;
     } else
         w->result = UNREADABLE;
@@ -127,10 +128,25 @@ void open_store(struct workspace *w, struct note *draft) {
 static const struct record *current(const struct workspace *w) {
     int fallback = 0;
     const struct record *r = latest(&fallback);
-    return r && r->sequence == w->sequence && equal(r->digest, w->saved, sizeof(w->saved)) &&
-                   same_revision(&w->request.snapshot, r->snapshot, r->size)
-               ? r
-               : 0;
+    if (!r || r->sequence != w->sequence || !equal(r->digest, w->saved, sizeof(w->saved)) ||
+        !same_revision(&w->request.snapshot, r->snapshot, r->size))
+        return 0;
+    return r;
+}
+
+int can_finish(const struct workspace *w) {
+    return w->result == MATCH && w->request.state == VERIFIED && w->sequence && !w->dirty &&
+           !w->checking && !w->save_failed && !w->issue_error;
+}
+
+/* Fresh device observations for the final key. Even if an edit failed to
+ * mark the draft dirty, it cannot pass this comparison. */
+int check_store(const struct workspace *w, const struct note *draft) {
+    if (!can_finish(w) || !read_log()) return 0;
+    const struct record *r = current(w);
+    return r && draft->cursor == r->cursor && same_revision(draft, r->draft, r->length) &&
+           read_slot(REVISION, &copy) && valid(&copy, REVISION) &&
+           equal(w->verified, copy.digest, sizeof(w->verified));
 }
 
 static void adopt(struct workspace *w, const struct note *draft, const struct record *r) {

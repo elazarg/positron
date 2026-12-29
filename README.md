@@ -11,8 +11,9 @@ operator can run on another computer or move some decisions onto the machine.
 ThinkPad switched off. The [first physical copy](bench/results/KEEP-RADIO.md#predator-to-thinkpad)
 survived a minute offline. The Predator showed `sunrise` and verified
 the earlier revision. A second process on the ThinkPad found just
-`sun`. A [separate guest](bench/keep_media/README.md#try-two-boots)
-can recover the newer draft after a restart using a second USB image.
+`sun`. In a [separate guest](bench/keep_media/README.md#restart-from-the-keyboard),
+the editor can save the later draft on a second USB image, restart
+from the keyboard and pick up at the same cursor.
 
 [<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)
 
@@ -24,7 +25,7 @@ can recover the newer draft after a restart using a second USB image.
 | --- | --- |
 | [Portable v0.13.9](worlds/portable/README.md) | Boot an x86-64 UEFI PC, inspect devices and type a note in RAM. The ThinkPad has working keyboard and pointer input. [USB transfer recovery](bench/results/PORTABLE-BOOT.md#usb-transfer-recovery) has been tested in guests. |
 | [Copy experiment](bench/results/KEEP-RADIO.md) | One physical copy survived a missing receipt and a Bluetooth disconnect. KVM and TCG also recovered a lost page and a [failed read](bench/results/KEEP-RADIO.md#when-the-first-read-fails). The signed trial needs the same editor and service to stay alive. |
-| [Local work and restart](bench/results/KEEP-MEDIA.md) | Count text offline, [resolve a failed checkpoint read](bench/results/KEEP-MEDIA.md#when-the-editor-loses-a-checkpoint-read) and recover a later draft on a fresh boot. One firmware path lost all six writes from a volatile cache despite successful readback. |
+| [Local work and restart](bench/results/KEEP-MEDIA.md) | Count text offline, [resolve a failed checkpoint read](bench/results/KEEP-MEDIA.md#when-the-editor-loses-a-checkpoint-read) and [restart or power off](bench/results/KEEP-MEDIA.md#ending-the-session-from-the-keyboard) in QEMU. One firmware path lost all six writes from a volatile cache despite successful readback. |
 | [Power readings](bench/results/POWER.md) | Synthetic ACPI tables in QEMU distinguish a measured 0% from a missing or stale reading. Actual battery access on the Predator remains open. |
 | [Input Lab](bench/results/INPUT-LAB.md#which-field-reverses) | The guest can ask for one return stroke to distinguish an axis from a distance counter. Two identical readings still stop calibration. The Predator's raw pad remains inaccessible. |
 | [RV64 gate](gate/README.md) | Current gate **3600/4000** lines. QEMU runs workloads and tests live replacement. The [board test](gate/PLATFORM.md) remains open. The portable EFI app runs independently. |

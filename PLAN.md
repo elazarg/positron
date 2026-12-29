@@ -7,15 +7,15 @@ The [paired trial](bench/results/KEEP-RADIO.md#predator-to-thinkpad)
 verified the original `sun` after a minute offline while the owner saw
 `sunrise` on the Predator. Only the first three bytes survived exit.
 In a [separate VM](bench/results/KEEP-MEDIA.md) the later draft and
-cursor survived a simulated power cut. The next step is to let the
-user end the session locally and recover the same work.
+cursor survived a simulated power cut and a keyboard restart.
+Next, check that losing the storage device leaves local input usable.
 The [public kit](worlds/portable/README.md) still keeps
 notes in RAM. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
 discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [Try two boots](bench/keep_media/README.md#try-two-boots). Add keyboard shutdown with a chance to cancel. Check the journal and stop device traffic before reset. Keep the Windows disk and boot slots out of the experiment. |
+| Local work | [Restart from the keyboard](bench/keep_media/README.md#restart-from-the-keyboard). Check storage removal and concurrent input in the guest. Keep the Windows disk and boot slots out of the experiment. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -70,6 +70,12 @@ discards the draft.
    subsequent edits. An error synchronizing the write still leaves
    persistence in doubt. A physical store, removal
    during a transfer and concurrent pointer use remain open.
+6. **Local restart and shutdown · passed in KVM and TCG.** The guest
+   [declined power-off](bench/results/KEEP-MEDIA.md#ending-the-session-from-the-keyboard)
+   with unsaved edits or a changed device. Cancellation caused no
+   storage traffic. A guest reset restored the cursor and a subsequent
+   power-off kept another edit for the next VM. Physical shutdown
+   from a local workspace remains open.
 
 ### Physical input
 

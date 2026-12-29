@@ -8,14 +8,40 @@ It can keep one confirmed revision and later checkpoints of a changing draft.
 **Use invented text.** The two sticks are temporary images. The workspace
 is plaintext. The [fault disk](../../harness/devices/faultdisk.py) runs
 behind a local [NBD server](../../harness/devices/nbd_backend.py) on the host.
-The guest sees USB. Closing the study erases both images. Neither command
-accepts a physical device, an existing disk image or a mounted folder.
+The guest sees USB. Closing the study erases both images. The commands
+accept no physical device, existing disk image or mounted folder.
 
-## Try two boots
+## Restart from the keyboard
 
 On Linux, install the [portable build tools and QEMU](../../worlds/portable/README.md#try-it),
 OVMF with the 4 MiB firmware pair and the QEMU GTK display. The test profile
 needs an x86-64 CPU with RDRAND. Use `--accel tcg` for emulation.
+
+```sh
+python3 -m bench.keep_media.demo --session --accel kvm
+```
+
+1. Type `sun`, select the store with **F2** and confirm with **F3**.
+   Add `rise` and press **Left** four times. **F10** should warn about
+   unsaved changes. Press **Esc** to return and **F4** to checkpoint.
+2. Press **F10** and **Esc** to cancel. Press **F10** again and **R**
+   to restart the VM. The editor should show `sunrise`, the cursor
+   after `sun` and the original revision verified on restart.
+3. Insert a space at that cursor to make `sun rise`. Press **F4**,
+   **F10** and **P**. Power-off ends this disposable demo and erases
+   its images. The [automated test](../results/KEEP-MEDIA.md#ending-the-session-from-the-keyboard)
+   retains the second image for one more boot before cleanup.
+
+Only the direct driver offers this menu. It needs a checked revision
+and checkpoint with no unsaved edits or unresolved write errors.
+Accepting the prompt checks the store again. A failed check or flush
+leaves the session open. Retry with **F10** when offered. A stopped
+binding can no longer issue commands. The menu affects the VM only.
+
+## Try two boots
+
+To compare with an abrupt power cut, use the same prerequisites and
+leave off `--session`.
 
 ```sh
 python3 -m bench.keep_media.demo --accel kvm
@@ -54,6 +80,8 @@ python3 -m unittest tests.test_keep_media tests.test_media_worker
 out=$(mktemp -d)
 python3 -m bench.keep_media "$out/kvm" --accel kvm
 python3 -m bench.keep_media "$out/tcg" --accel tcg
+python3 -m bench.keep_media.finish "$out/menu-kvm" --accel kvm
+python3 -m bench.keep_media.finish "$out/menu-tcg" --accel tcg
 ```
 
 Compare [the measurements and controls](../results/KEEP-MEDIA.md).

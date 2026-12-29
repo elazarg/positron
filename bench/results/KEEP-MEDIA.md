@@ -106,6 +106,46 @@ measured 1,773 lines. The revision built on that checkout
 measured 1,817 lines and 38,400 bytes. The records include the source
 digests. No physical USB device participated.
 
+## Ending the session from the keyboard
+
+In [KVM](keep-media/fe81d9ce/kvm.json) and [TCG](keep-media/fe81d9ce/tcg.json)
+the guest restarted and powered off from its own keyboard. The
+[driver](../keep_media/finish.py) observed QEMU's [power events](https://www.qemu.org/docs/master/interop/qemu-qmp-ref.html#event-shutdown)
+and waited for the process to exit. Both events carried `guest: true`,
+with reasons `guest-reset` and `guest-shutdown`. The guest used
+[UEFI ResetSystem](https://uefi.org/specs/UEFI/2.11/08_Services_Runtime_Services.html)
+after checking the journal and releasing its USB binding.
+
+[<img src="keep-media/fe81d9ce/menu.png" width="640" alt="Guest showing the cursor after sun in sunrise with power off, restart and cancel choices">](keep-media/fe81d9ce/menu.png)
+
+| Action | What happened |
+| --- | --- |
+| Press **F10** and **P** with unsaved edits | Kept `sunrise` and its cursor in the editor. Zero disk operations. |
+| Checkpoint, open the menu and cancel | Returned to the same draft. Zero disk operations from the menu. |
+| Fail the revision read on **R** | Stayed open and counted seven characters locally. A new confirmation rechecked both slots and the revision, then restarted. |
+| Type a space at the recovered cursor and checkpoint | Saved `sun rise` with the cursor after the space. The original revision remained `sun`. |
+| Fail the last synchronization on **P** | [Stayed open](keep-media/fe81d9ce/failed-sync.png). A new confirmation repeated the reads and synchronization and powered off. |
+| Discard the cache and start another QEMU | [Restored the new edit](keep-media/fe81d9ce/power-on.png) and cursor and checked `sun` without a write. |
+| Change the device marker while the menu is open | Read only sector zero, stopped USB access, refused power-off and accepted the next typed character. |
+
+Each run used two QEMU processes and three guest boots. The first
+process issued eight writes for four two-part records. The two traces
+agree on all block operations, including one failed read and one failed
+flush. The disk also sees flushes during emulator teardown. Their
+count alone cannot establish that the driver stopped. The
+[USB test](../../tests/native/keep_media_usb.c) separately checks the
+release call and that no transfers follow it, including a failed
+release. The [menu test](../../tests/native/keep_media.c) blocks an
+unseen prompt, a stale draft or record and a failed close. It also
+handles a firmware reset call returning unexpectedly.
+
+[Try the interactive session](../keep_media/README.md#restart-from-the-keyboard)
+or [repeat the faults](../keep_media/README.md#reproduce-the-power-cuts).
+The image on `fe81d9ce` with these edits measured 1,905 lines and
+39,936 bytes. The menu operates on the direct USB guest only. There
+is no evidence here for physical power-off, radio shutdown or the
+durability of a physical USB stick.
+
 ## Reading the records
 
 The original power cuts ran with the study sources still uncommitted on `3d2c7904`,

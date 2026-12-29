@@ -29,8 +29,9 @@ describe what actually ran on 17 December 2026.
 **20 December 2026.** The [SanDisk maintenance loop](../../bench/BOOT-CYCLE.md)
 updated the Predator to v0.13.4 through Bluetooth and restarted it
 without moving the stick. Firmware selected the stick for one boot.
-This covers operator-triggered maintenance. A local shutdown that
-handles unsaved work is still open, as is full-image delivery over Wi-Fi.
+This covers operator-triggered maintenance. The [keyboard power menu](../../bench/results/KEEP-MEDIA.md#ending-the-session-from-the-keyboard)
+handles unsaved work in disposable guests. Power-off from the physical
+workspace and full-image delivery over Wi-Fi remain open.
 
 **1C** has one [physical copy](../../bench/results/KEEP-RADIO.md#predator-to-thinkpad).
 The signed editor on the Predator stayed open for a minute without a
@@ -269,8 +270,9 @@ using its host's network or filesystem proves only the hosted case.
    exercised steps 1 and 3 together. F6 counted the draft offline.
    The direct driver flushed the checkpoint before publishing, and a
    new boot checked the revision after interrupted writes and reads.
-   Repeat with local shutdown, an active wired mouse, removal during
-   access and an explicitly selected physical test device. Check actual
+   A local restart recovered the cursor. A later keyboard shutdown
+   preserved another edit. Repeat with an active wired mouse, removal
+   during access and an explicitly selected physical test device. Check actual
    persistence after power loss. The [existing updater](../../bench/BOOT-CYCLE.md)
    provides no document store.
 4. **Run inference locally.** With both radios off, load a measured

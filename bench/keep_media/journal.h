@@ -19,7 +19,7 @@ enum result {
 struct workspace {
     struct keep request;
     unsigned long long boot, origin;
-    unsigned char saved[32], pending[32];
+    unsigned char saved[32], pending[32], verified[32];
     unsigned sequence;
     enum result result;
     int recovered, fallback, dirty, save_failed, checking, issue_error;
@@ -28,6 +28,10 @@ extern const unsigned char trial_id[16];
 extern const unsigned direct_usb;
 int read_slot(unsigned sector, void *data);
 int write_slot(unsigned sector, const void *data);
+int transport_ready(void);
+int finish_usb(void);
 void open_store(struct workspace *, struct note *);
 void media_key(struct workspace *, const struct note *, unsigned scan);
+int can_finish(const struct workspace *);
+int check_store(const struct workspace *, const struct note *);
 #endif

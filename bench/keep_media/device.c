@@ -108,6 +108,13 @@ static int identified(void) {
 
 static int region(unsigned s) { return s == FIRST || s == SECOND || s == REVISION; }
 
+/* No background requests. The last command must finish before release.
+ * A failed close leaves the binding stopped and blocks the firmware call. */
+int finish_usb(void) {
+    return direct_usb && identified() && command(0x35, 0, 0, 0) &&
+           !stop(&driver, selected, 0, 0);
+}
+
 int read_slot(unsigned sector, void *data) {
     u32 id;
     if (!region(sector)) return 0;

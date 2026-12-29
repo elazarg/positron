@@ -17,10 +17,11 @@ enum test {
     OVERFLOW,
     TAG,
     PHASE,
-    FAIL_SYNC
+    FAIL_SYNC,
+    FAIL_CLOSE
 };
 static enum test mode;
-static unsigned calls, writes, syncs;
+static unsigned calls, writes, syncs, releases;
 static u32 tag, bytes, position;
 static u8 opcode;
 static struct usb io;
@@ -88,7 +89,9 @@ static u64 open_io(void *dev, const struct guid *id, void **out, void *owner, vo
 }
 static u64 release_io(void *dev, const struct guid *id, void *owner, void *controller) {
     assert(dev == selected && id == &usb_id && controller == dev && owner == driver.handle);
-    return 0;
+    assert(!live);
+    ++releases;
+    return mode == FAIL_CLOSE ? UNSUPPORTED : 0;
 }
 static u64 descriptor(struct usb *device, u8 *face) {
     assert(device == &io);
@@ -102,7 +105,7 @@ static u64 endpoint(struct usb *device, u8 i, u8 *e) {
 }
 static void reset(enum test which) {
     mode = which;
-    calls = writes = syncs = 0;
+    calls = writes = syncs = releases = 0;
     claimed = 0;
     enabled = 1;
     live = !start(&driver, selected, 0);
@@ -121,6 +124,20 @@ int main(void) {
     io.bulk = transfer;
     reset(BUSY);
     assert(!write_slot(FIRST, payload) && !calls);
+    assert(!finish_usb() && !calls && !releases);
+
+    reset(FAIL_SYNC);
+    assert(!finish_usb() && syncs == 1 && !releases && transport_ready());
+    mode = OK;
+    assert(finish_usb() && syncs == 2 && releases == 1 && !writes && !claimed);
+    unsigned closed = calls;
+    assert(!read_slot(FIRST, payload) && !finish_usb() && calls == closed);
+    reset(FAIL_CLOSE);
+    assert(!finish_usb() && !transport_ready() && syncs == 1 && releases == 1 && claimed);
+    closed = calls;
+    assert(!finish_usb() && !write_slot(FIRST, payload) && calls == closed);
+    reset(HEADER);
+    assert(!finish_usb() && !syncs && !writes && releases == 1);
 
     reset(OK);
     assert(!write_slot(0, payload) && !write_slot(SECOND + 1, payload) && !calls);

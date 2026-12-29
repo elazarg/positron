@@ -65,6 +65,59 @@ class Native(unittest.TestCase):
 
 
 class Evidence(unittest.TestCase):
+    def test_guest_power_requests_and_last_storage_checks(self):
+        header = ["read", 0, 1]
+        final_reads = [
+            item for slot in (64, 96, 128) for item in (header, ["read", slot, 17])
+        ]
+        sync = ["flush", 0, 0]
+        for accel in ("kvm", "tcg"):
+            path = RESULTS / "fe81d9ce" / f"{accel}.json"
+            trial = json.loads(path.read_bytes())
+            self.assertEqual(trial["accelerator"], accel)
+            self.assertLessEqual(trial["build"]["lines"], kloc.BUDGETS["stage1"])
+            live, cold = trial["boots"]
+            self.assertEqual(len({live["writer"], live["second"], cold["reader"]}), 3)
+            self.assertEqual(
+                live["events"],
+                [
+                    {"event": "RESET", "guest": True, "reason": "guest-reset"},
+                    {"event": "SHUTDOWN", "guest": True, "reason": "guest-shutdown"},
+                ],
+            )
+            self.assertEqual(
+                (live["dirty_operations"], live["cancel_operations"]), (0, 0)
+            )
+            self.assertEqual((live["cache_lost"], cold["cache_lost"]), (0, 0))
+            self.assertEqual((live["writes"], cold["writes"]), (8, 0))
+            ops = live["io"]
+            failed = [i for i, op in enumerate(ops) if len(op) > 3]
+            self.assertEqual(len(failed), 2)
+            for i, request in zip(failed, [final_reads[-1], sync], strict=True):
+                self.assertEqual(ops[i], [*request, "error injected, not applied"])
+                self.assertEqual(ops[i + 1 : i + 9], [*final_reads, header, sync])
+            self.assertEqual(cold["io"], [header, *final_reads, header])
+            self.assertEqual(
+                (cold["recovered"], cold["cursor"], cold["confirmed"]),
+                ("sun rise", 4, "sun"),
+            )
+            disk = (b"USBNOTE1" + bytes.fromhex(trial["build"]["volume_id"])).ljust(
+                build.VOLUME, b"\0"
+            )
+            for sector, owner, text, cursor, seq in (
+                (64, live["second"], "sun rise", 4, 3),
+                (96, live["writer"], "sunrise", 3, 2),
+                (128, live["writer"], "", 0, 1),
+            ):
+                data = witness.record(disk, sector, owner, text, cursor, generation=seq)
+                disk = witness.put(disk, sector, data)
+            self.assertEqual(sha256(disk).hexdigest(), live["disk_sha256"])
+            self.assertEqual(live["disk_sha256"], cold["before_change"])
+            changed = bytearray(disk)
+            changed[8] ^= 1
+            self.assertEqual(sha256(changed).hexdigest(), cold["disk_sha256"])
+            self.assertEqual(cold["after_change"], "sun xrise")
+
     def test_failed_checkpoint_readback(self):
         folder = RESULTS / "beb74cf3"
         for accel in ("kvm", "tcg"):
