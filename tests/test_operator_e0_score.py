@@ -949,6 +949,33 @@ class Predictions(Outcomes):
         evidence["receipts"] = make_receipts(6, slow={k: 30.0 for k in range(6)})
         self.assertOutcome(self.run_term(evidence), FAIL)
 
+    def test_the_same_verdict_from_a_later_window_fails(self) -> None:
+        evidence = repair()
+        outcome = next(r for r in evidence["journal"]["records"]
+                       if r["kind"] == "client_outcome")
+        outcome["window"] += 1
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
+    def test_rollback_cannot_be_graded_by_later_receipts(self) -> None:
+        evidence = repair()
+        journal = Journal()
+        journal.intent("d1", 5.5)
+        journal.applied("d1", 5.55)
+        journal.intent("undo", 6.9, purpose="revert", base=2, revision=3)
+        journal.records[-1]["of"] = "d1"
+        journal.applied("undo", 6.94, revision=3)
+        readback = journal.records[-1]
+        journal.add("client_outcome", 7, decision="d1", window=None, verdict="unknown")
+        journal.add("disposition", 7.1, decision="d1", final="reverted")
+        evidence["journal"] = journal.as_evidence()
+        result = self.run_term(evidence)
+        self.assertOutcome(result, UNKNOWN)
+        self.assertIsNone(result["evidence"]["decisions"]["d1"]["window"])
+        readback["mono_ns"] = T0 + 15 * S
+        self.assertOutcome(self.run_term(evidence), FAIL)
+        readback.update(mono_ns=T0 + 7 * S, status="unknown")
+        self.assertOutcome(self.run_term(evidence), FAIL)
+
     def test_counterexample_a_decision_with_no_measurable_prediction_fails(self) -> None:
         evidence = repair()
         for record in evidence["journal"]["records"]:

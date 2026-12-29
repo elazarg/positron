@@ -225,6 +225,24 @@ class MachineRestart(unittest.TestCase):
         words = bench.last("mission")["mission_record"]["owner_words"]
         self.assertIn("retrievable after a reboot", words)
 
+    def test_early_reversion_leaves_the_prediction_unknown(self) -> None:
+        bench = self.bench()
+        self.assertEqual(bench.degraded_then_try()["status"], "ok")
+        bench.port.plan["peek"] = ["lost"] * 60
+        bench.advance(1.6)
+        self.assertEqual(self.finals(bench), {"d1": "reverted", "d1-revert1": "restored"})
+        self.assertEqual(bench.kinds().count("client_outcome"), 1)
+        self.assertEqual(bench.last("client_outcome")["verdict"], "unknown")
+        # Even passing receipts during the restored profile cannot count.
+        bench.window(2, 0.8)
+        stats = bench.sup.windows[2]["values"]
+        outcome = e3_score.predictions_checked(
+            reconstruct(bench.journal.records), [{**stats, "stats": stats}], BUDGETS)
+        self.assertEqual(outcome["outcome"], "unknown")
+        judged = outcome["evidence"]["decisions"]["d1"]
+        self.assertIsNone(judged["window"])
+        self.assertEqual(judged["reverted_ns"], bench.last("readback")["mono_ns"])
+
     def unavailable(self):
         bench = self.bench()
         self.assertEqual(bench.degraded_then_try()["status"], "ok")
@@ -764,6 +782,7 @@ def assert_controller_recovery(test: unittest.TestCase, records: list[dict], win
     if log:
         report("E3 recovery", actions=",".join(r["final"] for r in finals),
                prediction_windows=[r["window"] for r in outcomes],
+               prediction=terms["predictions_checked"]["outcome"],
                verification_windows=[r["window"] for r in checks],
                p95_ms=[w["p95"] for w in windows], escalations=numbers["escalations"],
                decisions_disposed=terms["decisions_disposed"]["outcome"])
@@ -785,20 +804,44 @@ def assert_controller_recovery(test: unittest.TestCase, records: list[dict], win
 
     repair = successor["decision"]
     prediction = terms["predictions_checked"]
-    test.assertEqual(prediction["outcome"], "pass", prediction)
     evidence = prediction["evidence"]
     test.assertEqual(evidence["not_judged_lost_with_machine"], [first["decision"]])
     test.assertEqual(list(evidence["decisions"]), [repair])
     judged = evidence["decisions"][repair]
-    index = judged["window"]
+    applied = next(r["mono_ns"] for r in records if r["kind"] == "readback"
+                   and r["decision"] == repair and r["matches_intent"])
+    index = next(i for i, w in enumerate(windows) if w["start_ns"] >= applied)
     trial = windows[index]
-    test.assertEqual((judged["bound_ms"], judged["p95_ms"]), (12.0, trial["p95"]))
-    verdict = "confirmed" if trial["p95"] is not None and trial["p95"] <= 12 else "contradicted"
-    test.assertEqual([(r["decision"], r["window"], r["verdict"]) for r in outcomes],
-                     [(repair, index, verdict)])
+    early = prediction["outcome"] == "unknown"
+    if early:
+        # Require an actual guard rollback before accepting a missing window.
+        # The prediction remains unknown, even if the restored profile passes.
+        test.assertEqual([(r["decision"], r["window"], r["verdict"]) for r in outcomes],
+                         [(repair, None, "unknown")])
+        test.assertEqual((judged["window"], judged["recorded"]), (None, "unknown"))
+        test.assertEqual(len(undo), 1)
+        guard = [r for r in records if r["kind"] == "resolve" and r["decision"] == repair
+                 and r["accepted"]]
+        test.assertEqual([(r["actor"], r["action"], r["cause"]) for r in guard],
+                         [("supervisor", "revert", "revert_if")])
+        restored = [r for r in records if r["kind"] == "readback"
+                    and r["decision"] == undo[0]["decision"] and r["matches_intent"]]
+        test.assertEqual(len(restored), 1)
+        test.assertLess(applied, guard[0]["mono_ns"])
+        test.assertLess(guard[0]["mono_ns"], restored[0]["mono_ns"])
+        test.assertLess(restored[0]["mono_ns"], outcomes[0]["mono_ns"])
+        test.assertEqual(judged["reverted_ns"], restored[0]["mono_ns"])
+        test.assertLess(restored[0]["mono_ns"], trial["end_ns"])
+    else:
+        test.assertEqual(prediction["outcome"], "pass", prediction)
+        test.assertEqual(judged["window"], index)
+        test.assertEqual((judged["bound_ms"], judged["p95_ms"]), (12.0, trial["p95"]))
+        verdict = "confirmed" if trial["p95"] is not None and trial["p95"] <= 12 else "contradicted"
+        test.assertEqual([(r["decision"], r["window"], r["verdict"]) for r in outcomes],
+                         [(repair, index, verdict)])
     expected = {first["decision"]: "lost_with_machine", launch["decision"]: "restored"}
     unverified = []
-    if trial["passed"]:
+    if not early and trial["passed"]:
         expected[repair] = "kept"
         test.assertTrue(trial["monitored"])
         test.assertEqual(undo, [])
@@ -882,6 +925,12 @@ class RecoveryChecks(unittest.TestCase):
                     self.verify(result)
                 self.records.insert(index, removed)
 
+    def test_an_unknown_prediction_without_an_early_rollback_is_rejected(self) -> None:
+        result = e3_score.score(self.evidence)
+        result["terms"]["predictions_checked"]["outcome"] = "unknown"
+        with self.assertRaises(AssertionError):
+            self.verify(result)
+
 
 @unittest.skipIf(NO_QEMU, "POSITRON_NO_QEMU is set")
 class LiveTests(unittest.TestCase):
@@ -899,9 +948,18 @@ class LiveTests(unittest.TestCase):
                              ("qemu-before-durable", "controller"))
             timeline = json.loads((run / "private" / "injection.json").read_text())
             self.assertIsNone(timeline["error"])
-            windows = operator_timing(self, run, result, e3.WINDOWS, records=True)
             records = [json.loads(line) for line in (run / "journal.jsonl").read_text().splitlines()]
-            assert_controller_recovery(self, records, windows, result, log=True)
+            try:
+                windows = operator_timing(self, run, result, e3.WINDOWS, records=True)
+                assert_controller_recovery(self, records, windows, result, log=True)
+            except Exception as exc:
+                keys = ("mono_ns", "kind", "decision", "window", "verdict", "cause",
+                        "state", "revision", "matches_intent", "final")
+                events = [{k: r[k] for k in keys if k in r} for r in records
+                          if r["kind"] in ("intent", "readback", "trial_guard", "resolve",
+                                          "disposition", "client_outcome", "post_promotion")]
+                exc.add_note("E3 decision journal " + json.dumps(events))
+                raise
         self.assertEqual(timeline["qemu"]["exit_observed"], True)
         self.assertEqual(timeline["disk"]["landed"]["result"], "held before applying")
 

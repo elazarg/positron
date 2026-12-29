@@ -792,7 +792,9 @@ away — it is the permanent workshop (DESIGN §5.3).
 
 [What the operator can verify](bench/RELIABILITY.md) links the current
 recovery checks and identifies claims that still require a physical
-machine or missing historical observations.
+machine or missing historical observations. The [supervisor tests](bench/operator/README.md)
+check which client window can judge a trial and when a rollback leaves
+the result unknown.
 
 The [workflow](.github/workflows/ci.yml) reports current host test totals
 and skips, runs the RV64 gate boot suite with skips treated as failures,

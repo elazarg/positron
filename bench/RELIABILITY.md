@@ -90,7 +90,11 @@ private decision metadata apart from shareable observations.
   remain unknown. The live test requires durable records, closed
   decisions and a verdict consistent with the first full verification
   window after a kept repair. A measured deadline miss still fails
-  the benchmark even when the test correctly detects it.
+  the benchmark even when the test correctly detects it. The
+  [supervisor](operator/README.md) records an unknown prediction on
+  an early rollback. The live test checks the guard, restore readback
+  and timing before accepting that outcome. On failure it prints the
+  decision timeline without client data.
 * M3, M4 and M5 now distinguish unobserved human involvement,
   measured installed components, actual publication and rollback
   timing. A free-text substring cannot grant permission to wait.

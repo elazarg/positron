@@ -648,7 +648,10 @@ earlier results.
   measured in emulation with scripted workers: a relay attaches to a VM it
   does not own, and the world survives replacement of the worker, of the
   relay and of both. [E3](bench/results/OPERATOR-E3.md) compares a fixed
-  policy with the scripted worker on 22 incidents. A resident copy of the scripted
+  policy with the scripted worker on 22 incidents. For new trials the
+  [supervisor and scorer](bench/RELIABILITY.md#continuity-in-the-operator)
+  use the recorded readback time to select the first full window.
+  Early rollback keeps a prediction unknown. A resident copy of the scripted
   worker [shadows the external one](bench/results/OPERATOR-E4-RESIDENT.md)
   with no authority. Five [live agent pilots](bench/operator/MEDIATED.md) now cover
   two exposed cases in each workload and one repeat. The separate

@@ -753,6 +753,7 @@ def _first_window_after(windows: list[dict[str, Any]], t_ns: int) -> dict[str, A
 
 def prediction_outcome(
     entry: dict[str, Any], windows: list[dict[str, Any]] | None, budgets: Budgets,
+    *, reverted_ns: int | None = None,
 ) -> dict[str, Any]:
     """Recompute one prediction from the receipts and compare with the journal."""
     prediction = entry["intent"].get("prediction") or {}
@@ -768,17 +769,28 @@ def prediction_outcome(
     limit = applied + int((within + budgets.window_s) * 1e9)
     if window is None or window["stats"] is None or window["end_ns"] > limit:
         return term(UNKNOWN, "no complete client window inside the prediction's interval")
+    outcome = entry["client_outcome"] or {}
+    recorded = outcome.get("verdict")
+    if (recorded == "unknown" and outcome.get("window") is None
+            and (entry["disposition"] or {}).get("final") in ("reverted", "expired")
+            and reverted_ns is not None and applied <= reverted_ns < window["end_ns"]):
+        # Receipts collected after a rollback can describe the old profile.
+        # They cannot settle this trial's prediction.
+        return term(UNKNOWN, "trial reverted before a full client window",
+                    recorded=recorded, window=None, reverted_ns=reverted_ns)
     stats = window["stats"]
     recomputed = (
         "confirmed" if not stats["p95_unbounded"] and stats["p95_ms"] <= bound
         else "contradicted"
     )
-    recorded = (entry["client_outcome"] or {}).get("verdict")
     evidence = {"window": window["window"], "p95_ms": stats["p95_ms"], "bound_ms": bound,
                 "recomputed": recomputed, "recorded": recorded}
     if recorded is None:
         return term(UNKNOWN, "the journal records no client outcome for the prediction",
                     **evidence)
+    if outcome.get("window") != window["window"]:
+        return term(FAIL, "the journal did not judge the first full client window",
+                    recorded_window=outcome.get("window"), **evidence)
     if recorded != recomputed:
         return term(FAIL, f"the journal says {recorded}; the receipts say {recomputed}",
                     **evidence)
@@ -797,7 +809,12 @@ def predictions_checkable(
     }
     if not trials:
         return term(NA, "no trial was applied")
-    each = {name: prediction_outcome(entry, windows, budgets)
+    reverted = {
+        entry["intent"].get("of"): applied_ns(entry)
+        for entry in state["decisions"].values()
+        if entry["intent"].get("purpose") == "revert" and entry["state"] == "applied"
+    }
+    each = {name: prediction_outcome(entry, windows, budgets, reverted_ns=reverted.get(name))
             for name, entry in trials.items()}
     outcome = combine([t["outcome"] for t in each.values()])
     return term(outcome, "; ".join(f"{n}: {t['detail']}" for n, t in each.items()),

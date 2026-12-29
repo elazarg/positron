@@ -1012,11 +1012,7 @@ class Supervisor(DecisionSupervisor):
             limit = trial["applied_ns"] + int(
                 (trial["within_s"] + self.budgets.window_s + 2) * 1e9)
             if trial["outcome"] is None and now > limit:
-                trial["outcome"] = "unknown"
-                self._journal("client_outcome", decision=trial["decision"],
-                              prediction=trial["prediction"], window=None,
-                              verdict="unknown",
-                              detail="no complete client window inside the interval")
+                self._unjudged(trial, "no complete client window inside the interval")
             self._trial_timer(trial, now)
         promoted = self.promoted
         if (promoted is not None and not promoted["done"]
@@ -1127,6 +1123,12 @@ class Supervisor(DecisionSupervisor):
                 "client_checks": client["evidence"].get("checks"),
                 "monitoring": monitoring["outcome"],
                 "passed": client["outcome"] == PASS and monitoring["outcome"] == PASS}
+
+    def _unjudged(self, trial: dict[str, Any], detail: str) -> None:
+        trial["outcome"] = "unknown"
+        self._journal("client_outcome", decision=trial["decision"],
+                      prediction=trial["prediction"], window=None,
+                      verdict="unknown", detail=detail)
 
     def _on_window(self, window: int) -> None:
         values = self.windows[window]["values"]
@@ -1631,12 +1633,13 @@ class Supervisor(DecisionSupervisor):
         if status == "read":
             matches = (value is not None and value["revision"] == pending["new"]
                        and value["tag"] == decision_tag(decision))
-        self._journal("readback", decision=decision, purpose=label, status=status,
-                      revision=None if value is None else value["revision"],
-                      profile=None if value is None else
-                      {"mode": value["mode"], "period_ms": value["period_ms"]},
-                      matches_intent=matches, detail=detail,
-                      transcript_seq=[first, self.transcript_seq()])
+        readback = self._journal(
+            "readback", decision=decision, purpose=label, status=status,
+            revision=None if value is None else value["revision"],
+            profile=None if value is None else
+            {"mode": value["mode"], "period_ms": value["period_ms"]},
+            matches_intent=matches, detail=detail,
+            transcript_seq=[first, self.transcript_seq()])
         now = self.clock()
         if status != "read":
             pending["attempts"] += 1
@@ -1655,7 +1658,9 @@ class Supervisor(DecisionSupervisor):
                 self.profile = dict(pending["profile"])
                 if changed:
                     self.next_sample_ns = now + self.profile["period_ms"] * 1_000_000
-            self._applied(pending, now)
+            # The scorer and a replacement supervisor both use this boundary.
+            # An entire client window can begin while the journal is syncing.
+            self._applied(pending, readback["mono_ns"])
             return {"state": "applied"}
         if value is not None and value["revision"] == pending["base"]:
             self.decisions[decision]["state"] = "not_applied"
@@ -1682,6 +1687,9 @@ class Supervisor(DecisionSupervisor):
             return
         # A revert that took effect closes the trial it reverts.
         original = pending["of"]
+        if (self.trial is not None and self.trial["decision"] == original
+                and self.trial["outcome"] is None):
+            self._unjudged(self.trial, "reverted before receiving a full client window")
         self._dispose(decision, "restored", pending["actor"])
         if original is not None and self.decisions[original]["disposition"] is None:
             self._dispose(original, pending["final_for_original"] or "reverted",

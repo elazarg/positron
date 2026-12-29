@@ -300,11 +300,29 @@ refused and counted.
 For each change the supervisor writes, in this order, an `intent` (fsynced
 before anything is sent), an `effect` (what the bridge answered: `acked`,
 `refused`, `not_dispatched` or `unknown`), a `readback` of the profile record
-on the machine, and later a `client_outcome` for the first client window that
-began after the change. Only a readback changes what the supervisor believes
-is in force. A write with no answer is settled by reading the record: the
-intended revision means it happened, the previous revision means it did not,
-and no readable answer within 6 s fences further changes and escalates.
+on the machine, and later a `client_outcome` for the first eligible client
+window. The supervisor, successor and scorer all use the timestamp recorded
+on the matching readback. A window can begin during journal sync. A later
+window giving the same verdict is still the wrong window.
+
+Only a readback changes what the supervisor believes is in force. The
+intended revision settles a lost reply as applied, the previous revision
+settles it as unapplied and no readable answer within 6 s fences further
+changes and escalates. When a readback confirms rollback before any
+eligible client summary arrived, the original prediction closes as
+`unknown`. Its window is null. An unsuccessful rollback leaves that
+prediction open. Receipts for the restored profile cannot give the
+reverted trial credit.
+
+Reproduce the boundary with the fake clock and a failed first rollback.
+The last command requires the built gate, record store and QEMU. It
+also reports the measured host and client timing verdicts.
+
+```sh
+python3 -m unittest tests.test_operator_e0.VerificationTests tests.test_operator_e0_score.Predictions
+python3 -m unittest tests.test_operator_e3.MachineRestart tests.test_operator_e3.RecoveryChecks
+python3 -m unittest tests.test_operator_e3.LiveTests
+```
 
 ```sh
 ./positron build

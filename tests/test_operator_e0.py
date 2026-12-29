@@ -665,6 +665,42 @@ class VerificationTests(Case):
         self.assertEqual(outcome["prediction"]["client_p95_ms_at_most"], 5)
         self.assertEqual(outcome["observed"]["p95_ms"], 0.8)
 
+    def test_a_window_starting_during_journal_sync_counts(self) -> None:
+        bench = self.bench()
+        append = bench.journal.append
+
+        def stalled(kind, **fields):
+            record = append(kind, **fields)
+            if kind == "readback":
+                bench.clock.advance(0.1)
+            return record
+
+        with mock.patch.object(bench.journal, "append", stalled):
+            bench.degraded_then_try()
+        applied = bench.last("readback")["mono_ns"]
+        self.assertEqual(bench.sup.trial["applied_ns"], applied)
+        # A fresh window starts between readback and the end of the sync.
+        window = stats(1, applied - 5 * S + 1, 0.8)
+        self.assertLess(window["start_ns"], bench.clock.now)
+        bench.advance(5.0)
+        bench.sup.on_client({"kind": "window", "window": 1, "values": window})
+        self.assertEqual(bench.last("client_outcome")["window"], 1)
+
+    def test_only_a_successful_early_revert_closes_the_prediction(self) -> None:
+        bench = self.applied()
+        bench.port.plan["poke"] = ["refused"]
+        bench.sup._supervisor_revert("revert_if", "reverted", "first try")
+        self.assertNotIn("client_outcome", bench.kinds())
+        bench.sup._supervisor_revert("revert_if", "reverted", "next try")
+        self.assertIsNone(bench.sup.trial)
+        bench.window(2, 0.8)
+        self.assertEqual(bench.kinds().count("client_outcome"), 1)
+        outcome = bench.last("client_outcome")
+        self.assertEqual((outcome["decision"], outcome["verdict"], outcome["window"]),
+                         ("d1", "unknown", None))
+        self.assertIn("reverted", outcome["detail"])
+        self.assertTrue(bench.agrees())
+
     def test_a_contradicted_prediction_is_kept_as_a_negative_result(self) -> None:
         bench = self.applied()
         bench.window(1, 9.0)
@@ -733,6 +769,8 @@ class VerificationTests(Case):
                   if r["kind"] == "disposition"}
         self.assertEqual(finals, {"d1-revert1": "restored", "d1": "reverted"})
         self.assertEqual(bench.last("disposition")["actor"], "worker")
+        self.assertEqual(bench.kinds().count("client_outcome"), 1)
+        self.assertEqual(bench.last("client_outcome")["verdict"], "contradicted")
         self.assertTrue(bench.agrees())
 
     def test_an_unresolved_trial_expires_and_the_supervisor_restores_the_profile(self) -> None:
@@ -745,6 +783,7 @@ class VerificationTests(Case):
         self.assertEqual(finals["d1"], ("expired", "supervisor"))
         self.assertEqual(bench.sup.profile, INTRUSIVE)
         self.assertEqual(bench.last("client_outcome")["verdict"], "unknown")
+        self.assertEqual(bench.kinds().count("client_outcome"), 1)
         self.assertTrue(bench.agrees())
 
     def test_a_violated_bound_reverts_before_expiry(self) -> None:
@@ -754,6 +793,7 @@ class VerificationTests(Case):
         resolve = bench.last("resolve")
         self.assertEqual((resolve["actor"], resolve["cause"]), ("supervisor", "revert_if"))
         self.assertIn("progress sample age", resolve["detail"])
+        self.assertEqual(bench.last("client_outcome")["verdict"], "unknown")
         self.assertEqual(bench.sup.profile, INTRUSIVE)
 
     def test_expiry_waits_for_profile_readback_without_extending_the_lease(self) -> None:
@@ -2557,7 +2597,8 @@ class LiveTests(unittest.TestCase):
                 break
         else:
             self.fail(f"the gate stopped the world in {self.ATTEMPTS} boots in a row")
-        self.assertEqual(result["verdicts"]["machine"], e0_score.PASS)
+        self.assertEqual(result["verdicts"]["machine"], e0_score.PASS,
+                         {name: result["terms"][name] for name in e0_score.MACHINE})
         if name != "healthy-control":
             self.assert_repair(self.case_dir, result, windows)
         return result
