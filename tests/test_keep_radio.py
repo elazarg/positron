@@ -1,16 +1,19 @@
 """Run the EFI mailbox against the actual folder protocol without a radio."""
 
 import asyncio
+import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from collections import Counter
+from contextlib import nullcontext
 from itertools import product
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 from bench.input_lab.wire import FRAME
-from bench.keep_radio import build, controller, cuts, protocol, score, trial
+from bench.keep_radio import build, controller, cuts, protocol, score, trial, verify
 from bench.keep_radio.protocol import BLOCK, PAGE, PUSH, Connection, Service
 from bench.operator.note_folder import ObservedFolder
 from bench.portable_keep.service import HEADER, MAX_TEXT, UNAVAILABLE, Frame
@@ -99,6 +102,101 @@ class Profile(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 protocol.Page.parse(raw)
+
+
+class IndependentCheck(unittest.TestCase):
+    def setUp(self):
+        root = tempfile.TemporaryDirectory()
+        self.addCleanup(root.cleanup)
+        self.root = Path(root.name)
+        self.path = self.root / "selected"
+        self.folder = ObservedFolder(self.path)
+        self.addCleanup(self.folder.close)
+        self.file = self.path / self.folder.filename(1)
+
+    def test_reopen_uses_the_original_folder_and_checks_the_only_entry(self):
+        self.assertFalse(verify.reopen(self.folder))
+        self.folder.put(1, b"sun")
+        self.assertTrue(verify.reopen(self.folder))
+        extra = self.path / ".another"
+        extra.write_bytes(b"sun")
+        self.assertFalse(verify.reopen(self.folder))
+        extra.unlink()
+        saved = self.path.rename(self.root / "saved")
+        self.path.mkdir()
+        self.file.write_bytes(b"sun")
+        self.assertFalse(verify.reopen(self.folder))
+        self.file.unlink()
+        self.path.rmdir()
+        self.path.symlink_to(saved, target_is_directory=True)
+        self.assertFalse(verify.reopen(self.folder))
+        self.path.unlink()
+        saved.rename(self.path)
+        self.assertTrue(verify.reopen(self.folder))
+        self.assertEqual((self.folder.puts, self.folder.reads), ([1], []))
+
+    def test_reopen_requires_exact_bytes_and_a_regular_file(self):
+        for content in (b"", b"sin", b"sun\n", b"sunrise"):
+            self.file.write_bytes(content)
+            self.assertFalse(verify.reopen(self.folder))
+            self.assertEqual(self.file.read_bytes(), content)
+        self.file.unlink()
+        other = self.root / "other"
+        other.write_bytes(b"sun")
+        self.file.symlink_to(other)
+        self.assertFalse(verify.reopen(self.folder))
+        self.file.unlink()
+        os.mkfifo(self.file)
+        self.assertFalse(verify.reopen(self.folder))
+
+    def test_a_failed_or_silent_process_cannot_attest_to_the_copy(self):
+        self.folder.put(1, b"sun")
+        for outcome in (OSError(), subprocess.TimeoutExpired("check", 5), b""):
+            with patch.object(subprocess, "check_output", side_effect=[outcome]):
+                self.assertFalse(verify.reopen(self.folder))
+        self.assertEqual((self.folder.puts, self.folder.reads), ([1], []))
+
+    def test_replacing_the_named_file_during_the_check_is_inconclusive(self):
+        self.folder.put(1, b"sun")
+        selected = os.fstat(self.folder.fd)
+        original_read = os.read
+
+        def replace_after_read(fd, count):
+            data = original_read(fd, count)
+            self.file.rename(self.root / "moved")
+            self.file.write_bytes(data)
+            return data
+
+        with patch.object(os, "read", side_effect=replace_after_read):
+            self.assertFalse(
+                verify.matches(self.path, selected.st_dev, selected.st_ino)
+            )
+        self.assertTrue(verify.reopen(self.folder))
+
+    def test_a_late_change_is_reported_separately_without_republishing(self):
+        async def verified(link, key, image, service, **options):
+            service.folder.put(1, b"sun")
+            self.file.write_bytes(b"sin")
+            return "verified"
+
+        with (
+            patch.object(controller, "default_key"),
+            patch.object(controller, "controller_key"),
+            patch.object(controller, "Radio"),
+            patch.object(controller, "announce") as announce,
+            patch.object(controller.linux, "alignment"),
+            patch.object(
+                controller.workshop, "workshop", return_value=nullcontext((None, None))
+            ),
+            patch.object(controller, "follow", side_effect=verified) as follow,
+            self.assertRaisesRegex(SystemExit, "verified an earlier read"),
+        ):
+            asyncio.run(controller.serve(self.path, bytes(512), 0))
+        follow.assert_awaited_once()
+        self.assertFalse(
+            any("found only" in call.args[0] for call in announce.call_args_list)
+        )
+        self.assertEqual(self.file.read_bytes(), b"sin")
 
 
 @unittest.skipUnless(shutil.which("cc"), "C compiler")
@@ -354,6 +452,30 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         self.assertLess(events.index("folder unavailable"), events.index("idle"))
         self.assertEqual(state, "verified")
         self.assertEqual(self.folder.puts, [1])
+
+    async def test_f5_after_a_failed_read_rechecks_the_original_copy(self):
+        await self.confirm()
+        events = []
+
+        def notify(message):
+            events.append(message)
+            if message == "uncertain":
+                self.assertEqual(self.folder.puts, [1])
+                self.assertTrue(self.key(15))
+
+        with (
+            patch.object(Connection, "open", return_value=self.link),
+            patch.object(self.folder, "read", side_effect=[OSError(), b"sun"]) as read,
+        ):
+            async with asyncio.timeout(5):
+                state = await controller.follow(
+                    AsyncMock(), bytes(16), bytes(512), self.service, notify=notify
+                )
+        self.assertEqual(state, "verified")
+        self.assertEqual(events[-3:], ["uncertain", "reading", "verified"])
+        self.assertEqual([call.args for call in read.call_args_list], [(1,), (1,)])
+        self.assertEqual(self.folder.puts, [1])
+        self.assertTrue(verify.reopen(self.folder))
 
     async def test_the_physical_study_declines_other_text(self):
         await self.confirm(b"test")

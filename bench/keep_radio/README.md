@@ -192,10 +192,12 @@ uv run --no-project --with bleak==3.1.0 python -m bench.keep_radio.controller se
    up. The controller waits just as long and retries the close before
    connecting again. Record this separately from an observed outage.
    A warning after verification applies to the final disconnect only.
-3. Once the controller reports verification, independently run
-   `cat "$folder/positron-00000001.txt"` on the ThinkPad. Expect only
-   `sun`. Record the visible result separately. No controller message
-   can establish what appeared on the physical screen.
+3. Look for **two** ThinkPad messages. First the editor reports
+   verification of revision 1. Then a [separate process](verify.py)
+   must find only revision 1 containing `sun` in the selected folder.
+   If that check fails, keep the draft open and inspect the folder.
+   Record the Predator text and status separately. No ThinkPad message
+   establishes what appeared on the physical screen.
 4. **Esc** twice on the Predator discards the draft. Check that the
    dashboard returns and repeat **inspect**. Keep private keys,
    installation files and session logs off Git.
@@ -203,6 +205,23 @@ uv run --no-project --with bleak==3.1.0 python -m bench.keep_radio.controller se
 If the controller exits early, inspect the original directory for a
 possible copy. A missing receipt cannot justify another write. Keep
 the editor open until you have taken care of the unsaved changes.
+
+### What the second process checks
+
+The service holds its original directory open. The child gets the path
+and expected device and inode. It opens the directory by name, checks
+that identity and looks for exactly one entry, `positron-00000001.txt`.
+It requires a regular file with exactly three bytes and compares them
+with `sun`. It checks the file and directory identities and change times
+again. A second folder with the same name and text could pass a simple
+`cat` check. It cannot pass this one while the original folder is held.
+
+This is an independent observation at a later time. It can fail after
+a successful editor check. It cannot publish, prove who wrote the file
+or guarantee survival through power loss. The KVM and TCG controller
+cases run the same check. To try the replacement, extra entry, changed
+bytes and missing reader cases without a guest, run
+`python3 -m unittest tests.test_keep_radio.IndependentCheck`.
 
 The [BlueZ backend](https://github.com/hbldh/bleak/blob/v3.1.0/bleak/backends/bluezdbus/client.py#L378-L390)
 can lose its own connection before it knows whether the peripheral

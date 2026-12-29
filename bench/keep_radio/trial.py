@@ -25,7 +25,7 @@ from harness.worlds.native.linux import Folder
 from tools import x86_media
 from tools.boot_cycle import build as slots
 
-from . import long
+from . import long, verify
 from .controller import follow
 from .protocol import BLOCK, COMMAND, PUSH, REVISION, Connection, Service
 
@@ -138,12 +138,8 @@ async def paired(vm, peer, key, image, folder, hold):
         "radio stopped",
         10,
     )
-    path = folder.path / folder.filename(1)
     check(
-        folder.puts == [1]
-        and folder.reads == [1]
-        and list(folder.path.iterdir()) == [path]
-        and reopen(path) == b"sun",
+        folder.puts == [1] and folder.reads == [1] and verify.reopen(folder),
         "Controller reopen failed",
     )
     score.replay_live(folder.attempts, 3)

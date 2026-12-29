@@ -48,8 +48,9 @@ discards that draft. The physical test must keep the workspace running.
    the controller waited a minute, retried the disconnect and verified
    the same copy. Record which case happens on the paired machines.
 4. **Physical copy · next.** Repeat the [paired procedure](bench/keep_radio/README.md#later-on-the-paired-laptops)
-   with a temporary ThinkPad folder and reopen the copy from a second
-   process. Use synthetic text on this unencrypted link. Keep the Windows
+   with a temporary ThinkPad folder. Record both the editor's result
+   and the [second process's check](bench/keep_radio/README.md#what-the-second-process-checks)
+   of that folder. Use synthetic text on this unencrypted link. Keep the Windows
    drive out of discovery, storage, checks and recovery.
 
 ### Physical input

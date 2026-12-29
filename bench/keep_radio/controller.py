@@ -18,7 +18,7 @@ from bench.readback import linux, workshop
 from bench.readback.revision import CheckedFolder
 from tools.boot_cycle import release
 
-from . import build
+from . import build, verify
 from .protocol import Connection, Service
 
 GUIDANCE = {
@@ -161,6 +161,15 @@ async def serve(path, image, offline):
                 raise SystemExit(
                     "The workspace reported a conflict. Inspect the test folder."
                 )
+            if not verify.reopen(folder):
+                raise SystemExit(
+                    "The editor verified an earlier read. A separate process could "
+                    "not confirm the copy now. Keep the draft open and inspect the folder."
+                )
+            announce(
+                "A separate process found only revision 1, containing sun, in the selected folder."
+            )
+            announce("Check the draft and the verification message on the Predator.")
 
 
 async def main():

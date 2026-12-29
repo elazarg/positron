@@ -2468,6 +2468,12 @@ final disconnect cannot erase a verification, an identity rejection or
 cancellation. The [separate trial](bench/keep_radio/README.md#repeat-the-guest-trial)
 keeps the first connection open on purpose.
 
+The editor's verification and a [later check by another process](bench/keep_radio/README.md#what-the-second-process-checks)
+answer different questions. The editor saw a match during its numbered
+read. The second observer has to find the same directory by name and
+check its contents afresh. The first answer can remain true when the
+second check fails. Neither observation authorizes another publication.
+
 An observation can also rule out an effect. Between preparing a
 header and giving the radio its first page, the editor still knows
 that no confirmed bytes have left. An interruption there permits

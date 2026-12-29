@@ -10,7 +10,8 @@ operator can run on another computer or move some decisions onto the machine.
 **[Current goal](PLAN.md#immediate-work)** · Keep one request alive across
 two laptops. Confirm `sun` on the Predator, keep typing `sunrise` while the
 ThinkPad is offline, then verify the original three bytes on the ThinkPad.
-The later edits still need saving.
+A [second process](bench/keep_radio/README.md#what-the-second-process-checks)
+checks the selected folder independently. The later edits still need saving.
 
 [<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)
 
