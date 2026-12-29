@@ -96,6 +96,8 @@ the resident finds a counterexample to its own proposal on each device
 and revises it before use. A [longer history](bench/results/CONTROLLER-MEMORY.md#a-longer-history-escapes)
 still fooled the revised driver on four consecutive arrivals.
 These experiments use QEMU and synthetic input, separate from portable UEFI.
+A [planned storage trial](bench/readback/PLAN.md) asks whether the
+resident can learn how to check a file for the portable VM workspace.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)
