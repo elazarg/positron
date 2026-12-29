@@ -11,12 +11,14 @@ import tempfile
 import unittest
 from itertools import product
 from pathlib import Path
+from statistics import median
 
 from bench.reflex_lab import controllers, device, effect_score, feedback, guest
 from bench.reflex_lab import effect_audit as audit
 from bench.reflex_lab.__main__ import experiment
 
 RESULTS = guest.ROOT / "bench/results/reflex-lab/effects-9432cafd"
+COMPACT = RESULTS.with_name("effects-5145e15b")
 
 
 def decisions(table):
@@ -121,7 +123,9 @@ class Effects(unittest.TestCase):
     @unittest.skipUnless(shutil.which("cargo"), "Requires Cargo")
     def test_compact_search_preserves_the_cost_and_table_in_every_belief(self):
         # The Rust comparison rejects even a different tie on the same cost.
-        rows = list(csv.DictReader(host("--candidates").decode().splitlines()))
+        output = host("--candidates")
+        self.assertEqual(output, (COMPACT / "candidates.csv").read_bytes())
+        rows = list(csv.DictReader(output.decode().splitlines()))
         self.assertEqual(
             [tuple(map(int, r.values())) for r in rows],
             [
@@ -130,6 +134,40 @@ class Effects(unittest.TestCase):
                 (1, 0, 2187, 256, 12, 12, 661, 661),
                 (1, 1, 2187, 4096, 48, 34, 601, 601),
             ],
+        )
+
+    def test_smaller_search_changes_only_the_planner_and_stack(self):
+        original, compact = [
+            json.loads((path / "run.json").read_bytes()) for path in (RESULTS, COMPACT)
+        ]
+        self.assertEqual(
+            {
+                k
+                for k in original.keys() | compact.keys()
+                if original.get(k) != compact.get(k)
+            },
+            {"checker", "stack_changed_bytes_from_top"},
+        )
+        planners = {"original": original, "compact": compact}
+        times = {name: [] for name in planners}
+        boots = json.loads((COMPACT / "boots.json").read_bytes())
+        self.assertEqual(len(boots), 12)
+        for i, boot in enumerate(boots):
+            pair, index = divmod(i, 2)
+            name = ("original", "compact")[index ^ (pair % 2)]
+            self.assertEqual((boot["pair"], boot["planner"]), (pair, name))
+            for key in ("checker", "stack_changed_bytes_from_top"):
+                self.assertEqual(boot[key], planners[name][key])
+            tasks = list(product((0, 1), repeat=2))
+            self.assertEqual(
+                [(r["slack"], r["feedback"]) for r in boot["runs"]],
+                tasks[::-1] if pair % 2 else tasks,
+            )
+            self.assertTrue(all(r["ns"] > 0 for r in boot["runs"]))
+            times[name].append(sum(r["ns"] for r in boot["runs"]))
+        self.assertEqual(
+            [round(median(samples) / 1e6, 1) for samples in times.values()],
+            [632.1, 37.7],
         )
 
     @unittest.skipUnless(shutil.which("cargo"), "Requires Cargo")

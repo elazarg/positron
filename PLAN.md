@@ -140,8 +140,10 @@ matched the lowest immediate service cost on [all 128 modeled
 controllers](bench/results/READ-EFFECTS.md). On two longer histories
 every lost stream looked like a successful stream with fewer arrivals.
 An [exact comparison](workloads/reflex-lab/README.md#generate-the-candidates)
-checks a six-bit generator against every table for this family. Measure
-its cost before drawing conclusions about when generation helps.
+checked a six-bit generator against every table for this family.
+[All 8,748 decisions](bench/results/READ-EFFECTS.md#fewer-candidate-handlers)
+matched. Preparing all four searches took 38 ms at the median in QEMU.
+Check again whenever the device family or cost rule changes.
 In the [history demo](workloads/reflex-lab/README.md#when-does-a-driver-need-a-longer-history)
 the resident tests the same last read after different earlier actions.
 It caught both failures and retained the 64-byte handler format.

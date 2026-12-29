@@ -103,6 +103,8 @@ handler that recovers all eleven reports on that device. Two devices
 with longer memories [lost packets without any visible sign](bench/results/READ-EFFECTS.md#could-the-driver-see-the-loss).
 The [smaller search](workloads/reflex-lab/README.md#generate-the-candidates)
 keeps the same decisions in the modeled family using at most 48 candidates.
+[Median setup time](bench/results/READ-EFFECTS.md#fewer-candidate-handlers)
+across the four tasks fell from 632 to 38 ms in QEMU.
 In the [history demo](workloads/reflex-lab/README.md#when-does-a-driver-need-a-longer-history)
 the resident finds a counterexample to its own proposal on each device
 and revises it before use. A [longer history](bench/results/CONTROLLER-MEMORY.md#a-longer-history-escapes)

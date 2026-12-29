@@ -391,7 +391,8 @@ cmp "$out/comparison.csv" "$discovery/comparison.csv"
 effects=bench/results/reflex-lab/effects-9432cafd
 python3 -m bench.reflex_lab.effect_score "$effects/run.json" > "$out/effects.csv"
 cmp "$out/effects.csv" "$effects/comparison.csv"
-./positron bench reflex-lab --effects --out "$out/effects"
+./positron bench reflex-lab --effects --out "$out/effects" \
+  --check bench/results/reflex-lab/effects-5145e15b/run.json
 python3 -m bench.reflex_lab.effect_score "$out/effects/run.json" | cmp - "$effects/comparison.csv"
 memory=bench/results/reflex-lab/memory-03716ae3
 python3 -m bench.reflex_lab.memory_score "$memory/run.json" > "$out/memory.csv"

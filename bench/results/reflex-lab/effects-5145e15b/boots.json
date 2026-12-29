@@ -1,0 +1,374 @@
+[
+  {
+    "pair": 0,
+    "planner": "original",
+    "checker": {
+      "bytes": 5496,
+      "sha256": "6749dc82025756d4139359d42458d1b26165de7d2ba19486f86de5e284da59bd"
+    },
+    "runs": [
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 18446921
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 170974462
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 31256298
+      },
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 391498606
+      }
+    ],
+    "stack_changed_bytes_from_top": 23016
+  },
+  {
+    "pair": 0,
+    "planner": "compact",
+    "checker": {
+      "bytes": 5528,
+      "sha256": "d832e45c199393ebb23bbaebf79f61e1c3b26d38f5721191b2a49a26ba124d85"
+    },
+    "runs": [
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 8158121
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 8965754
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 6350536
+      },
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 11891599
+      }
+    ],
+    "stack_changed_bytes_from_top": 18680
+  },
+  {
+    "pair": 1,
+    "planner": "compact",
+    "checker": {
+      "bytes": 5528,
+      "sha256": "d832e45c199393ebb23bbaebf79f61e1c3b26d38f5721191b2a49a26ba124d85"
+    },
+    "runs": [
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 24086043
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 7554303
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 17105657
+      },
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 8622550
+      }
+    ],
+    "stack_changed_bytes_from_top": 18680
+  },
+  {
+    "pair": 1,
+    "planner": "original",
+    "checker": {
+      "bytes": 5496,
+      "sha256": "6749dc82025756d4139359d42458d1b26165de7d2ba19486f86de5e284da59bd"
+    },
+    "runs": [
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 393150478
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 30937490
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 173386625
+      },
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 16027797
+      }
+    ],
+    "stack_changed_bytes_from_top": 23016
+  },
+  {
+    "pair": 2,
+    "planner": "original",
+    "checker": {
+      "bytes": 5496,
+      "sha256": "6749dc82025756d4139359d42458d1b26165de7d2ba19486f86de5e284da59bd"
+    },
+    "runs": [
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 19294281
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 175366410
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 30946158
+      },
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 389362567
+      }
+    ],
+    "stack_changed_bytes_from_top": 23016
+  },
+  {
+    "pair": 2,
+    "planner": "compact",
+    "checker": {
+      "bytes": 5528,
+      "sha256": "d832e45c199393ebb23bbaebf79f61e1c3b26d38f5721191b2a49a26ba124d85"
+    },
+    "runs": [
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 8315984
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 9423779
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 6598461
+      },
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 11554040
+      }
+    ],
+    "stack_changed_bytes_from_top": 18680
+  },
+  {
+    "pair": 3,
+    "planner": "compact",
+    "checker": {
+      "bytes": 5528,
+      "sha256": "d832e45c199393ebb23bbaebf79f61e1c3b26d38f5721191b2a49a26ba124d85"
+    },
+    "runs": [
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 18100728
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 7058765
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 12695539
+      },
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 5742091
+      }
+    ],
+    "stack_changed_bytes_from_top": 18680
+  },
+  {
+    "pair": 3,
+    "planner": "original",
+    "checker": {
+      "bytes": 5496,
+      "sha256": "6749dc82025756d4139359d42458d1b26165de7d2ba19486f86de5e284da59bd"
+    },
+    "runs": [
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 415440888
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 32176906
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 185196397
+      },
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 16804330
+      }
+    ],
+    "stack_changed_bytes_from_top": 23016
+  },
+  {
+    "pair": 4,
+    "planner": "original",
+    "checker": {
+      "bytes": 5496,
+      "sha256": "6749dc82025756d4139359d42458d1b26165de7d2ba19486f86de5e284da59bd"
+    },
+    "runs": [
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 39217557
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 247647953
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 34917637
+      },
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 447037697
+      }
+    ],
+    "stack_changed_bytes_from_top": 23016
+  },
+  {
+    "pair": 4,
+    "planner": "compact",
+    "checker": {
+      "bytes": 5528,
+      "sha256": "d832e45c199393ebb23bbaebf79f61e1c3b26d38f5721191b2a49a26ba124d85"
+    },
+    "runs": [
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 8708876
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 9436938
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 5964312
+      },
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 13356062
+      }
+    ],
+    "stack_changed_bytes_from_top": 18680
+  },
+  {
+    "pair": 5,
+    "planner": "compact",
+    "checker": {
+      "bytes": 5528,
+      "sha256": "d832e45c199393ebb23bbaebf79f61e1c3b26d38f5721191b2a49a26ba124d85"
+    },
+    "runs": [
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 14938913
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 6119285
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 8815530
+      },
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 7994845
+      }
+    ],
+    "stack_changed_bytes_from_top": 18680
+  },
+  {
+    "pair": 5,
+    "planner": "original",
+    "checker": {
+      "bytes": 5496,
+      "sha256": "6749dc82025756d4139359d42458d1b26165de7d2ba19486f86de5e284da59bd"
+    },
+    "runs": [
+      {
+        "slack": 1,
+        "feedback": 1,
+        "ns": 395230541
+      },
+      {
+        "slack": 1,
+        "feedback": 0,
+        "ns": 47084546
+      },
+      {
+        "slack": 0,
+        "feedback": 1,
+        "ns": 190354505
+      },
+      {
+        "slack": 0,
+        "feedback": 0,
+        "ns": 16607206
+      }
+    ],
+    "stack_changed_bytes_from_top": 23016
+  }
+]

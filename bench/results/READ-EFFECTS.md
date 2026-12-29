@@ -173,6 +173,65 @@ the memory assumption before installing a proposal. It remains open
 how to handle a device that changes during service and whether any
 such experiment is safe on a physical bus.
 
+## Fewer candidate handlers
+
+The [six-bit generator](../../workloads/reflex-lab/README.md#generate-the-candidates)
+kept the same decision in every one of 8,748 combinations of task and
+belief. It cost 32 extra bytes of RV64 code and data. Across four tasks
+the resident evaluated 14,592 controller and table pairs in place of
+1,114,112. The median of the four setup times **summed per boot**
+fell from **632.1 ms to 37.7 ms** on one Linux host.
+
+The [idea](../reflex_lab/EFFECTS.md#follow-up-after-examining-the-winners)
+was to inspect a large search for a short way to generate every winning
+table. We found it after examining this family. The host then compared
+the smaller search with **all 4,096** tables for each belief. This
+checks the exact cost and which table wins a tie. The previous
+resident already skipped redundant tables when completion was hidden.
+
+| Slack | Completion visible | Previous candidates | Now | Distinct winners | Beliefs paying more if both phases always repeat | Median setup before → now, ms |
+| ---: | :---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | No | 256 | 9 | 9 | 0 | 17.63 → 8.24 |
+| 0 | Yes | 4,096 | 45 | 31 | 0 | 180.28 → 9.43 |
+| 1 | No | 256 | 12 | 12 | 661 | 31.72 → 6.47 |
+| 1 | Yes | 4,096 | 48 | 34 | 601 | 394.19 → 14.15 |
+
+The [control](reflex-lab/effects-5145e15b/candidates.csv) used only
+rules that repeat a decision in both phases. It still had a safe
+answer for every belief. It lost the opportunity to batch reads in
+1,262 cases. Three extra rules recovered every winner. The six bits
+name a candidate. The resident still carries the full belief, costs,
+controller models and interpreter, and installs a 64-byte handler.
+
+At clean commit `5145e15b` we ran [six pairs of boots](reflex-lab/effects-5145e15b/boots.json)
+with QEMU 10.2.1 on a Core Ultra 7 155U. Each boot measured the host
+time to start hart 1 and observe its ready breakpoint for each task.
+We reversed both boot and task order in alternate pairs. This includes
+gate and emulator overhead. Other experiments ran on the host. Each
+compact total was below its paired original. Totals ranged from
+612.2 to 768.8 ms before and 35.4 to 57.4 ms after. The loaded planner
+grew from 5,496 to 5,528 bytes. Recomputing the belief split saved a
+temporary array. The deepest changed stack byte went from 23,016 to
+18,680 bytes below the top in every pair. This is a lower bound.
+
+In a [full replay](reflex-lab/effects-5145e15b/run.json) the planner
+image and stack depth were the only changed fields. All 1,040 trials
+matched, including every failure on the two devices with longer
+memory. An earlier attempt ended before writing its summary and was
+repeated. The timing covers preparation only. It establishes no gain
+in interrupt latency, physical performance or accuracy on other models.
+
+Follow the [startup procedure](../../workloads/reflex-lab/README.md#generate-the-candidates).
+To check the new boot after building the gate and lab, run
+
+```sh
+data=bench/results/reflex-lab/effects-5145e15b
+cargo run --release --locked --manifest-path workloads/reflex-lab/Cargo.toml \
+  --example effects -- --candidates | cmp - "$data/candidates.csv"
+./positron bench reflex-lab --effects --check "$data/run.json"
+python3 -m unittest tests.test_reflex_effects
+```
+
 ## How to reproduce it
 
 We committed the [protocol](../reflex_lab/EFFECTS.md) as `750a207f`
