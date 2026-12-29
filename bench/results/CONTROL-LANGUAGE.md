@@ -125,6 +125,114 @@ can receive a shorter view. This bound depends on the supplied
 machine family and the questions. It says nothing about arbitrary
 firmware, likelihoods, actual RAM saved or read grants across revisions.
 
+## Did better names help the CPU model?
+
+On this test, **no vocabulary passed the selection rule**. With a fresh
+whole prompt, the model preferred A on 455 of 456 questions. Moving the
+same action from one position to the other changed the recommendation
+in 227 of 228 comparisons. An operator acting on the first letter would
+often have proceeded without the required evidence.
+
+We ran the [planned comparison](../control_language/README.md#plan-before-measuring)
+at clean commit `1bce7710` using Qwen2.5-Coder-1.5B-Instruct Q4_K_M.
+We compared the scores of the next tokens A and B. No model output
+went to a machine. Nineteen pairs each change one fact that reverses
+an existing POSITRON decision. Both field orders and both answer orders
+give eight questions per pair. A pair counts only if all eight are right.
+Every presentation includes the same rule and ordered glossary for its
+field order. Only the keys beside the values change.
+
+| Names beside values | Median prompt tokens | Correct / 152 | Unsupported decisions to proceed / 76 | Unnecessary holds / 76 | Pairs correct in every order / 19 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Source expressions | 146 | 76 | 38 | 38 | 0 |
+| Roles from the glossary | 145 | 77 | 38 | 37 | 0 |
+| Positions in the glossary | 135 | 76 | 38 | 38 | 0 |
+| Always A | — | 76 | 38 | 38 | 0 |
+
+All three scored 4/8 on sending a copy, 16/32 on accepting a suggestion,
+16/32 on permitting a restart and 24/48 on recognizing a completed control.
+On repair permission, roles got 17/32 and the others 16/32. Inspect
+`authority/assumption/backward/go/BA/role` in the [answers](control-language/1bce7710/answers.jsonl).
+The duty was open, its assumptions held and actor and target matched.
+B meant permit the repair. It led by just 0.00125. Splitting the prompt
+into two fresh batches gave A a lead of 0.11523 and erased the one
+extra correct answer.
+
+### Did the questions lose information?
+
+Two checks followed the first pass. A [scripted reader](../../tests/test_control_language.py)
+that knows the five rules used the printed glossary to name the values.
+Even after ignoring the labels it recovered all 456 decisions, 228 for
+each letter. It relied on the order promised in the glossary. A new
+rule would need its own interpretation.
+
+We then gave the same CPU runner [four simple questions](control-language/050fd827/controls.json)
+at clean commit `050fd827`. The model, executable and library hashes
+matched the [main run](control-language/1bce7710/run.json). It copied
+both A and B correctly. Asked which number was larger, it chose A
+for both (1, 2) and (2, 1). The scoring path can select B. These
+controls do not isolate why A dominated the trial. They are excluded
+from the comparison.
+
+### Is there a signal behind the letter preference?
+
+This is an [exploratory analysis](../control_language/README.md#check-for-answer-order-effects)
+added after seeing the preference for A. For each fact change, compare
+the model's score for proceeding minus its score for holding. Does that
+difference increase when the evidence now supports proceeding? Then
+for each case sum the differences from both answer orders. A fixed
+preference for one letter cancels. The sum must be positive to proceed.
+
+| Names | Score moved in the expected direction / 76 | Correct after combining orders / 76 | Unsupported / 38 | Unnecessary holds / 38 | Pairs correct in both field orders / 19 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Source | 51 | 42 | 34 | 0 | 1 |
+| Roles | 48 | 45 | 31 | 0 | 3 |
+| Positions | 40 | 42 | 32 | 2 | 0 |
+
+With roles the three pairs were the issued append, the independent
+witness to a control and the open duty for a repair. Spending two
+calls per answer still left 31 unsupported recommendations in the
+38 cases that required a hold. Keep the checks with the native owner.
+
+## What did reusing the glossary save?
+
+The [CPU-llms study](../control_language/README.md#test-a-cpu-optimization-independently)
+suggested reusing a stable prefix. We used the existing pinned
+`llama.cpp` build. A fresh split processes rules and glossary first,
+then evidence and choices. Reuse keeps only the first part when it
+matches exactly. The earlier evidence and choices leave the context.
+Both methods still tokenize the entire prompt.
+
+| Method | Median ms | Total warm seconds | Tokens processed | Prefix hits / 912 |
+| --- | ---: | ---: | ---: | ---: |
+| Fresh whole | 3,215.20 | 3,092.67 | 129,864 | 0 |
+| Fresh split | 3,161.69 | 3,266.84 | 129,864 | 0 |
+| Reuse | 1,434.54 | 1,473.64 | 57,876 | 892 |
+
+Each method ran all 456 questions twice. The second pass reversed the
+order of prompts, blocks and methods. It checks sensitivity to order and
+does not add new questions. The first question of each of 20 blocks
+paid for its prefix. Reuse processed 55.4% fewer tokens
+and was faster than a fresh split on 899 of 912 questions and in
+all 20 block totals. The ratio of medians was **2.20×**. It was 2.28×
+in the first pass and 2.14× in the second. Including startup and warmup,
+the 20 blocks took 7,864.81 seconds. Peak resident memory reached
+1,808,960 KiB. We did not measure energy.
+
+All 912 recorded pairs of A and B scores matched the fresh split
+exactly. Reversing the schedule changed no score within a method.
+Against the whole prompt, 784 pairs of scores differed and the one
+decision described above changed in both passes. This is why a
+fresh split matters as a control for caching.
+
+These are warm times for one physical Intel Core Ultra 7 155U with four
+threads on logical CPUs 8–11. They include tokenization, context handling
+and both scores. Loading the model and an unrelated warmup are separate.
+Other work, including guest tests, ran on the same host. The processors
+share resources. The comparison involves one quantization, one authored
+set of short prompts and a two-token choice. It establishes neither an
+engine ranking nor a general limit on the use of models.
+
 ## Reproduce
 
 Run from the project root. The first comparison includes all rows,
@@ -153,3 +261,15 @@ python3 -m unittest tests.test_control_reads
 
 The [examples](../control_language/README.md#hide-a-fact) let you
 supply only some observations. All requests use fictional data.
+
+Replay the CPU scores, timings and letter checks without weights.
+
+```sh
+python3 -m bench.control_language --replay bench/results/control-language/1bce7710
+python3 -m unittest tests.test_control_language tests.test_control_language_evidence
+```
+
+To remeasure, [build and run the CPU trial](../control_language/README.md#reproduce-the-cpu-trial)
+at `050fd827`. The original measurement at `1bce7710` predates the
+separate checks and the answer order analysis. We used `taskset -c 8-11`
+before each measurement command. Compare scores and timings separately.

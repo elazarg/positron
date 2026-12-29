@@ -195,11 +195,13 @@ For the [read planner](bench/results/CONTROL-LANGUAGE.md#what-a-replacement-read
 16 descriptions sufficed for the sequences of reads. Preserving the
 predicted replies across all sizes and priors still needed nine bits.
 On 19 pairs of decisions a [scripted reader](bench/control_language/README.md#check-the-reader-and-the-presentation-separately)
-matched all 456 presentations using the ordered glossary. Compare
-program names, explicit roles and numbered fields with the same
-evidence on a CPU model. Measure the cost of
-reusing only a fixed glossary and check whether earlier observations
-influence later decisions. Keep this offline and advisory.
+matched all 456 presentations using the ordered glossary. The
+[CPU model](bench/results/CONTROL-LANGUAGE.md#did-better-names-help-the-cpu-model)
+preferred A on 455 of 456. No naming scheme got a whole pair right
+in every order. Keep the native evidence checks. In offline work,
+[reusing only the rules and glossary](bench/results/CONTROL-LANGUAGE.md#what-did-reusing-the-glossary-save)
+cut median time from 3.16 to 1.43 seconds. All 912 scores for each
+letter matched a fresh split. Reversing the schedule changed none.
 
 ### How the pieces fit
 

@@ -185,8 +185,11 @@ can choose the same command under three different beliefs. Those
 beliefs disagree about which replies to expect and how to recover.
 For the [label comparison](bench/control_language/README.md#check-the-reader-and-the-presentation-separately),
 a scripted reader given the five rules recovered all 456 answers from
-the printed vocabulary and values. The model has to interpret the rules
-as well.
+the printed vocabulary and values. A [local 1.5B model](bench/results/CONTROL-LANGUAGE.md#did-better-names-help-the-cpu-model)
+preferred A on 455 of 456 questions. Reusing the fixed rules and
+glossary gave a 2.20× speedup at the median with the same scores
+as freshly processing those two batches. The native checks still
+decide which actions are permitted.
 
 **Keep when ready** lets the [native editor](worlds/native/README.md#keep-when-ready)
 and the [browser tab](worlds/tab/README.md#keep-when-ready) hold one

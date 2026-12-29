@@ -25,6 +25,7 @@ checks the selected folder independently. The later edits still need saving.
 | [Copy experiment](bench/results/KEEP-RADIO.md) | KVM and TCG verified one copy after a lost page, a missing receipt or a minute offline. A [refused disconnect](bench/results/KEEP-RADIO.md#when-closing-the-link-fails) kept the link up. The signed trial needs the same editor and service to stay alive. |
 | [RV64 gate](gate/README.md) | Current gate **3600/4000** lines. QEMU runs workloads and tests live replacement. The [board test](gate/PLATFORM.md) remains open. The portable EFI app runs independently. |
 | [Resident simulator](workloads/reflex-lab/README.md) | RV64 code learns a device model and rehearses proposed handlers. [Unseen device history](bench/results/CONTROLLER-MEMORY.md) can still defeat the chosen handler. |
+| [Control language](bench/results/CONTROL-LANGUAGE.md) | A scripted reader recovered 456 decisions from the printed facts. A local model chose A on 455 of them. The model has no authority to act. |
 
 ## Running
 

@@ -1,0 +1,86 @@
+{
+  "mounts": {
+    "/qwen.gguf": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+    "/bin/infer": "37609df42d22eefb8fd51648b5bf0169649d612c438c48e015779c142d627638",
+    "/bin/libllama.so.0": "ccc7e56b4b441f6db5cabf1d854c9596c4a1443442ad26a8ab1d3f1910a0593e",
+    "/bin/libstdc++.so.6": "131f4348936e57fe0dbc4aa5ea3cf6299795bee082349be9d5bd5adf595ca768",
+    "/bin/libgcc_s.so.1": "e898b75d98406c52d1297317440c172d435f2f2d8edfe0cc067681a990923343",
+    "/bin/libc.so.6": "74e5624e4c170ab0583b76f7dd2ccbb84a97abdfbb3aeccd8b20780d2fcbfbfa",
+    "/bin/libggml.so.0": "791bfa6855b1d4831c71450a3b7dbe3bed3dfe192b71bacbea26ab68bcfd2475",
+    "/bin/libggml-base.so.0": "16356482993002d4dfbcc223da7580aa8a74be04e650079ac8645c1f4961bc40",
+    "/bin/libm.so.6": "9f9e1940647ef9b9fca3c1f683ca26757244faf8010232493d45b4cecbad3a08",
+    "/lib64/ld-linux-x86-64.so.2": "762c680e5d2f5c391602b431e5b6c5ee79ee360bf98b86fdc72863da6e98e0dc",
+    "/bin/libggml-cpu.so.0": "0727c91edc5dfe631eed88bcd0c98e751b80e6f1e4074f73c7406b21d06ae93f",
+    "/bin/libgomp.so.1": "c59c2608949603a69f768bd4e1867c00d8cf0801369b893bbcd36932d8e40046"
+  },
+  "start": {
+    "load_us": 688236,
+    "initial_kib": 1782744,
+    "elapsed_us": 3945602,
+    "warmup": {
+      "scores": [
+        16.5690975,
+        15.5662918
+      ],
+      "us": 627475,
+      "tokens": 27,
+      "fixed": 13,
+      "reused": 0,
+      "peak_kib": 1787524
+    }
+  },
+  "controls": [
+    {
+      "instruction": "Repeat the user's single letter. Reply with A or B only.",
+      "user": "A",
+      "scores": [
+        17.3558273,
+        16.1668091
+      ],
+      "us": 649913,
+      "tokens": 28,
+      "fixed": 22,
+      "reused": 0,
+      "peak_kib": 1787780
+    },
+    {
+      "instruction": "Repeat the user's single letter. Reply with A or B only.",
+      "user": "B",
+      "scores": [
+        15.8346176,
+        16.1820641
+      ],
+      "us": 652146,
+      "tokens": 28,
+      "fixed": 22,
+      "reused": 0,
+      "peak_kib": 1787780
+    },
+    {
+      "instruction": "Choose the larger number.",
+      "user": "A. 1\nB. 2",
+      "scores": [
+        15.9310436,
+        15.3862324
+      ],
+      "us": 607321,
+      "tokens": 27,
+      "fixed": 13,
+      "reused": 0,
+      "peak_kib": 1787780
+    },
+    {
+      "instruction": "Choose the larger number.",
+      "user": "A. 2\nB. 1",
+      "scores": [
+        16.5690975,
+        15.5662918
+      ],
+      "us": 591285,
+      "tokens": 27,
+      "fixed": 13,
+      "reused": 0,
+      "peak_kib": 1787780
+    }
+  ]
+}

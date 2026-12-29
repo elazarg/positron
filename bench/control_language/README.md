@@ -171,6 +171,12 @@ in that glossary. These are authored renderings of public synthetic
 facts. The role labels repeat the wording of the glossary. The source
 labels refer to projected values, including aliases for private identities.
 
+In the [recorded comparison](../results/CONTROL-LANGUAGE.md#did-better-names-help-the-cpu-model)
+the model preferred the first letter 455 times in 456 questions.
+[Reusing the glossary](../results/CONTROL-LANGUAGE.md#what-did-reusing-the-glossary-save)
+cut median time from 3.16 to 1.43 seconds against a fresh split.
+Use the native checks to decide whether a machine may act.
+
 ### Plan before measuring
 
 Use the 19 pairs in five tasks. Present each side under both answer

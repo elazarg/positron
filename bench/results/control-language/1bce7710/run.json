@@ -1,0 +1,343 @@
+{
+  "model": "qwen2.5-coder-1.5b-q4_k_m",
+  "mounts": {
+    "/qwen.gguf": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+    "/bin/infer": "37609df42d22eefb8fd51648b5bf0169649d612c438c48e015779c142d627638",
+    "/bin/libllama.so.0": "ccc7e56b4b441f6db5cabf1d854c9596c4a1443442ad26a8ab1d3f1910a0593e",
+    "/bin/libstdc++.so.6": "131f4348936e57fe0dbc4aa5ea3cf6299795bee082349be9d5bd5adf595ca768",
+    "/bin/libgcc_s.so.1": "e898b75d98406c52d1297317440c172d435f2f2d8edfe0cc067681a990923343",
+    "/bin/libc.so.6": "74e5624e4c170ab0583b76f7dd2ccbb84a97abdfbb3aeccd8b20780d2fcbfbfa",
+    "/bin/libggml.so.0": "791bfa6855b1d4831c71450a3b7dbe3bed3dfe192b71bacbea26ab68bcfd2475",
+    "/bin/libggml-base.so.0": "16356482993002d4dfbcc223da7580aa8a74be04e650079ac8645c1f4961bc40",
+    "/bin/libm.so.6": "9f9e1940647ef9b9fca3c1f683ca26757244faf8010232493d45b4cecbad3a08",
+    "/lib64/ld-linux-x86-64.so.2": "762c680e5d2f5c391602b431e5b6c5ee79ee360bf98b86fdc72863da6e98e0dc",
+    "/bin/libggml-cpu.so.0": "0727c91edc5dfe631eed88bcd0c98e751b80e6f1e4074f73c7406b21d06ae93f",
+    "/bin/libgomp.so.1": "c59c2608949603a69f768bd4e1867c00d8cf0801369b893bbcd36932d8e40046"
+  },
+  "threads": 4,
+  "archive": "7936f5a8ac5383ae22948370e0cd746cca26c6c74d217a215080bc7ada22f984",
+  "source": "c05b76f5c3e18e44cd95dd1dca96b0390b7ea50b667a819bfc7b9bd29f5ba2ee",
+  "blocks": [
+    {
+      "load_us": 692097,
+      "initial_kib": 1782564,
+      "elapsed_us": 63700144,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 526576,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787484
+      }
+    },
+    {
+      "load_us": 855805,
+      "initial_kib": 1782736,
+      "elapsed_us": 69773020,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 877243,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787608
+      }
+    },
+    {
+      "load_us": 627055,
+      "initial_kib": 1782776,
+      "elapsed_us": 365092706,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 576899,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787708
+      }
+    },
+    {
+      "load_us": 714228,
+      "initial_kib": 1782744,
+      "elapsed_us": 376925301,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 743821,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787684
+      }
+    },
+    {
+      "load_us": 699054,
+      "initial_kib": 1782496,
+      "elapsed_us": 331222339,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 606178,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787368
+      }
+    },
+    {
+      "load_us": 718217,
+      "initial_kib": 1782772,
+      "elapsed_us": 333270386,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 617982,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787808
+      }
+    },
+    {
+      "load_us": 730673,
+      "initial_kib": 1782724,
+      "elapsed_us": 772179367,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 609617,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787660
+      }
+    },
+    {
+      "load_us": 711103,
+      "initial_kib": 1782572,
+      "elapsed_us": 832657341,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 612282,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787492
+      }
+    },
+    {
+      "load_us": 847633,
+      "initial_kib": 1782500,
+      "elapsed_us": 400309114,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 830642,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787724
+      }
+    },
+    {
+      "load_us": 671054,
+      "initial_kib": 1782568,
+      "elapsed_us": 361926635,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 828912,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787360
+      }
+    },
+    {
+      "load_us": 708380,
+      "initial_kib": 1782740,
+      "elapsed_us": 351504460,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 663850,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787548
+      }
+    },
+    {
+      "load_us": 737452,
+      "initial_kib": 1782492,
+      "elapsed_us": 383229558,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 774276,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787296
+      }
+    },
+    {
+      "load_us": 842241,
+      "initial_kib": 1782776,
+      "elapsed_us": 779628000,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 941909,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787584
+      }
+    },
+    {
+      "load_us": 799943,
+      "initial_kib": 1782768,
+      "elapsed_us": 818945857,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 699119,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787640
+      }
+    },
+    {
+      "load_us": 746086,
+      "initial_kib": 1782576,
+      "elapsed_us": 356268329,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 629376,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787364
+      }
+    },
+    {
+      "load_us": 824438,
+      "initial_kib": 1782792,
+      "elapsed_us": 371360164,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 833933,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787712
+      }
+    },
+    {
+      "load_us": 698149,
+      "initial_kib": 1782748,
+      "elapsed_us": 378440789,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 716780,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787500
+      }
+    },
+    {
+      "load_us": 749714,
+      "initial_kib": 1782776,
+      "elapsed_us": 363241950,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 603892,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787680
+      }
+    },
+    {
+      "load_us": 652661,
+      "initial_kib": 1782768,
+      "elapsed_us": 79445561,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 610847,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787700
+      }
+    },
+    {
+      "load_us": 768907,
+      "initial_kib": 1782764,
+      "elapsed_us": 75684162,
+      "warmup": {
+        "scores": [
+          16.5690975,
+          15.5662918
+        ],
+        "us": 880506,
+        "tokens": 27,
+        "fixed": 13,
+        "reused": 0,
+        "peak_kib": 1787632
+      }
+    }
+  ],
+  "answers": "2428acccf9e8fd498abe6dad8eac490eba77f689b359b8953ddfd7e5342cd55e"
+}
