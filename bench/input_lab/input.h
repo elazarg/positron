@@ -27,5 +27,6 @@ void trace_access(const struct trial *, int);
 void trace_packet(const struct packet *);
 void trace_decision(const struct trial *, unsigned);
 
+void optical(const u8 *, u8[37][37]);
 int render(struct system *, const struct session *, int);
 #endif

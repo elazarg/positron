@@ -50,7 +50,7 @@ void describe_i2c(struct services *, struct survey *);
 struct screen;
 struct observer {
     void (*inventory)(u8 counts[LINKS]);
-    void (*display)(const struct stream *, unsigned, u8[37][37]);
+    void (*encode)(const struct stream *, unsigned offset, u8 frame[FRAME]);
     const char *(*connect)(int);
     int (*exchange)(const struct stream *);
     struct companion *peer;
@@ -63,7 +63,8 @@ struct observer {
     u32 (*digits)(const struct screen *, u32, u32, u64);
     u32 (*min)(u32, u32);
 };
+/* A frame destination is smaller than the old 37 by 37 grid. Never
+ * bind an earlier observer to a caller expecting the new callback. */
 static const struct guid observer_id = {
-    0x7a70802c, 0x2a4c, 0x4e55, {0x92, 0xc4, 0x19, 0x7b, 0x51, 0x1d, 0x73, 0x8f}};
-void optical(const u8 *, u8[37][37]);
+    0x97b384bc, 0xe7bb, 0x4efb, {0x81, 0xf8, 0xdd, 0xf5, 0x79, 0x67, 0x39, 0xeb}};
 #endif

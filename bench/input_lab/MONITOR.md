@@ -130,8 +130,10 @@ traffic are outside this record. No absolute time is inferred. Repeated
 empty polls are counted. Rendering and synchronous I/O can affect
 timing. The experiment does not model every instruction in a simulator.
 
-The [observer](observer.c) sends the same bytes over USB and the
-[display](optical.c). The QR uses version 5-L in byte mode, mask 0,
+The [observer](observer.c) encodes the same frame for USB, Bluetooth
+and the display. Since v0.13.15-lab the [panel](panel.c) requests the
+byte offset of its page and calls the [QR renderer](optical.c) locally.
+The QR uses version 5-L in byte mode, mask 0,
 with [one block](https://www.thonky.com/qr-code-tutorial/error-correction-table)
 and [fixed format bits](https://www.thonky.com/qr-code-tutorial/format-version-tables).
 Each little-endian 106-byte frame starts with `PSIN01`, three 32-bit

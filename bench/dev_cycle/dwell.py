@@ -12,7 +12,6 @@ from unittest.mock import patch
 from bench import ble_usb
 from bench.boot_cycle import media, operator, stall
 from bench.boot_cycle import rehearse as boot
-from bench.input_lab import build as lab
 from bench.input_lab.wire import check
 from bench.input_radio.protocol import Monitor
 from bench.portable_boot import drivers
@@ -28,8 +27,7 @@ def trial_image(reference):
         return build.bundle()
     baseline = Path(__file__).parents[1] / "results/input-radio/v0.13.13/cycle.json"
     recorded = json.loads(baseline.read_text())["manifest"]
-    with patch.object(lab, "VERSION", recorded["version"]):
-        image, manifest = build.bundle(reference)
+    image, manifest = build.bundle(reference, version=recorded["version"])
     check(manifest == recorded, "The reference must reproduce the v0.13.13 trial")
     return image, manifest
 

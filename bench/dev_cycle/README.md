@@ -6,7 +6,10 @@ at the two-second prompt for the ordinary portable map. Other machines
 start portable. Keep the SanDisk inserted during a session.
 
 The confirmed generation 13 dashboard is **v0.13.4** in slot B. The
-input lab is **v0.13.14-lab** in slot A for one boot. The controller
+current builder prepares **v0.13.15-lab** for slot A for one boot.
+It [returned to B in two guests](../results/INPUT-LAB.md#the-panel-renders-the-trace).
+The latest [physical trial](../results/INPUT-RADIO.md#predator-repeat)
+used **v0.13.14-lab**. The controller
 publishes a signed trial and requests one restart. Before execution the
 selector clears the trial record and verifies that it is empty. Returning
 from the trial starts B in the same boot. A full reboot after consumption

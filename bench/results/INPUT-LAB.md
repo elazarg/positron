@@ -7,7 +7,53 @@ the cue to a longer press worked where repeating the original failed.
 The SanDisk's two boot files matched the build and passed both USB
 replays. On the [Predator](#observing-the-predator) the raw pad was
 unavailable. Firmware denied the lab access to the mouse interface.
-The input rule has no physical assignment result.
+That attempt stopped before assignment. A [later physical USB
+trial](INPUT-RADIO.md#learning-from-a-physical-mouse) reached a map click.
+
+## The panel renders the trace
+
+**29 December 2026, v0.13.15-lab.** The study workspace had grown to
+2,017 counted lines as it picked up changes to the portable map. This
+blocked both the two-file build and its Bluetooth wrapper. The observer
+now gives the input panel one 106-byte frame. The panel turns it into a
+37 by 37 QR grid. USB and Bluetooth use the same frame encoder. The
+rule, packet layouts, report sources and 2,000-line limit stayed the same.
+
+| Image | Counted lines | Bytes |
+|---|---:|---:|
+| Study workspace | 1,939 | 29,696 |
+| Input module including the embedded provider | 1,586 | 40,448 |
+| Provider built as a separate image | 1,244 | 14,336 |
+
+The [builder](../input_lab/build.py) charges the QR source to the
+module. It counts shared headers in each image. The three builds use
+3,882 distinct lines. The private interface has a new identifier so
+that a component expecting a frame cannot bind to the former grid
+writer. The workspace also checks the module's length and digest
+before loading it.
+
+Each of the following checks ran under KVM and TCG with QEMU 10.2.1.
+The measurements used the changes to `c7a7c290` published with this
+report. These were guest disks. No physical stick was refreshed.
+
+| Exercise | Result per accelerator |
+|---|---|
+| [Two-file study](input-lab/v0.13.15/control.json) | Six boots. A 30-report mouse trial and 34-report pad trial passed. Empty, swapped and interrupted inputs failed as expected. Keyboard editing survived a missing or damaged module. The USB peer and display agreed on all 670 recorded bytes. |
+| [Mixed application and module](input-lab/v0.13.15/mixed.json) | Two boots. Both combinations with v0.13.14-lab showed **File check failed** and accepted the note `ok`. The file check runs before the private interface lookup. |
+| [Bluetooth observer](input-lab/v0.13.15/radio.json) | Nine boots including the control, cold and ready radio, and six negative cases. The two successful radio runs agreed with the control on all 30 reports and seven decisions. Each radio record matched its display. |
+| [One-use development trial](input-lab/v0.13.15/cycle.json) | The guest learned the plugged-in mouse, selected Processor, consumed the trial and returned to the confirmed dashboard without another reset. The internal disk was unchanged. |
+
+The [replay test](../../tests/test_input_radio.py) compares the archived
+[USB](input-lab/v0.13.15/kvm/peer.frames) and [screen](input-lab/v0.13.15/kvm/peer-qr.frames)
+records from KVM and the radio and screen records from
+[KVM](input-lab/v0.13.15/kvm/) and [TCG](input-lab/v0.13.15/tcg/).
+The timing footer and choice of transport can differ between trials.
+Compare reports and decisions across trials and the complete bytes
+within one trial. To reproduce, run the [control](../input_lab/README.md#reproduce),
+[mixed pairs](../input_lab/README.md#check-a-mixed-pair),
+[observer](../input_radio/README.md#reproduce-in-guests) with the pinned
+firmware files and `python3 -m bench.dev_cycle.rehearse --output build/lab-cycle`.
+No hardware result is claimed for this revision.
 
 ## The original v0.13.7-lab kit
 

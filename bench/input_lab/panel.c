@@ -265,7 +265,9 @@ static void monitor(const struct session *s) {
     static u8 grid[37][37];
     const struct stream *a = &trace.stream;
     if (sink) {
-        sink->display(a, s->page, grid);
+        u8 frame[FRAME];
+        sink->encode(a, s->page * CHUNK, frame);
+        optical(frame, grid);
         rect(20, 58, 225, 225, 0xffffff);
         for (unsigned y = 0; y < 37; ++y)
             for (unsigned x = 0; x < 37; ++x)

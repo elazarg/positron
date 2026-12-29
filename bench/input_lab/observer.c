@@ -49,11 +49,6 @@ static void encode(const struct stream *s, unsigned pos, u8 *p) {
     for (unsigned i = 0; i < CHUNK; ++i) p[22 + i] = pos + i < s->size ? s->data[pos + i] : 0;
     put(p + 102, crc(p, 102));
 }
-static void display(const struct stream *s, unsigned page, u8 grid[37][37]) {
-    u8 p[FRAME];
-    encode(s, page * CHUNK, p);
-    optical(p, grid);
-}
 
 struct pipe {
     u8 in, out;
@@ -206,7 +201,7 @@ OFFSET(services, other_handle, 136);
 u64 lab_main(void *image, struct system *s) {
     static const struct guid binding_id = {
         0x18a031ab, 0xb443, 0x4d1a, {0xa5, 0xc0, 12, 9, 0x26, 0x1e, 0x9f, 0x71}};
-    static struct observer observer = {inventory, display,      connect, exchange, 0,
+    static struct observer observer = {inventory, encode,       connect, exchange, 0,
                                        service,   describe_i2c, owner,   surface,  box,
                                        text,      decimal,      lesser};
     if (!image || !s || s->header.signature != 0x5453595320494249ULL ||

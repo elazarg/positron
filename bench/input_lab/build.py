@@ -9,7 +9,7 @@ from pathlib import Path
 
 from tools import build_x86, kloc, portable, x86_media
 
-VERSION = "v0.13.14-lab"
+VERSION = "v0.13.15-lab"
 OUT = build_x86.OUTPUT / "input-lab"
 ARCHIVE = f"positron-input-{VERSION}.zip"
 SHARED = (
@@ -31,7 +31,6 @@ WORKSPACE = (
     "gate/x86/portable/text.c",
     "gate/x86/portable/media.c",
     "gate/x86/portable/checksum.c",
-    "bench/input_lab/optical.c",
     "bench/input_lab/observer.c",
 )
 INTERFACE = ("bench/input_lab/access.h", "bench/input_lab/trial.h")
@@ -45,11 +44,23 @@ LAB = tuple(
         "attach.c",
         "learn.c",
         "trace.c",
+        "optical.c",
         "panel.c",
         "session.c",
     )
 )
 INPUTS = SHARED + WORKSPACE + INTERFACE + PROVIDER + LAB
+
+
+def image_sources(version=VERSION):
+    # Keep the original link order and line counts for archived controls.
+    # The paired dwell experiment checks the full v0.13.13 manifest.
+    if version in ("v0.13.13-lab", "v0.13.14-lab"):
+        optical = "bench/input_lab/optical.c"
+        observer = WORKSPACE.index("bench/input_lab/observer.c")
+        host = WORKSPACE[:observer] + (optical,) + WORKSPACE[observer:]
+        return host, tuple(p for p in LAB if p != optical)
+    return WORKSPACE, LAB
 
 
 def snapshot(root=build_x86.ROOT):
@@ -70,40 +81,39 @@ def embedded(name, data):
     return {name: data, f"{name}_data.c": source.encode()}
 
 
-def assemble(files):
+def assemble(files, *, version=VERSION):
     if set(files) != set(INPUTS):
         raise ValueError("Unexpected input to the study")
+    workspace_paths, lab_paths = image_sources(version)
     common = SHARED + INTERFACE
     transport = {p: files[p] for p in common + PROVIDER}
     provider = portable._compile(
-        transport, version=VERSION, driver=True, entry="source_main"
+        transport, version=version, driver=True, entry="source_main"
     )
-    trial = {p: files[p] for p in common + LAB}
+    trial = {p: files[p] for p in common + lab_paths}
     trial.update(embedded("provider", provider))
-    driver = portable._compile(trial, version=VERSION, driver=True)
+    driver = portable._compile(trial, version=version, driver=True)
     if driver.count(provider) != 1:
         raise ValueError("Embedded provider differs")
-    workspace = {p: files[p] for p in SHARED + WORKSPACE}
+    workspace = {p: files[p] for p in SHARED + workspace_paths}
     # A zero-length native pin makes run_driver return before opening files.
     workspace["pins.c"] = portable._pins(driver, b"")
-    app = portable._compile(workspace, version=VERSION, entry="lab_main")
+    app = portable._compile(workspace, version=version, entry="lab_main")
     counts = kloc.native_lines(files.items())
     pins = len(kloc.strip_c(workspace["pins.c"].decode()))
     embedded_lines = len(kloc.strip_c(trial["provider_data.c"].decode()))
     lines = {
-        "workspace": sum(counts[p] for p in SHARED + WORKSPACE) + pins,
-        "lab": sum(counts[p] for p in common + LAB) + embedded_lines,
+        "workspace": sum(counts[p] for p in SHARED + workspace_paths) + pins,
+        "lab": sum(counts[p] for p in common + lab_paths) + embedded_lines,
         "provider": sum(counts[p] for p in common + PROVIDER),
         "shared": sum(counts[p] for p in SHARED),
         "distinct": sum(counts.values()) + pins + embedded_lines,
     }
-    if (
-        max(lines["workspace"], lines["lab"], lines["provider"])
-        > kloc.BUDGETS["stage1"]
-    ):
-        raise ValueError("Oversized study image")
+    for name in ("workspace", "lab", "provider"):
+        if lines[name] > kloc.BUDGETS["stage1"]:
+            raise ValueError(f"Oversized study image {name} ({lines[name]} lines)")
     return {x86_media.PATH: app, portable.MOUSE: driver}, {
-        "version": VERSION,
+        "version": version,
         "inputs": {p: digest(files[p]) for p in INPUTS},
         "lines": lines,
         "provider": {"bytes": len(provider), "sha256": digest(provider)},
@@ -126,9 +136,9 @@ def media(files):
     return image
 
 
-def distribution(root=build_x86.ROOT):
+def distribution(root=build_x86.ROOT, *, version=VERSION):
     sources = snapshot(root)
-    files, record = assemble(sources)
+    files, record = assemble(sources, version=version)
     if sources != snapshot(root):
         raise ValueError("Inputs changed during build")
     image = media(files)

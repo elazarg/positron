@@ -120,11 +120,19 @@ static void capacity(void) {
     assert(trace.stream.done == 2 && trace.stream.size == sizeof(trace.stream.data));
     trace_start(&f, MENU, 0);
     assert(trace.stream.size == 20 && !trace.stream.done && !trace.last.bytes);
+    const struct observer observer = {.encode = encode};
     u8 buffer[FRAME], grid[37][37];
-    encode(&trace.stream, 0, buffer);
+    observer.encode(&trace.stream, 0, buffer);
     for (int i = 42; i < 102; ++i) assert(!buffer[i]);
-    display(&trace.stream, 0, grid);
+    optical(buffer, grid);
     assert((grid[0][0] & 1) && !(grid[1][1] & 1));
+    /* The panel asks for a byte offset, including on a short final page. */
+    trace.stream.size = CHUNK + 1;
+    trace.stream.data[CHUNK] = 0xa5;
+    observer.encode(&trace.stream, CHUNK, buffer);
+    assert(get(buffer + 14) == CHUNK && buffer[22] == 0xa5);
+    for (int i = 23; i < 102; ++i) assert(!buffer[i]);
+    assert(get(buffer + 102) == crc(buffer, 102));
 }
 
 int main(void) {

@@ -304,8 +304,13 @@ service in the experimental workspace. The input module records the
 selected source, access result, anonymous layout, each report consumed
 by the rule, cue boundaries and decisions up to the first verdict.
 The foreground loop counts idle responses. Callbacks never transmit.
-A display encoder and a locally enabled USB peer can read the same
-bounded byte stream. The peer can select a source, finish a cue or
+A [single encoder](bench/input_lab/observer.c) produces a 106-byte
+frame at a requested byte offset for the panel and both transports.
+The [panel](bench/input_lab/panel.c) converts that frame to a QR grid
+inside the input module. The application pins the module's length and
+digest. Its private observer protocol has a new identifier because an
+older observer would write a full grid into the smaller frame buffer.
+The locally enabled USB peer can select a source, finish a cue or
 restart the trial. Only the local keyboard can enable that peer or
 transfer control to the map. These are logical roles in a common
 address space. A mismatch in a replay can show an inconsistent

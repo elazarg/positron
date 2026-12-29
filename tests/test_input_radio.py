@@ -280,6 +280,56 @@ def observation(folder, accel, name):
     return trial
 
 
+class PanelEvidence(unittest.TestCase):
+    folder = ROOT / "bench/results/input-lab/v0.13.15"
+
+    def test_same_module_and_refusal_of_mixed_pairs(self):
+        def read(name):
+            return json.loads((self.folder / (name + ".json")).read_text())
+
+        control, radio, cycle, mixed = map(read, ("control", "radio", "cycle", "mixed"))
+        current = control["manifest"]
+        self.assertEqual(current["version"], "v0.13.15-lab")
+        self.assertEqual(mixed["manifest"], current)
+        old = RESULTS / "v0.13.14/portable.json"
+        self.assertEqual(mixed["previous"], json.loads(old.read_text())["manifest"])
+        for group in (radio, cycle):
+            common = group["manifest"]["control"]
+            self.assertEqual(common, {k: current[k] for k in common})
+        for accel in ("kvm", "tcg"):
+            rows = mixed["runs"][accel]
+            self.assertEqual([r["case"] for r in rows], ["old-module", "old-workspace"])
+            for row in rows:
+                self.assertEqual(row["result"]["driver"], "File check failed")
+                self.assertEqual(row["result"]["edit"], "ok")
+            for row in [*rows, *control["runs"][accel], *radio["runs"][accel].values()]:
+                self.assertTrue(row["unchanged"])
+        for row in cycle["runs"]:
+            self.assertTrue(row["trial_consumed"] and row["returned_without_reset"])
+            self.assertTrue(row["internal_identical"])
+
+    def test_panel_and_peers_replay_the_same_reports_and_decisions(self):
+        for accel in ("kvm", "tcg"):
+            pairs = [("radio", "display")]
+            if accel == "kvm":
+                pairs.append(("peer", "peer-qr"))
+            control = replay(observation(self.folder, accel, "control"), reports=True)
+            self.assertEqual(
+                (len(control["reports"]), len(control["decisions"])), (30, 7)
+            )
+            for peer, panel in pairs:
+                wire = observation(self.folder, accel, peer)
+                grid = observation(self.folder, accel, panel)
+                self.assertEqual(len(wire.contents()), 670)
+                self.assertEqual(wire.contents(), grid.contents())
+                self.assertEqual(
+                    run.same_learning(replay(grid, reports=True)),
+                    run.same_learning(control),
+                )
+            plug = replay(observation(self.folder, accel, "plug"), reports=True)
+            self.assertEqual(run.same_learning(plug), run.same_learning(control))
+
+
 class Evidence(unittest.TestCase):
     folder = RESULTS / "v0.13.11"
     version = "v0.13.11-lab"

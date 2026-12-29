@@ -211,6 +211,10 @@ contract and name any additional device or authority it needs.
   the display and an emulated USB peer delivered identical pointer
   traces. The same rule reproduced the decisions. A single physical QR
   frame identified the USB refusal.
+- [x] Keep the two-file study under the per-image source limit as the
+  portable map grows. The [v0.13.15-lab panel](bench/results/INPUT-LAB.md#the-panel-renders-the-trace)
+  rendered the same trace as both simulated peers. Mixing the last two
+  versions stopped driver loading and preserved keyboard editing.
 - [x] Compare the [separate radio observer](bench/results/INPUT-RADIO.md)
   with the two-file control. Both guests preserved the same reports and
   decisions. The first Predator attempt stalled during automatic startup.

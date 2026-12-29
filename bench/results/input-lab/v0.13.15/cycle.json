@@ -1,0 +1,349 @@
+{
+  "manifest": {
+    "version": "v0.13.15-lab",
+    "control": {
+      "version": "v0.13.15-lab",
+      "inputs": {
+        "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+        "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+        "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+        "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+        "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+        "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+        "bench/input_lab/monitor.h": "e3b1132580d48cda8059a295913fd7311e164ea07393151d938e997df4ab1f01",
+        "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+        "bench/input_lab/metadata.c": "a7d2661ed13795879cf85520d77f2a8413515197ff7fa3636e1bc1a6cbc333a8",
+        "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+        "gate/x86/portable/main.c": "80648c4933fa33de0dbf6324ca6212c2614b09d4f673a0c614f4cfb2eba33b05",
+        "gate/x86/portable/discover.c": "6f419f33f39651bbc1791c7756378efec55fd27bdc5a6cc92a5c296fb95a355e",
+        "gate/x86/portable/graphics.c": "e23fd67b696d42e240fc97440a0149998bac5f04bb5024bc03db843680126576",
+        "gate/x86/portable/text.c": "69e43f9aca95e3334b5d7d18e8ddf300db1037e6d9ea5662636ff5ecbb948c66",
+        "gate/x86/portable/media.c": "c947f9d5bf68aa9a30564fdf216923281f7f3f26d281ee53684a840a99b82cdd",
+        "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+        "bench/input_lab/observer.c": "9d96d70f0b42464e714b6f41d3af7f144a87307ad1d63d6bb352d08983bdc057",
+        "bench/input_lab/access.h": "513c46f50f0c0a40c319cbf816ebca192a09a19523b640d2585fafa9b2d8c02b",
+        "bench/input_lab/trial.h": "35363c5908898857b300d36c9a9fc0a2d530d5f156da286a5dfe9dae524751be",
+        "bench/input_lab/layout.c": "a155759672d9f9b0a3c59815baffd55abe30d652169999e68320c84f02b52ad4",
+        "bench/input_lab/source.c": "a2cb4fd51bc50cac59acbc6761c78dbf32533f5087bd9ade2c4c93c22770f809",
+        "bench/input_lab/handoff.c": "971303fcbcd24b564ddc2aab0f56feec170ce2575ee9f7680a307ea4056cae2d",
+        "bench/input_lab/input.h": "dcbbd5f98957a6ba44f7ea180503ca5bc91db470b36bcd0b86ea0100ce6b102c",
+        "bench/input_lab/attach.c": "4b6bc31e75d14f59663f84a9e0018ce386fe2367a8d3aa8eef66afac3c0d9a7f",
+        "bench/input_lab/learn.c": "29df538672da3313616cf79ad6ec5cadb6210e3303930c1ed6af1df95cec9474",
+        "bench/input_lab/trace.c": "b6fdece4a05c49bfb5539a234d8ea9e24f52d2202b3ff90d2c0f72a0ca3ab3d5",
+        "bench/input_lab/optical.c": "3283a7ccd5d4ca16c32e0b7f53ace0dd126375512298a8847f24f1a4603ee1ce",
+        "bench/input_lab/panel.c": "99c0781ed58932d6ef18ba1901e2fab83ebe60747edca5800c6a4f72fa623216",
+        "bench/input_lab/session.c": "f96b6e08a921ca8590464fb11ddc25ba28b64fd8fdd4cd73451ec9c646ffff07"
+      },
+      "lines": {
+        "workspace": 1939,
+        "lab": 1586,
+        "provider": 1244,
+        "shared": 395,
+        "distinct": 3882
+      },
+      "provider": {
+        "bytes": 14336,
+        "sha256": "b84a1cedfecf9c1e7da3fc1db962f9981fcd1f9eea794206f302b80fd94d67a5"
+      },
+      "pins": {
+        "mouse": "7bd877a515b310b487468b676caa8de7aaff98ea6704d1d9f8bb67f51f02012f",
+        "native_bytes": 0
+      },
+      "files": {
+        "EFI/BOOT/BOOTX64.EFI": {
+          "bytes": 29696,
+          "sha256": "f4afaaeb56c889069317d9a5516fd5e14dad85bfebb9e7aec3362fd3acd5d1e6"
+        },
+        "EFI/BOOT/MOUSE.DRV": {
+          "bytes": 40448,
+          "sha256": "7bd877a515b310b487468b676caa8de7aaff98ea6704d1d9f8bb67f51f02012f"
+        }
+      }
+    },
+    "host": {
+      "lines": 1595,
+      "bytes": 64512,
+      "sha256": "02b4a89bf11b4b29d1bfd789c1b13b8d49d1bd5c30d0e45c19dbc46775894c3e",
+      "inputs": {
+        "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+        "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+        "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+        "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+        "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+        "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+        "bench/input_lab/monitor.h": "e3b1132580d48cda8059a295913fd7311e164ea07393151d938e997df4ab1f01",
+        "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+        "bench/input_lab/metadata.c": "a7d2661ed13795879cf85520d77f2a8413515197ff7fa3636e1bc1a6cbc333a8",
+        "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+        "gate/x86/portable/discover.c": "6f419f33f39651bbc1791c7756378efec55fd27bdc5a6cc92a5c296fb95a355e",
+        "gate/x86/portable/graphics.c": "e23fd67b696d42e240fc97440a0149998bac5f04bb5024bc03db843680126576",
+        "bench/input_lab/observer.c": "9d96d70f0b42464e714b6f41d3af7f144a87307ad1d63d6bb352d08983bdc057",
+        "bench/dev_cycle/host.c": "b40ae108317d6eb86b1ffd307013ec8cc983f607bdd1d088a454c48736d431fa",
+        "module_data.c": "3b304c88b4d98e82da7ecfea14caa54d49e334988454511a61ec394ea074271c"
+      }
+    },
+    "trial": {
+      "lines": 1507,
+      "bytes": 81408,
+      "sha256": "3b86caa24b9f028ab1005b9612d4a0adfd03b2bf64e48b48834989200532cfb3",
+      "inputs": {
+        "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+        "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+        "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+        "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+        "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+        "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+        "bench/input_lab/monitor.h": "e3b1132580d48cda8059a295913fd7311e164ea07393151d938e997df4ab1f01",
+        "gate/x86/ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+        "gate/x86/ble/auth.c": "9d0a12789c71dea49a95eac9ea0b15ce80bb83e97a1ffe32b566b2888defe27d",
+        "gate/x86/ble/att.c": "f381209e07f4025e2463a96aed146c7f4d660d288772861a24f61d021b431d39",
+        "gate/x86/ble/intel.c": "07b8c32e505cc8e39257eb6b7216f12aa6e2ae9efb288968d3ed960afe5d98e8",
+        "bench/input_radio/radio.h": "9c821d551b5816beb0026632dbe698af6a84be094a8dbaf99f5030ceda69fe40",
+        "bench/input_radio/main.c": "994c392afa4f20de72146ae3784f5d807b1dd09bac3af9098e328edd63925470",
+        "bench/input_radio/hci.c": "a76784a7ca9b0e8c421e13ab18ec76e53931991ffc3b0cf0ad550efe0cb82263",
+        "bench/input_radio/link.c": "d660487c570dbebb102628f5d0acc2fa387da12b6fd02303b984a50bc9b04086",
+        "bench/input_radio/usb.c": "5d4ff770ab9dcf4111f3099d6a92a843aa1abc4b25520ad2c60038ff5e1f0b22",
+        "tools/boot_cycle/format.h": "ec7362627946c31256038941dccf82a6bcc6f2f38371d1a4cbde4dc72b7f1820",
+        "bench/dev_cycle/receipt.c": "37a30a809eb960c6267e2c7eea1fd3317a7a0c6db73bb737027454cb6176f75b",
+        "workspace_data.c": "7d49808fc20553171da514cf94f39de7590660df2329c1afd406058fa1ee8a84",
+        "tools/boot_cycle/ble/seed.h": "58499df92adebdb5ed5f94972e9b37a0283b78afa4e3abb47e695cb96c10d212"
+      }
+    }
+  },
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "route": {
+        "loaded_port": 1,
+        "option_port": 0,
+        "exact": 0,
+        "active": 1,
+        "parent_matches": 0,
+        "only_port_differs": 0,
+        "loaded_bytes": 70,
+        "option_bytes": 94,
+        "first_node": 260,
+        "after_usb": 0,
+        "same_partition": 1,
+        "default_loader": 1,
+        "extra_bytes": 6,
+        "short_match": 1
+      },
+      "qemu": {
+        "micro": 1,
+        "minor": 2,
+        "major": 10
+      },
+      "firmware_next": [
+        null,
+        225,
+        null
+      ],
+      "usb_option": 225,
+      "boot_order_unchanged": true,
+      "resets": [
+        "guest-reset"
+      ],
+      "confirmed": {
+        "version": "v0.13.4",
+        "slot": 1,
+        "sequence": 2,
+        "kind": 2,
+        "sha256": "354d4198bdcf293861548fe7fad87b21e405721c206ae6dfebe1eaea00a47678"
+      },
+      "trial": {
+        "sequence": 3,
+        "slot": 0,
+        "kind": 1,
+        "length": 81408,
+        "sha256": "3b86caa24b9f028ab1005b9612d4a0adfd03b2bf64e48b48834989200532cfb3",
+        "cue": 10,
+        "returning": 0,
+        "on_map": 0,
+        "last_card": 0,
+        "map": {
+          "reports": 0,
+          "frames": 0,
+          "max_batch": 0,
+          "exit": "none"
+        }
+      },
+      "pointer": {
+        "verdict": "passed",
+        "reason": "none",
+        "fields": [
+          [
+            8,
+            8,
+            1
+          ],
+          [
+            16,
+            8,
+            1
+          ],
+          [
+            0,
+            1,
+            1
+          ]
+        ],
+        "samples": 30,
+        "replay": "matched",
+        "selected_by": "Bluetooth",
+        "access": {
+          "efi": "0000000000000000",
+          "detail": 129,
+          "operation": "PLUG CALLBACK",
+          "owner": "NEW MOUSE"
+        },
+        "timing": {
+          "ticks_per_ms": 2693832,
+          "feed_ticks": 101346,
+          "max_feed_ticks": 4926,
+          "min_delivery_ticks": 292955896,
+          "max_advance_ticks": 3460,
+          "mean_feed_us": 1.254,
+          "max_feed_us": 1.829,
+          "min_delivery_us": 108750.618,
+          "max_advance_us": 1.284
+        },
+        "map_card": 2,
+        "map": {
+          "reports": 5,
+          "frames": 8,
+          "max_batch": 1,
+          "exit": "none"
+        },
+        "keyboard_counted": false
+      },
+      "dropped_read": false,
+      "dropped_map_read": false,
+      "observer_connections": 1,
+      "returned_without_reset": true,
+      "trial_consumed": true,
+      "usb_write_bytes": 83456,
+      "internal_read_bytes": 111616,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "patch_bytes": 80613
+    },
+    {
+      "accelerator": "tcg",
+      "route": {
+        "loaded_port": 1,
+        "option_port": 0,
+        "exact": 0,
+        "active": 1,
+        "parent_matches": 0,
+        "only_port_differs": 0,
+        "loaded_bytes": 70,
+        "option_bytes": 94,
+        "first_node": 260,
+        "after_usb": 0,
+        "same_partition": 1,
+        "default_loader": 1,
+        "extra_bytes": 6,
+        "short_match": 1
+      },
+      "qemu": {
+        "micro": 1,
+        "minor": 2,
+        "major": 10
+      },
+      "firmware_next": [
+        null,
+        225,
+        null
+      ],
+      "usb_option": 225,
+      "boot_order_unchanged": true,
+      "resets": [
+        "guest-reset"
+      ],
+      "confirmed": {
+        "version": "v0.13.4",
+        "slot": 1,
+        "sequence": 2,
+        "kind": 2,
+        "sha256": "354d4198bdcf293861548fe7fad87b21e405721c206ae6dfebe1eaea00a47678"
+      },
+      "trial": {
+        "sequence": 3,
+        "slot": 0,
+        "kind": 1,
+        "length": 81408,
+        "sha256": "3b86caa24b9f028ab1005b9612d4a0adfd03b2bf64e48b48834989200532cfb3",
+        "cue": 10,
+        "returning": 0,
+        "on_map": 0,
+        "last_card": 0,
+        "map": {
+          "reports": 0,
+          "frames": 0,
+          "max_batch": 0,
+          "exit": "none"
+        }
+      },
+      "pointer": {
+        "verdict": "passed",
+        "reason": "none",
+        "fields": [
+          [
+            8,
+            8,
+            1
+          ],
+          [
+            16,
+            8,
+            1
+          ],
+          [
+            0,
+            1,
+            1
+          ]
+        ],
+        "samples": 30,
+        "replay": "matched",
+        "selected_by": "Bluetooth",
+        "access": {
+          "efi": "0000000000000000",
+          "detail": 129,
+          "operation": "PLUG CALLBACK",
+          "owner": "NEW MOUSE"
+        },
+        "timing": {
+          "ticks_per_ms": 2689316,
+          "feed_ticks": 1971930,
+          "max_feed_ticks": 516370,
+          "min_delivery_ticks": 299412176,
+          "max_advance_ticks": 684730,
+          "mean_feed_us": 24.442,
+          "max_feed_us": 192.008,
+          "min_delivery_us": 111333.951,
+          "max_advance_us": 254.611
+        },
+        "map_card": 2,
+        "map": {
+          "reports": 5,
+          "frames": 8,
+          "max_batch": 1,
+          "exit": "none"
+        },
+        "keyboard_counted": false
+      },
+      "dropped_read": false,
+      "dropped_map_read": false,
+      "observer_connections": 1,
+      "returned_without_reset": true,
+      "trial_consumed": true,
+      "usb_write_bytes": 83456,
+      "internal_read_bytes": 111616,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "patch_bytes": 80613
+    }
+  ]
+}

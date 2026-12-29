@@ -274,7 +274,7 @@ def controls(vm, dest):
 
 def fallback(vm, case):
     vm.press("d")
-    status = "File check failed" if case == "damaged" else "Not installed"
+    status = "Not installed" if case == "absent" else "File check failed"
     wait(vm.capture, lambda s: s.says(268, 97, status, CYAN, 2), "driver status")
     wait(
         vm.capture, lambda s: s.says(268, 162, "Not installed", DIM, 2), "native status"
@@ -284,18 +284,35 @@ def fallback(vm, case):
     return {"driver": status, "native": "absent", "edit": "ok"}
 
 
-def rehearse(files, accel, dest=None, *, short=False):
+def previous_control(root):
+    """Check the old build against the published control before mixing files."""
+    record = Path(__file__).parents[1] / "results/input-radio/v0.13.14/portable.json"
+    expected = json.loads(record.read_text())["manifest"]
+    files, _, _, actual = build.distribution(root, version=expected["version"])
+    require(actual == expected, "Expected the archived v0.13.14-lab control")
+    return files, actual
+
+
+def rehearse(files, accel, dest=None, *, short=False, previous=None):
     runs = []
     disk = build.media(files)
-    for case in (
-        ["usb"]
-        if short
-        else ["usb", "synthetic-pad", "controls", "absent", "damaged", "monitor"]
-    ):
+    cases = ["usb", "synthetic-pad", "controls", "absent", "damaged", "monitor"]
+    if previous:
+        cases = ["old-module", "old-workspace"]
+    elif short:
+        cases = ["usb"]
+    for case in cases:
         print(accel, case, flush=True)
         pad = case == "synthetic-pad"
         image = fixture.image(files) if pad else disk
-        optional = case in ("absent", "damaged")
+        version = build.VERSION
+        optional = case in ("absent", "damaged", "old-module", "old-workspace")
+        if previous:
+            old, manifest = previous
+            name = portable.MOUSE if case == "old-module" else x86_media.PATH
+            if name == x86_media.PATH:
+                version = manifest["version"]
+            image = build.media({**files, name: old[name]})
         if case == "absent":
             image = x86_media.build(files[x86_media.PATH])
         if case == "damaged":
@@ -314,7 +331,7 @@ def rehearse(files, accel, dest=None, *, short=False):
                 if optional:
                     wait(
                         vm.capture,
-                        lambda s: s.home(build.VERSION),
+                        lambda s, version=version: s.home(version),
                         "map without lab",
                         35,
                     )
@@ -358,8 +375,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--accel", choices=("kvm", "tcg", "both"), default="both")
-    ap.add_argument(
+    source = ap.add_mutually_exclusive_group()
+    source.add_argument(
         "--readback", type=Path, help="Compare the mounted study volume before replay"
+    )
+    source.add_argument(
+        "--mix-with",
+        type=Path,
+        help="Test mismatched files against the v0.13.14-lab source tree",
     )
     args = ap.parse_args()
     files, _, _, manifest = build.distribution()
@@ -373,12 +396,16 @@ def main():
         "manifest": manifest,
         "runs": {},
     }
+    previous = previous_control(args.mix_with) if args.mix_with else None
+    if previous:
+        results["previous"] = previous[1]
     for accel in ("kvm", "tcg") if args.accel == "both" else [args.accel]:
         results["runs"][accel] = rehearse(
             files,
             accel,
             args.output if not results["runs"] else None,
             short=bool(args.readback),
+            previous=previous,
         )
     (args.output / "checks.json").write_text(json.dumps(results, indent=2) + "\n")
 

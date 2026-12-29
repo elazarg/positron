@@ -1,6 +1,6 @@
 # Watch the input trial over Bluetooth
 
-Input Lab v0.13.14 has two stand-alone configurations. The [control](../input_lab/README.md)
+Input Lab v0.13.15 has two stand-alone configurations. The [control](../input_lab/README.md)
 runs from two files with no radio software. The **assisted** stick adds
 an EFI parent and a private observer key. Its parent starts the entire
 control application from memory. Both configurations use the same
@@ -8,7 +8,9 @@ control application from memory. Both configurations use the same
 knows two Intel radio products. Only the control is suitable for a
 claim about the whole boot having no device-specific support.
 
-[The guest comparison](../results/INPUT-RADIO.md) includes a cold radio,
+[The panel comparison](../results/INPUT-LAB.md#the-panel-renders-the-trace)
+checked the current frame interface under KVM and TCG.
+[The earlier guest comparison](../results/INPUT-RADIO.md) includes a cold radio,
 a warm radio, a local stop, loss of the radio, failed starts and a faster
 input sequence. The [physical run](../results/INPUT-RADIO.md#on-the-predator)
 also used the ThinkPad to select sources and advance a cue.

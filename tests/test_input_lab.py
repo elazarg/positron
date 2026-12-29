@@ -9,6 +9,7 @@ import zipfile
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
+from uuid import UUID
 
 from bench.input_lab import build, volume
 from bench.portable_boot.guest import WRITES
@@ -71,6 +72,16 @@ class Native(unittest.TestCase):
 
 
 class Kit(unittest.TestCase):
+    def test_display_renderer_is_charged_to_the_panel(self):
+        host, module = build.image_sources()
+        optical = "bench/input_lab/optical.c"
+        self.assertIn(optical, module)
+        self.assertNotIn(optical, host)
+        old_host, old_module = build.image_sources("v0.13.13-lab")
+        self.assertEqual(set(host + module), set(old_host + old_module))
+        self.assertNotIn(optical, old_module)
+        self.assertEqual(old_host[-2:], (optical, "bench/input_lab/observer.c"))
+
     def test_snapshot_has_no_other_sources_or_examples(self):
         files = build.snapshot()
         self.assertEqual(len(files), len(build.INPUTS))
@@ -131,6 +142,13 @@ class Kit(unittest.TestCase):
         self.assertEqual(record["pins"]["mouse"], build.digest(files[portable.MOUSE]))
         self.assertIn(bytes.fromhex(record["pins"]["mouse"]), files[x86_media.PATH])
         self.assertNotIn(b"NATIVE  DRV", image)
+        # The earlier observer wrote a whole QR grid to the second callback's
+        # output. Both sides must use a distinct identifier for a frame.
+        for binary in files.values():
+            self.assertIn(UUID("97b384bc-e7bb-4efb-81f8-ddf5796739eb").bytes_le, binary)
+            self.assertNotIn(
+                UUID("7a70802c-2a4c-4e55-92c4-197b511d738f").bytes_le, binary
+            )
         for k in ("workspace", "lab", "provider"):
             self.assertLessEqual(record["lines"][k], kloc.BUDGETS["stage1"])
         with self.assertRaises(ValueError):

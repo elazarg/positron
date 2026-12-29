@@ -1,6 +1,6 @@
 /* Fixed QR Model 2, version 5-L, byte mode, mask 0. The placement
  * routine follows gate/x86/ble/qr.c. No pairing data or radio code. */
-#include "monitor.h"
+#include "input.h"
 
 static u8 multiply(u32 a, u32 b) {
     u32 v = 0;

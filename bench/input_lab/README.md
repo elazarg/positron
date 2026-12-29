@@ -6,15 +6,21 @@ is the built-in pad on the Predator. The [first physical attempts](../results/IN
 stopped before raw reports reached the learner. **v0.13.8-lab** added a
 [monitor](MONITOR.md) to distinguish an unavailable source from a wrong
 assignment. The [ordinary portable build](../../worlds/portable/README.md)
-stays at v0.13.6.
+is separate from the study.
 
-**v0.13.14-lab** is the two-file control for the
+**v0.13.15-lab** is the two-file control for the
 [Bluetooth experiment](../input_radio/README.md). A separate parent
 application supplies the optional radio. These instructions describe
 the control. The [assisted physical trials](../results/INPUT-RADIO.md#on-the-predator)
 identified two access failures and five silent trials. The new
 [mouse handoff](#borrow-a-usb-mouse) tests one way to get past a
 refused open. The screenshot below shows the earlier menu.
+
+The [new panel](../results/INPUT-LAB.md#the-panel-renders-the-trace)
+accepts trace frames from the workspace and draws its own QR codes.
+Keep the application and `MOUSE.DRV` from the same ZIP together.
+The private interface changed. The recorded frame format stayed the
+same. This revision has been tested in QEMU only.
 
 The [development stick](../dev_cycle/README.md) runs the same input
 module in a one-use trial. It has separate dashboard and radio support.
@@ -25,7 +31,7 @@ guide for startup, return, recovery and restoration.
 
 Leave external pointing devices unplugged. Choose the UEFI stick in
 the one-time boot menu (**F12** on the lab laptops). Leave the stick in.
-Look for **INPUT LAB / V0.13.14-LAB**. A regular map without the lab means
+Look for **INPUT LAB / V0.13.15-LAB**. A regular map without the lab means
 the experiment did not start. Open **D** to check the module status. The
 lab needs a keyboard and a working graphics service. It has no pairing,
 network or automatic handoff to a laptop dashboard.
@@ -185,10 +191,26 @@ python3 -m bench.input_lab.run --output build/input-guest
 The [builder](build.py) puts the two-file ZIP, manifest and guest image
 under `build/x86/input-lab/`. Use the two files from the ZIP together
 on a spare empty FAT32 volume. The module has the standard name
-`EFI/BOOT/MOUSE.DRV`. The ordinary v0.13.6 mouse driver cannot substitute
+`EFI/BOOT/MOUSE.DRV`. The ordinary portable mouse driver cannot substitute
 for it. The [emulated touchpad](fixture.c) and
 [restartable driver](fixture_mouse.c) are confined to disposable
 guest images. Never copy those test images onto the stick.
+
+### Check a mixed pair
+
+Use the pinned toolchain and Clang 21. The harness checks the complete
+v0.13.14-lab manifest before trying the previous driver with the new
+workspace and the new driver with the previous workspace on disposable
+guest disks. Each should show **File check failed** under Drivers and
+still accept `ok` in the scratchpad.
+
+```sh
+tmp=$(mktemp -d)
+mkdir "$tmp/old"
+git archive 077cebf5 | tar -x -C "$tmp/old"
+python3 -m bench.input_lab.run --mix-with "$tmp/old" --output "$tmp/mixed"
+python3 -m unittest tests.test_input_radio.PanelEvidence
+```
 
 ## Switch a paired lab stick
 
