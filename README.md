@@ -161,6 +161,12 @@ passed 12 guest boots.
 
 ## Workspace and operator experiments
 
+What does **verified** mean when a draft has changed? The
+[control language study](bench/control_language/README.md) follows
+one decision from the owner's evidence to a worker's description.
+Run `python3 -m bench.control_language --show publication/issue`
+to see one fact change the next step. This example needs no model.
+
 **Keep when ready** lets the [native editor](worlds/native/README.md#keep-when-ready)
 and the [browser tab](worlds/tab/README.md#keep-when-ready) hold one
 request while an attached store is unavailable.

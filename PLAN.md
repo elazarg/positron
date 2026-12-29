@@ -159,6 +159,13 @@ editor and Linux service must stay up. The [Bluetooth study](bench/keep_radio/RE
 exercises this check through the EFI driver in a guest. The paired
 machines still need a physical run.
 
+The [control language trial](bench/control_language/README.md) asks
+which distinctions a replacement worker must retain. Test 19 pairs
+against existing decisions. Compare program names, explicit roles
+and numbered fields with identical evidence. Measure the cost of
+reusing only a fixed glossary and check whether earlier observations
+influence later decisions. Keep this offline and advisory.
+
 ### How the pieces fit
 
 | Part | Responsibility |

@@ -78,8 +78,8 @@ def dependencies(executable):
 
 
 @contextlib.contextmanager
-def sandbox():
-    """Pin all mounted file descriptors. No host directory is exposed."""
+def pinned(executable):
+    """Pin the CPU runner, libraries and weights. Expose no host directory."""
     cmd = [
         BWRAP,
         "--unshare-all",
@@ -98,7 +98,7 @@ def sandbox():
         "--chdir",
         "/tmp",
     ]
-    inputs = {"/qwen.gguf": WEIGHTS, **dependencies(ENGINE.resolve(strict=True))}
+    inputs = {"/qwen.gguf": WEIGHTS, **dependencies(executable.resolve(strict=True))}
     signatures = {}
     fds = {}
     with contextlib.ExitStack() as stack:
@@ -111,19 +111,31 @@ def sandbox():
         if signatures["/qwen.gguf"] != SHA256:
             raise ValueError("wrong Qwen GGUF digest")
 
-        def run(prompt, grammar):
+        def run(options, *, data=None, timeout=TIMEOUT_S):
             if any(os.fstat(fd).st_ctime_ns != stamp for fd, stamp in fds.items()):
                 raise ValueError("pinned model or runtime changed")
             return subprocess.run(
-                [*cmd, "/bin/infer", *OPTIONS, "--grammar", grammar, "-p", prompt],
+                [*cmd, "/bin/infer", *options],
                 pass_fds=tuple(fds),
                 env={},
                 cwd="/",
-                stdin=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL if data is None else None,
+                input=data,
                 capture_output=True,
-                timeout=TIMEOUT_S,
+                timeout=timeout,
                 check=True,
             )
+
+        yield run, signatures
+
+
+@contextlib.contextmanager
+def sandbox():
+    """One isolated process per E3 turn, with the original fixed options."""
+    with pinned(ENGINE) as (execute, signatures):
+
+        def run(prompt, grammar):
+            return execute([*OPTIONS, "--grammar", grammar, "-p", prompt])
 
         yield run, signatures
 

@@ -1512,8 +1512,8 @@ offer. Within a boot, current and historical worker numbers refer to
 the editor's generation. A copy job may replace its own route without
 changing that identity. Explicit user confirmation binds the snapshot.
 A check after a lost reply precedes any other publication.
-The opt-in Linux recovery
-record preserves the selected draft and outstanding slot. Restart
+The opt-in Linux recovery record preserves the selected draft and
+outstanding slot. Restart
 creates a fresh identity and observations. Conversation and later edits
 are volatile. Predator storage has an explicit constraint. Offer RAM,
 an authorized remote store or a dedicated removable store. Never probe
@@ -2466,6 +2466,32 @@ three cases, the operator can keep it while the reason remains unknown.
 Sending the draft still requires permission. A prediction of the user's
 response supplies no such permission. The trial above models firmware
 only, with deterministic replies. It makes no test of human behavior.
+
+### 5.16 A language for control decisions
+
+The operator uses several languages. The port names commands and
+events. A history contract names duties and grants. A worker can name
+an operation by what it requires and what it predicts. Their common
+problem is how to let another decision maker understand a machine
+from a partial observation.
+
+Give a claim a subject, an observer and a scope. Keep the operation
+proposed, permission to issue it, the attempt, the predicted effect
+and the observed effect distinct. For example, a worker can know
+that the editor issued a write while publication is unknown. The
+folder may already know more. A later comparison can verify the
+confirmed copy while the live draft still needs a separate decision.
+An update to one claim need not invalidate all of them.
+
+The [vocabulary study](bench/control_language/README.md) tests a
+shorter description by looking for two histories that become
+indistinguishable yet require different actions. Conversely, if an
+observer has identical evidence in two possible worlds, a change in
+the description must have a source. A simulator may expose which world
+it selected to the evaluator while withholding that fact from the
+worker. A useful term helps a reader make these distinctions. Its
+meaning still comes from the native observations and the owner that
+checks the action.
 
 ---
 

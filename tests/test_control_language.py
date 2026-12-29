@@ -1,0 +1,159 @@
+"""The owner sets the decision. Presentation cannot supply it or exercise authority."""
+
+import json
+import tempfile
+import unittest
+from collections import Counter
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from bench.control_language import cases, measure, prompt, score
+
+
+class Language(unittest.TestCase):
+    def test_contrasts(self):
+        pairs = cases.cases()
+        self.assertEqual(
+            Counter(pair.task.name for pair in pairs),
+            {
+                "publication": 1,
+                "suggestion": 4,
+                "restart": 4,
+                "control": 6,
+                "authority": 4,
+            },
+        )
+        for pair in pairs:
+            # Omit the role under test. Two opposite decisions now have
+            # exactly the same record, regardless of how the keys are named.
+            changed = pair.changed()
+            show = [
+                tuple(
+                    v
+                    for field, v in zip(pair.task.fields, item.values, strict=True)
+                    if field[1] != changed
+                )
+                for item in (pair.positive, pair.negative)
+            ]
+            self.assertEqual(show[0], show[1])
+        pair = pairs[0]
+        with self.assertRaises(ValueError):
+            replace(pair, negative=pair.positive).changed()
+        with self.assertRaises(ValueError):
+            replace(pair, negative=replace(pair.positive, proceed=False)).changed()
+
+    def test_hidden_store_is_not_an_input(self):
+        outcomes = ("missing", "verified", "conflict")
+        hidden = [cases.publication(o) for o in outcomes]
+        self.assertEqual([status for _, status in hidden], list(outcomes))
+        self.assertEqual(len({d for d, _ in hidden}), 1)
+        self.assertFalse(hidden[0][0].proceed)
+
+    def test_only_field_names_change(self):
+        for pair in cases.cases():
+            for decision in (pair.positive, pair.negative):
+                for reverse in (False, True):
+                    questions = [
+                        prompt.Question(pair, decision, reverse, False, names)
+                        for names in prompt.NAMES
+                    ]
+                    texts = [q.prompt() for q in questions]
+                    self.assertEqual(len({p for p, _ in texts}), 1)
+                    payloads = [
+                        [line.split(" = ")[-1] for line in record.splitlines()]
+                        for _, record in texts
+                    ]
+                    self.assertEqual(payloads[0], payloads[1])
+                    self.assertEqual(payloads[0], payloads[2])
+                    for q in questions:
+                        first, last = q.prompt()
+                        self.assertNotIn(q.identifier, first + last)
+                        self.assertEqual(
+                            q.line("whole")[1:-1].replace("\r", "\n"),
+                            first + "\t" + last,
+                        )
+                        self.assertTrue(q.proceed((2, 1)))
+                        self.assertFalse(
+                            replace(q, actions_reversed=True).proceed((2, 1))
+                        )
+                        self.assertFalse(q.proceed((1, 1)))
+
+    def test_reversed_schedule_and_constant_letter_bias(self):
+        groups = list(prompt.blocks())
+        self.assertEqual(groups[:10], [g[::-1] for g in groups[:9:-1]])
+        counts = Counter(q.digest() for g in groups for _, q in g)
+        self.assertEqual(len(counts), 456)
+        self.assertEqual(set(counts.values()), {6})
+        report = score.score(
+            (mode, q, {"scores": [2, 1], "tokens": 100, "us": 200})
+            for group in groups
+            for mode, q in group
+        )
+        for methods in report["decisions"].values():
+            for row in methods.values():
+                self.assertEqual((row["correct"], row["total"]), (76, 152))
+                self.assertEqual(
+                    (row["unsupported"], row["unnecessary_holds"]), (38, 38)
+                )
+                self.assertEqual(row["robust"], [])
+
+    def test_run_block_and_replay_reject_invalid_evidence(self):
+        blocks = prompt.blocks()
+        group = next(blocks) + next(blocks)
+        raw = ["ready 1 42", "1 0 2 10 4 0 42"]
+        prior = None
+        for mode, q in group:
+            reused = 5 if mode == prior == "reuse" else 0
+            a = int(q.decision.proceed != q.actions_reversed)
+            raw.append(f"{a} {1 - a} 2 20 5 {reused} 42")
+            prior = mode
+
+        def execute(options, data, timeout):
+            self.assertEqual(data.count(b"\n"), 1 + len(group))
+            return SimpleNamespace(stdout="\n".join(raw).encode())
+
+        start, rows = measure.run_block(execute, group)
+        start["elapsed_us"] = 1000
+        report = {
+            "archive": measure.ENGINE,
+            "mounts": {"/qwen.gguf": measure.local.SHA256},
+            "threads": 4,
+            "model": measure.local.MODEL,
+            "blocks": [start],
+        }
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(score, "blocks", return_value=[group]),
+        ):
+            path = Path(tmp)
+            answers = path / "answers.jsonl"
+
+            def replay():
+                answers.write_text(
+                    "".join(
+                        json.dumps(
+                            dict(case=q.identifier, prompt=q.digest(), mode=m, **row)
+                        )
+                        + "\n"
+                        for (m, q), row in zip(group, rows, strict=True)
+                    )
+                )
+                report["answers"] = measure.digest(answers)
+                (path / "run.json").write_text(json.dumps(report))
+                return score.replay(path)
+
+            self.assertEqual(
+                replay()["decisions"]["split"]["role"]["robust"], ["publication/issue"]
+            )
+            rows[-1]["reused"] = 6
+            with self.assertRaisesRegex(ValueError, "Invalid reuse"):
+                replay()
+            rows[-1]["reused"] = 5
+            rows[-1]["scores"] = [float("nan"), 0]
+            with self.assertRaisesRegex(ValueError, "Invalid scores"):
+                replay()
+        raw.pop()
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            measure.run_block(execute, group)
