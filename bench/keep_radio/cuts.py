@@ -1,0 +1,158 @@
+"""Disconnect on either side of every application exchange for one short note."""
+
+import asyncio
+import ctypes
+import json
+import subprocess
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from bench.input_lab.wire import FRAME, check
+from bench.operator.note_folder import ObservedFolder
+from bench.portable_keep.service import Service
+from tools import portable
+
+from .protocol import COMMAND, PUSH, REVISION, Connection
+
+HERE = Path(__file__).parent
+
+
+def compile_editor(work):
+    lib = work / "mailbox.so"
+    subprocess.run(
+        [
+            "cc",
+            "-std=c11",
+            "-O1",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-shared",
+            "-fPIC",
+            "-Wl,-Bsymbolic",  # keep.c owns accept, including in a process with sockets.
+            "-I",
+            portable.CORE,
+            "-I",
+            portable.ADAPTER,
+            HERE / "fixture.c",
+            HERE / "mailbox.c",
+            portable.CORE / "keep.c",
+            "-o",
+            lib,
+        ],
+        check=True,
+    )
+    efi = ctypes.CDLL(str(lib))
+    efi.start_editor.restype = None
+    efi.connection.restype = None
+    efi.packet.restype = None
+    efi.packet.argtypes = [
+        ctypes.c_uint,
+        ctypes.c_uint,
+        ctypes.c_char_p,
+        ctypes.c_void_p,
+    ]
+    efi.press.argtypes = [ctypes.c_uint, ctypes.c_char_p, ctypes.c_uint]
+    return efi
+
+
+class Cut(Exception):
+    pass
+
+
+class Local:
+    """Drop one whole application command or its reply. No HCI or auth here."""
+
+    def __init__(self, efi, cut=None):
+        self.efi, self.cut = efi, cut
+        self.wire = []
+        self.disclosures = 0
+        efi.start_editor()
+
+    async def exchange(self, op, data, validate):
+        check(op == REVISION, "Unexpected operation")
+        turn, pos, block = COMMAND.unpack(data)
+        kind = "poll" if not turn else "reply" if pos >= PUSH else "pull"
+        self.wire.append([turn, kind, pos % PUSH if turn else 0])
+        if self.cut == (len(self.wire), "before"):
+            raise Cut
+        out = ctypes.create_string_buffer(FRAME)
+        self.efi.packet(turn, pos, block, out)
+        page = validate(out.raw)
+        if page.offset == 0 and page.data.startswith(b"W"):
+            self.disclosures += 1
+        if self.cut == (len(self.wire), "after"):
+            raise Cut
+        return page
+
+
+async def one(efi, cut=None):
+    monitor = Local(efi, cut)
+    link = Connection(monitor)
+    confirmed = dropped = False
+    with TemporaryDirectory() as tmp, closing(ObservedFolder(Path(tmp))) as folder:
+        service = Service(folder)
+        for _ in range(12):
+            try:
+                row = await link.serve(service)
+            except Cut:
+                check(not dropped, "Second interruption")
+                efi.connection(0)
+                efi.connection(1)
+                dropped = True
+                continue
+            if row.length:
+                continue
+            if row.state == "idle" and not confirmed:
+                check(
+                    efi.press(12, b"", 0) and efi.press(13, b"sun", 3),
+                    "Local confirmation",
+                )
+                confirmed = True
+                continue
+            break
+        else:
+            raise AssertionError("Unbounded recovery")
+        saved = list(folder.path.iterdir())
+        check(confirmed and bool(cut) == dropped, "Missing intervention")
+        check(
+            monitor.disclosures <= 1 and len(folder.puts) <= monitor.disclosures,
+            "Repeated dispatch or publication",
+        )
+        check(
+            (
+                row.state == "verified"
+                and folder.puts == [1]
+                and folder.reads
+                and len(saved) == 1
+                and saved[0].read_bytes() == b"sun"
+            )
+            or (
+                row.state == "uncertain" and not (saved or folder.puts or folder.reads)
+            ),
+            "Wrong final outcome",
+        )
+        return {
+            "cut": cut,
+            "handed_to_link": monitor.disclosures,
+            "puts": len(folder.puts),
+            "reads": len(folder.reads),
+            "final": row.state,
+        }, monitor.wire
+
+
+async def sweep(efi):
+    baseline, wire = await one(efi)
+    trials = []
+    for index in range(1, len(wire) + 1):
+        for side in ("before", "after"):
+            row, seen = await one(efi, (index, side))
+            check(wire[:index] == seen[:index], "Run diverged before intervention")
+            trials.append(row)
+    return {"baseline": baseline, "exchanges": wire, "cuts": trials}
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory() as tmp:
+        print(json.dumps(asyncio.run(sweep(compile_editor(Path(tmp)))), indent=2))

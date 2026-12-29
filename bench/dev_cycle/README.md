@@ -16,6 +16,10 @@ from the trial starts B in the same boot. A full reboot after consumption
 also selects B. The trial never becomes the confirmed version. Its bytes
 can remain in the reusable window until overwritten.
 
+The [copy study](../keep_radio/README.md) uses the same one-use slot
+for a separate keyboard workspace. It has its own start and folder
+commands. Only the Predator keyboard can leave that editor.
+
 This is the [paired development profile](../results/INPUT-RADIO.md#development-cycle).
 The [two-file control](../input_lab/README.md) remains the right experiment
 when the entire boot must exclude laptop-specific code. Both execute the

@@ -1,0 +1,377 @@
+"""Run the EFI mailbox against the actual folder protocol without a radio."""
+
+import asyncio
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock, patch
+
+from bench.input_lab.wire import FRAME
+from bench.keep_radio import build, controller, cuts, protocol, trial
+from bench.keep_radio.protocol import BLOCK, PAGE, PUSH, Connection
+from bench.operator.note_folder import ObservedFolder
+from bench.portable_keep.service import HEADER, MAX_TEXT, Frame, Service
+from tools import build_x86, kloc, portable
+
+
+class Profile(unittest.TestCase):
+    @unittest.skipUnless(
+        shutil.which(build_x86.compiler()) and shutil.which(build_x86.linker()[0]),
+        "EFI toolchain",
+    )
+    def test_signed_slot_only(self):
+        image, meta = build.bundle()
+        self.assertTrue(image and not len(image) % 512)
+        for name in ("workspace", "trial"):
+            self.assertLessEqual(meta[name]["lines"], kloc.BUDGETS["stage1"])
+        files = meta["workspace"]["inputs"]
+        self.assertIn("worlds/portable/keep.c", files)
+        self.assertFalse(
+            {Path(p).name for p in files} & {"media.c", "discover.c", "main.c"}
+        )
+        self.assertNotIn("bench/keep_radio/transport.c", build.cycle.PARENT)
+        self.assertFalse(any("keep_radio" in f for f in portable.inputs()))
+
+    def test_identification_precedes_any_folder_poll(self):
+        async def exercise():
+            link = AsyncMock()
+            with (
+                patch.object(protocol.Monitor, "open", return_value=link),
+                patch.object(
+                    protocol.protocol,
+                    "identify",
+                    side_effect=ValueError("Unexpected trial"),
+                ) as identify,
+            ):
+                with self.assertRaisesRegex(ValueError, "Unexpected trial"):
+                    await Connection.open(Mock(), bytes(16), bytes(512))
+                identify.assert_awaited_once_with(
+                    link, protocol.controller.expected(bytes(512))
+                )
+                link.exchange.assert_not_awaited()
+
+        asyncio.run(exercise())
+
+    def test_consumption_is_limited_to_one_header_and_its_fat_dates(self):
+        with patch.object(trial.x86_media, "ROOT_LBA", 0):
+            raw = bytearray(4096)
+            raw[64:75] = b"POSBOOT UPD"
+            raw[1024:1536] = b"x" * 512
+            opened = bytearray(raw)
+            opened[1024:1536] = bytes(512)
+            self.assertFalse(trial.consumed(raw, opened, 512))
+            opened[82:84] = b"xx"
+            opened[86:90] = b"xxxx"
+            self.assertTrue(trial.consumed(raw, opened, 512))
+            for index in (20, 64, 81, 84, 85, 90, 1023, 1024, 1535, 1536, 4095):
+                changed = opened.copy()
+                changed[index] ^= 1
+                with self.assertRaisesRegex(ValueError, "Unexpected USB"):
+                    trial.consumed(raw, changed, 512)
+
+    def test_short_invalid_and_unexpected_pages(self):
+        def page(turn=1, length=15, offset=protocol.NONE, received=0, state=0, flags=0):
+            return protocol.STATUS.pack(
+                b"KRP1", turn, length, offset, received, state, flags
+            ).ljust(FRAME, b"\0")
+
+        for raw in (
+            page()[:-1],
+            page() + b"x",
+            page()[:-1] + b"x",
+            page(turn=0),
+            page(length=14),
+            page(length=4112),
+            page(offset=1),
+            page(offset=PAGE),
+            page(received=1),
+            page(received=4112),
+            page(state=8),
+            page(flags=4),
+        ):
+            with self.assertRaises(ValueError):
+                protocol.Page.parse(raw)
+
+
+@unittest.skipUnless(shutil.which("cc"), "C compiler")
+class Mailbox(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        directory = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(directory.cleanup)
+        cls.efi = cuts.compile_editor(Path(directory.name))
+
+    def setUp(self):
+        self.link = Connection(cuts.Local(self.efi))
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.folder = ObservedFolder(Path(directory.name))
+        self.addCleanup(self.folder.close)
+        self.service = Service(self.folder)
+        self.binding = self.service.binding
+
+    def key(self, scan, draft=b""):
+        return self.efi.press(scan, draft, len(draft))
+
+    def reconnect(self):
+        self.efi.connection(0)
+        self.efi.connection(1)
+
+    async def confirm(self, data=b"sun"):
+        self.assertFalse(self.key(12))
+        self.assertFalse(self.key(13, data))
+        self.assertEqual((await self.link.serve(self.service)).state, "idle")
+        self.assertTrue(self.key(12))
+        self.assertFalse(self.key(13))
+        self.assertFalse((await self.link.poll()).length)
+        self.assertTrue(self.key(13, data))
+        self.assertFalse(self.key(13, b"sunrise"))
+        self.assertEqual((await self.link.serve(self.service)).state, "sent")
+
+    async def test_interruption_on_either_side_of_each_exchange(self):
+        sweep = await cuts.sweep(self.efi)
+        self.assertEqual(len(sweep["cuts"]), 26)
+        self.assertEqual(sweep["baseline"]["final"], "verified")
+        self.assertTrue(
+            all(row["puts"] <= row["handed_to_link"] <= 1 for row in sweep["cuts"])
+        )
+
+    async def test_controller_reauthenticates_without_repeating_publication(self):
+        radio = AsyncMock()
+        events = []
+
+        def notify(message):
+            events.append(message)
+            if message == "idle":
+                self.key(12)
+                self.key(13, b"sun")
+            elif message == "Offline after publication":
+                self.reconnect()
+
+        with (
+            patch.object(Connection, "open", return_value=self.link) as identify,
+            patch.object(controller.asyncio, "sleep", new=AsyncMock()),
+        ):
+            result = await controller.follow(
+                radio,
+                bytes(16),
+                bytes(512),
+                self.service,
+                offline=60,
+                reconnects=0,
+                notify=notify,
+            )
+        self.assertEqual(result, "verified")
+        self.assertEqual(
+            (
+                identify.await_count,
+                radio.reconnect.await_count,
+                radio.close.await_count,
+            ),
+            (2, 2, 2),
+        )
+        self.assertEqual((self.folder.puts, self.folder.reads), ([1], [1]))
+        self.assertEqual(events.count("Offline after publication"), 1)
+
+    async def test_another_controller_cannot_claim_an_old_verification(self):
+        await self.confirm()
+        await self.link.serve(self.service)
+        await self.link.serve(self.service)
+        self.reconnect()
+        radio = AsyncMock()
+        with (
+            patch.object(Connection, "open", return_value=self.link),
+            self.assertRaisesRegex(ValueError, "No matching check"),
+        ):
+            await controller.follow(
+                radio, bytes(16), bytes(512), Service(self.folder), notify=Mock()
+            )
+        radio.close.assert_awaited_once()
+
+    async def test_the_physical_study_declines_other_text(self):
+        await self.confirm(b"test")
+        with (
+            patch.object(Connection, "open", return_value=self.link),
+            self.assertRaisesRegex(ValueError, "test word"),
+        ):
+            await controller.follow(
+                AsyncMock(), bytes(16), bytes(512), self.service, notify=Mock()
+            )
+        self.assertFalse(self.folder.puts)
+
+    async def test_occupied_folder_after_confirmation_blocks_dispatch(self):
+        await self.link.serve(self.service)
+        self.key(12)
+        self.key(13, b"sun")
+        (self.folder.path / "other").touch()
+        blocked = await self.link.serve(self.service)
+        self.assertEqual(blocked.state, "different")
+        self.assertFalse(blocked.length or self.folder.puts)
+
+    async def test_maximum_transfer_checks_every_byte(self):
+        data = b"0123456789abcdef" * 256
+        await self.confirm(data)
+        self.assertTrue(self.key(14))
+        self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertEqual((await self.link.serve(self.service)).state, "verified")
+        self.reconnect()
+        self.key(15)
+        self.assertFalse((await self.link.poll()).length)
+        self.assertEqual(self.folder.puts, [1])
+        self.assertEqual(self.folder.read(1), data)
+
+    async def test_wrong_attachment_never_pulls_a_write_page(self):
+        await self.confirm()
+        row = await self.link.poll()
+        other = Service(self.folder)
+        self.assertNotEqual(other.binding, self.binding)
+        self.assertIsNone(await self.link.request(row, other))
+        refused = await self.link.serve(other)
+        self.assertTrue(refused.changed)
+        self.assertEqual(refused.state, "uncertain")
+        self.assertFalse(self.folder.puts)
+        self.reconnect()
+        self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertFalse(self.folder.puts)
+
+    async def test_query_can_resume_write_can_only_be_checked(self):
+        await self.link.serve(self.service)
+        self.key(12)
+        self.efi.connection(0)
+        self.assertTrue(self.key(13, b"sun"))
+        self.assertFalse((await self.link.poll()).length)
+        self.efi.connection(1)
+        stale = await self.link.poll()
+        await self.link.request(stale, self.service)
+        self.reconnect()
+        with self.assertRaises(ConnectionError):
+            await self.link.answer(stale, Frame(b"O", self.binding, 0), self.service)
+        current = await self.link.serve(self.service)
+        self.assertEqual(current.state, "sent")
+        self.assertEqual(
+            await self.link.request(current, self.service),
+            Frame(b"W", self.binding, data=b"sun"),
+        )
+        self.reconnect()
+        await self.link.serve(self.service)
+        check = await self.link.poll()
+        self.assertEqual(
+            await self.link.request(check, self.service),
+            Frame(b"R", self.binding, number=1),
+        )
+        self.assertFalse(self.folder.puts)
+
+    async def test_lost_receipt_and_partial_read_renew_the_check(self):
+        await self.confirm()
+        row = await self.link.poll()
+        request = await self.link.request(row, self.service)
+        self.assertEqual(self.service.reply(request), Frame(b"A", self.binding))
+        self.reconnect()
+        row = await self.link.serve(self.service)
+        read = await self.link.request(row, self.service)
+        data = self.service.reply(read).encode()
+        first = await self.link.page(row.turn, PUSH, data[:BLOCK])
+        self.assertEqual((first.state, first.received), ("reading", BLOCK))
+        self.reconnect()
+        check = await self.link.serve(self.service)
+        with self.assertRaises(ConnectionError):
+            await self.link.page(row.turn, PUSH + BLOCK, data[BLOCK:])
+        self.assertEqual(check, await self.link.poll())
+        self.assertEqual((await self.link.serve(self.service)).state, "verified")
+        self.assertEqual((self.folder.puts, self.folder.reads), ([1], [1, 1]))
+
+    async def test_changed_path_stops_a_partial_reply(self):
+        await self.confirm()
+        row = await self.link.serve(self.service)
+        data = self.service.reply(await self.link.request(row, self.service))
+        with (
+            patch.object(self.service, "current", side_effect=[True, False]),
+            self.assertRaisesRegex(ConnectionError, "Attachment changed"),
+        ):
+            await self.link.answer(row, data, self.service)
+        self.reconnect()
+        self.assertEqual((await self.link.poll()).state, "uncertain")
+        self.assertEqual(self.folder.puts, [1])
+
+    async def test_ambiguous_sync_still_needs_a_fresh_read(self):
+        await self.confirm()
+        self.folder._sync_directory = Mock(side_effect=OSError())
+        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertEqual((await self.link.serve(self.service)).state, "verified")
+        self.assertEqual((self.folder.puts, self.folder.reads), ([1], [1]))
+
+    async def test_wrong_identity_length_cursor_and_replayed_fragment(self):
+        await self.confirm()
+        await self.link.serve(self.service)
+        for fault in (
+            "attachment",
+            "number",
+            "revision",
+            "slot",
+            "length",
+            "prefix",
+            "padding",
+            "gap",
+            "receipt",
+        ):
+            with self.subTest(fault=fault):
+                row = await self.link.poll()
+                read = await self.link.request(row, self.service)
+                encoded = bytearray(self.service.reply(read).encode())
+                if fault in ("attachment", "number", "revision", "slot", "receipt"):
+                    encoded[
+                        {
+                            "attachment": 7,
+                            "number": 5,
+                            "revision": 2,
+                            "slot": 1,
+                            "receipt": 0,
+                        }[fault]
+                    ] ^= 1
+                if fault == "length":
+                    encoded[3:5] = (MAX_TEXT + 1).to_bytes(2, "little")
+                if fault == "padding":
+                    encoded.extend(b"x")
+                with self.assertRaises(ConnectionError):
+                    await self.link.page(row.turn, PUSH, encoded[:BLOCK])
+                    if fault == "prefix":
+                        await self.link.page(row.turn, PUSH, encoded[:BLOCK])
+                    else:
+                        await self.link.page(
+                            row.turn, PUSH + BLOCK + (fault == "gap"), encoded[BLOCK:]
+                        )
+                self.assertEqual((await self.link.poll()).state, "uncertain")
+                self.key(15)
+                self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertEqual((await self.link.serve(self.service)).state, "verified")
+        self.assertEqual(self.folder.puts, [1])
+
+    async def test_full_read_that_differs_at_the_last_byte(self):
+        await self.confirm(b"a" * MAX_TEXT)
+        row = await self.link.serve(self.service)
+        request = await self.link.request(row, self.service)
+        conflict = Frame(
+            b"D", self.binding, number=request.number, data=b"a" * (MAX_TEXT - 1) + b"b"
+        )
+        self.assertEqual(
+            (await self.link.answer(row, conflict, self.service)).state, "different"
+        )
+        self.reconnect()
+        self.assertFalse((await self.link.poll()).length)
+
+    async def test_no_publication_on_incomplete_uplink(self):
+        await self.confirm(b"x" * MAX_TEXT)
+        row = await self.link.poll()
+        name = self.binding.to_bytes(8, "little")
+        for pos in range(0, MAX_TEXT + HEADER.size - PAGE, PAGE):
+            page = await self.link.page(row.turn, pos, name)
+            self.assertEqual((page.state, len(page.data)), ("sent", PAGE))
+        self.reconnect()
+        with self.assertRaises(ConnectionError):
+            await self.link.page(row.turn, pos + PAGE, name)
+        self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertFalse(self.folder.puts)

@@ -28,15 +28,17 @@ discards that draft. The physical test must keep the workspace running.
    recovered the selected folder across socket changes and refused a
    replacement at the same name. The interactive command can publish
    one confirmed revision into an empty Linux folder.
-3. **Physical copy · next.** First check that typing survives a dropped link.
-   Try the [Bluetooth observer](bench/input_radio/README.md) as transport
-   for a separate revision service. It has no save operation today.
-   Use synthetic text on this unencrypted link. Carry the [folder
-   service](bench/portable_keep/service.py) over a separate message type.
-   Check attachment changes and interrupted messages on that link. Repeat step 2
+3. **Bluetooth transport · in rehearsal.** The [one-use editor](bench/keep_radio/README.md)
+   carries folder frames over a separate authenticated message type.
+   The guest can keep typing after a disconnect and the controller can
+   recheck the selected attachment. Check every interruption around
+   the first handoff of confirmed bytes. An unissued request should
+   survive loss of the connection. Once a write could have landed,
+   permit only fresh reads. Repeat the minute-long outage on KVM and TCG.
+4. **Physical copy · next.** Repeat the [paired procedure](bench/keep_radio/README.md#later-on-the-paired-laptops)
    with a temporary ThinkPad folder and reopen the copy from a second
-   process. Keep the Windows drive out of discovery, storage, checks
-   and recovery.
+   process. Use synthetic text on this unencrypted link. Keep the Windows
+   drive out of discovery, storage, checks and recovery.
 
 **Physical baseline.** The [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot)
 showed working menus and keyboard input. Touchpad tracking initially failed.

@@ -83,11 +83,19 @@ async def inspect(op, *, returned=False):
     return result
 
 
-async def start(op, current, image, report):
+async def start(
+    op,
+    current,
+    image,
+    report,
+    *,
+    title="Preparing input trial",
+    next_step="Wait for the input lab",
+):
     await check_dashboard(op)
     await physical.message(
         op,
-        "Preparing input trial",
+        title,
         "The wired mouse pauses briefly",
         "Keep the SanDisk connected",
     )
@@ -99,9 +107,7 @@ async def start(op, current, image, report):
             validate(state, current)
             report.update(service=job.meta, boot=state)
             report["receipt"] = await physical.publish(op, job, current, image, False)
-            await physical.restart(
-                op, job, report, 15, next_step="Wait for the input lab"
-            )
+            await physical.restart(op, job, report, 15, next_step=next_step)
     except Exception as error:
         if op.state is not None and not report.get("restart_acknowledged"):
             try:

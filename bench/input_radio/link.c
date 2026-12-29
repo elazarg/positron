@@ -21,6 +21,12 @@ static u64 random_word(void) {
 }
 
 void end_link(void) {
+#ifdef KEEP_RADIO
+    if (!local_only && fetch_frame) {
+        u8 unused[FRAME];
+        fetch_frame(0, ~0u, unused);
+    }
+#endif
     local_only = 1;
     att_reset();
     for (unsigned i = 0; i < sizeof(session); ++i) ((volatile u8 *)session)[i] = 0;
@@ -53,10 +59,19 @@ u32 exchange(const u8 *p, u32 n, u8 *reply) {
         return sizeof(challenge);
     }
     if (n < 23 || n > 60 || word(p + 5) || number(p) != sequence || sequence == ~0u) return 0;
+#ifdef KEEP_RADIO
+    /* A new connection must identify the running signed image first.
+     * Only the parent may send turn zero with a link lifecycle event. */
+    int known = sequence && p[4] == 0x84 && n == 47 && (number(p + 7) || number(p + 11) == 1);
+    if (!development || observer.development != 1 ||
+        (!known && (sequence || p[4] != 0x82 || n != 23)))
+        return 0;
+#else
     int known = p[4] == READ_FRAME ? n == 31 : p[4] == CONTROL && n == 39;
     if (!known && (!development || observer.development != 1 ||
                    !((p[4] == 0x82 && n == 23) || (p[4] == 0x83 && n == 60))))
         return 0;
+#endif
     u8 buf[1 + 5 + FRAME], tag[16];
     buf[0] = 'Q';
     copy(buf + 1, p, n - 16);
@@ -69,12 +84,17 @@ u32 exchange(const u8 *p, u32 n, u8 *reply) {
     put(reply, sequence);
     put(reply + 2, sequence >> 16);
     reply[4] = 0;
-    /* This is the state BEFORE a command. Only a subsequent authenticated
-     * observation can confirm a change. The lab validates every action. */
     if (known) {
+#ifdef KEEP_RADIO
+        copy(pending, p + 15, 16);
+        fetch_frame(number(p + 7), number(p + 11), reply + 5);
+#else
+        /* This is the state BEFORE a command. Only a subsequent authenticated
+         * observation can confirm a change. The lab validates every action. */
         if (p[4] == CONTROL && observer.development != 2) copy(pending, p + 7, 16);
         fetch_frame(p[4] == READ_FRAME ? number(p + 7) : 0, p[4] == READ_FRAME ? number(p + 11) : 0,
                     reply + 5);
+#endif
     }
     buf[0] = 'R';
     copy(buf + 1, reply, 5 + FRAME);

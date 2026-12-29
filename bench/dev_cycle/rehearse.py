@@ -79,6 +79,26 @@ def live_radio(radio):
         task.join(timeout=2)
 
 
+async def stage(op, key, confirmed, image, usb, start, original, selected_boot):
+    """Publish through the simulated dashboard and check both signed records."""
+    async with operator.maintenance(op, key, development=True) as job:
+        state = await job.status()
+        check(
+            (state["kind"], state["slot"], state["sequence"]) == (2, 1, 2),
+            "Wrong initial dashboard",
+        )
+        receipt = await job.publish(confirmed, image)
+        disk = usb.read_bytes()
+        staged = disk[start : start + slots.FILE_SIZE]
+        rehearse.verify_record(staged, confirmed, key, 2, 1, slots.KEEP)
+        rehearse.verify_record(staged, image, key, 3, 0, slots.TRIAL)
+        await job.select()
+        selected = selected_boot()
+        check(selected == (original | {"next": original["usb"]}), "Wrong BootNext")
+        await job.reboot()
+    return state, receipt, selected, disk
+
+
 async def cycle(
     key, accel, kit, confirmed, image, output, *, short, drop_read=False, drop_map=False
 ):
@@ -115,20 +135,10 @@ async def cycle(
         check(original["next"] is None, "BootNext occupied")
         stall.resets(radio.monitor)
         print(accel, "publish", flush=True)
-        async with operator.maintenance(op, key, development=True) as job:
-            state = await job.status()
-            check(
-                (state["kind"], state["slot"], state["sequence"]) == (2, 1, 2),
-                "Wrong initial dashboard",
-            )
-            receipt = await job.publish(confirmed, image)
-            staged = usb.read_bytes()[start : start + slots.FILE_SIZE]
-            rehearse.verify_record(staged, confirmed, key, 2, 1, slots.KEEP)
-            rehearse.verify_record(staged, image, key, 3, 0, slots.TRIAL)
-            await job.select()
-            selected = selected_boot()
-            check(selected == (original | {"next": original["usb"]}), "Wrong BootNext")
-            await job.reboot()
+        state, receipt, selected, disk = await stage(
+            op, key, confirmed, image, usb, start, original, selected_boot
+        )
+        staged = disk[start : start + slots.FILE_SIZE]
         print(accel, "restart", flush=True)
         with live_radio(radio):
             try:

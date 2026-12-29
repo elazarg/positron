@@ -2424,6 +2424,19 @@ with a new guest and obtains fresh evidence. This recovery depends on
 the editor and the folder service retaining the original request and
 the fact that the write was already issued.
 
+The [Bluetooth workspace](bench/keep_radio/README.md#what-crosses-the-link)
+separates the lifetime of the request from the lifetime of a connection.
+The editor holds the revision and the folder's attachment identity. The
+open Linux service remembers whether it spent its one publication attempt.
+A fresh connection can carry a new query for the same work. A different
+directory at the old name cannot supply the answer. Both ends discard
+partial messages and the editor numbers new reads across connections.
+This also gives the recovery rule a test. Cut each exchange before
+delivery and again before the reply reaches the controller. Count which
+cuts leave the request unresolved, which hand out bytes twice and which
+actually publish a file. Silence alone cannot distinguish a lost write
+from a lost receipt.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a
