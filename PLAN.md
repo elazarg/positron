@@ -134,8 +134,9 @@ distinguish the two slots. With a completion bit, three fixed probes
 matched the lowest immediate service cost on [all 128 modeled
 controllers](bench/results/READ-EFFECTS.md). On two longer histories
 every lost stream looked like a successful stream with fewer arrivals.
-Next test whether the resident can challenge its assumption about
-memory length before adopting a cheaper rule.
+The [next trial](bench/reflex_lab/MEMORY.md) lets the resident
+challenge its assumption about memory length before adopting a cheaper
+rule. Keep the short handler and vary which histories it checks.
 Physical input and the two-laptop workspace remain separate.
 
 ### How the pieces fit

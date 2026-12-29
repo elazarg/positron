@@ -2371,6 +2371,13 @@ A monitor given the same observations would face the same ambiguity.
 To test for that failure the operator needs a different experiment,
 an independent observation of arrivals or a more conservative action.
 
+A [test of hidden memory](bench/reflex_lab/MEMORY.md) lets the
+operator construct two histories with the same last read outcome.
+If both can precede an arrival but the signals differ, that handler
+must read on either signal at an immediate deadline. It can still
+skip elsewhere. A longer history in the operator's model need not
+increase the deployed handler's memory.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

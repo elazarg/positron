@@ -91,6 +91,8 @@ In the [read experiment](workloads/reflex-lab/README.md#can-a-read-change-the-ne
 the resident tries a read, predicts the silence and chooses a 64-byte
 handler that recovers all eleven reports on that device. Two devices
 with longer memories [lost packets without any visible sign](bench/results/READ-EFFECTS.md#could-the-driver-see-the-loss).
+The [next test](bench/reflex_lab/MEMORY.md) asks which histories a
+driver has to check before it can skip a read.
 These experiments use QEMU and synthetic input, separate from portable UEFI.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
