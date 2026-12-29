@@ -1,6 +1,7 @@
 """Exercise the signed workspace through a simulated USB radio and real files."""
 
 import asyncio
+import errno
 import secrets
 import time
 from contextlib import closing
@@ -17,7 +18,7 @@ from bench.portable_boot.guest import Guest
 from bench.portable_boot.observe import CYAN, DIM, WHITE, wait
 from bench.portable_keep.__main__ import VERIFIED, reopen
 from bench.portable_keep.service import HELLO, Frame
-from bench.readback import score, study
+from bench.readback import linux, score, study
 from bench.readback.workspace import CONFLICT, UNKNOWN
 from bench.x86_ble import Peer
 from harness import x86_ble
@@ -74,14 +75,28 @@ class UnconfirmedClose(TestLink):
             raise EOFError("No confirmation on final close")
 
 
-async def paired(vm, peer, key, image, folder, hold):
+class ReadError(study.Recorded):
+    """Fail the first requested transfer after the RV64 reader selects its span."""
+
+    def _read(self, number, span):
+        if not self.attempts:
+            return linux.Sample(error=errno.EIO)
+        return super()._read(number, span)
+
+
+async def paired(vm, peer, key, image, folder, hold, case, output):
     """Only the local QMP keyboard can respond to the controller's progress."""
     events = []
-    teardown = isinstance(peer, UnconfirmedClose)
+    first_notice = {}
+    teardown = case == "teardown"
+    retry = case == "read-error"
     pending = "Write unverified    /    Edits in RAM"
+    offline = "Offline after publication"
+    interrupted = "Link interrupted. Checking the trial again."
 
     def notify(message):
         events.append(message)
+        first_notice.setdefault(message, time.monotonic())
         if message == "idle":
             wait(
                 vm.capture,
@@ -91,7 +106,7 @@ async def paired(vm, peer, key, image, folder, hold):
             vm.press("f2", "f3")
             if not hold:
                 vm.press(*"rise")
-        if message == "Offline after publication":
+        if message == offline:
             # Exercise the controller's real retry loop past the original
             # lifetime limit. These are failed scans, not elapsed scan time.
             peer.misses = 14
@@ -109,13 +124,35 @@ async def paired(vm, peer, key, image, folder, hold):
                 lambda s: s.note("sunrise ") and s.says(16, s.h - 40, pending, CYAN),
                 "edits while still connected",
             )
+        if message == "uncertain" and retry:
+            (first,) = folder.attempts
+            (read,) = first["reads"]
+            check(
+                folder.puts == [1]
+                and not first["forwarded"]
+                and read["errno"] == errno.EIO,
+                "Expected the injected read error after one publication",
+            )
+            wait(
+                vm.capture,
+                lambda s: (
+                    s.note("sunrise ")
+                    and s.says(232, 57, "sun ", WHITE)
+                    and s.says(16, s.h - 40, UNKNOWN, CYAN)
+                    and s.says(16, s.h - 21, "F5  Check again with the same folder")
+                ),
+                "fresh check offered",
+            )
+            if output:
+                vm.save(output / "read-error.png")
+            vm.press("f5")
 
     vm.press(*"sun", "f6")
     async with asyncio.timeout(hold + 120):
         state = await follow(
             peer, key, image, Service(folder), offline=hold, notify=notify
         )
-    misses = events.count("Link interrupted. Checking the trial again.")
+    misses = events.count(interrupted)
     check(
         state == "verified"
         and peer.connections == 1 + bool(hold)
@@ -131,6 +168,8 @@ async def paired(vm, peer, key, image, folder, hold):
         ),
         "verified earlier revision",
     )
+    if retry and output:
+        vm.save(output / "after-f5.png")
     vm.press("f6")
     wait(
         vm.capture,
@@ -139,12 +178,14 @@ async def paired(vm, peer, key, image, folder, hold):
         10,
     )
     check(
-        folder.puts == [1] and folder.reads == [1] and verify.reopen(folder),
+        folder.puts == [1]
+        and folder.reads == ([1, 1] if retry else [1])
+        and verify.reopen(folder),
         "Controller reopen failed",
     )
     score.replay_live(folder.attempts, 3)
     record = {
-        "case": "teardown" if teardown else "controller",
+        "case": case,
         "failed_scans": misses,
         "events": events,
         "connections": peer.connections,
@@ -155,11 +196,22 @@ async def paired(vm, peer, key, image, folder, hold):
         "reopened": "sun",
         "final": state,
     }
+    if retry:
+        check(
+            events[-4:] == ["reading", "uncertain", "reading", "verified"]
+            and folder.attempts[-1]["forwarded"],
+            "Expected a fresh read on F5",
+        )
+        record["observed"] = [["sunrise", UNKNOWN], ["sunrise", VERIFIED]]
+        if hold:
+            pause = first_notice[interrupted] - first_notice[offline]
+            check(pause >= hold, "Scan before the requested pause ended")
+            record["seconds_to_first_miss"] = round(pause, 3)
     if teardown:
         check(
             events.count("Bluetooth disconnect unconfirmed.") == 2
             and events.count("Pausing requests after publication.") == 1
-            and "Offline after publication" not in events
+            and offline not in events
             and peer.pause is not None
             and peer.pause >= hold,
             "Missing disconnect evidence",
@@ -443,7 +495,8 @@ def consumed(raw, opened, at):
 async def run(
     accel, key, kit, confirmed, image, fresh, binary, disk, hold, case, output
 ):
-    launch = case in ("controller", "teardown")
+    launch = case in ("controller", "teardown", "read-error")
+    store = ReadError if case == "read-error" else study.Recorded
     if launch:
         entry, _ = startup.profile(kit[0])
         trace = secrets.token_bytes(16)
@@ -452,7 +505,7 @@ async def run(
         raw, at, _, trace = dwell.one_shot(key, kit, image)
     with (
         TemporaryDirectory(dir=disk) as tmp,
-        closing(study.Recorded(prepare_folder(Path(tmp)), fresh, binary)) as folder,
+        closing(store(prepare_folder(Path(tmp)), fresh, binary)) as folder,
         patch.object(ble_usb, "Controller", rehearse.Radio),
         media.guest(
             accel,
@@ -511,7 +564,16 @@ async def run(
                         if case == "teardown"
                         else TestLink(radio)
                     )
-                    record = await paired(vm, link, trace, image, folder, hold)
+                    record = await paired(
+                        vm,
+                        link,
+                        trace,
+                        image,
+                        folder,
+                        hold,
+                        case,
+                        output if accel == "kvm" else None,
+                    )
                     record.update(
                         boot_next_consumed=True,
                         patch_bytes=receipt["changed_bytes_sent"],

@@ -81,3 +81,21 @@ After any call to `put`, even one raising an exception without leaving
 a file, subsequent checks can only read. Test controller recovery past
 the old 12-retry limit after withholding a real receipt in the guest.
 The physical link and long-term connection behavior remain untested.
+
+## What can F5 settle after a failed read?
+
+After a lost receipt the editor knows less than the service. Repeat the
+signed controller case with the first requested transfer replaced by
+`EIO`. The RV64 worker should release no bytes. The editor should offer
+**F5** with `sunrise` open and `sun` still confirmed. Press that key on the
+guest keyboard and check that a new read, followed by a separate process,
+finds `sun` after exactly one publication. The first read cannot teach
+the worker a reusable method.
+
+Run both accelerators with the receipt delivered and with it withheld
+over a minute offline and 14 failed scans. On the connected run expect
+one connection throughout. On the interrupted run expect a second
+connection before the failed read. Neither run needs another connection
+for F5. Compare the [earlier controls](../results/KEEP-RADIO.md) where
+the first read succeeded. A real device returning a persistent error
+can still leave the result unknown.

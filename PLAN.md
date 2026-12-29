@@ -47,6 +47,8 @@ discards that draft. The physical test must keep the workspace running.
    simulated. With the [first connection still open](bench/results/KEEP-RADIO.md#when-closing-the-link-fails)
    the controller waited a minute, retried the disconnect and verified
    the same copy. Record which case happens on the paired machines.
+   The [F5 check](bench/keep_radio/PLAN.md#what-can-f5-settle-after-a-failed-read)
+   tests a failed first read with and without a radio outage.
 4. **Physical copy · next.** Repeat the [paired procedure](bench/keep_radio/README.md#later-on-the-paired-laptops)
    with a temporary ThinkPad folder. Record both the editor's result
    and the [second process's check](bench/keep_radio/README.md#what-the-second-process-checks)

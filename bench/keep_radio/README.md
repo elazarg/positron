@@ -36,13 +36,16 @@ python3 -m bench.keep_radio.score "$out/long.json"
 ./positron bench keep-radio "$out/radio"
 ./positron bench keep-radio "$out/plain" --case controller --seconds 0
 ./positron bench keep-radio "$out/teardown" --case teardown
+./positron bench keep-radio "$out/read" --case read-error --seconds 0
+./positron bench keep-radio "$out/combined" --case read-error
 ```
 
 The guest commands each need a new output directory. Each writes
 `trial.json`. The full run includes selected KVM screens.
 Use `--accel tcg` without KVM, or select
 `--case keep`, `lost`, `conflict`, `prefix` or `controller`. The separate
-`teardown` case requires a positive pause. For development
+`teardown` case requires a positive pause. The optional `read-error`
+case exercises the F5 procedure with or without a disconnect. For development
 `--seconds 2` shortens the default 60-second outages.
 The expected observations per accelerator are as follows.
 
@@ -54,10 +57,18 @@ The expected observations per accelerator are as follows.
 | prefix | Interrupt a 96-byte note after the first 90 bytes of the write frame. Edit offline, change workers, reconnect and send the last 21 bytes. Reopen the 96-byte revision. |
 | controller | Start at the confirmed dashboard, stage the signed image and reboot once. During an outage fail 14 consecutive scan attempts before reconnecting. Check the fallback after local exit. With `--seconds 0` skip the outage and failed scans. |
 | teardown | Refuse to disconnect after publication. Type `rise` while the link is still up and the receipt is missing. Close on reconnection and verify under a new session. Lose confirmation of the final close. |
+| read-error | Return `EIO` in place of the first storage transfer. Check the draft, confirmed bytes and F5 prompt on screen. Press F5 and require a fresh read on the same connection, one publication and an independent match. |
 
 Compare the [two recorded outcomes](../results/KEEP-RADIO.md#when-closing-the-link-fails).
 The controller can complete the copy in either case. Only a confirmed
 disconnect tests an actual loss of the link.
+
+For the [F5 comparison](PLAN.md#what-can-f5-settle-after-a-failed-read)
+inspect `runs[].attempts` in each `trial.json`. The first attempt must
+withhold the result. The second must use a new storage read. Compare
+`read-error.png` with `after-f5.png` for the KVM screen transitions.
+The error comes from the guest test harness at the transfer boundary.
+This does not damage or disconnect the host disk.
 
 Each boot checks the consumed slot and the fallback. The simulated USB
 can change at startup as the selector clears the trial and firmware

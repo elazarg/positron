@@ -20,7 +20,7 @@ async def main():
     parser.add_argument("--accel", choices=("kvm", "tcg", "both"), default="both")
     parser.add_argument("--disk", type=Path, default=build_x86.ROOT / "build")
     parser.add_argument("--seconds", type=int, default=60)
-    parser.add_argument("--case", choices=(*trial.CASES, "teardown"))
+    parser.add_argument("--case", choices=(*trial.CASES, "teardown", "read-error"))
     args = parser.parse_args()
     if args.seconds < 0:
         parser.error("Choose a nonnegative outage duration")
