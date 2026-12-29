@@ -52,7 +52,10 @@ both kept the draft through refresh. [Portable v0.13.7](bench/results/PORTABLE-B
 used HID report descriptors to select absolute input in both emulators.
 QEMU switched between a boot mouse and a tablet in one session.
 The [development SanDisk](bench/results/PORTABLE-BOOT.md#development-stick-refresh)
-now carries that driver. Its readback passed both guest accelerators.
+carried that driver. Its readback passed both guest accelerators.
+The [updater](bench/dev_cycle/README.md#refresh-the-enrolled-sandisk)
+can resume after an interrupted inventory rename. This has been tested
+in temporary folders.
 [Four positions](bench/results/PORTABLE-BOOT.md#four-pointer-positions)
 can arise from two values on each axis. The ThinkPad's held trace
 instead showed over ten distinct relative values on each axis.

@@ -138,7 +138,8 @@ without the observer. This revision has only run in guests.
 
 The dedicated SanDisk has [portable v0.13.8](bench/results/PORTABLE-BOOT.md#relative-motion-in-v0138).
 The ThinkPad [applies queued releases](bench/dev_cycle/README.md#refresh-the-enrolled-sandisk)
-when that stick mounts.
+when that stick mounts. The guide covers recovery after an interrupted
+inventory update.
 On the Predator it starts the paired v0.13.4 dashboard. Press **P** at
 startup for the portable map. Other machines start portable. The ThinkPad
 can send a one-use trial, restart the Predator, check its identity, read

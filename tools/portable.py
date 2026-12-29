@@ -13,7 +13,7 @@ from tools import kloc, x86_media
 
 VERSION = "v0.13.8"
 LEGACY = "v0.13.5"
-LEGACY_TREE = "e60b056d1d1e3c1dada08628344f1021cfb6095d"
+LEGACY_COMMIT = "e60b056d1d1e3c1dada08628344f1021cfb6095d"
 MOUSE = "EFI/BOOT/MOUSE.DRV"
 NATIVE = "EFI/BOOT/NATIVE.DRV"
 MOUSE_FILE = b"MOUSE   DRV"
@@ -49,12 +49,21 @@ def inputs(*, laptops=False, legacy=False):
         # Historical signed receivers embed the old three-second handoff.
         # Rebuild those exact bytes without importing that policy into the kit.
         names = (p.relative_to(build.ROOT).as_posix() for p in units)
-        return {
-            name: subprocess.check_output(
-                ["git", "show", f"{LEGACY_TREE}:{name}"], cwd=build.ROOT
-            )
-            for name in names
-        }
+        try:
+            return {
+                name: subprocess.check_output(
+                    ["git", "show", f"{LEGACY_COMMIT}:{name}"],
+                    cwd=build.ROOT,
+                    stderr=subprocess.PIPE,
+                )
+                for name in names
+            }
+        except (FileNotFoundError, subprocess.CalledProcessError) as exc:
+            raise ValueError(
+                f"Rebuilding the historical {LEGACY} handoff requires a Git checkout "
+                f"with commit {LEGACY_COMMIT}. In a shallow clone run "
+                f"git fetch --no-tags origin {LEGACY_COMMIT}"
+            ) from exc
     units += [
         ADAPTER / name
         for name in ("bus.c", "driver.h", "media.c", "checksum.c", "hid.h")

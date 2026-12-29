@@ -8,6 +8,7 @@ is created here.
 import argparse
 import json
 import os
+import stat
 import subprocess
 from pathlib import Path
 
@@ -136,13 +137,30 @@ def save(root, backup, ident, study):
 
 
 def reseal(backup, seal):
-    # Keep a valid restore inventory on either side of the rename.
-    with (backup / NEXT).open("x") as f:
-        json.dump(seal, f)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(f.name, backup / SEAL)
-    sync(backup)
+    # This Linux controller writes only in the private backup. A power
+    # cut can leave a partial NEXT. Only SEAL is authoritative until rename.
+    import fcntl
+
+    directory = os.open(backup, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        pending = backup / NEXT
+        try:
+            old = pending.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            if not stat.S_ISREG(old.st_mode) or old.st_nlink != 1:
+                raise ValueError("Unexpected temporary inventory")
+            pending.unlink()
+        with pending.open("x") as f:
+            json.dump(seal, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(pending, backup / SEAL)
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def switch(root, backup, study=None, *, update=False, mouse=None):
@@ -239,8 +257,6 @@ def switch(root, backup, study=None, *, update=False, mouse=None):
         # when the one-use slot was never consumed.
         seal.pop("pending", None)
         seal["study"] = seal["original"]
-        # Only discard an unfinished journal after verified restoration.
-        (backup / NEXT).unlink(missing_ok=True)
         reseal(backup, seal)
     print("Verified", len(wanted), "POSITRON files.")
 

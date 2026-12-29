@@ -263,8 +263,21 @@ python3 -m bench.dev_cycle.medium check "$USB" "$SAVE"
 python3 -m bench.dev_cycle.preview --readback "$USB" --backup "$SAVE" --tablet --output "$TMP/readback"
 ```
 
-A current installation requires no writes. Only the portable mouse
-driver, guide, checksum list and EFI entry are eligible for replacement,
+A current installation requires no writes. If a power cut left the
+controller's temporary `.input-lab.json.next`, resume with the same
+tested package. A new updater locks the private directory before
+replacing a partial inventory. Only `.input-lab.json` can identify
+the authorized installation. A second writer or a linked temporary
+file stops the inventory change. This lock covers the inventory update only.
+Run one update at a time. Older staged packages retain their original
+updater. Rebuild and stage a tested candidate to pick up the change.
+
+Run `python3 -m unittest tests.test_input_lab.Switch tests.test_dev_cycle.Media`
+to exercise interrupted updates and restoration in disposable folders.
+These tests do not simulate a power failure inside a physical FAT drive.
+
+Only the portable mouse driver, guide, checksum list and EFI entry
+are eligible for replacement,
 in that order. The entry is last. A pending trial or an unexpected
 change stops the update. If interrupted between file replacements,
 reconnect the same stick with the same staged package to resume.

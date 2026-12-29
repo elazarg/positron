@@ -64,6 +64,19 @@ It creates these files under `build/x86/portable/`.
 | `positron.img` | A 40 MiB GPT/FAT32 disk image for a virtual machine. |
 | `manifest.json` | Source hashes, source count, image readback and kit hash. |
 
+The separate historical laptop handoff embeds v0.13.5. Rebuilding
+that receiver requires Git and its original source commit. In a
+shallow clone of this repository, fetch the missing revision and
+check the input hashes with
+
+```sh
+git fetch --no-tags origin e60b056d1d1e3c1dada08628344f1021cfb6095d
+python3 -m unittest tests.test_portable_boot.Kit
+```
+
+Use a Git checkout for that reproduction. A source archive alone
+contains only one version of the workspace.
+
 **If the internal disk must stay out of reach, use the preview above**
 or a test PC without an attached internal disk. The portable application
 reads its optional files from its own boot volume. It has no file writes.

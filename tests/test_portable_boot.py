@@ -12,6 +12,7 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from bench.boot_cycle import operator
 from bench.portable_boot import firmware
@@ -90,6 +91,18 @@ class Native(unittest.TestCase):
 
 
 class Kit(unittest.TestCase):
+    def test_only_the_historical_handoff_needs_the_pinned_commit(self):
+        for error in (FileNotFoundError(), subprocess.CalledProcessError(128, "git")):
+            with patch.object(
+                portable.subprocess, "check_output", side_effect=error
+            ) as git:
+                self.assertIn("worlds/portable/desktop.c", portable.inputs())
+                git.assert_not_called()
+                with self.assertRaisesRegex(
+                    ValueError, f"git fetch --no-tags origin {portable.LEGACY_COMMIT}"
+                ):
+                    portable.inputs(laptops=True)
+
     def test_preview_exports_no_host_disk_network_or_control_socket(self):
         for console in (False, True):
             command = preview.command("tcg", console)

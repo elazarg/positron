@@ -190,6 +190,43 @@ class Switch(unittest.TestCase):
         )
         self.assertEqual(self.other.read_bytes(), b"keep")
 
+    def test_interrupted_inventory_rename_can_be_retried(self):
+        self.install()
+        inventory = self.backup / volume.SEAL
+        old = inventory.read_bytes()
+        new = json.loads(old) | {"pending": volume.summary(self.study)}
+        with (
+            patch.object(volume.os, "replace", side_effect=OSError("cut")),
+            self.assertRaises(OSError),
+        ):
+            volume.reseal(self.backup, new)
+        self.assertEqual(inventory.read_bytes(), old)
+        pending = self.backup / volume.NEXT
+        pending.write_bytes(b"{")
+        volume.reseal(self.backup, new)
+        self.assertEqual(json.loads(inventory.read_bytes()), new)
+        self.assertFalse(pending.exists())
+
+    def test_another_inventory_writer_or_link_cannot_replace_the_backup(self):
+        self.install()
+        pending = self.backup / volume.NEXT
+        original = (self.backup / volume.SEAL).read_bytes()
+        replace = volume.os.replace
+
+        def writer(source, dest):
+            with self.assertRaises(BlockingIOError):
+                volume.reseal(self.backup, {})
+            replace(source, dest)
+
+        with patch.object(volume.os, "replace", writer):
+            volume.reseal(self.backup, json.loads(original))
+        pending.symlink_to(self.other)
+        with self.assertRaisesRegex(ValueError, "temporary inventory"):
+            volume.reseal(self.backup, {})
+        self.assertTrue(pending.is_symlink())
+        self.assertEqual(self.other.read_bytes(), b"keep")
+        self.assertEqual((self.backup / volume.SEAL).read_bytes(), original)
+
     def test_switch_and_restore(self):
         self.install()
         self.assertEqual(self.backup.stat().st_mode & 0o077, 0)

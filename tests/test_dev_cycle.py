@@ -601,11 +601,13 @@ class Media(unittest.TestCase):
         ):
             attached.apply(self.disk, plan, changes)
         self.assertEqual((self.disk / volume.BOOT).read_bytes(), self.kit[volume.BOOT])
+        (self.backup / volume.NEXT).write_bytes(b'{"pending":')
         with self.assertRaises(ValueError):
             attached.apply(self.disk, plan, changes | {volume.BOOT: b"other"})
         self.assertEqual(
             attached.apply(self.disk, plan, changes), ["SHA256SUMS", volume.BOOT]
         )
+        self.assertFalse((self.backup / volume.NEXT).exists())
 
     def test_refresh_rejects_modified_usb_or_pending_trial(self):
         plan, changes = self.upgrade()
