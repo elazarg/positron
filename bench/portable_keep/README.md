@@ -31,6 +31,10 @@ restore the original at its old path and press **F5**. An occupied folder
 at startup is refused. Choose a fresh empty folder for another run.
 This version handles a single revision, up to 4,096 ASCII bytes.
 
+A separate [storage experiment](../readback/README.md) boots this
+same image and asks an RV64 resident to design a read for the Linux
+service. It adds a storage accounting condition for that trial only.
+
 ## Reproduce
 
 Use Linux with KVM, QEMU x86, OVMF and the [portable build tools](../../worlds/portable/README.md#try-it).

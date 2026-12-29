@@ -316,6 +316,17 @@ remembers three data reads can still fool every available probe.
 The [measurements](../../bench/results/CONTROLLER-MEMORY.md) include
 the first lost report and the costs across both sets of devices.
 
+## Read a workspace revision
+
+The [readback example](examples/readback/main.rs) uses this simulator
+and the existing two-cell gate setup with a Linux filesystem adapter.
+Test the search and instruction checks on the host, or run the
+[editor trial](../../bench/readback/README.md) to exercise both guests.
+
+```sh
+cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml --example readback
+```
+
 ## Repeat the measurements
 
 ```sh

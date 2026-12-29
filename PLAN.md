@@ -142,10 +142,11 @@ A third past read still caused silent losses. Test whether a separate
 arrival count or an explicit device contract can bound that risk.
 Physical input and the two-laptop workspace remain separate.
 
-The [next integration test](bench/readback/PLAN.md) gives the resident
-a real Linux read interface while a user edits a note in the portable VM.
-Require matching bytes and a separately observed storage charge. Test a
-changed read path after learning. Keep the public copy contract unchanged.
+The [storage integration test](bench/readback/README.md) gives the
+resident a Linux read interface while the user edits a note in the VM.
+Check the cost of probes against declared alignment. Keep a separate
+observation of storage reads after learning. The ordinary copy preview
+still requires a byte comparison.
 
 ### How the pieces fit
 

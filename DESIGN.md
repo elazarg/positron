@@ -2393,6 +2393,17 @@ which bound on hidden history justified dropping a precaution and what
 independent evidence supports that bound. An experiment can refute a
 short bound while leaving the upper limit unknown.
 
+An experiment can be separate from the operation that matters. The
+[workspace readback trial](bench/readback/README.md) probes a disposable
+file while the editor holds a pending revision. The operator can reuse
+what it learned about a read method when a worker changes. It must still
+check the new operation. The same file contents can arrive without the
+expected storage charge. The adapter may decline to pass those bytes on.
+Conversely, an observed charge alone cannot establish that the bytes
+match the user's confirmed revision. The workspace checks that claim.
+A model of how to obtain evidence can outlive an individual check. The
+result of that check belongs to its own request and observation.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

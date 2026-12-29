@@ -1,0 +1,118 @@
+//! Select a readback method for a confirmed workspace revision.
+#![cfg_attr(target_os = "none", no_std, no_main)]
+
+mod handler;
+mod plan;
+#[cfg(target_os = "none")]
+#[path = "../effects/port.rs"]
+mod port;
+
+#[cfg(target_os = "none")]
+extern "C" fn entry() -> ! {
+    loop {
+        let request = unsafe { port::_ready() };
+        let (size, prior) = (request as u16, (request >> 16) as u16);
+        let live = plan::learn(size, prior, |q, before| unsafe {
+            port::_observe(q.into(), before.into(), 0)
+        });
+        if live == 0 || live & 15 == 0 {
+            unsafe { port::_selected(core::ptr::null(), live.into(), 0, 0, 0, 0) }
+        } else {
+            let unit = 1 << live.ilog2();
+            let code = handler::emit(unit);
+            assert!(handler::rehearse(&code, unit));
+            unsafe { port::_selected(code.as_ptr(), live.into(), unit.into(), 0, 0, 0) }
+        }
+    }
+}
+
+#[cfg(not(target_os = "none"))]
+fn main() {
+    for size in [3, 513, 1537, 4096] {
+        let live = plan::learn(size, plan::ALL, |q, before| {
+            println!("{size} bytes: {before:09b} ask {q} blocks");
+            2
+        });
+        let unit = 1 << live.ilog2();
+        assert!(handler::rehearse(&handler::emit(unit), unit));
+        println!(
+            "{size} bytes: {live:09b} read {} blocks",
+            plan::rounded(size, unit)
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{handler, plan::*};
+
+    #[test]
+    fn every_model_and_service_size() {
+        for unit in [1, 2, 4, 8] {
+            let code = handler::emit(unit);
+            assert!(handler::rehearse(&code, unit));
+            for size in 1..=MAX {
+                let smallest = (1..=8)
+                    .find(|b| b % unit == 0 && b * BLOCK >= size)
+                    .unwrap();
+                assert_eq!(rounded(size, unit), smallest);
+            }
+        }
+        // Each 512-byte interval gives the same set of possible actions.
+        for n in 1..=8 {
+            let size = n * BLOCK;
+            for model in 0..9 {
+                let mut seen = 0;
+                let live = learn(size, ALL, |q, before| {
+                    assert_ne!(before & (1 << model), 0);
+                    assert_eq!(seen & q, 0);
+                    seen |= q;
+                    if model == 8 || q < 1 << (model % 4) {
+                        0
+                    } else if model < 4 {
+                        2
+                    } else {
+                        1
+                    }
+                });
+                assert_ne!(live & (1 << model), 0);
+                if model < 4 {
+                    assert!(live <= 15);
+                    assert_eq!(rounded(size, 1 << live.ilog2()), rounded(size, 1 << model));
+                } else {
+                    assert_eq!(live & 15, 0);
+                }
+                // Only the current attachment can lend its prior to another worker.
+                assert_eq!(learn(size, live, |_, _| panic!()), live);
+            }
+        }
+    }
+
+    #[test]
+    fn sizes_can_leave_different_uncertainty() {
+        let live = learn(MAX, ALL, |q, _| {
+            assert_eq!(q, 8);
+            2
+        });
+        assert_eq!(live, 15);
+        let smaller = learn(3, live, |_, _| 2);
+        assert_eq!(smaller, 1);
+    }
+
+    #[test]
+    fn decline_missing_impossible_and_edited() {
+        for (size, prior) in [(0, ALL), (MAX + 1, ALL), (1, 512), (1, 0)] {
+            assert_eq!(learn(size, prior, |_, _| panic!()), 0);
+        }
+        for value in [3, 4, u64::MAX] {
+            assert_eq!(learn(3, ALL, |_, _| value), 0);
+        }
+        assert_eq!(learn(3, ALL, |_, live| if live == ALL { 2 } else { 1 }), 0);
+        for i in [2, 5, 10, 13, 14] {
+            let mut code = handler::emit(1);
+            code[i] = 0x13; // nop
+            assert!(!handler::rehearse(&code, 1));
+        }
+        assert!(!handler::rehearse(&handler::emit(2), 1));
+    }
+}
