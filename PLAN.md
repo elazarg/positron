@@ -151,8 +151,8 @@ uses a declaration when available. Otherwise the permitted read itself
 can test an alignment. [Stopping the RV64 guest](bench/results/READBACK.md#when-the-reader-disappears)
 between checks preserved the read method. Stopping it during a check
 left the result unknown until a new guest checked a fresh read.
-The [recovery test](bench/readback/README.md#replace-the-read-guest)
-also pauses the virtual CPUs while the process stays alive. The
+The [interactive check](bench/results/READBACK.md#when-the-reader-stays-alive-but-goes-silent)
+recovered after a pause with the process still alive. The
 editor and Linux service must stay up. The physical workspace still
 needs a transport between machines.
 

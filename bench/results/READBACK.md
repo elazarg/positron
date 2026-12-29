@@ -41,6 +41,31 @@ produced five successive RV64 guest processes. Across all twelve
 boots a separate process reopened the single file and found `sun`.
 Neither virtual desktop disk recorded any writes or discards.
 
+## When the reader stays alive but goes silent
+
+Checking only for a process exit missed a failure. We paused the
+virtual CPUs after Linux returned the bytes. The QEMU process was
+still alive. In development the next request went to that same paused
+machine and failed again. The service now retires the private guest
+when it loses the gate or times out. The next request can start over.
+
+We ran the [interactive pause example](../readback/README.md#try-a-pause-in-the-editor)
+at clean commit `a504bc17` once each under KVM and TCG on the same
+ThinkPad. A script confirmed `violet`, typed `sky` after publication,
+waited for **Result unknown** and pressed **F5**. Each run left a
+single file containing `violet`. The two pairs of screenshots matched
+byte for byte. One pair is archived here.
+
+| [Before F5](readback/a504bc17/unknown.png) | [After F5](readback/a504bc17/recovered.png) |
+| --- | --- |
+| ![Result unknown with violetsky open](readback/a504bc17/unknown.png) | ![Earlier revision verified with violetsky still open](readback/a504bc17/recovered.png) |
+
+The screens show the draft and the result. A separate
+[regression test](../../tests/test_storage_read.py) checks process
+replacement and the number of reads using a supplied transfer result.
+Pausing the virtual CPUs leaves QEMU's management interface and the
+Linux service running. A blocked host filesystem call remains untested.
+
 ## Using the read itself
 
 The follow-up's 3,384-byte resident predicts what it would learn from
@@ -159,8 +184,7 @@ power-loss durability or prove which bytes came from the physical
 medium. The service and counters are trusted. Path changes and lost
 replies were injected. Hardware firmware, a physical link between
 laptops and retaining a method across a Linux service restart remain
-untested. The replacement trial stops a process. It does not test a
-hung processor or restarting the desktop.
+untested. All replacement tests keep the desktop running.
 
 ## Reproduce
 

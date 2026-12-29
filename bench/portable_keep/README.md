@@ -63,7 +63,8 @@ This experiment cannot certify survival of power loss. The ordinary
 `--keep-in` preview only requires matching bytes from the bound store.
 The [interruption trial](../results/READBACK.md#when-the-reader-disappears)
 shows the draft during an outage and after a replacement guest checks
-the earlier revision.
+the earlier revision. The [interactive example](../readback/README.md#try-a-pause-in-the-editor)
+lets you try a pause with a guest that remains alive.
 
 ## Reproduce
 
