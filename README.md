@@ -93,7 +93,8 @@ handler that recovers all eleven reports on that device. Two devices
 with longer memories [lost packets without any visible sign](bench/results/READ-EFFECTS.md#could-the-driver-see-the-loss).
 In the [history demo](workloads/reflex-lab/README.md#when-does-a-driver-need-a-longer-history)
 the resident finds a counterexample to its own proposal on each device
-and revises it before use.
+and revises it before use. A [longer history](bench/results/CONTROLLER-MEMORY.md#a-longer-history-escapes)
+still fooled the revised driver on four consecutive arrivals.
 These experiments use QEMU and synthetic input, separate from portable UEFI.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**

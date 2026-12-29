@@ -1,0 +1,5 @@
+strategy,fixture,revise,budget,trials,observations,reads,contradictions,polling,fixture_services,fixture_failed,streams,services,failed,missed,late
+plan,rv64,0,4,512,1280,2048,384,384,10624,0,262144,3291392,0,0,0
+revise,rv64,1,9,512,3840,4864,504,216,10056,0,262144,3083616,0,0,0
+legacy,host,0,3,512,1536,1024,0,0,6682,440,262144,1830740,167560,167404,95192
+always,host,0,0,512,0,0,0,512,10752,0,262144,3407872,0,0,0

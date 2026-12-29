@@ -136,9 +136,10 @@ controllers](bench/results/READ-EFFECTS.md). On two longer histories
 every lost stream looked like a successful stream with fewer arrivals.
 In the [history demo](workloads/reflex-lab/README.md#when-does-a-driver-need-a-longer-history)
 the resident tests the same last read after different earlier actions.
-It caught both failures and retained the 64-byte handler format. Check
-the service cost across all arrival maps and keep a third past action
-outside the model.
+It caught both failures and retained the 64-byte handler format.
+[504 of 512 proposals](bench/results/CONTROLLER-MEMORY.md) changed.
+A third past read still caused silent losses. Test whether a separate
+arrival count or an explicit device contract can bound that risk.
 Physical input and the two-laptop workspace remain separate.
 
 ### How the pieces fit

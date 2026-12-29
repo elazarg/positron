@@ -1,6 +1,7 @@
 """Check what the resident can infer about a second past action."""
 
 import csv
+import io
 import json
 import os
 import shutil
@@ -15,6 +16,8 @@ from bench.reflex_lab import feedback, guest, memory, memory_score
 from bench.reflex_lab import memory_audit as audit
 from bench.reflex_lab.__main__ import experiment
 from bench.reflex_lab.memory_model import EXTRA, MAPS, QUESTIONS, Slot, probe
+
+RESULTS = guest.ROOT / "bench/results/reflex-lab/memory-03716ae3"
 
 
 def host(*args):
@@ -59,6 +62,18 @@ class Memory(unittest.TestCase):
             self.assertEqual(record["replay"], rerun["replay"])
             for k, v in rerun["fixture"].items():
                 self.assertEqual(record["native"][k], v)
+
+    def test_vary_just_the_earlier_read_on_identical_sources(self):
+        # Post-run controls. Use the same injections in both arms.
+        for model, reference, earlier, same_sources in (
+            (27, 219, 4, 5),
+            (255, 511, 37, 39),
+        ):
+            for m in MAPS:
+                self.assertEqual(probe(m, earlier), probe(m, same_sources))
+            pair = (same_sources, same_sources | 64)
+            self.assertEqual([probe(model, q) for q in pair], [1, 0])
+            self.assertEqual([probe(reference, q) for q in pair], [1, 1])
 
     def test_all_questions_and_an_undetectable_longer_history(self):
         self.assertEqual(len(audit.HISTORIES), 9)
@@ -106,6 +121,7 @@ class Memory(unittest.TestCase):
     def test_costs_budgets_and_fixed_sets(self):
         expected = audit.sweep()
         output = host()
+        self.assertEqual(output, (RESULTS / "host.csv").read_text())
         rows = csv.DictReader(output.splitlines())
         for r, actual in zip(expected["curves"], rows, strict=True):
             self.assertEqual({k: int(value) for k, value in actual.items()}, r)
@@ -138,6 +154,74 @@ class Memory(unittest.TestCase):
                 "services",
             ):
                 self.assertEqual(s[key], int(r[key]))
+
+    def test_archived_decisions_and_streams(self):
+        run = json.loads((RESULTS / "run.json").read_text())
+        out = io.StringIO()
+        memory_score.write(run, out)
+        self.assertEqual(out.getvalue(), (RESULTS / "comparison.csv").read_text())
+        for row in run["trials"]:
+            s = row["selection"]
+            if row["revise"]:
+                conflict = memory.conflict(s)
+                self.assertEqual(s["counterexample"], conflict[1] if conflict else 0)
+            if row["model"] == EXTRA:
+                self.assertEqual(bool(row["replay"]["failed"]), bool(row["revise"]))
+            else:
+                self.assertTrue(row["native"]["ok"] and row["native"]["intact"])
+                self.assertEqual(row["replay"]["failed"], 0)
+
+    def test_when_a_contradiction_matters_from_reset(self):
+        # Diagnostic after selection. If all earlier arrivals were serviced,
+        # the slot is empty and only the two past outcomes affect its future.
+        def safe(arrivals, quiet, table):
+            seen = set()
+            work = [(0, 0)]
+            while work:
+                history = work.pop()
+                if history in seen:
+                    continue
+                seen.add(history)
+                older, last = history
+                index = 3 * older + last
+                ready_bit = arrivals >> index & 1
+                if not (table >> (2 * last + ready_bit) & 1):
+                    return False
+                quiet_bit = quiet >> index & 1
+                empty_read = table >> (2 * last + quiet_bit) & 1
+                work.extend([(last, 2), (last, empty_read)])
+            return True
+
+        run = json.loads((RESULTS / "run.json").read_text())
+        successes = changed_but_quiet = 0
+        for row in run["trials"]:
+            m = row["model"]
+            if not row["revise"] or m == EXTRA:
+                continue
+            s = row["selection"]
+            valid = [safe(m, quiet, s["original"]) for quiet in MAPS]
+            self.assertEqual(valid[0], not row["legacy"]["replay"]["failed"])
+            self.assertEqual(all(valid), not s["counterexample"])
+            self.assertTrue(all(safe(m, quiet, s["table"]) for quiet in MAPS))
+            changed_but_quiet += int(valid[0] and s["counterexample"] != 0)
+            successes += sum(valid)
+        self.assertEqual((successes, changed_but_quiet), (11184, 48))
+
+    def test_reject_edits_to_the_proposal_or_its_history(self):
+        for field in ("original", "counterexample", "response", "control", "duplicate"):
+            with self.subTest(field=field):
+                run = json.loads((RESULTS / "run.json").read_text())
+                row = run["trials"][1]
+                if field in ("original", "counterexample"):
+                    row["selection"][field] ^= 1
+                elif field == "response":
+                    row["selection"]["probes"][-1][1] ^= 1
+                elif field == "control":
+                    row["legacy"]["replay"]["failed"] += 1
+                else:
+                    run["trials"][1] = run["trials"][0]
+                with self.assertRaises(ValueError):
+                    memory_score.check_trials(run)
 
     @unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
     @unittest.skipUnless(

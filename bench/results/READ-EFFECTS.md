@@ -168,8 +168,9 @@ interface. An observer using only that history would have to flag the
 successful run too.
 
 These devices were specified before scoring and stayed outside the
-planner. The result leaves open how to test the assumed memory length,
-how to handle a device that changes during service, and whether any
+planner. A [separate experiment](CONTROLLER-MEMORY.md) challenges
+the memory assumption before installing a proposal. It remains open
+how to handle a device that changes during service and whether any
 such experiment is safe on a physical bus.
 
 ## How to reproduce it

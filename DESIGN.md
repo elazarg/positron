@@ -2386,6 +2386,13 @@ Compacting the search that way depends on equally weighted wire rules
 and a fixed deadline. The operator retains the original observations
 to check the chosen instructions.
 
+In the [longer-history trial](bench/results/CONTROLLER-MEMORY.md#a-longer-history-escapes),
+a broader set of experiments allowed the resident to skip some reads.
+An unmodeled third outcome then mattered. For real deployment, record
+which bound on hidden history justified dropping a precaution and what
+independent evidence supports that bound. An experiment can refute a
+short bound while leaving the upper limit unknown.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

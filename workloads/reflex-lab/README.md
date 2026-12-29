@@ -313,6 +313,8 @@ The full guest run covers all arrival maps on a slot with a low idle
 wire, plus one longer history. The planner never learns that idle
 behavior. Its costs average over all quiet maps. A device that
 remembers three data reads can still fool every available probe.
+The [measurements](../../bench/results/CONTROLLER-MEMORY.md) include
+the first lost report and the costs across both sets of devices.
 
 ## Repeat the measurements
 
@@ -334,6 +336,11 @@ python3 -m bench.reflex_lab.effect_score "$effects/run.json" > "$out/effects.csv
 cmp "$out/effects.csv" "$effects/comparison.csv"
 ./positron bench reflex-lab --effects --out "$out/effects" \
   --check "$effects/run.json"
+memory=bench/results/reflex-lab/memory-03716ae3
+python3 -m bench.reflex_lab.memory_score "$memory/run.json" > "$out/memory.csv"
+cmp "$out/memory.csv" "$memory/comparison.csv"
+./positron bench reflex-lab --memory --out "$out/memory" \
+  --check "$memory/run.json"
 cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml \
   --lib --example pending --example discover --example effects --example memory
 python3 -m unittest tests.test_reflex_lab tests.test_reflex_discovery \
