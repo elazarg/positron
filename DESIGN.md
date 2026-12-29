@@ -2364,6 +2364,13 @@ the handler can distinguish a quiet tick after an empty read from one
 after a successful read. Even a discarded result can affect what the
 device does next. Include it in the model when the handler cannot see it.
 
+An observed history can remain consistent with the model after a
+failure. On [two controllers with longer memories](bench/results/READ-EFFECTS.md#could-the-driver-see-the-loss)
+every lost stream looked like a successful stream with fewer arrivals.
+A monitor given the same observations would face the same ambiguity.
+To test for that failure the operator needs a different experiment,
+an independent observation of arrivals or a more conservative action.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

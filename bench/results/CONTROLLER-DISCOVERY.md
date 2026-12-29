@@ -184,8 +184,8 @@ As a [follow-up diagnostic](../../tests/test_reflex_discovery.py),
 we held the same two arrivals fixed and varied just the read at tick 1.
 Without that read, both slots signalled at tick 2. With it, only the
 ordinary slot signalled. Both actually contained the second report.
-Neither planner had this experiment. The next change to test is letting
-the resident **act and observe again before resetting**. Physical
+Neither planner had this experiment. In a [separate trial](READ-EFFECTS.md)
+the resident could **act and observe again before resetting**. Physical
 calibration, safe reset, noisy or changing devices, autonomous installation
 and actual bus or interrupt cost remain open.
 

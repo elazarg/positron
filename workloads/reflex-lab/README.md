@@ -236,7 +236,8 @@ on every eight-tick source pattern at both starting phases, including
 the two priming calls and all trailing calls. The [host check](../../bench/reflex_lab/effect_audit.py)
 works backwards from failure and simulates the short streams in parallel.
 It compares all 4,096 tables. The full bench also tries two controllers
-with longer memories. To inspect the host search alone, use the last
+with longer memories. The [full results](../../bench/results/READ-EFFECTS.md)
+include the failures. To inspect the host search alone, use the last
 command with a model number, or omit `-- 74` for all budgets.
 
 ```sh
@@ -262,6 +263,11 @@ python3 -m bench.reflex_lab.score "$discovery/run.json" > "$out/comparison.csv"
 cmp "$out/comparison.csv" "$discovery/comparison.csv"
 ./positron bench reflex-lab --discover --out "$out/discovery" \
   --check "$discovery/run.json"
+effects=bench/results/reflex-lab/effects-9432cafd
+python3 -m bench.reflex_lab.effect_score "$effects/run.json" > "$out/effects.csv"
+cmp "$out/effects.csv" "$effects/comparison.csv"
+./positron bench reflex-lab --effects --out "$out/effects" \
+  --check "$effects/run.json"
 cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml \
   --lib --example pending --example discover --example effects
 python3 -m unittest tests.test_reflex_lab tests.test_reflex_discovery \

@@ -1,6 +1,8 @@
 """Interventions, read feedback and safety on arbitrarily long streams."""
 
 import csv
+import io
+import json
 import os
 import shutil
 import struct
@@ -13,6 +15,8 @@ from pathlib import Path
 from bench.reflex_lab import controllers, device, effect_score, feedback, guest
 from bench.reflex_lab import effect_audit as audit
 from bench.reflex_lab.__main__ import experiment
+
+RESULTS = guest.ROOT / "bench/results/reflex-lab/effects-9432cafd"
 
 
 def decisions(table):
@@ -116,7 +120,9 @@ class Effects(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("cargo"), "Requires Cargo")
     def test_all_budgets_and_fixed_questions(self):
-        rows = list(csv.DictReader(host().decode().splitlines()))
+        output = host().decode()
+        self.assertEqual(output, (RESULTS / "host.csv").read_text())
+        rows = list(csv.DictReader(output.splitlines()))
         for actual, expected in zip(rows, audit.sweep()["curves"], strict=True):
             fixed = expected["fixed"]
             self.assertEqual(
@@ -126,6 +132,76 @@ class Effects(unittest.TestCase):
             self.assertLessEqual(len(fixed["questions"]), expected["budget"])
             if not expected["intervene"]:
                 self.assertTrue(all(q < 32 for q in fixed["questions"]))
+
+    def test_recorded_decisions_and_service(self):
+        run = json.loads((RESULTS / "run.json").read_text())
+        out = io.StringIO()
+        effect_score.write(run, out)
+        self.assertEqual(out.getvalue(), (RESULTS / "comparison.csv").read_text())
+        for group in csv.DictReader(out.getvalue().splitlines()):
+            for k in ("withheld", "fixture_failed", "failed", "wrong"):
+                self.assertEqual(int(group[k]), 0)
+            self.assertEqual(int(group["ambiguous"]), 128)
+            self.assertEqual(int(group["streams"]), 65536)
+
+    def test_reject_changed_answers_and_duplicate_attachments(self):
+        for field in ("probe", "result", "duplicate", "refusal"):
+            with self.subTest(field=field):
+                run = json.loads((RESULTS / "run.json").read_text())
+                r = run["trials"][0]
+                if field == "probe":
+                    r["selection"]["probes"][0][1] ^= 1
+                elif field == "result":
+                    r["native"]["completions"] = ""
+                elif field == "duplicate":
+                    run["trials"][1] = r
+                else:
+                    run["refusals"]["missing"]["probes"][0][1] = 0
+                with self.assertRaises(ValueError):
+                    effect_score.check_trials(run)
+
+    def test_hidden_losses_match_successful_observations(self):
+        # Post-run diagnostic. For each failure exhibit a successful run
+        # that looks exactly the same at the handler's interface.
+        run = json.loads((RESULTS / "run.json").read_text())
+
+        def check(settings, failure, length, phase):
+            sources = tuple(tag for tag, _ in failure["delivered"])
+            success = feedback.replay(*settings, sources, length, phase)
+            self.assertTrue(failure["missed"])
+            self.assertTrue(success["ok"])
+            for field in ("wire", "requests", "completions", "delivered"):
+                self.assertEqual(failure[field], success[field])
+
+        fixtures = short = 0
+        for r in run["trials"]:
+            model = r["model"]
+            if model not in feedback.EXTRAS:
+                continue
+            counterpart = {"stretch": 74, "streak": 106}[model]
+            slack, ack = r["slack"], r["feedback"]
+            self.assertEqual(
+                r["selection"], audit.select(counterpart, slack, ack, r["intervene"])
+            )
+            table = r["selection"]["table"]
+            transitions = run["programs"][str(table)]["transitions"]
+
+            settings = (counterpart, slack, ack, transitions)
+            if not r["native"]["ok"]:
+                check(settings, r["native"], 16, 0)
+                fixtures += 1
+            failures = 0
+            for mask, phase in product(range(256), range(2)):
+                sources = tuple(i for i in range(8) if mask & (1 << i))
+                replay = feedback.replay(
+                    model, slack, ack, transitions, sources, 8, phase
+                )
+                if not replay["ok"]:
+                    check(settings, replay, 8, phase)
+                    failures += 1
+            self.assertEqual(failures, r["replay"]["failed"])
+            short += failures
+        self.assertEqual((fixtures, short), (6, 1424))
 
     @unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
     @unittest.skipUnless(
