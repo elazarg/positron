@@ -164,7 +164,7 @@ machines still need a physical run.
 | Part | Responsibility |
 | --- | --- |
 | [Workspace](worlds/portable/desktop.h) | Keep the draft and selection. Own the [confirmed snapshot](worlds/portable/keep.h), destination, attempt and result. Check each proposed action. |
-| [Ganglion worker](harness/ganglion.py) | Choose one step from current evidence and available services, or wait for a change. The VM uses a small [local rule](worlds/portable/keep.c). |
+| [Ganglion worker](harness/ganglion.py) | Choose one step from current evidence and available services, or wait for a change. The [hosted editor](harness/autonomy.py) carries earlier workers' observations across a handoff. The VM uses a small [local rule](worlds/portable/keep.c). |
 | [Adapters and drivers](gate/x86/portable/main.c) | Keep input and drawing local. Offer communication and storage when available. Trace missing reports before trying to learn their meaning. |
 | [Hosted environments](#hosted-workspace) | Test the same behavior on Linux, Windows and the web with the capabilities each host grants. |
 | [Predator tools](bench/dev_cycle/README.md) | Deploy, observe and recover trials. Keep v0.13.4 for recovery. |

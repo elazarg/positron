@@ -266,7 +266,10 @@ class Operator:
         job.replace(_Route(self))
 
     def _observe(self, observation):
-        self.observations = [*self.observations[-3:], observation]
+        # Keep counts its own route changes, including the initial bind.
+        # The synchronous editor history uses the same clock as _frame.
+        row = observation | {"worker": self.generation}
+        self.observations = [*self.observations[-3:], row]
         if self.workspace.pending:
             self.attempt = self.workspace.pending
         if self.job.result:

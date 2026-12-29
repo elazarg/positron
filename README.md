@@ -164,6 +164,8 @@ passed 12 guest boots.
 **Keep when ready** lets the [native editor](worlds/native/README.md#keep-when-ready)
 and the [browser tab](worlds/tab/README.md#keep-when-ready) hold one
 request while an attached store is unavailable.
+The [hosted worker](bench/operator/GANGLION.md#what-the-worker-gets-to-decide)
+sees which generation was active during each recent operation.
 In a [Linux trial](bench/results/WORKSPACE.md#one-request-through-a-disconnect)
 the decision worker changed twice. The workspace recovered a lost reply,
 verified one copy and kept later edits unsaved. The test simulated the

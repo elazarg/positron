@@ -184,6 +184,9 @@ class Continuity(unittest.TestCase):
         self.assertIsNone(self.owner.wake(b"sunrise"))
         frame = worker.frames[0]
         self.assertEqual(frame["attempt"], 1)
+        self.assertEqual(frame["worker"], 2)
+        self.assertEqual(frame["recent"][-1]["worker"], 1)
+        self.assertEqual([row["worker"] for row in self.owner.observations], [1, 2, 2])
         self.assertTrue(frame["draft_changed"])
         self.assertEqual(frame["words"], "save it")
         self.assertEqual(
@@ -197,6 +200,32 @@ class Continuity(unittest.TestCase):
         self.assertEqual(self.owner.restart(b"sunrise", recheck=True).state, "passed")
         self.store.slots[-1] = b"different"
         self.assertEqual(self.owner.restart(b"sunrise", recheck=True).state, "unknown")
+
+    def test_worker_generation_survives_rebinding_a_copy_job(self):
+        self.owner.replace(Local())
+        first = Script()
+        self.owner.replace(first)
+        self.bind()
+        self.owner.wake(DRAFT.draft)
+        self.assertEqual(first.frames[1]["recent"][-1]["worker"], 3)
+
+        # The next job starts its own counter. The editor keeps its worker.
+        self.store.lose = True
+        newer = replace(DRAFT, revision=8, draft=b"moon")
+        self.bind(newer)
+        self.owner.wake(newer.draft)
+        self.store.available = True
+        next_worker = Script()
+        self.owner.replace(next_worker)
+        self.owner.wake(newer.draft)
+        handoff = next_worker.frames[0]
+        self.assertEqual(handoff["worker"], 4)
+        self.assertEqual(
+            [(r["operation"], r["worker"]) for r in handoff["recent"]],
+            [("read", 3), ("append", 3)],
+        )
+        self.assertEqual(self.owner.observations[-1]["worker"], 4)
+        self.assertEqual(self.store.slots, [b"sun", b"moon"])
 
     def test_moving_the_worker_does_not_move_the_attempt(self):
         self.store.lose = True

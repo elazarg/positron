@@ -111,6 +111,19 @@ without another user command. A controller that always waits fails.
 
 ### What the worker gets to decide
 
+In a hosted [worker turn](../../harness/autonomy.py), `worker` counts
+generations in the current editor boot. A row in `recent` keeps the
+generation active when the editor recorded the operation, even if it
+used the local fallback. Binding a copy job leaves that count alone.
+The [job](../../harness/keep.py) has its own counter for replacements of
+its route. Comparing those two numbers used to make a replacement look
+responsible for its predecessor's write.
+
+Run `python3 -m unittest tests.test_autonomy` to exercise the initial
+worker, several replacements and a second copy in one editor. A
+worker change must preserve the pending attempt and invalidate old
+suggestions. This test uses an in-memory store.
+
 Start with one in-memory request. The editor owns the draft, snapshot
 and permitted destinations. The workspace owns providers and tracks
 the exact attempt. Give a replaceable CPU worker the requested result,

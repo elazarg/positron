@@ -1508,8 +1508,11 @@ destination instance, outstanding slot and two distinct answers. It
 can verify the requested copy while warning that the current edits
 would be lost. Each fresh decision gets a projection with a boot,
 request, worker generation, one-use turn and age of the last observed
-offer. Explicit user confirmation binds the snapshot. A check after a
-lost reply precedes any other publication. The opt-in Linux recovery
+offer. Within a boot, current and historical worker numbers refer to
+the editor's generation. A copy job may replace its own route without
+changing that identity. Explicit user confirmation binds the snapshot.
+A check after a lost reply precedes any other publication.
+The opt-in Linux recovery
 record preserves the selected draft and outstanding slot. Restart
 creates a fresh identity and observations. Conversation and later edits
 are volatile. Predator storage has an explicit constraint. Offer RAM,
