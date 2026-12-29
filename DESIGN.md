@@ -2553,6 +2553,15 @@ firmware can receive a power request. A failed check leaves the
 editor running. [A separate witness](bench/results/KEEP-MEDIA.md#ending-the-session-from-the-keyboard)
 observes the reset or shutdown and the next boot's contents.
 
+The guest gives a [mouse click](bench/keep_media/session.c) one local
+effect. A press and release on **Count draft** can run the CPU worker.
+The keyboard still owns selection, saving and power. The two USB
+drivers have separate bindings. Losing storage can end one binding
+while the other keeps working. On shutdown both must stop. They
+share a controller and the editor still makes synchronous calls.
+[Delayed input](bench/results/KEEP-MEDIA.md#losing-the-store-while-input-stays-connected)
+can therefore outlive an operation without being displayed promptly.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

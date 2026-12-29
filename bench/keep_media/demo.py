@@ -12,7 +12,7 @@ def demo(accel, session=False):
     image, empty, _ = build()
     print("Disposable VM. Use invented text. Closing the demo erases the workspace.")
     with fixture(empty) as backend:
-        with guest(image, accel, backend, window=True) as vm:
+        with guest(image, accel, backend, window=True, wired=True) as vm:
             visible(vm, AVAIL, report=COUNT, timeout=25)
             print("Type sun in QEMU. Press F2, F3 and F6. Add rise. Press F6 and F4.")
             if session:
@@ -24,7 +24,7 @@ def demo(accel, session=False):
                 return
             print("Make one more edit without F4. Leave the window open.")
             input("Press Enter in this terminal to cut power and boot a new VM. ")
-        with guest(image, accel, backend, window=True) as vm:
+        with guest(image, accel, backend, window=True, wired=True) as vm:
             wait(
                 vm.capture, lambda s: s.says(16, s.h - 17, COUNT), "restart", timeout=25
             )

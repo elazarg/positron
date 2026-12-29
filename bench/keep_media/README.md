@@ -38,6 +38,12 @@ Accepting the prompt checks the store again. A failed check or flush
 leaves the session open. Retry with **F10** when offered. A stopped
 binding can no longer issue commands. The menu affects the VM only.
 
+The interactive window uses a USB keyboard and mouse. Move the mouse
+and click **F6  Count draft** to run the same local check as **F6**.
+A click cannot select the store, write, restart or power off. Wait
+for **Waiting for USB storage** to clear before relying on immediate
+feedback. The editor uses synchronous firmware transfers.
+
 ## Try two boots
 
 To compare with an abrupt power cut, use the same prerequisites and
@@ -82,13 +88,18 @@ python3 -m bench.keep_media "$out/kvm" --accel kvm
 python3 -m bench.keep_media "$out/tcg" --accel tcg
 python3 -m bench.keep_media.finish "$out/menu-kvm" --accel kvm
 python3 -m bench.keep_media.finish "$out/menu-tcg" --accel tcg
+python3 -m bench.keep_media.unplug "$out/unplug-kvm" --accel kvm
+python3 -m bench.keep_media.unplug "$out/unplug-tcg" --accel tcg
 ```
 
 Compare [the measurements and controls](../results/KEEP-MEDIA.md).
 Firmware, accelerator and guest compiler versions matter. A new trigger
 location or a different cache policy can change which request a numbered
 fault hits. The harness checks the stopped request and the resulting
-medium. Inspect both if it fails.
+medium. Inspect both if it fails. The [removal test](../results/KEEP-MEDIA.md#losing-the-store-while-input-stays-connected)
+disables PS/2, injects a keystroke and mouse motion during a delayed
+checkpoint and requests removal of the data device. QEMU may flush
+the disk before releasing it. Use the power cuts to test cache loss.
 
 ## Recover a failed checkpoint read
 
@@ -117,10 +128,13 @@ git worktree remove "$out/old"
 ## Scope of the write permission
 
 The [fixture](fixture.py) boots a read-only USB image on the first port of
-one QEMU xHCI controller. The application derives the second port from
+one QEMU xHCI controller. The [application](device.h) derives the second port from
 the boot device's [UEFI device path](https://uefi.org/specs/UEFI/2.10/10_Protocols_Device_Path_Protocol.html).
 It requires an exact [path match](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html)
-and QEMU USB identity. It never enumerates disks. No internal drive is
+and QEMU USB identity. The storage code never enumerates disks.
+The [portable mouse driver](../../gate/x86/portable/mouse.c) scans
+USB interfaces for a pointing device. Its file must match the digest
+pinned in the workspace on the read-only boot stick. No internal drive is
 attached. A fresh, public 16-byte trial ID pairs the app with a dedicated
 1 MiB removable image. The ID is a routing check. It cannot authenticate a
 device or distinguish a clone.
@@ -134,7 +148,7 @@ SCSI cache synchronization. A bad tag, short transfer or invalid status
 ends access until reboot. A well-formed failed command discards the data
 and leaves room for another check. The
 [USB transport specification](https://www.usb.org/sites/default/files/usbmassbulk_10.pdf#page=14)
-describes these status fields. The separate comparison image uses
+describes these status fields. The separate [comparison image](firmware.c) uses
 [UEFI Block I/O](https://uefi.org/specs/UEFI/2.11/13_Protocols_Media_Access.html),
 including `FlushBlocks`. There is no automatic switch between paths.
 
@@ -173,7 +187,7 @@ in RAM and can never resume a withheld publication.
 This study assumes one trusted writer and disposable media. A checksum
 cannot detect a coherent rollback of the whole volume. The guest relies
 on firmware USB services, graphics and keyboard input. It does not test
-physical flash retention, arbitrary unplug timing, a wired mouse during
-storage access or a responsive editor during a blocked synchronous call.
+physical flash retention, arbitrary unplug timing or sustained typing
+during a blocked synchronous call.
 The public portable release, the paired copy trial and the SanDisk
 maintenance slots are unchanged.

@@ -10,6 +10,7 @@ enum ending { EDITING, UNSAVED, BLOCKED, ASK, READ_FAILED, SYNC_FAILED, RETURNED
 static enum ending ending;
 static struct runtime *runtime;
 static int store_stale;
+static int (*stop_pointer)(void);
 
 static int power_available(void) {
     return direct_usb && transport_ready() && runtime &&
@@ -52,7 +53,7 @@ static int end_key(struct key k, int shown, const struct workspace *w, const str
         store_stale = !check_store(w, draft);
         if (store_stale)
             ending = READ_FAILED;
-        else if (!finish_usb())
+        else if (!finish_usb() || (stop_pointer && !stop_pointer()))
             ending = SYNC_FAILED;
         else {
             runtime->reset(restart ? 0 : 2, 0, 0, 0);

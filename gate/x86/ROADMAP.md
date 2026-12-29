@@ -271,8 +271,10 @@ using its host's network or filesystem proves only the hosted case.
    The direct driver flushed the checkpoint before publishing, and a
    new boot checked the revision after interrupted writes and reads.
    A local restart recovered the cursor. A later keyboard shutdown
-   preserved another edit. Repeat with an active wired mouse, removal
-   during access and an explicitly selected physical test device. Check actual
+   preserved another edit. [Removing the virtual store](../../bench/results/KEEP-MEDIA.md#losing-the-store-while-input-stays-connected)
+   during access left the wired keyboard and mouse usable, with a
+   pause before the queued keystroke appeared. Check longer input,
+   repeat with an explicitly selected physical test device and check actual
    persistence after power loss. The [existing updater](../../bench/BOOT-CYCLE.md)
    provides no document store.
 4. **Run inference locally.** With both radios off, load a measured

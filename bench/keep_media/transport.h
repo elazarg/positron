@@ -68,7 +68,6 @@ static int bulk(u8 endpoint, void *buffer, u32 length) {
     return live;
 }
 
-static u32 little(const u8 *p) { return p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
 static void put(u8 *p, u32 n) {
     for (unsigned i = 0; i < 4; ++i)
         p[i] = n >> (8 * i);

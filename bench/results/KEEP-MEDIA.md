@@ -146,6 +146,52 @@ The image on `fe81d9ce` with these edits measured 1,905 lines and
 is no evidence here for physical power-off, radio shutdown or the
 durability of a physical USB stick.
 
+## Losing the store while input stays connected
+
+With PS/2 disabled, one QEMU xHCI controller carried the read-only
+boot stick, the workspace stick, a keyboard and a mouse. The
+[test](../keep_media/unplug.py) saved `sunrise` with its cursor after
+`sun`, clicked **Count draft**, inserted a space and pressed **F4**.
+It delayed one disk reply by 800 ms. While **Waiting for USB storage**
+was visible it sent `x` and moved the mouse, checked that the old frame
+was still there, then requested removal of the workspace stick.
+
+Both [KVM](keep-media/4ed5bec5/kvm.json) and [TCG](keep-media/4ed5bec5/tcg.json)
+reported deletion of the selected device. The draft became `sun xrise`
+and the pointer moved. The editor accepted `y`, another **F4** and
+`z` without writing again. A [second mouse click](keep-media/4ed5bec5/prefix.png)
+counted all 11 characters in `sun xyzrise`. The count before removal
+was seven. Neither click touched storage.
+
+| Reply delayed on checkpoint 3 | First saw the queued edit after key dispatch, KVM / TCG | New VM with the retained disk |
+| --- | --- | --- |
+| Read of the first slot | 1,528 / 1,520 ms | Recovered `sunrise` from checkpoint 2. |
+| Write of the 8 KiB prefix | 1,521 / 1,502 ms | Rejected the torn slot and [recovered checkpoint 2](keep-media/4ed5bec5/prefix-restart.png). |
+| Write of the final sector | 1,535 / 1,539 ms | [Recovered `sun rise`](keep-media/4ed5bec5/tail-restart.png) from checkpoint 3. |
+
+These six timings include dispatch, waiting for removal and screen
+sampling. They describe what the harness first saw. They cannot
+identify the exact redraw instant. Every retained image matched
+an independent reconstruction of all 1 MiB. On each fresh boot the
+mouse counted the recovered draft and the keyboard powered off the
+guest. The power request required the storage and mouse drivers to
+stop. The original revision was always `sun`.
+
+QEMU finished the delayed operation and issued a flush when releasing
+the device. That explains why the final sector survived. Physical
+pulls, losing power to a drive and a transfer that never returns
+can have different outcomes. Only one key was queued during each
+delay. Saving remained synchronous.
+
+The [reproduction commands](../keep_media/README.md#reproduce-the-power-cuts)
+build the direct adapter and the firmware comparison separately.
+The image built on `4ed5bec5` with these changes measured 1,996
+lines and 41,472 bytes for the direct path. The firmware control
+used 1,915 lines. The 702-line, 8,704-byte pointer driver matched
+the one from the portable build byte for byte. The [CI check](../../tools/ci_images.py)
+compares both driver digests to the portable build and enforces the
+2,000-line limit per image.
+
 ## Reading the records
 
 The original power cuts ran with the study sources still uncommitted on `3d2c7904`,

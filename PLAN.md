@@ -8,14 +8,15 @@ verified the original `sun` after a minute offline while the owner saw
 `sunrise` on the Predator. Only the first three bytes survived exit.
 In a [separate VM](bench/results/KEEP-MEDIA.md) the later draft and
 cursor survived a simulated power cut and a keyboard restart.
-Next, check that losing the storage device leaves local input usable.
+USB input survived removal of the virtual store, with a visible pause.
+Next, measure how much input the editor can retain during a slow save.
 The [public kit](worlds/portable/README.md) still keeps
 notes in RAM. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
 discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [Restart from the keyboard](bench/keep_media/README.md#restart-from-the-keyboard). Check storage removal and concurrent input in the guest. Keep the Windows disk and boot slots out of the experiment. |
+| Local work | [Restart from the keyboard](bench/keep_media/README.md#restart-from-the-keyboard). Compare a slow, healthy write with [device loss](bench/results/KEEP-MEDIA.md#losing-the-store-while-input-stays-connected) under continuous typing. Keep the Windows disk and boot slots out of the experiment. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -68,14 +69,19 @@ discards the draft.
    Direct USB synchronization preserved them. [F5](bench/results/KEEP-MEDIA.md#when-the-editor-loses-a-checkpoint-read)
    resolved a lost checkpoint read in the same boot without overwriting
    subsequent edits. An error synchronizing the write still leaves
-   persistence in doubt. A physical store, removal
-   during a transfer and concurrent pointer use remain open.
+   persistence in doubt. A physical store remains open.
 6. **Local restart and shutdown · passed in KVM and TCG.** The guest
    [declined power-off](bench/results/KEEP-MEDIA.md#ending-the-session-from-the-keyboard)
    with unsaved edits or a changed device. Cancellation caused no
    storage traffic. A guest reset restored the cursor and a subsequent
    power-off kept another edit for the next VM. Physical shutdown
    from a local workspace remains open.
+7. **Input during removal · passed for one queued edit.** The
+   [guest](bench/results/KEEP-MEDIA.md#losing-the-store-while-input-stays-connected)
+   used a keyboard, mouse and two USB sticks on the same controller.
+   In six cases, losing the data stick left the keyboard and mouse
+   working. An edit took 1.50–1.54 seconds to appear. Longer input,
+   a permanently blocked call and physical removal remain open.
 
 ### Physical input
 

@@ -1,6 +1,7 @@
-/* Scratchpad only. Reuse the real editor, presenter, owner and local worker.
- * No radio, firmware console fallback, optional drivers or device discovery. */
+/* Scratchpad only. The pinned pointer driver can request a local count.
+ * Storage and power actions require the keyboard. */
 #include "journal.h"
+#include "driver.h"
 #include "worker/worker.h"
 #include "graphics.c"
 #include "finish.h"
@@ -9,13 +10,15 @@ void bind_fixture(void *, struct services *);
 static struct desktop desk = {.view = NOTE};
 static struct workspace book;
 static struct display output;
+static struct request mouse = {.operation = MOUSE};
+static struct cursor pointer;
 static int shown;
 static const char *worker;
 static const struct guid graphics_id = {
     0x9042a9de, 0x23dc, 0x4a38, {0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a}};
 
 static const char *revision(void) {
-    if (book.sequence && !transport_ready()) return "USB stopped    /    Edits in RAM";
+    if (book.sequence && !transport_ready()) return "Storage stopped    /    Edits in RAM";
     if (store_stale) return "Last storage check failed    /    F10  Try again";
     switch (book.result) {
     case NO_STORE:
@@ -92,7 +95,7 @@ static void stamp(unsigned x, unsigned y, const char *name, u64 id) {
     label(x + 32, y, SOFT, chars);
 }
 
-static void paint(int fresh) {
+static void paint(int fresh, int waiting) {
     struct layout l = geometry(&output);
     header(&desk, l);
     notebook(&desk, l);
@@ -115,15 +118,20 @@ static void paint(int fresh) {
     }
     rect(0, l.h - 54, l.w, 54, BG);
     label(16, l.h - 47, CYAN, revision());
-    const char *prompt = end_status();
+    const char *prompt = waiting ? "Waiting for USB storage" : end_status();
     label(16, l.h - 32, WHITE, prompt ? prompt : checkpoint());
     label(16, l.h - 17, WHITE, worker);
-    if (!in_menu(ending) && power_available())
+    if (!waiting && !in_menu(ending) && power_available())
         label(l.w - 112, l.h - 17, CYAN, "F10  End session");
+    if (!in_menu(ending) && pointer.shown) {
+        rect(16, l.h - 8, 90, 1, CYAN);
+        arrow(&pointer, l);
+    }
     shown = present(&output, fresh || !shown);
 }
 
 static void keypress(struct key k) {
+    pointer.pressed = 0;
     static const unsigned keys[] = {0, UP, DOWN, RIGHT, LEFT, HOME, END, 0, DEL};
     struct note *n = &desk.draft;
     if (end_key(k, shown, &book, n)) return;
@@ -133,6 +141,7 @@ static void keypress(struct key k) {
     else if (k.scan) {
         /* A failed presentation needs a complete repaint before another
          * selection, confirmation or checkpoint key can take effect. */
+        if (shown && k.scan >= 13 && k.scan <= 15 && transport_ready()) paint(0, 1);
         if (shown) media_key(&book, n, k.scan);
     } else if (k.code == '\r')
         action(&desk, '\n');
@@ -140,6 +149,27 @@ static void keypress(struct key k) {
         action(&desk, k.code);
     if (size != n->size || cursor != n->cursor) book.dirty = 1;
     worker = worker_step(n, k.scan, size != n->size);
+}
+
+static int clamp(int n, int limit) { return n < 0 ? 0 : n > limit ? limit : n; }
+
+static int motion(void) {
+    struct relative r;
+    int status = mouse.mouse.report(&r);
+    if (!status) return 0;
+    struct cursor *c = &pointer;
+    if (status != 1 || in_menu(ending)) {
+        c->down = c->shown = c->pressed = 0;
+        return 1;
+    }
+    c->x = clamp(c->x + r.x, output.w - 7);
+    c->y = clamp(c->y + r.y, output.h - 13);
+    c->shown = 1;
+    int count = shown && inside(c->x, c->y, 16, output.h - 22, 90, 16);
+    if (r.left && !c->down) c->pressed = count;
+    if (!r.left && c->down && c->pressed && count) worker = worker_step(&desk.draft, 16, 0);
+    c->down = r.left;
+    return 1;
 }
 
 u64 media_main(void *image, struct system *sys) {
@@ -156,15 +186,25 @@ u64 media_main(void *image, struct system *sys) {
     book.boot = boot_label();
     if (book.boot) bind_fixture(image, bs);
     open_store(&book, &desk.draft);
+    void *events[] = {sys->in->wait, 0};
+    unsigned count = 1;
+    if (bs->event && bs->set_timer && run_driver(bs, image, &mouse) == PRESENT &&
+        mouse.mouse.stop && mouse.mouse.bind && mouse.mouse.report) {
+        stop_pointer = mouse.mouse.stop;
+        if (mouse.mouse.bind() == 1 && !bs->event(0x80000000, 0, 0, 0, &events[1]) &&
+            events[1] && !bs->set_timer(events[1], 1, 160000))
+            count = 2;
+    }
     worker = worker_step(&desk.draft, 0, 1);
-    paint(1);
+    paint(1, 0);
     for (;;) {
         u64 index;
         struct key k;
-        if (bs->wait(1, &sys->in->wait, &index) && bs->stall) bs->stall(16000);
+        if (bs->wait(count, events, &index) && bs->stall) bs->stall(16000);
         if (!sys->in->read(sys->in, &k)) {
             keypress(k);
-            paint(0);
-        }
+            paint(0, 0);
+        } else if (count == 2 && motion())
+            paint(0, 0);
     }
 }

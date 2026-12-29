@@ -51,6 +51,7 @@ def guest(
     removable=True,
     window=False,
     allow_reset=False,
+    wired=False,
 ):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -59,6 +60,14 @@ def guest(
         args = x86_boot._argv(accel, standalone=True)
         if window or allow_reset:
             args.remove("-no-reboot")
+        if wired:
+            args[args.index("-machine") + 1] += ",i8042=off"
+            args += [
+                "-device",
+                "usb-kbd,bus=xhci.0,id=keyboard,port=3",
+                "-device",
+                "usb-mouse,bus=xhci.0,id=mouse,port=4",
+            ]
         args[args.index("qemu-xhci,id=xhci")] += ",addr=6,p2=4,p3=4"
         args[args.index("VGA")] = "VGA,xres=1280,yres=800"
         if window:
@@ -76,6 +85,8 @@ def guest(
                 "-device",
                 f"usb-storage,bus=xhci.0,port={port},drive=trial,removable={'on' if removable else 'off'}",
             ]
+            if wired:
+                args[-1] += ",id=workspace"
         with subprocess.Popen(args, cwd=work) as proc:
             try:
                 path = str(work / "qmp.sock")

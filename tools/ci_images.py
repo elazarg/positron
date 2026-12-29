@@ -14,6 +14,7 @@ def study_lines():
     from bench.dev_cycle import build as cycle
     from bench.dev_cycle import startup
     from bench.input_radio import build as observer
+    from bench.keep_media import build as offline
     from bench.keep_radio import build as copy
 
     # The observer and one-use trial both embed the standalone Input Lab.
@@ -24,6 +25,11 @@ def study_lines():
     lab = observed["control"]["lines"]
     _, editor = copy.bundle()
     files, kit = portable.bundle()
+    _, _, direct = offline.build()
+    _, _, firmware = offline.build(direct=False)
+    driver = sha256(files[portable.MOUSE]).hexdigest()
+    if any(image["mouse"]["sha256"] != driver for image in (direct, firmware)):
+        raise ValueError("Offline editor and portable kit use different mouse drivers")
     # Only the generated fingerprint changes with the paired dashboard.
     _, entry = startup.entry({**files, portable.NATIVE: b""})
     return {
@@ -37,6 +43,9 @@ def study_lines():
         "lab trial": trial["trial"]["lines"],
         "copy workspace": editor["workspace"]["lines"],
         "copy trial": editor["trial"]["lines"],
+        "offline direct USB": direct["lines"],
+        "offline firmware control": firmware["lines"],
+        "offline mouse": direct["mouse"]["lines"],
     }
 
 

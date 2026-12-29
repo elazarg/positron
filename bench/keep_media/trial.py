@@ -62,6 +62,18 @@ class Trial:
         self.direct = direct
         self.boots = []
 
+    def recording(self):
+        return {
+            "accelerator": self.accel,
+            "qemu": self.qemu,
+            "ovmf": {
+                name: sha256((OVMF / f"OVMF_{name}_4M.fd").read_bytes()).hexdigest()
+                for name in ("CODE", "VARS")
+            },
+            "build": self.metadata,
+            "boots": self.boots,
+        }
+
     @contextmanager
     def boot(self, name, backend, **options):
         print(self.accel, name, flush=True)

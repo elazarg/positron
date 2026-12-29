@@ -342,6 +342,7 @@ static void rechecks(void) {
 }
 
 static int online, stop_ok, reset_count, stop_count;
+static int mouse_stopped, mouse_calls;
 static u32 reset_kind;
 int transport_ready(void) { return online; }
 int finish_usb(void) {
@@ -351,8 +352,15 @@ int finish_usb(void) {
     return stop_ok;
 }
 
+static int pause_mouse(void) {
+    assert(!online);
+    ++mouse_calls;
+    return mouse_stopped;
+}
+
 static void reset_guest(u32 kind, u64 status, u64 size, const void *data) {
     assert(!online && stop_ok && !status && !size && !data);
+    assert(!stop_pointer || (mouse_stopped && mouse_calls == 2));
     ++reset_count;
     reset_kind = kind;
 }
@@ -419,6 +427,11 @@ static void finish_controls(void) {
     assert(end_key(restart, 1, &w, &draft) && ending == SYNC_FAILED && !store_stale);
     assert(!reset_count && stop_count == 1);
     stop_ok = 1;
+    stop_pointer = pause_mouse;
+    assert(end_key(menu, 1, &w, &draft) && ending == ASK);
+    assert(end_key(power, 1, &w, &draft) && ending == SYNC_FAILED);
+    assert(!reset_count && !online && mouse_calls == 1);
+    mouse_stopped = 1;
     for (int i = 0; i < 2; ++i) {
         online = 1;
         ending = EDITING;
@@ -427,6 +440,7 @@ static void finish_controls(void) {
         assert(end_key(i ? restart : power, 1, &w, &draft) && ending == RETURNED);
         assert(!writes && reads == 3 && reset_count == i + 1 && reset_kind == (i ? 0u : 2u));
         assert(!end_key(menu, 1, &w, &draft) && !power_available());
+        stop_pointer = 0;
     }
 }
 

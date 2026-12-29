@@ -1,0 +1,195 @@
+{
+  "accelerator": "kvm",
+  "qemu": {
+    "micro": 1,
+    "minor": 2,
+    "major": 10
+  },
+  "ovmf": {
+    "CODE": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+    "VARS": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+  },
+  "build": {
+    "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+    "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+    "volume_id": "756538064e30d2f76d6a3410b3651393",
+    "efi_bytes": 41472,
+    "efi_sha256": "07164d6cf09ec8d4a83f62aea24b09f17726a0ead2485a0682dd23195a6d25fd",
+    "lines": 1996,
+    "mouse": {
+      "sha256": "bfd2fcde713d0432e3a803cc51be0f64b353d6497de71172362fe06e784e3a55",
+      "bytes": 8704,
+      "lines": 702
+    },
+    "sources": {
+      "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+      "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+      "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+      "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+      "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+      "gate/x86/portable/media.c": "c947f9d5bf68aa9a30564fdf216923281f7f3f26d281ee53684a840a99b82cdd",
+      "gate/x86/portable/graphics.c": "e23fd67b696d42e240fc97440a0149998bac5f04bb5024bc03db843680126576",
+      "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+      "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+      "worlds/portable/keep.c": "79b8477525fea3a12ec29a15ca9af5ed1321f1b6c4ac1ba0b9dce15ed13a0f17",
+      "worlds/portable/keep.h": "d62f82b405f63d4d7b7d0038286e7bef3092ce383b96fc89d372e9f05a87b629",
+      "bench/keep_media/device.h": "9a1bf32fd6b9e8e19b76404350da799aa844ae828542c86f22de602f1a6966e9",
+      "bench/keep_media/journal.c": "c341d9ee1fdd8e5a1235ba4159b8d3ad0f7c3c4199622dfd372f212f7997f0d1",
+      "bench/keep_media/journal.h": "2e1246e0911b8d81a45ed0873894eb239e00015a9d6c70a126e55b1a27be7fea",
+      "bench/keep_media/finish.h": "f462f439d57c11405f310d02b87f8faf4e3bb4f0e39c1b8923b02d4dba4c3d65",
+      "bench/keep_media/session.c": "3e11a02bfe20b125b84661b998f5e82707f6c6be63129107da64dfd5356717e2",
+      "bench/keep_media/worker/worker.c": "69dee14566c090236a0272d974f21d4970abda5734e08bbb4730bcd9ba6281ef",
+      "bench/keep_media/worker/worker.h": "88ea3f2d836a85e5a4737dd89385b971269bf31eedca4e9dbc5c2df0a22e3a11",
+      "bench/keep_media/device.c": "951c98b7ccf71430d538fd7a8e92327fcff9184bf5ce204f668859675537e30e",
+      "bench/keep_media/transport.h": "44a73d9c2faa61cf09ade9d6451c79e45a820e79b6619c8cf4f72df01aba2468",
+      "fixture.c": "872b9beb30548b06d4ea86b5a93ff0ac7b1a70d6294a97f0f063046d68729e63",
+      "pins.c": "b7614e3cf16a4673c6f8b6f21dcc0069c3d49da522519c75b66925b969817141"
+    }
+  },
+  "boots": [
+    {
+      "case": "read",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17,"applied, answered 0.8 s late"],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 6,
+      "flushes": 10,
+      "writer": "084298441E7102F7",
+      "unplug": {
+        "event": "DEVICE_DELETED",
+        "device": "workspace",
+        "delay_ms": 800,
+        "key_ms": 102,
+        "request_ms": 325,
+        "deleted_ms": 838,
+        "edit_seen_ms": 1630
+      },
+      "mouse_counts": [
+        7,
+        11
+      ],
+      "draft": "sun xyzrise",
+      "disk_sha256": "846d906eb1a503de240b76092e80299d903749213879a3feb15e3c9bfeacb9ac"
+    },
+    {
+      "case": "read-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["flush",0,0],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 3,
+      "disk_sha256": "846d906eb1a503de240b76092e80299d903749213879a3feb15e3c9bfeacb9ac",
+      "reader": "06B000927D847124",
+      "recovered": "sunrise",
+      "confirmed": "sun",
+      "mouse_counts": [
+        7
+      ],
+      "shutdown": {
+        "event": "SHUTDOWN",
+        "guest": true,
+        "reason": "guest-shutdown"
+      }
+    },
+    {
+      "case": "prefix",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16,"applied, answered 0.8 s late"],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 7,
+      "flushes": 11,
+      "writer": "752B2D0826DC62B8",
+      "unplug": {
+        "event": "DEVICE_DELETED",
+        "device": "workspace",
+        "delay_ms": 800,
+        "key_ms": 102,
+        "request_ms": 323,
+        "deleted_ms": 838,
+        "edit_seen_ms": 1623
+      },
+      "mouse_counts": [
+        7,
+        11
+      ],
+      "draft": "sun xyzrise",
+      "disk_sha256": "162d5f3dbe42f613812fcd286c44e5a20e0e38933d8baf4e4692bf7d128cfe35"
+    },
+    {
+      "case": "prefix-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["flush",0,0],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 3,
+      "disk_sha256": "162d5f3dbe42f613812fcd286c44e5a20e0e38933d8baf4e4692bf7d128cfe35",
+      "reader": "7DA93436013CB8C7",
+      "recovered": "sunrise",
+      "confirmed": "sun",
+      "mouse_counts": [
+        7
+      ],
+      "shutdown": {
+        "event": "SHUTDOWN",
+        "guest": true,
+        "reason": "guest-shutdown"
+      }
+    },
+    {
+      "case": "tail",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1,"applied, answered 0.8 s late"],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 8,
+      "flushes": 12,
+      "writer": "AC24088F8888DD48",
+      "unplug": {
+        "event": "DEVICE_DELETED",
+        "device": "workspace",
+        "delay_ms": 800,
+        "key_ms": 104,
+        "request_ms": 328,
+        "deleted_ms": 845,
+        "edit_seen_ms": 1639
+      },
+      "mouse_counts": [
+        7,
+        11
+      ],
+      "draft": "sun xyzrise",
+      "disk_sha256": "1534e4558abbbb8033680bcd93668d79900cce93e2e8c40be86b0181394cadae"
+    },
+    {
+      "case": "tail-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["flush",0,0],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 3,
+      "disk_sha256": "1534e4558abbbb8033680bcd93668d79900cce93e2e8c40be86b0181394cadae",
+      "reader": "460AD6B84B3D27F9",
+      "recovered": "sun rise",
+      "confirmed": "sun",
+      "mouse_counts": [
+        8
+      ],
+      "shutdown": {
+        "event": "SHUTDOWN",
+        "guest": true,
+        "reason": "guest-shutdown"
+      }
+    }
+  ],
+  "devices": {
+    "controller": "qemu-xhci",
+    "i8042": false,
+    "ports": [
+      "boot",
+      "workspace",
+      "usb-kbd",
+      "usb-mouse"
+    ]
+  }
+}

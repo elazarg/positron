@@ -20,14 +20,13 @@ from bench.keep_media.witness import (
     visible,
 )
 from bench.portable_boot.observe import CYAN, wait
-from harness.x86_boot import OVMF
 
 PROMPT = "End session?    P  Power off    R  Restart    Esc  Cancel"
 DIRTY = "Unsaved changes    /    Esc  Back to editor"
 STALE = "Last storage check failed    /    F10  Try again"
 FAILED = "Storage check failed    /    Session still open"
 SYNC = "USB did not finish    /    Session still open"
-STOPPED = "USB stopped    /    Edits in RAM"
+STOPPED = "Storage stopped    /    Edits in RAM"
 
 
 def ask(vm, state, text, message=PROMPT):
@@ -189,16 +188,7 @@ def main():
     with fixture(app.empty) as backend:
         writer, expected = lifecycle(app, backend)
         replacement(app, backend, writer, expected)
-    result = {
-        "accelerator": app.accel,
-        "qemu": app.qemu,
-        "ovmf": {
-            name: sha256((OVMF / f"OVMF_{name}_4M.fd").read_bytes()).hexdigest()
-            for name in ("CODE", "VARS")
-        },
-        "build": app.metadata,
-        "boots": app.boots,
-    }
+    result = app.recording()
     (args.folder / "trial.json").write_text(json.dumps(result, indent=2) + "\n")
 
 

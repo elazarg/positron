@@ -57,6 +57,11 @@ class Native(unittest.TestCase):
             self.assertIn("worlds/portable/keep.c", sources)
             self.assertIn("worlds/portable/desktop.c", sources)
             self.assertNotIn("gate/x86/portable/discover.c", sources)
+            self.assertIn("gate/x86/portable/media.c", sources)
+            self.assertIn("pins.c", sources)
+            self.assertEqual("bench/keep_media/firmware.c" in sources, not direct)
+            self.assertEqual("bench/keep_media/device.c" in sources, direct)
+            self.assertEqual("bench/keep_media/transport.h" in sources, direct)
         self.assertFalse(
             any(n.startswith("bench/keep_media/") for n in build.portable.inputs())
         )
@@ -65,6 +70,75 @@ class Native(unittest.TestCase):
 
 
 class Evidence(unittest.TestCase):
+    def test_input_survives_storage_removal(self):
+        for accel in ("kvm", "tcg"):
+            trial = json.loads((RESULTS / "4ed5bec5" / f"{accel}.json").read_bytes())
+            self.assertEqual(trial["accelerator"], accel)
+            self.assertFalse(trial["devices"]["i8042"])
+            self.assertEqual(
+                trial["devices"]["ports"], ["boot", "workspace", "usb-kbd", "usb-mouse"]
+            )
+            self.assertEqual(len(trial["boots"]), 6)
+            build_info = trial["build"]
+            for image in (build_info, build_info["mouse"]):
+                self.assertLessEqual(image["lines"], kloc.BUDGETS["stage1"])
+            volume = (b"USBNOTE1" + bytes.fromhex(build_info["volume_id"])).ljust(
+                build.VOLUME, b"\0"
+            )
+            for i, (name, delayed, writes) in enumerate(
+                (
+                    ("read", ["read", 64, 17], 6),
+                    ("prefix", ["write", 64, 16], 7),
+                    ("tail", ["write", 80, 1], 8),
+                )
+            ):
+                live, cold = trial["boots"][i * 2 : i * 2 + 2]
+                self.assertEqual(
+                    (live["case"], cold["case"]), (name, name + "-restart")
+                )
+                self.assertEqual((live["writes"], cold["writes"]), (writes, 0))
+                self.assertEqual(
+                    live["io"][-2], [*delayed, "applied, answered 0.8 s late"]
+                )
+                self.assertEqual(live["io"][-1], ["flush", 0, 0])
+                stop = live["unplug"]
+                self.assertEqual(
+                    (stop["event"], stop["device"]), ("DEVICE_DELETED", "workspace")
+                )
+                self.assertLess(stop["key_ms"], stop["request_ms"])
+                self.assertLess(stop["request_ms"], stop["delay_ms"])
+                self.assertLessEqual(stop["deleted_ms"], stop["edit_seen_ms"])
+                self.assertEqual(
+                    (live["draft"], live["mouse_counts"]), ("sun xyzrise", [7, 11])
+                )
+                text = "sun rise" if name == "tail" else "sunrise"
+                self.assertEqual(
+                    (cold["recovered"], cold["confirmed"], cold["mouse_counts"]),
+                    (text, "sun", [len(text)]),
+                )
+                self.assertTrue(cold["shutdown"]["guest"])
+                self.assertEqual(cold["shutdown"]["reason"], "guest-shutdown")
+                writer = live["writer"]
+                self.assertNotEqual(writer, cold["reader"])
+                disk = witness.put(
+                    volume, 64, witness.record(volume, 64, writer, "sun", 3)
+                )
+                disk = witness.put(
+                    disk,
+                    96,
+                    witness.record(volume, 96, writer, "sunrise", 3, generation=2),
+                )
+                disk = witness.put(disk, 128, witness.record(volume, 128, writer))
+                if name != "read":
+                    third = witness.record(
+                        volume, 64, writer, "sun rise", 4, generation=3
+                    )
+                    disk = witness.put(
+                        disk, 64, third if name == "tail" else third[:8192]
+                    )
+                self.assertEqual(sha256(disk).hexdigest(), live["disk_sha256"])
+                self.assertEqual(live["disk_sha256"], cold["disk_sha256"])
+
     def test_guest_power_requests_and_last_storage_checks(self):
         header = ["read", 0, 1]
         final_reads = [
