@@ -128,10 +128,11 @@ job saved requests over trying to identify the machine. Fixed questions
 tied the immediate service cost. One device outside the family silenced
 its wire after a read and defeated all available calibration probes.
 
-The [next protocol](bench/reflex_lab/EFFECTS.md) allows an observation
-after service before resetting. Compare the value of that experiment
-with the value of a one-bit read result at run time. Require a common
-handler to meet the deadline on arbitrarily long arrival streams.
+The [read experiment](workloads/reflex-lab/README.md#can-a-read-change-the-next-notification)
+lets the resident observe the wire again after a read. It can now
+distinguish the two slots. Compare that ability with the value of a
+one-bit read result at run time across the [128 controllers](bench/reflex_lab/EFFECTS.md).
+Test separately what happens when a device remembers two actions.
 Physical input and the two-laptop workspace remain separate.
 
 ### How the pieces fit

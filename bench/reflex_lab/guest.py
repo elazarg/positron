@@ -114,13 +114,16 @@ def call(port, hart, pc, **regs):
     port.run(hart, pc, regs, Priv.S)
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
-        for event in port.poll_events(0.001):
+        # A positive poll can keep waiting after a breakpoint is queued.
+        # Drain ready events first and yield only while the hart runs.
+        for event in port.poll_events(0.0):
             if event.name == "tick":
                 continue
             f = event.fields
             if event.name == "trap" and f["hart"] == hart and f["cause"] == 3:
                 return f["snapshot"]
             raise RuntimeError(f"Unexpected event {event}")
+        time.sleep(0.0002)
     raise TimeoutError(f"Hart {hart} did not stop")
 
 

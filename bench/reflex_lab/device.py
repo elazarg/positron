@@ -1,6 +1,7 @@
 """Independent, synthetic report adapter. Hidden wake rules stay here."""
 
 import subprocess
+from hashlib import sha256
 from pathlib import Path
 
 from bench.hid import pad
@@ -182,3 +183,17 @@ def expected_events(layout):
     events[6] = [-219 if layout == "predator" else -220, 0, 0, 0]
     events[8] = [0, 0, 1, 0]
     return events
+
+
+def receipt(exe, frames, forwarded):
+    """The consumer needs all eleven packets and checks final cancellation."""
+    row = {
+        "forwarded_sha256": sha256(forwarded).hexdigest(),
+        "intact": forwarded == b"".join(frames),
+    }
+    if row["intact"]:
+        events = consume(exe, forwarded)
+        if events != expected_events("thinkpad"):
+            raise ValueError("Unexpected class events")
+        row["events"] = events
+    return row

@@ -1,0 +1,161 @@
+"""Interventions, read feedback and safety on arbitrarily long streams."""
+
+import csv
+import os
+import shutil
+import struct
+import subprocess
+import tempfile
+import unittest
+from itertools import product
+from pathlib import Path
+
+from bench.reflex_lab import controllers, device, effect_score, feedback, guest
+from bench.reflex_lab import effect_audit as audit
+from bench.reflex_lab.__main__ import experiment
+
+
+def decisions(table):
+    return [[int(table >> k & 1)] * 2 for k in range(12)]
+
+
+def host(*args):
+    return subprocess.check_output(
+        [
+            "cargo",
+            "run",
+            "--quiet",
+            "--release",
+            "--locked",
+            "--manifest-path",
+            "workloads/reflex-lab/Cargo.toml",
+            "--example",
+            "effects",
+            "--",
+            *args,
+        ],
+        cwd=guest.ROOT,
+    )
+
+
+class Effects(unittest.TestCase):
+    def test_only_an_intervention_can_distinguish_the_original_slots(self):
+        for q in range(32):
+            old = controllers.probe(controllers.CHALLENGES["mute"], q)
+            self.assertEqual(old, feedback.probe(106, q))
+            self.assertEqual(old, feedback.probe(74, q))
+        for q in range(64):
+            self.assertEqual(feedback.probe("stretch", q), feedback.probe(74, q))
+            self.assertEqual(feedback.probe("streak", q), feedback.probe(106, q))
+        self.assertEqual([feedback.probe(74, q) for q in (5, 37)], [1, 0])
+        self.assertEqual([feedback.probe(106, q) for q in (5, 37)], [1, 1])
+        self.assertEqual([feedback.probe(74, q) for q in (4, 36)], [1, 1])
+        for m in feedback.PAIR:
+            self.assertEqual(feedback.probe(m, 51), 0)
+            self.assertEqual(feedback.probe(m, 55), 3)
+
+    def test_more_service_can_break_the_deadline(self):
+        before, after = (
+            feedback.replay(98, 0, 1, decisions(table), (0,), 1)
+            for table in (0xAAA, 0xAAB)
+        )
+        self.assertEqual(before["delivered"], [[0, 1]])
+        self.assertEqual(after["delivered"], [[0, 2]])
+        self.assertNotEqual(before["wire"], after["wire"])
+        self.assertEqual(after["late"], [0])
+        self.assertNotIn(0xAAB, audit.legal(98, 0, 1))
+
+    def test_primed_streams_cannot_prove_safety_from_reset(self):
+        # Always read except on an initially high signal. An empty
+        # priming read enters an endless run of unconditional requests.
+        table = 0xF7D
+        self.assertEqual(feedback.patterns(42, 0, 1, decisions(table))["failed"], 0)
+        self.assertNotIn(table, audit.legal(42, 0, 1))
+
+    def test_hidden_completion_does_not_change_the_controller(self):
+        for table in (0xFFF, 0xAAA, 0x03F):
+            blind, visible = (
+                feedback.replay(74, 1, ack, decisions(table), (0, 1, 2), 3)
+                for ack in (0, 1)
+            )
+            self.assertEqual(set(blind.pop("completions")), {"0"})
+            self.assertIn("1", visible.pop("completions"))
+            self.assertEqual(blind, visible)
+
+    def test_costs_and_failures_include_priming_and_both_phases(self):
+        for m in (0, 5, 22, 42, 66, 74, 113, 127):
+            for slack, ack in product(range(2), repeat=2):
+                legal = audit.legal(m, slack, ack)
+                for table in (0xFFF, 0xAAA, 0x69A, audit.best((m,), slack, ack)[1]):
+                    result = feedback.patterns(m, slack, ack, decisions(table))
+                    if table in legal:
+                        self.assertEqual(result["failed"], 0)
+                        self.assertEqual(result["services"], legal[table])
+                    if table == 0xAAA:
+                        self.assertEqual(
+                            result["services"], audit.services((m & 63) * 65)
+                        )
+                    if table == 0xFFF:
+                        self.assertEqual(result["services"], 13 * 512)
+
+    @unittest.skipUnless(shutil.which("cargo"), "Requires Cargo")
+    def test_all_2097152_table_outcomes(self):
+        matrix = host("--matrix")
+        offset = 0
+        for slack, ack, m in product(range(2), range(2), feedback.FAMILY):
+            legal = audit.legal(m, slack, ack)
+            expected = tuple(legal.get(i, 65535) for i in audit.TABLES)
+            actual = struct.unpack_from("<4096H", matrix, offset)
+            if actual != expected:
+                i = next(i for i in audit.TABLES if actual[i] != expected[i])
+                self.fail(
+                    f"slack {slack}, ack {ack}, model {m}, table {i:#05x}, {actual[i]} vs {expected[i]}"
+                )
+            offset += 8192
+        self.assertEqual(offset, len(matrix))
+
+    @unittest.skipUnless(shutil.which("cargo"), "Requires Cargo")
+    def test_all_budgets_and_fixed_questions(self):
+        rows = list(csv.DictReader(host().decode().splitlines()))
+        for actual, expected in zip(rows, audit.sweep()["curves"], strict=True):
+            fixed = expected["fixed"]
+            self.assertEqual(
+                actual, {k: str(v) for k, v in expected.items() if k != "fixed"}
+            )
+            self.assertLessEqual(expected["services"], fixed["services"])
+            self.assertLessEqual(len(fixed["questions"]), expected["budget"])
+            if not expected["intervene"]:
+                self.assertTrue(all(q < 32 for q in fixed["questions"]))
+
+    @unittest.skipIf(os.environ.get("POSITRON_NO_QEMU"), "POSITRON_NO_QEMU is set")
+    @unittest.skipUnless(
+        guest.GATE.exists() and guest.IMAGE.exists() and shutil.which("cargo"),
+        "Build gate and reflex-lab first",
+    )
+    def test_two_slots_on_the_guest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run = experiment(Path(folder), checker="effects", pair=True)
+        effect_score.check_trials(run, pair=True)
+        self.assertLess(run["checker"]["bytes"], 8192)
+        self.assertEqual(len(run["trials"]), 16)
+        self.assertEqual(set(run["refusals"]), {"missing", "impossible"})
+        for r in run["trials"]:
+            self.assertTrue(r["native"]["ok"])
+            self.assertEqual(r["native"]["events"], device.expected_events("thinkpad"))
+            self.assertEqual(r["replay"]["failed"], 0)
+            if not r["feedback"]:
+                self.assertEqual(set(r["native"]["completions"]), {"0"})
+            if not r["intervene"]:
+                self.assertIsNone(r["selection"]["witness"])
+            if r["model"] == 74 and r["intervene"] and r["feedback"]:
+                self.assertEqual(r["selection"]["witness"], [5, 1, 0])
+                self.assertEqual(r["observed"], [1, 0])
+        pair = next(r for r in run["trials"] if r.get("observed"))
+        pair["observed"][0] ^= 1
+        with self.assertRaisesRegex(ValueError, "Observation"):
+            effect_score.check_trials(run, pair=True)
+        pair["observed"][0] ^= 1
+        table = run["trials"][0]["selection"]["table"]
+        run["programs"][str(table)]["transitions"][0][1] ^= 1
+        with self.assertRaisesRegex(ValueError, "Transitions"):
+            effect_score.check_trials(run, pair=True)

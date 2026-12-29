@@ -103,14 +103,7 @@ def native(port, exe, spec, slack, transitions):
         row == controllers.replay(spec, slack, transitions, TICKS, 16),
         "Continuous execution disagrees with measured decisions",
     )
-    row["forwarded_sha256"] = sha256(forwarded).hexdigest()
-    row["intact"] = forwarded == b"".join(frames)
-    if row["intact"]:
-        # The existing consumer requires all eleven packets, including
-        # cancellation on the final multi-contact packet.
-        events = device.consume(exe, forwarded)
-        require(events == device.expected_events("thinkpad"), "Unexpected class events")
-        row["events"] = events
+    row.update(device.receipt(exe, frames, forwarded))
     return row
 
 

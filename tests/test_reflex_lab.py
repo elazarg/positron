@@ -39,6 +39,8 @@ class ReflexLab(unittest.TestCase):
                 "pending",
                 "--example",
                 "discover",
+                "--example",
+                "effects",
             ],
             cwd=guest.ROOT,
             check=True,

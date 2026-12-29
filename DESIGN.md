@@ -2354,6 +2354,16 @@ ability to intervene during calibration separately from the handler's
 access to read results. Its evidence for a predicted effect is a pair
 of experiments differing only in the intervening read.
 
+The [read experiment](workloads/reflex-lab/README.md#can-a-read-change-the-next-notification)
+separates three kinds of state. The resident keeps a set of possible
+wire and storage rules. A simulated branch also needs the pending
+report, clock phase and previous read outcome on that branch. The
+generated handler remembers just one bit of its own, whether it asked
+for service. If the interface supplies the result of that request,
+the handler can distinguish a quiet tick after an empty read from one
+after a successful read. Even a discarded result can affect what the
+device does next. Include it in the model when the handler cannot see it.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

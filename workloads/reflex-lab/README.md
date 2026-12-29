@@ -170,6 +170,83 @@ cell before executing there. The adapter drains packets and feeds the
 host class driver. The RV64 program decides **when** to ask for service.
 Neither hart sees the scoring tags or the true model number.
 
+## Can a read change the next notification?
+
+Two single-slot controllers give the same answers to every experiment
+above. One goes quiet for a tick after a read returns data. Give the
+resident a chance to **read and then listen** before the adapter resets.
+
+```sh
+./positron bench reflex-lab --effects --pair --trace
+```
+
+Look at slots 106 and 74 under the immediate deadline. In the last
+probe the resident injects at ticks 0 and 2. At tick 2 the adapter
+reads and discards the first report. When the second becomes readable
+at tick 3 the ordinary slot signals and the muted one stays low.
+The resident still has sixteen plausible controllers for each slot.
+It can already choose a different driver for each.
+
+Look for the line beginning **Inject at**. For the muted slot the
+resident predicts what would happen with the same two injections if
+it skipped that read. After the proposal is frozen the harness tests
+both versions on fresh devices. The resident never sees those answers.
+A zero in the pairs column means no attachment in that row produced
+a unanimous prediction of a change.
+
+The [protocol](../../bench/reflex_lab/EFFECTS.md) varies two things.
+`intervene` permits a read before the final observation during
+calibration. `feedback` lets the handler see whether its previous
+request returned data during service. A zero hides the result while
+leaving the actual controller response alone. `slack` is the allowed
+delay in ticks from readability. Each attachment gets at most four
+observations. A missing or impossible answer withholds the driver.
+
+The [planner](examples/effects/plan.rs) starts with seven unknown
+bits. Six describe how the wire depends on the previous request and a
+new arrival. One selects queue or slot. The resident predicts all 64
+experiments on all 128 models. It checks that each informative question
+reveals just one bit. This allows a two-byte belief, the `known` mask
+and the corresponding `value`. It finds the cheapest safe driver for
+each of the 2,187 possible partial assignments once per deadline and
+feedback setting, keeping one packed cost and table per assignment.
+Only the answers to the chosen experiments narrow the live belief.
+
+The [handler](examples/effects/handler.rs) reads the wire at `a0[0]`,
+the completion bit at `a0[1]`, its own last request at `a1[0]` and
+clock phase in `a2`. The handler uses table bit
+`6 * phase + 2 * (last_request + completion) + wire` to decide whether
+to read. It saves this decision and writes it to `a0[40]`. Hart 1
+interprets the 16 instructions for every possible input and checks
+the resulting transitions against the survivors.
+Hart 2 runs the same 64 bytes on a separate synthetic controller.
+
+Each table induces its own [state graph](examples/effects/machine.rs).
+Start empty in either clock phase. From each reachable state try both
+a new arrival and a quiet tick. The decision determines both buffer
+contents and the next wire response. The controller can be idle,
+have one waiting report, or have just answered an empty or nonempty
+read. These four states per phase suffice until a failure. A repeated
+state adds no new obligation. A lost or overdue report rejects the
+table. This covers arbitrarily long streams **within the supplied
+family**.
+
+Use the separate short streams for cost. Each table pays for requests
+on every eight-tick source pattern at both starting phases, including
+the two priming calls and all trailing calls. The [host check](../../bench/reflex_lab/effect_audit.py)
+works backwards from failure and simulates the short streams in parallel.
+It compares all 4,096 tables. The full bench also tries two controllers
+with longer memories. To inspect the host search alone, use the last
+command with a model number, or omit `-- 74` for all budgets.
+
+```sh
+out=$(mktemp -d)
+./positron bench reflex-lab --effects --trace --out "$out/guest"
+python3 -m bench.reflex_lab.effect_score "$out/guest/run.json"
+cargo run --locked --release --manifest-path workloads/reflex-lab/Cargo.toml \
+  --example effects -- 74
+```
+
 ## Repeat the measurements
 
 ```sh
@@ -186,8 +263,9 @@ cmp "$out/comparison.csv" "$discovery/comparison.csv"
 ./positron bench reflex-lab --discover --out "$out/discovery" \
   --check "$discovery/run.json"
 cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml \
-  --lib --example pending --example discover
-python3 -m unittest tests.test_reflex_lab tests.test_reflex_discovery tests.test_i2c_pad
+  --lib --example pending --example discover --example effects
+python3 -m unittest tests.test_reflex_lab tests.test_reflex_discovery \
+  tests.test_reflex_effects tests.test_i2c_pad
 cargo run --release --manifest-path workloads/reflex-lab/Cargo.toml \
   --example sweep > "$out/sweep.csv"
 cmp "$out/sweep.csv" "$data/sweep.csv"
@@ -245,8 +323,8 @@ atomic in logical time and may execute at most 32 instructions here.
 An illegal operation, missing effect or exhausted budget stops the
 search. No interpreter access falls through to the surrounding machine.
 
-The original timing experiment uses this interface. The discovery
-experiment above reuses the addresses with its own smaller contract.
+The original timing experiment uses this interface. The two controller
+experiments above reuse the addresses with their own smaller contracts.
 
 | Location | Meaning |
 |---|---|

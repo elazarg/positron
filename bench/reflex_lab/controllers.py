@@ -60,9 +60,13 @@ def probe(spec, question):
     return tags[0] if tags else 0
 
 
-def episode(spec, slack, sources, length, phase, decide, *, packets=None, forward=None):
+def episode(spec, slack, sources, length, phase, decide, **kwargs):
+    return drive(Controller(spec), slack, sources, length, phase, decide, **kwargs)
+
+
+def drive(peer, slack, sources, length, phase, decide, *, packets=None, forward=None):
     """Prime two quiet ticks. Score through maximum lag plus one tick."""
-    peer = Controller(spec)
+    spec = peer.spec
     wires, requests, deliveries = [], [], []
     for tick in range(-2, length + 3):
         item = (tick, packets[tick] if packets else None) if tick in sources else None
@@ -104,6 +108,13 @@ def replay(spec, slack, transitions, sources, length, phase=0):
 
 
 def patterns(spec, slack, transitions):
+    return all_patterns(
+        lambda sources, phase: replay(spec, slack, transitions, sources, 8, phase)
+    )
+
+
+def all_patterns(play):
+    """Use the same streams and failure accounting across experiments."""
     totals = {
         "streams": 0,
         "failed": 0,
@@ -115,7 +126,7 @@ def patterns(spec, slack, transitions):
     for mask in range(256):
         sources = tuple(t for t in range(8) if mask & (1 << t))
         for phase in (0, 1):
-            row = replay(spec, slack, transitions, sources, 8, phase)
+            row = play(sources, phase)
             totals["streams"] += 1
             totals["services"] += row["services"]
             totals["missed"] += len(row["missed"])

@@ -12,7 +12,7 @@ from harness.transcript.replay import validate
 from harness.transcript.writer import Transcript
 from harness.verbs.transcribe import TranscribingRig
 
-from . import device, discovery, guest, pending, screen
+from . import device, discovery, effects, guest, pending, screen
 from .guest import require
 
 LAYOUTS = {
@@ -31,6 +31,7 @@ LAYOUTS = {
 
 
 NEXT_GAP = 5
+SEARCHES = {"discover": discovery, "effects": effects}
 
 
 def trial(port, states, report, layout, exe, stream=None):
@@ -176,7 +177,7 @@ def run(port, image, profiles, consumers):
 
 
 def experiment(folder, profiles=(), *, checker=None, mutations=True, pair=False):
-    require(checker in (None, "screen", "pending", "discover"), "Unknown checker")
+    require(checker in (None, "screen", "pending", *SEARCHES), "Unknown checker")
     check_image = guest.build_checker(checker) if checker else None
     layouts = {LAYOUTS[p] for p in profiles}
     if checker:
@@ -198,8 +199,8 @@ def experiment(folder, profiles=(), *, checker=None, mutations=True, pair=False)
         port = TranscribingRig(raw, log)
         try:
             lab, hz, cells = guest.prepare(port)
-            if checker == "discover":
-                result = discovery.run(
+            if checker in SEARCHES:
+                result = SEARCHES[checker].run(
                     port, check_image, consumers["thinkpad"], pair=pair
                 )
             elif checker:
@@ -298,6 +299,13 @@ def main():
         help="Choose probes and a service rule for an unfamiliar controller",
     )
     mode.add_argument(
+        "--effects",
+        dest="checker",
+        action="store_const",
+        const="effects",
+        help="Learn how a read changes the next notification",
+    )
+    mode.add_argument(
         "--pending",
         dest="checker",
         action="store_const",
@@ -307,7 +315,7 @@ def main():
     parser.add_argument(
         "--pair",
         action="store_true",
-        help="With --discover, run just the queue and slot example on RV64",
+        help="Run just the two example controllers with --discover or --effects",
     )
     parser.add_argument(
         "--trace", action="store_true", help="Show probes, counterexamples and repairs"
@@ -319,8 +327,8 @@ def main():
         "--out", type=Path, help="Save a fresh gate transcript and summary"
     )
     args = parser.parse_args()
-    if args.pair and args.checker != "discover":
-        parser.error("--pair requires --discover")
+    if args.pair and args.checker not in SEARCHES:
+        parser.error("--pair requires --discover or --effects")
     profiles = [args.profile] if args.profile else list(device.PROFILES)
     if args.out:
         args.out.mkdir(parents=True)
@@ -334,13 +342,13 @@ def main():
     if args.checker:
         if args.check:
             recorded = json.loads(args.check.read_text())
-            if args.checker == "discover":
+            if args.checker in SEARCHES:
                 recorded["stack_changed_bytes_from_top"] = result[
                     "stack_changed_bytes_from_top"
                 ]
             require(result == recorded, "Changed checker results")
-        if args.checker == "discover":
-            discovery.explain(result, args.trace)
+        if args.checker in SEARCHES:
+            SEARCHES[args.checker].explain(result, args.trace)
             return
         if args.checker == "pending":
             pending.explain(result, args.trace)

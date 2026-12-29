@@ -87,8 +87,9 @@ only the deadline changes which questions it asks. [All 64 modeled
 controllers](bench/results/CONTROLLER-DISCOVERY.md) worked under both
 deadlines while their identities remained ambiguous. A device that
 went silent after a read fooled calibration and lost four reports.
-The [next experiment](bench/reflex_lab/EFFECTS.md) separates learning
-what a read changes from using its result during service.
+In the [read experiment](workloads/reflex-lab/README.md#can-a-read-change-the-next-notification)
+the resident tries a read, predicts the silence and chooses a 64-byte
+handler that recovers all eleven reports on that device.
 These experiments use QEMU and synthetic input, separate from portable UEFI.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
