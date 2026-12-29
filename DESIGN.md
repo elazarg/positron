@@ -2254,6 +2254,40 @@ needs an agreement and effect boundary. [The platform study](PORTABILITY.md)
 tests each claim separately. A classical controller can participate in a
 quantum experiment without observing unknown quantum state.
 
+### 5.15 Rehearsing a reflex on an inferred machine
+
+An operator may carry a small simulator in its own world. It can
+implement just the firmware behavior that matters for the next decision.
+For a read after an interrupt, that might be one timer, an estimate of
+when data becomes ready and the fields needed to recognize a completed
+transfer. Another task may need a different machine. The gate gains no
+device vocabulary, simulator or installation policy.
+
+Keep observations distinct from predictions. Several models may explain
+the same history. A useful next probe separates their predictions at
+an acceptable cost. Charge the experiment for external observations,
+including attempts to disprove the chosen model. If a new sample
+contradicts an assumption, withdraw conclusions that depended on it.
+A change of device can invalidate even previously measured facts.
+
+Fork a local state before a consequential choice. Run the proposed code
+against the different continuations with bounded resources, private
+effects and a check of the resulting behavior. Retain a failing input,
+the observed effect and the expected effect. Try the repair against the
+earlier cases too. When possible, preserve the exact tested instructions
+and data for a separate trial. A different interpreter or real processor
+can expose mistakes in execution as well as in the firmware model.
+
+The [RV64 experiment](bench/results/REFLEX-LAB.md) places the learner,
+simulator and generator on one hart. Another hart runs the same handler
+against a separately implemented adapter. The [operator](workloads/reflex-lab/README.md)
+can revise the model, retry once or stop. An external check still gates
+each transfer. One change inside a previously uniform interval escaped
+the model and its boundary checks. A successful rehearsal grants no
+authority to act, and copying simulated state cannot reverse a real
+effect. Compare missed changes and unnecessary refusals as well as
+successful trials, time, memory and external operations.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

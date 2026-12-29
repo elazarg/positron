@@ -1,7 +1,8 @@
 //! A process lends one execution context and a bounded guest address space.
 use positron::{wire::*, *};
-#[path = "arch/rv64.rs"]
+#[path = "../../workloads/reflex-lab/src/rv64.rs"]
 mod rv64;
+use rv64::Core;
 
 const BASE: u64 = 0x8000_0000;
 const ROM: usize = 4096;
@@ -59,6 +60,25 @@ impl Host {
             }
         }
         None
+    }
+}
+impl Core for Host {
+    fn registers(&mut self) -> &mut [u64] {
+        &mut self.regs
+    }
+    fn fetch(&self, pc: u64) -> Option<u32> {
+        Some(get32(&self.mem, self.offset(pc, 4)?))
+    }
+    fn load(&mut self, addr: u64, width: usize) -> Option<u64> {
+        let at = self.offset(addr, width)?;
+        let mut bytes = [0; 8];
+        bytes[..width].copy_from_slice(&self.mem[at..at + width]);
+        Some(u64::from_le_bytes(bytes))
+    }
+    fn store(&mut self, addr: u64, width: usize, value: u64) -> Option<()> {
+        let at = self.offset(addr, width).filter(|&i| i >= ROM)?;
+        self.mem[at..at + width].copy_from_slice(&value.to_le_bytes()[..width]);
+        Some(())
     }
 }
 impl Machine for Host {

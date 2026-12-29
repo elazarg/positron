@@ -1,7 +1,6 @@
-//! RV64I integer execution for the hosted platform. No native pointers,
-//! system calls, JIT or privileged instructions are exposed to guest code.
-use super::Host;
-use positron::wire::get32;
+//! Allocation-free RV64I subset shared by the hosted gate and reflex lab.
+//! Only the implementing machine supplies memory, device effects and a PC.
+//! Keep this module independent of either embedding and its address map.
 
 fn sext(x: u32, bits: u32) -> u64 {
     ((x << (32 - bits)) as i32 >> (32 - bits)) as u64
@@ -10,17 +9,23 @@ fn word(x: u64) -> u64 {
     x as i32 as u64
 }
 
-impl Host {
-    pub(super) fn step(&mut self) -> Result<(), (u64, u64)> {
-        let pc = self.regs[32];
+pub trait Core {
+    /// x0..x31, then PC. The caller initializes x0 to zero.
+    fn registers(&mut self) -> &mut [u64];
+    fn fetch(&self, pc: u64) -> Option<u32>;
+    /// A naturally aligned little-endian access. Return None on a bus fault.
+    fn load(&mut self, addr: u64, width: usize) -> Option<u64>;
+    fn store(&mut self, addr: u64, width: usize, value: u64) -> Option<()>;
+
+    fn step(&mut self) -> Result<(), (u64, u64)> {
+        let pc = self.registers()[32];
         if pc & 3 != 0 {
             return Err((0, pc));
         }
-        let at = self.offset(pc, 4).ok_or((1, pc))?;
-        let ins = get32(&self.mem, at);
+        let ins = self.fetch(pc).ok_or((1, pc))?;
         let bad = (2, ins as u64);
-        let a = self.regs[(ins >> 15 & 31) as usize];
-        let b = self.regs[(ins >> 20 & 31) as usize];
+        let a = self.registers()[(ins >> 15 & 31) as usize];
+        let b = self.registers()[(ins >> 20 & 31) as usize];
         let f = (ins >> 12) & 7;
         let op = ins & 127;
         let mut next = pc.wrapping_add(4);
@@ -67,10 +72,7 @@ impl Host {
                 if !addr.is_multiple_of(n as u64) {
                     return Err((4, addr));
                 }
-                let at = self.offset(addr, n).ok_or((5, addr))?;
-                let mut bytes = [0; 8];
-                bytes[..n].copy_from_slice(&self.mem[at..at + n]);
-                let x = u64::from_le_bytes(bytes);
+                let x = self.load(addr, n).ok_or((5, addr))?;
                 if f < 3 {
                     sext(x as u32, 8 * n as u32)
                 } else {
@@ -83,11 +85,7 @@ impl Host {
                 if !addr.is_multiple_of(n as u64) {
                     return Err((6, addr));
                 }
-                let at = self
-                    .offset(addr, n)
-                    .filter(|&i| i >= super::ROM)
-                    .ok_or((7, addr))?;
-                self.mem[at..at + n].copy_from_slice(&b.to_le_bytes()[..n]);
+                self.store(addr, n, b).ok_or((7, addr))?;
                 rd = 0;
                 0
             }
@@ -136,9 +134,9 @@ impl Host {
             return Err((0, next));
         }
         if rd != 0 {
-            self.regs[rd] = value;
+            self.registers()[rd] = value;
         }
-        self.regs[32] = next;
+        self.registers()[32] = next;
         Ok(())
     }
 }

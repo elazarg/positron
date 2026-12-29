@@ -72,6 +72,13 @@ identified address `0x2C` and register `0x0001` for its installed model.
 Boot-time discovery, power and the physical input signal remain open.
 The prototype runs only in test images.
 
+The [RV64 reflex lab](workloads/reflex-lab/README.md) asks when to read
+a simulated touchpad after an interrupt. POSITRON builds a timing model,
+runs proposed machine code against it and tries the selected handler on
+a second hart. The [trial](bench/results/REFLEX-LAB.md) caught a change
+in wake time and missed another. An independent readiness check blocked
+the early read. This is a separate experiment from portable UEFI.
+
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
 under OVMF and U-Boot. A [Clang 18 build](bench/results/PORTABLE-BOOT.md#building-with-clang-18-and-21)
 repeated 24 of the boots. The workspace remained usable even when
@@ -797,6 +804,7 @@ see `tools/install-qemu.sh`.
 ./positron bench control-handoff --workdir run/handoff-1
 ./positron world servo --workdir run/servo-1
 ./positron bench adaptive-servo --workdir run/adaptive-servo-1
+./positron bench reflex-lab --profile drift --trace
 ./positron bench exchange --live --tangled
 ./positron bench federate --workdir run/federate-1
 ./positron bench transition --workdir /tmp/m5

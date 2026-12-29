@@ -10,6 +10,11 @@ The follow-up [input lab](../input_lab/README.md) runs a fresh rule in
 the portable workspace. Its build excludes every example and recording
 from this study.
 
+The [RV64 reflex lab](../../workloads/reflex-lab/README.md) reuses these
+layouts and gestures. Its independent controller can answer new timing
+queries, including ones the experimenter did not prescribe. The existing
+class driver decodes the reports the proposed handler accepts.
+
 ## HID over I2C
 
 The [shared class driver](../../gate/x86/i2c_pad/) can also run against

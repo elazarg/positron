@@ -71,9 +71,11 @@ Windows and UEFI. The Windows program uses the installed graphics driver.
 * [The hosted platform](src/platform.rs) provides one user context and
   4 MiB of guest memory. The first 4 KiB at 0x80000000 describe the gate
   and are read-only. Guest RAM extends from 0x80001000 through 0x803fffff.
-  The [RV64I subset interpreter](src/arch/rv64.rs) checks for commands
-  after at most 256 instructions. This lets both host systems run the
-  same guest bytes without granting access to host pointers or devices.
+  The platform checks for commands after at most 256 instructions. It
+  shares the [RV64I decoder](../workloads/reflex-lab/src/rv64.rs) with
+  the [resident simulator](../workloads/reflex-lab/README.md). Each
+  supplies its own memory accesses. Neither exposes host pointers or
+  devices to the interpreted program.
 * [The board implementation](../gate/src/verbs.rs) uses hardware traps,
   per-hart control and physical memory protection. Privileged operations
   and Stage II remain specific to the freestanding gate. Use

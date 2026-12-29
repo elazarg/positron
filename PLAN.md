@@ -98,6 +98,24 @@ separately. Record missing services and any per-machine edits. Repeat
 on the integrated build. The [learned mouse](bench/results/INPUT-RADIO.md#predator-repeat)
 and the ordinary mouse driver need separate evidence.
 
+### A resident simulator for proposed reflexes
+
+**29 December 2026 · First RV64 trial complete.** The
+[reflex lab](workloads/reflex-lab/README.md) learned synthetic readiness
+timing, generated an interrupt handler, forked simulated completions and
+tested the selected bytes on a second hart. In [eleven scenarios](bench/results/REFLEX-LAB.md)
+six delivered gestures, three declined and two stopped at a stale timer.
+The strongest simple comparison was to start each search at the previous
+delay. It beat the chosen rule on the increasing schedules in the sweep.
+
+Next, separate the cost of identifying the device from the benefit of
+debugging the handler. On a new controller with jitter, compare the same
+candidate with and without local rehearsal. Count physical requests,
+incorrect releases, waits, lost reports and duplicate actions. Hold the
+pending event across a model change and check what is still recoverable
+after earlier reports reached the client. Keep physical input work and
+the two-laptop workspace on their existing paths.
+
 ### How the pieces fit
 
 | Part | Responsibility |

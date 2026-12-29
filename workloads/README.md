@@ -21,6 +21,7 @@ These workloads exist to make the milestones falsifiable:
 | [`checksum`](checksum/) | an ordinary batch job can run with one hardware-confined RAM cell and no device authority | M3 |
 | [`batch`](batch/) | independent CPU work keeps making observable progress while the rest of the machine remains live | M3/M4 |
 | [`probe-repair`](probe-repair/) | two plausible repairs can be tried against revocable RAM behavior before one is committed | M4 |
+| [`reflex-lab`](reflex-lab/) | an operator on a confined hart can learn an interrupt model, rehearse and repair RV64I code, then submit the tested bytes for an independent trial | experiment |
 | [`constructor0`](constructor0/) | ordinary S-mode cargo can build, seal, and enter a successor world through the one non-returning transition aperture | M5 |
 
 ## What a workload may assume

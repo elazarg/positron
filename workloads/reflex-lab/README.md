@@ -1,0 +1,135 @@
+# Rehearse an input reflex on a model built from observations
+
+A report interrupt arrives. How long should the handler wait before its
+one read? What if the controller wakes more slowly after a pause? The
+[resident](src/main.rs) asks for observations, builds an executable
+approximation of the adapter, emits RV64I instructions and runs them
+against that model. A separate processor then tries the selected words
+against the [external fixture](../../bench/reflex_lab/device.py).
+
+The simulator, learner and code generator occupy one optional S-mode
+workload. The gate has no firmware model. The experiment uses synthetic
+time and input. It never opens a laptop's bus, asks firmware for ownership
+or installs a driver on a physical device.
+
+## Watch the operator change its mind
+
+Use the [RV64 build tools](../../README.md#running), a host C compiler
+and QEMU RISC-V on Linux. From the repository root, with the pinned Rust
+toolchain and LLVM tools installed, run
+
+```sh
+export PATH="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin:$PATH"
+./positron build gate reflex-lab
+./positron bench reflex-lab --profile drift --trace
+```
+
+Look for a proposed one-tick wait after five idle ticks. During the
+independent check the device is still busy. The resident discards that
+model, measures again and asks for four ticks. The second processor
+tries the revised handler. Ten accepted packets should reach the
+unmodified [class driver](../../gate/x86/i2c_pad/pad.c) in the host
+test and produce two strokes, a tap and a button press and release.
+
+Compare three tests with the same starting observations.
+
+```sh
+./positron bench reflex-lab --profile spot --trace
+./positron bench reflex-lab --profile boundaries --trace
+./positron bench reflex-lab --profile notch --trace
+```
+
+* **spot** checks only the next idle interval. The model misses a
+  slowdown at longer intervals. An independent guard blocks the third read.
+* **boundaries** checks both ends of each learned interval of constant
+  delay as well. It detects the same slowdown and recalibrates.
+* **notch** changes the delay only inside an interval. The stronger
+  check misses it. A blocked read is an expected negative result.
+
+## Repeat the measurements
+
+```sh
+data=bench/results/reflex-lab/v1
+out=$(mktemp -d)
+./positron bench reflex-lab --out "$out/guest" --check "$data/run.json"
+cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml --lib
+python3 -m unittest tests.test_reflex_lab tests.test_i2c_pad
+cargo run --release --manifest-path workloads/reflex-lab/Cargo.toml \
+  --example sweep > "$out/sweep.csv"
+cmp "$out/sweep.csv" "$data/sweep.csv"
+cargo run --release --manifest-path workloads/reflex-lab/Cargo.toml \
+  --example sweep -- --timing > "$out/timing.csv"
+```
+
+The runner creates a fresh output directory. It validates the full
+gate transcript and saves a compact summary. Without `--out` these
+files are temporary. `--check` compares fresh decisions, probe order,
+code hashes, counts, readbacks and events. Elapsed time and the deepest
+changed stack byte are observations that can vary. The archive supplies
+no executable code. See [measurements and limits](../../bench/results/REFLEX-LAB.md).
+
+## What the simulated firmware knows
+
+[Learning](src/learn.rs) starts with 16 possible idle intervals. For
+each interval the first ready tick is somewhere in 0–7 or outside the
+window. Each probe gets one readiness bit from a fresh synthetic
+interrupt. Within a trial, readiness stays high once reached. The
+resident checks the proposed tick and, if positive, the tick just
+before it. It refuses the whole profile if any interval is too slow.
+
+* **Predict** tries the preceding interval's delay, starting at zero.
+  If the boundary moved, it bisects the remaining range.
+* **Split** tentatively assumes longer idle never shortens the wait.
+  It chooses the query that eliminates the most unresolved pairs in
+  the worse of the two outcomes. It challenges inferred boundaries by
+  direct observation. A contradiction drops the ordering assumption,
+  keeps the measured bounds and bisects the remaining ranges.
+
+For each successful calibration the resident requests one reply prefix.
+The [model](src/pad.rs) uses status, actual byte count, two length bytes
+and report ID. It assumes one report format, checks a consistent size
+of 3–64 bytes and requires a nonzero ID. One observation cannot establish
+that the device always uses this format.
+
+At an interrupt the model queues readiness. The candidate queues its
+timer. Earlier insertions win ties. A read must be on the first ready
+tick. At that boundary the operator forks the pending completion into a
+normal reply and five replies, each with one damaged byte. The initial
+proposal waits zero ticks and accepts everything. A timing counterexample
+changes the delay from that interval onward. A bad acceptance adds a
+comparison against the sampled byte. Each change starts the checks
+again. The search allows 16 timing changes and five comparisons. The
+frame contract and repair operations are supplied in advance.
+
+## Execution and authority
+
+The [simulator](src/sim.rs) uses the hosted gate's [integer instruction
+decoder](src/rv64.rs). A fork copies a peripheral,
+pending events, RAM and a reference to immutable code. Registers live
+only during a callback. The clock jumps between events. A callback is
+atomic in logical time and may execute at most 32 instructions here.
+An illegal operation, missing effect or exhausted budget stops the
+search. No interpreter access falls through to the surrounding machine.
+
+| Location | Meaning |
+|---|---|
+| Hart 1, `0x81a00000` | Resident operator, code and stack in a 64 KiB PMP cell. Breakpoints request samples, capture, review and finish. |
+| Hart 2, `0x81b00000` | Separate 64 KiB PMP cell. The exact 108 tested code bytes enter here in both the simulation and native trial. |
+| `a1 = 0x81b01000` | 16 delay bytes indexed by idle interval. |
+| `a0 = 0x81b02000` | Offset 0 holds the idle interval. Offsets 1–5 expose the completion prefix. A single byte at offset 40 requests a delay, forwarding (8) or cancellation (9). |
+| `a2` | Zero for the interrupt, one for completion. Each callback ends at EBREAK. |
+
+The [harness](../../bench/reflex_lab/guest.py) mediates the second
+cell's ordinary RAM and checks the code and table by readback.
+It supplies no physical device address. A review sends back bits
+for readiness at and just before each proposed time. The resident
+allows one fresh calibration. The harness erases and reads back the
+trial buffers after use. A failed check does not undo an earlier effect.
+
+To try another peripheral, implement `sim::Device` with private state,
+supply the modeled register accesses and schedule events in `sim::Clock`.
+Place the proposed words in a `sim::Machine` and copy it before varying
+the next event. The [tests](src/tests.rs) show a second register model,
+an infinite loop, invalid accesses, duplicate effects and divergent forks.
+Only the proposed RV64I instructions are interpreted. Device models and
+checkers are trusted Rust code within the disposable workload.

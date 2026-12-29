@@ -1,0 +1,52 @@
+{
+ "args": {},
+ "bss_bytes": 0,
+ "built_from": "workloads/reflex-lab",
+ "elf_sha256": "sha256:24581f952030567481d8c72b4ecbb475005cc92d7118656831a89922f3d0eafa",
+ "entry": 2174746624,
+ "load_addr": 2174746624,
+ "machine": "riscv64",
+ "name": "reflex-lab",
+ "notes": "Rehearse an input reflex on a model built from observations",
+ "priv": "S",
+ "segments": [
+  {
+   "len": 5596,
+   "paddr": 2174746624,
+   "perm": "r-x",
+   "zeros": 0
+  },
+  {
+   "len": 448,
+   "paddr": 2174752224,
+   "perm": "r--",
+   "zeros": 0
+  }
+ ],
+ "sha256": "sha256:e52e381365c1eaf3874259fc0423c513c2457af7d177eca803cb753ca191b825",
+ "sidecar_version": 1,
+ "size": 6048,
+ "symbols": {
+  "LOAD_ADDR": 2174746624,
+  "_RNvMNtCshkZWVj9RdDS_10reflex_lab3simINtB2_7MachineNtNtB4_3pad3PadKj10_E9interruptB4_": 2174750262,
+  "_RNvMNtCshkZWVj9RdDS_10reflex_lab5learnNtB2_6Bounds7ordered": 2174751538,
+  "_RNvMs0_NtCshkZWVj9RdDS_10reflex_lab3simINtB5_5ClockNtNtB7_3pad5EventKj2_E5afterB7_": 2174751446,
+  "_RNvNtCs60gRTuvmiBG_4core6option13unwrap_failed": 2174750214,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking18panic_bounds_check": 2174750246,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking5panic": 2174750230,
+  "_RNvNtCs60gRTuvmiBG_4core9panicking9panic_fmt": 2174750186,
+  "_RNvNtCsf0xtwyVVZZG_17compiler_builtins3mem6memcpy": 2174751794,
+  "_RNvNtNtCs60gRTuvmiBG_4core5slice5index16slice_index_fail": 2174750198,
+  "__bss_end": 2174752672,
+  "__bss_start": 2174752672,
+  "_capture": 2174746640,
+  "_finished": 2174746656,
+  "_lab_end": 2174752672,
+  "_lab_start": 2174746624,
+  "_review": 2174746648,
+  "_sample": 2174746632,
+  "experiment": 2174746664,
+  "memcpy": 2174751786,
+  "memset": 2174751668
+ }
+}
