@@ -31,9 +31,33 @@ restore the original at its old path and press **F5**. An occupied folder
 at startup is refused. Choose a fresh empty folder for another run.
 This version handles a single revision, up to 4,096 ASCII bytes.
 
-A separate [storage experiment](../readback/README.md) boots this
-same image and asks an RV64 resident to design a read for the Linux
-service. It adds a storage accounting condition for that trial only.
+## Require a storage read
+
+For an experimental second check, add `--require-storage-read`.
+Use the [RV64 build tools](../readback/README.md#run-it) and a new
+folder on a Linux disk filesystem. The following keeps the folder
+under your home directory because `/tmp` can live in RAM.
+
+```sh
+./positron build gate reflex-lab
+folder=$(mktemp -d "$HOME/positron-note.XXXXXXXX")
+./positron world portable --keep-in "$folder" --require-storage-read
+cat "$folder/positron-00000001.txt"
+```
+
+Follow the same steps with `violet` and `violetsky`. The optional
+worker runs in a second QEMU guest. It gets the length and observations,
+never the text. The Linux service asks for direct I/O on the numbered
+file. The worker checks whether the entire revision came back and Linux
+charged the reading thread for the requested span. The editor still
+compares every byte. There are no calibration writes in this mode.
+
+**Result unknown** means the file may exist even though the read check
+failed. Keep the VM open to preserve later edits. **F5** asks for a new
+check of the same revision. It cannot repeat the write. A RAM filesystem
+may return the correct text and still leave this request unresolved.
+This experiment cannot certify survival of power loss. The ordinary
+`--keep-in` preview only requires matching bytes from the bound store.
 
 ## Reproduce
 

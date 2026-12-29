@@ -84,3 +84,16 @@ pub fn learn(size: u16, mut live: u16, mut observe: impl FnMut(u16, u16) -> u64)
     }
     live
 }
+
+/// A check on the granted revision can itself be the experiment. Try
+/// the cheapest remaining span. Only a rejection can justify a larger one.
+/// The three successors distinguish rejection, quiet and charged replies.
+pub fn attempt(size: u16, live: u16) -> Option<(u16, [u16; 3])> {
+    if size == 0 || size > MAX || live & !ALL != 0 || live & 15 == 0 {
+        return None;
+    }
+    let span = rounded(size, 1 << live.trailing_zeros());
+    // A six-block read tests divisibility by two, not by four or eight.
+    let groups = split(live, 1 << span.trailing_zeros());
+    Some((1 << groups[2].ilog2(), groups))
+}

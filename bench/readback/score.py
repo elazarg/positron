@@ -100,17 +100,102 @@ def validate_models(rows):
     require(not expected and not invalid, "Missing modeled cases")
 
 
+def current_reads(reads, size, prior, model=None):
+    """Check the live commands in order, including every refusal."""
+    require(1 <= len(reads) <= 4, "Missing or excessive attempts")
+    for i, r in enumerate(reads):
+        require(prior & 15 and r["prior"] == prior, "Wrong live prior")
+        span = min(audit.actions(prior, size) - {0})
+        groups = [audit.narrow(prior, span // audit.BLOCK, n) for n in range(3)]
+        unit = audit.QUESTIONS[max(audit.models(groups[2]))]
+        require(
+            r["requested"] == span
+            and r["groups"] == groups
+            and r["unit"] == unit
+            and r["sha256"] == sha256(workshop.expected(unit)).hexdigest(),
+            "Wrong live proposal",
+        )
+        if r["errno"] == errno.EINVAL:
+            outcome = audit.REJECT
+        elif r["errno"] is None and r["returned"] == size and r["charged"] in (0, span):
+            outcome = audit.CHARGED if r["charged"] else audit.QUIET
+        else:
+            outcome = audit.UNKNOWN
+        if model is not None:
+            require(
+                outcome == audit.predict(model, span // audit.BLOCK),
+                "Bad modeled reply",
+            )
+        if outcome == audit.REJECT:
+            prior = groups[0]
+            continue
+        require(i + 1 == len(reads), "Repeated a completed or unknown operation")
+        return groups[2] if outcome == audit.CHARGED else None
+    require(not prior & 15, "Stopped before trying an available method")
+    return None
+
+
+def validate_live_models(rows):
+    expected = {(i, n) for i in range(9) for n in range(1, 4097, 512)}
+    for row in rows:
+        model, size = row["model"], row["size"]
+        require((model, size) in expected, "Unexpected model")
+        expected.remove((model, size))
+        require(len(row["attempts"]) == 1 + (model < 4), "Missing attempts")
+        prior = audit.ALL
+        for step in row["attempts"]:
+            require(step["prior"] == prior, "Wrong prior")
+            prior = current_reads(step["reads"], size, prior, model)
+            require(
+                step["live"] == prior and bool(prior) == (model < 4), "Bad survivors"
+            )
+    require(not expected, "Missing models")
+
+
+def replay_live(attempts, size):
+    prior = None
+    for step in attempts:
+        if prior is not None:
+            require(
+                step["source"] == "retained" and "alignment" not in step,
+                "Lost a supported method",
+            )
+        else:
+            memory, length = step["alignment"]
+            if length:
+                require(
+                    memory > 0 and step["source"] == "declared", "Missing alignment"
+                )
+                prior = sum(1 << i for i in range(8) if 512 * (1 << (i % 4)) == length)
+            else:
+                require(
+                    memory == 0 and step["source"] == "unknown", "Invented declaration"
+                )
+                prior = audit.ALL
+        prior = current_reads(step["reads"], size, prior)
+        require(bool(prior) == step["forwarded"], "Bad live decision")
+
+
 def totals(data):
-    validate_models(data["modeled"])
+    if data.get("revision_only"):
+        validate_live_models(data["modeled"])
+        check_reads = replay_live
+    else:
+        validate_models(data["modeled"])
+        check_reads = replay
     for boot in data["runs"]:
-        replay(boot["attempts"], 3)
+        check_reads(boot["attempts"], 3)
     for name, files in data["files"].items():
         for row in files:
-            replay(row["attempts"], row["size"])
+            check_reads(row["attempts"], row["size"])
         for i, kind in enumerate(("cold", "repeat")):
             steps = [row["attempts"][i] for row in files]
-            probes = [p for s in steps for p in s["calibration"]]
-            live = [s["read"] for s in steps if "read" in s]
+            if data.get("revision_only"):
+                probes = []
+                live = [r for s in steps for r in s["reads"]]
+            else:
+                probes = [p for s in steps for p in s["calibration"]]
+                live = [s["read"] for s in steps if "read" in s]
             yield (
                 name,
                 kind,

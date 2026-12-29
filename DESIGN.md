@@ -2404,6 +2404,18 @@ match the user's confirmed revision. The workspace checks that claim.
 A model of how to obtain evidence can outlive an individual check. The
 result of that check belongs to its own request and observation.
 
+Sometimes doing the work is itself a permitted experiment. The
+[optional revision check](bench/readback/README.md#use-the-revision-itself)
+has a narrower grant than the scratch experiment. It may read the
+selected revision and has no calibration file. An alignment declaration
+limits candidate commands. Both a charged read and a read without the
+required evidence remain possible. The resident can predict a separate
+successor belief for each outcome before issuing the command. Only the
+observed outcome chooses one. A rejected transfer can justify a larger
+attempt within the same read grant. A missing observation leaves the
+result open. Extending this strategy to a write or to a device that
+consumes input on a read would require a new argument about its effects.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

@@ -145,8 +145,11 @@ Physical input and the two-laptop workspace remain separate.
 The [storage integration test](bench/results/READBACK.md) kept a VM
 draft editable while RV64 chose a read method for the confirmed note.
 A second check caught a missing storage charge. Declared alignment
-matched all 25 learned disk reads and saved 44 probes. Try the declared
-method first when available. Keep the live check and byte comparison.
+matched all 25 learned disk reads and saved 44 probes. The
+[optional preview](bench/portable_keep/README.md#require-a-storage-read)
+uses a declaration when available. Otherwise the permitted read itself
+can test an alignment. Check the result each time. This Linux adapter
+adds no transport to the physical workspace.
 
 ### How the pieces fit
 

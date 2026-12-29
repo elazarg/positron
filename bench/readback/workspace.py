@@ -11,26 +11,26 @@ from bench.portable_keep.build import VERSION
 from bench.portable_keep.service import HELLO, Frame
 from bench.reflex_lab.guest import require
 
-from . import linux
+from . import linux, study
 
 UNKNOWN = "Readback unavailable    /    Result unknown"
 CONFLICT = "Conflict    /    Draft in RAM"
 CASES = ("keep", "change", "conflict", "ram")
 
 
-class Fixture(linux.ReadbackFolder):
+class Interruption:
     """These two interventions belong to the experiment, outside the operator."""
 
-    during_probe = None
+    during_check = None
     buffered_second = False
 
-    def _probe(self, blocks):
-        if self.during_probe:
-            action, self.during_probe = self.during_probe, None
+    def pause(self):
+        if self.during_check:
+            action, self.during_check = self.during_check, None
             action()
-        return super()._probe(blocks)
 
     def _read(self, number, span):
+        self.pause()
         if self.buffered_second and len(self.reads) == 2:
             sample = linux.revision(
                 self.fd, self.filename(number), self.size, span, direct=False
@@ -41,12 +41,26 @@ class Fixture(linux.ReadbackFolder):
         return super()._read(number, span)
 
 
-def run(image, fresh, accel, case, root, out):
+class Fixture(Interruption, linux.ReadbackFolder):
+    def _probe(self, blocks):
+        self.pause()
+        return super()._probe(blocks)
+
+
+class Live(Interruption, study.Recorded):
+    pass
+
+
+def run(image, fresh, accel, case, root, out, *, binary=None):
     require(case in CASES, "Unknown workspace trial")
     with (
         TemporaryDirectory(dir=root) as tmp,
         guest(image, accel, 1024, 768, copy_port=True) as vm,
-        closing(Fixture(Path(tmp), fresh)) as folder,
+        closing(
+            Fixture(Path(tmp), fresh)
+            if binary is None
+            else Live(Path(tmp), fresh, binary)
+        ) as folder,
         closing(Store(vm.work, folder)) as store,
     ):
         folder.buffered_second = case == "change"
@@ -90,13 +104,13 @@ def run(image, fresh, accel, case, root, out):
                 store.port.sendall(reply.encode())
             return reply
 
-        def during_probe():
-            # Hart 1 is stopped at its first question. Let the desktop
-            # process another input before returning the observation.
+        def during_check():
+            # Hold the first scratch question, or the first live command
+            # in the revision-only trial, across another desktop input.
             vm.press("i")
             shown("sunri", CHECKING, "learning" if case == "keep" else None)
 
-        folder.during_probe = during_probe
+        folder.during_check = during_check
         wait(vm.capture, lambda s: s.home(VERSION), "home", 40)
         require(exchange(HELLO).op == b"O", "Missing offer")
         vm.press("esc", *"sun", "f2", "f3")
@@ -110,7 +124,7 @@ def run(image, fresh, accel, case, root, out):
         vm.press("f4")
         first = exchange(Frame(b"R", peer.binding, number=1), drop=True)
         require(first.op == (b"N" if case == "ram" else b"D"), "First read failed")
-        require(folder.during_probe is None, "Missing calibration")
+        require(folder.during_check is None, "Check did not overlap input")
         vm.press(*"se")
         shown("sunrise", CHECKING)
         vm.press("f4")

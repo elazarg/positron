@@ -49,7 +49,14 @@ def main(argv=None):
         metavar="FOLDER",
         help="Use the Linux VM preview with one existing empty folder for a confirmed revision",
     )
+    parser.add_argument(
+        "--require-storage-read",
+        action="store_true",
+        help="With --keep-in, require an RV64-checked Linux storage read before verification",
+    )
     args = parser.parse_args(argv)
+    if args.require_storage_read and args.keep_in is None:
+        parser.error("--require-storage-read needs --keep-in FOLDER")
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         firmware(work)
@@ -57,8 +64,14 @@ def main(argv=None):
             from bench.portable_keep.preview import run
 
             try:
-                return run(work, args.accel, args.console, args.keep_in)
-            except (ValueError, OSError) as error:
+                return run(
+                    work,
+                    args.accel,
+                    args.console,
+                    args.keep_in,
+                    storage_read=args.require_storage_read,
+                )
+            except (ValueError, OSError, subprocess.SubprocessError) as error:
                 parser.error(str(error))
             except KeyboardInterrupt:
                 return 130

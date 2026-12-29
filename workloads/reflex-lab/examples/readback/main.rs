@@ -12,16 +12,29 @@ extern "C" fn entry() -> ! {
     loop {
         let request = unsafe { port::_ready() };
         let (size, prior) = (request as u16, (request >> 16) as u16);
-        let live = plan::learn(size, prior, |q, before| unsafe {
-            port::_observe(q.into(), before.into(), 0)
-        });
-        if live == 0 || live & 15 == 0 {
-            unsafe { port::_selected(core::ptr::null(), live.into(), 0, 0, 0, 0) }
+        let (live, proposal) = if request >> 32 == 1 {
+            (prior, plan::attempt(size, prior))
         } else {
-            let unit = 1 << live.ilog2();
+            let live = plan::learn(size, prior, |q, before| unsafe {
+                port::_observe(q.into(), before.into(), 0)
+            });
+            (live, (live & 15 != 0).then(|| (1 << live.ilog2(), [0; 3])))
+        };
+        if let Some((unit, [reject, quiet, charged])) = proposal {
             let code = handler::emit(unit);
             assert!(handler::rehearse(&code, unit));
-            unsafe { port::_selected(code.as_ptr(), live.into(), unit.into(), 0, 0, 0) }
+            unsafe {
+                port::_selected(
+                    code.as_ptr(),
+                    live.into(),
+                    unit.into(),
+                    reject.into(),
+                    quiet.into(),
+                    charged.into(),
+                )
+            }
+        } else {
+            unsafe { port::_selected(core::ptr::null(), live.into(), 0, 0, 0, 0) }
         }
     }
 }
@@ -33,7 +46,7 @@ fn main() {
             println!("{size} bytes: {before:09b} ask {q} blocks");
             2
         });
-        let unit = 1 << live.ilog2();
+        let (unit, _) = plan::attempt(size, live).unwrap();
         assert!(handler::rehearse(&handler::emit(unit), unit));
         println!(
             "{size} bytes: {live:09b} read {} blocks",
@@ -114,5 +127,42 @@ mod tests {
             assert!(!handler::rehearse(&code, 1));
         }
         assert!(!handler::rehearse(&handler::emit(2), 1));
+    }
+
+    #[test]
+    fn smallest_safe_trial_for_every_prior() {
+        for live in 0..=ALL {
+            for size in (1..=MAX).step_by(512) {
+                let Some((unit, groups)) = attempt(size, live) else {
+                    assert_eq!(live & 15, 0);
+                    continue;
+                };
+                let blocks = rounded(size, unit);
+                let possible = |n: u16| (0..4).any(|i| live & (1 << i) != 0 && n % (1 << i) == 0);
+                assert_eq!(
+                    (1..=8).find(|b| b * BLOCK >= size && possible(*b)),
+                    Some(blocks)
+                );
+                for i in 0..9 {
+                    let outcome = if i == 8 || blocks % (1 << (i % 4)) != 0 {
+                        0
+                    } else if i < 4 {
+                        2
+                    } else {
+                        1
+                    };
+                    assert_eq!(groups[outcome] & (1 << i), live & (1 << i));
+                }
+                assert_eq!(
+                    groups.iter().map(|g| g.count_ones()).sum::<u32>(),
+                    live.count_ones()
+                );
+                if let Some((larger, _)) = attempt(size, groups[0]) {
+                    assert!(rounded(size, larger) > blocks);
+                }
+            }
+        }
+        assert!(attempt(0, ALL).is_none());
+        assert!(attempt(4097, ALL).is_none());
     }
 }

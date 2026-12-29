@@ -9,10 +9,10 @@ from pathlib import Path
 from bench.portable_keep import build
 from bench.reflex_lab import guest
 
-from . import study, workshop, workspace
+from . import linux, study, workshop, workspace
 
 
-def run(out, disk, ram, accelerators):
+def run(out, disk, ram, accelerators, *, live=False):
     out.mkdir(parents=True, exist_ok=False)
     roots = {"disk": disk, "ram": ram}
     info = {key: study.describe(root) for key, root in roots.items()}
@@ -21,11 +21,11 @@ def run(out, disk, ram, accelerators):
         tempfile.TemporaryDirectory() as tmp,
         workshop.workshop(Path(tmp)) as (fresh, rv64),
     ):
-        cases = study.modeled(fresh)
-        binary = study.alignment(Path(tmp))
+        cases = study.live_models(fresh) if live else study.modeled(fresh)
+        binary = linux.alignment(Path(tmp))
         files = {}
         for name, root in roots.items():
-            rows = study.files(fresh, root, binary)
+            rows = study.files(fresh, root, binary, live=live)
             files[name] = rows
             checked = sum(r["attempts"][0]["forwarded"] for r in rows)
             print(f"{name}   {checked}/{len(rows)} fresh reads forwarded", flush=True)
@@ -33,7 +33,15 @@ def run(out, disk, ram, accelerators):
         for accel in accelerators:
             for case in workspace.CASES:
                 root = ram if case == "ram" else disk
-                row = workspace.run(image, fresh, accel, case, root, out)
+                row = workspace.run(
+                    image,
+                    fresh,
+                    accel,
+                    case,
+                    root,
+                    out,
+                    binary=binary if live else None,
+                )
                 print(accel, case, row["observed"][-1][1], flush=True)
                 runs.append(row)
     result = {
@@ -48,6 +56,8 @@ def run(out, disk, ram, accelerators):
             for p in sorted(out.glob("*.png"))
         },
     }
+    if live:
+        result["revision_only"] = True
     (out / "trial.json").write_text(json.dumps(result, indent=2) + "\n")
 
 
@@ -67,9 +77,14 @@ def main():
         help="Parent for temporary folders on tmpfs",
     )
     parser.add_argument("--accel", choices=("tcg", "kvm", "both"), default="both")
+    parser.add_argument(
+        "--revision-only",
+        action="store_true",
+        help="Use the interactive storage check, without a calibration file",
+    )
     args = parser.parse_args()
     accelerators = ("kvm", "tcg") if args.accel == "both" else (args.accel,)
-    run(args.out, args.disk, args.ram, accelerators)
+    run(args.out, args.disk, args.ram, accelerators, live=args.revision_only)
 
 
 if __name__ == "__main__":

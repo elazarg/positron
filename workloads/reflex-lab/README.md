@@ -322,6 +322,11 @@ The [readback example](examples/readback/main.rs) uses this simulator
 and the existing two-cell gate setup with a Linux filesystem adapter.
 Test the search and instruction checks on the host, or run the
 [editor trial](../../bench/readback/README.md) to exercise both guests.
+With [`--require-storage-read`](../../bench/portable_keep/README.md#require-a-storage-read)
+a real request doubles as a probe. For each permitted span, the
+resident predicts the possible sets of surviving models for rejection,
+an uncharged read and a charged read. The host checks those predictions
+and supplies the live result.
 
 ```sh
 cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml --example readback

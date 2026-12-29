@@ -68,15 +68,44 @@ def learn(resident, size, prior, observe):
         require(not address and not unit, "Refusal exposed code")
         return row, None
     require(
-        len(solutions) == 1
-        and unit == audit.QUESTIONS[max(audit.models(live))]
-        and guest.STACK <= address <= guest.LAB + guest.CELL - PROGRAM.size,
+        len(solutions) == 1 and unit == audit.QUESTIONS[max(audit.models(live))],
         "Unjustified proposal",
+    )
+    code = _checked_code(resident, address, unit)
+    row["sha256"] = sha256(code).hexdigest()
+    return row, code
+
+
+def _checked_code(resident, address, unit):
+    require(
+        guest.STACK <= address <= guest.LAB + guest.CELL - PROGRAM.size,
+        "Bad code pointer",
     )
     code = resident.port.peek(address, PROGRAM.size)
     require(code == expected(unit), "Unexpected instructions")
-    row["sha256"] = sha256(code).hexdigest()
-    return row, code
+    return code
+
+
+def attempt(resident, size, prior):
+    """One authorized read is also an observation. Independently bound its effects."""
+    require(1 <= size <= 4096 and 0 < prior <= audit.ALL and prior & 15, "Bad trial")
+    resident.resume(a0=1 << 32 | prior << 16 | size)
+    require(resident.state.pc == resident.symbols["_selected"], "Unexpected probe")
+    address, live, unit, *groups = resident.state.x[10:16]
+    span = min(audit.actions(prior, size) - {0})
+    require(
+        live == prior and unit in audit.QUESTIONS and audit.rounded(size, unit) == span,
+        "Wrong first read",
+    )
+    require(
+        groups == [audit.narrow(prior, span // audit.BLOCK, r) for r in range(3)],
+        "Invalid successor beliefs",
+    )
+    require(
+        unit == audit.QUESTIONS[max(audit.models(groups[audit.CHARGED]))],
+        "Wrong alignment for survivors",
+    )
+    return unit, groups, _checked_code(resident, address, unit)
 
 
 @contextmanager

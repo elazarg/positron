@@ -23,6 +23,9 @@ and let you type a note without a connection to another computer.
 **D** shows available drivers. Notes live in RAM by default.
 To keep one confirmed revision on Linux, [try the VM with an empty
 folder](bench/portable_keep/README.md#try-a-note) using `--keep-in`.
+Add [`--require-storage-read`](bench/portable_keep/README.md#require-a-storage-read)
+to have an RV64 resident check for a fresh Linux storage read before
+the editor verifies the bytes.
 
 On Linux with QEMU, OVMF and the [build tools](worlds/portable/README.md#try-it),
 try the same EFI application in a window, or add `--console` to use

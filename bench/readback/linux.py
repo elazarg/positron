@@ -4,6 +4,7 @@ import errno
 import mmap
 import os
 import stat
+import subprocess
 import tempfile
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -16,6 +17,38 @@ from . import audit, workshop
 
 SAMPLE = bytes(range(256)) * 16
 FLAGS = os.O_RDONLY | os.O_NONBLOCK
+
+
+def alignment(work):
+    binary = work / "alignment"
+    subprocess.run(
+        [
+            "cc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            Path(__file__).with_name("alignment.c"),
+            "-o",
+            binary,
+        ],
+        check=True,
+    )
+    return binary
+
+
+def declared(binary, directory, name):
+    # The helper gets only an O_PATH descriptor. It cannot read the text.
+    fd = os.open(name, os.O_PATH | os.O_NOFOLLOW, dir_fd=directory)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError("Expected a regular revision")
+        mem, length = map(
+            int, subprocess.check_output([binary], stdin=fd, timeout=2).split()
+        )
+        return mem, length
+    finally:
+        os.close(fd)
 
 
 def charged():

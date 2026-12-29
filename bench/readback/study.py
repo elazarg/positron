@@ -1,8 +1,8 @@
 """Controlled comparisons. Only the adapter sees the calibration and note bytes."""
 
+import errno
 import mmap
 import os
-import subprocess
 from contextlib import closing
 from functools import partial
 from pathlib import Path
@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from bench.portable_keep.service import Frame, Service
 from bench.reflex_lab.guest import require
 
-from . import audit, linux, workshop
+from . import audit, linux, revision, workshop
 
 # Both sides of every 512-byte boundary and the workspace example.
 SIZES = sorted(
@@ -62,29 +62,66 @@ def modeled(fresh):
     return rows
 
 
-def alignment(work):
-    binary = work / "alignment"
-    subprocess.run(
-        [
-            "cc",
-            "-std=c11",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            Path(__file__).with_name("alignment.c"),
-            "-o",
-            binary,
-        ],
-        check=True,
-    )
-    return binary
+def live_models(fresh):
+    """Run the checked read with no declaration. Supply only the live outcome."""
+    rows = []
+    for size in range(1, 4097, 512):
+        for model in range(9):
+            prior = audit.ALL
+            attempts = []
+            for _ in range(2 if model < 4 else 1):
+                history = []
+                try:
+                    data, live = revision.read(
+                        fresh, size, prior, partial(simulated, model, size), history
+                    )
+                except OSError:
+                    require(model >= 4, "Lost a possible read")
+                    live = None
+                else:
+                    require(
+                        model < 4
+                        and live & (1 << model)
+                        and data == linux.SAMPLE[:size],
+                        "Wrong modeled result",
+                    )
+                attempts.append({"prior": prior, "reads": history, "live": live})
+                prior = live
+            rows.append({"model": model, "size": size, "attempts": attempts})
+    return rows
+
+
+def simulated(model, size, span):
+    require(size <= span <= 4096 and span % 512 == 0, "Invalid live request")
+    reply = audit.predict(model, span // 512)
+    if reply == audit.REJECT:
+        return linux.Sample(error=errno.EINVAL)
+    return linux.Sample(linux.SAMPLE[:size], span if reply == audit.CHARGED else 0)
+
+
+class Recorded(revision.CheckedFolder):
+    """Retain per-attempt evidence only in the synthetic-text trial."""
+
+    def __init__(self, path, fresh, binary):
+        super().__init__(path, fresh, binary)
+        self.puts, self.reads, self.attempts = [], [], []
+
+    def put(self, number, data):
+        self.puts.append(number)
+        super().put(number, data)
+
+    def read(self, number):
+        self.reads.append(number)
+        try:
+            return super().read(number)
+        finally:
+            self.attempts.append(self.last)
 
 
 def controls(folder, data, binary):
     size = len(data)
     name = folder.filename(1)
-    with open(folder.path / name, "rb") as f:
-        mem, length = map(int, subprocess.check_output([binary], stdin=f).split())
+    mem, length = linux.declared(binary, folder.fd, name)
     spans = {
         "buffered": size,
         "exact": size,
@@ -105,12 +142,13 @@ def controls(folder, data, binary):
     return {"memory_alignment": mem, "read_alignment": length, "controls": reads}
 
 
-def files(fresh, root, binary):
+def files(fresh, root, binary, *, live=False):
+    factory = partial(Recorded, binary=binary) if live else linux.ReadbackFolder
     rows = []
     for size in SIZES:
         with (
             TemporaryDirectory(dir=root) as tmp,
-            closing(linux.ReadbackFolder(Path(tmp), fresh)) as folder,
+            closing(factory(Path(tmp), fresh)) as folder,
         ):
             data = (b"sun" * 1366)[:size]
             peer = Service(folder)

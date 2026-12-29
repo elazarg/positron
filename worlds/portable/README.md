@@ -20,6 +20,9 @@ the [one-revision preview](../../bench/portable_keep/README.md#try-a-note).
 Choose an existing empty folder. The [recorded screens](../../bench/results/WORKSPACE.md#returning-to-the-selected-folder)
 show what happens when a different folder appears at the selected path.
 Only this option runs v0.13.16-vm. The ordinary launch and kit use v0.13.8.
+An [optional read check](../../bench/portable_keep/README.md#require-a-storage-read)
+can run an RV64 planner alongside the preview. It requires evidence
+of a storage read as well as matching bytes.
 
 ## Try it
 

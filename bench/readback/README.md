@@ -22,7 +22,7 @@ The benchmark creates and removes **new** private subdirectories.
 out=$(mktemp -d)
 ./positron bench readback "$out/run"
 python3 -m bench.readback.score "$out/run/trial.json"
-python3 -m unittest tests.test_readback tests.test_portable_keep
+python3 -m unittest tests.test_readback tests.test_portable_keep tests.test_storage_read
 ```
 
 The default runs four fresh editor boots under KVM and four under TCG.
@@ -32,10 +32,46 @@ store to lack it. Different host behavior can fail the experiment.
 There is no raw disk access. Only the scripted text and test files are
 used. The public kit and normal interactive preview are unchanged.
 
+## Use the revision itself
+
+The first trial showed that probing a separate file can cost more
+than the copy check. For the [interactive option](../portable_keep/README.md#require-a-storage-read),
+use the read that already has permission. To repeat the comparison
+with the same guest, file sizes and fault injections, run this variant.
+
+```sh
+out=$(mktemp -d)
+./positron bench readback "$out/run" --revision-only
+python3 -m bench.readback.score "$out/run/trial.json"
+```
+
+[The Linux service](revision.py) gets the file's alignment through a
+metadata-only descriptor. A supported declaration leaves two models,
+one charged and one uncharged. With no declaration all nine models
+start possible. An incompatible declared alignment stops the check.
+
+The RV64 planner uses the smallest span covering the revision that
+could succeed. It returns three possible sets of survivors alongside
+the rehearsed instructions. The adapter checks every prediction.
+A rejected `preadv` with `EINVAL` may leave a larger transfer to try.
+Every retry grows strictly, with at most four reads per check, each
+at offset zero and at most 4,096 bytes. Only an exact return count
+with a matching charge lets the bytes reach the editor. A short
+return, missing charge or other error stops the attempt and clears
+the retained method. Each new check after a failure asks for the
+alignment again. There is no fallback to buffered confirmation.
+
+The model comparisons withhold the declaration. Each successful
+case gets a second check on the same store. The live file trial uses
+whatever the filesystem declares. In the editor trial the first
+transfer waits while the desktop receives the next key. This mode
+creates no scratch file in the selected folder. The benchmark still
+runs separate fixed read controls on its disposable test files.
+
 ## What to look for
 
 Each boot confirms `sun` once. Lose the receipt. Type `r` and replace the
-decision worker. When the resident asks its first question, type `i`
+decision worker. At the first probe or live command, type `i`
 before answering. Lose the read reply, finish typing `se`, replace the
 worker again and reconnect. Deliver the late response while the second
 read is in flight. Read the draft, confirmed excerpt and status from
@@ -61,7 +97,7 @@ in the preview. F5 asks the same attachment to offer its current state.
   a nine-bit set of possible behaviors across checks. A failed read
   discards the shortcut. No knowledge transfers to a different folder.
 * The [adapter](linux.py) writes one separate 4,096-byte calibration
-  file and syncs it on the first probe. The planner gets a size and
+  file and syncs it on the first probe in the original trial only. The planner gets a size and
   observations. It never sees the note, folder name or filesystem type.
   Its [search](../../workloads/reflex-lab/examples/readback/plan.rs)
   minimizes probe depth, then the sum of questions and requested bytes
