@@ -2310,6 +2310,22 @@ Moving the first check by one tick exposed an early read in a table
 that had passed every test from its previous starting point. Keep the
 starting conditions with a proposal and recheck it when they change.
 
+An operator can represent a belief by a set of possible machines and
+their states. Each machine predicts both what an action will do and
+which part of the result the operator will observe. Keep machines with
+the same visible history together when choosing an action. A simulator
+can know which of them it is executing. Giving that knowledge to the
+reflex can make an impossible policy look successful.
+
+A proposed experiment partitions those possibilities by the reply
+the operator could receive. Rehearse the next decision in each group.
+Only an observation from outside the rehearsal can select the live
+group. If the same reflex works equally well across the possibilities,
+there may be no reason to distinguish them. If all predictions fail,
+retain the contradiction. A [bounded trial](bench/reflex_lab/DISCOVERY.md)
+tests this policy with uncertain timing, storage and notifications.
+Which differences matter can depend on the caller's deadline.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

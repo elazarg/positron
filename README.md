@@ -81,6 +81,8 @@ a [follow-up trial](bench/results/REFLEX-LAB.md#keeping-a-late-report-pending)
 recovered the same pending report without repeating either earlier
 delivery. A [separate comparison](bench/results/REFLEX-LAB.md#which-mistakes-did-rehearsal-catch)
 found a bug that appeared only when two fields changed together.
+The [next experiment](bench/reflex_lab/DISCOVERY.md) asks which
+controller differences the operator needs to learn for a given deadline.
 These experiments use QEMU and synthetic input, separate from portable UEFI.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
