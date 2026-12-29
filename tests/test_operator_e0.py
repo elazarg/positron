@@ -2050,6 +2050,29 @@ class SuccessorPolicy(Case):
 
 
 class ClosingTests(Case):
+    def test_an_owned_machine_finishes_its_port_record_before_the_journal_end(self) -> None:
+        bench = self.bench()
+        before = bench.clock.now
+        proc = bench.sup.worker.proc
+
+        def stop_machine() -> None:
+            self.assertEqual(bench.port.calls[-1], ("peek", PROFILE))
+            self.assertIsNotNone(proc.poll())
+            self.assertNotIn("end", bench.kinds())
+            bench.clock.advance(0.7)
+            bench.port.seq += 24
+
+        bench.sup.close(stop_machine=stop_machine)
+        end = bench.last("end")
+        self.assertEqual(end["transcript_seq"], bench.port.seq)
+        self.assertGreaterEqual(end["mono_ns"] - before, 700_000_000)
+
+    def test_interrupted_shutdown_leaves_no_end_record(self) -> None:
+        bench = self.bench()
+        with self.assertRaises(Died):
+            bench.sup.close(stop_machine=mock.Mock(side_effect=Died))
+        self.assertNotIn("end", bench.kinds())
+
     def test_the_closing_state_matches_the_journal_and_the_machine(self) -> None:
         bench = self.bench()
         bench.degraded_then_try()
@@ -2599,6 +2622,9 @@ class LiveTests(unittest.TestCase):
             self.fail(f"the gate stopped the world in {self.ATTEMPTS} boots in a row")
         self.assertEqual(result["verdicts"]["machine"], e0_score.PASS,
                          {name: result["terms"][name] for name in e0_score.MACHINE})
+        end = inspect_journal(self.case_dir / "journal.jsonl").records[-1]
+        with (self.case_dir / "transcript.jsonl").open("rb") as transcript:
+            self.assertEqual(end["transcript_seq"], sum(1 for _ in transcript))
         if name != "healthy-control":
             self.assert_repair(self.case_dir, result, windows)
         return result

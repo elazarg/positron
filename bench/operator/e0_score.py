@@ -408,8 +408,8 @@ def transcript_gap(rows: list[dict[str, Any]] | None,
                    records: list[dict[str, Any]] | None) -> str | None:
     """Check coverage against the supervisor's independent last journal entry.
 
-    At ordinary shutdown the rig closes after the journal. During takeover
-    the second supervisor detaches from the surviving rig without closing it.
+    At ordinary shutdown the rig closes before the journal in new runs.
+    During takeover the second supervisor detaches without closing the rig.
     Half a second allows for orderly shutdown in legacy archives (maximum
     observed difference 0.377 s). New journals anchor the record count too.
     """

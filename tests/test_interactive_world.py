@@ -630,6 +630,21 @@ class LauncherFixture(unittest.TestCase):
         self.rig.memory[interactive.ETHERNET_TX + 24] = struct.pack("<2Q", *tx)
 
 
+class ShutdownTests(LauncherFixture):
+    def test_scoring_after_an_explicit_stop_preserves_the_first_shutdown(self) -> None:
+        with unittest.mock.patch.object(self.rig, "close", side_effect=RigClosed("lost")) as stop:
+            self.world.stop_machine()
+            self.assertIsNone(self.world.verdict)
+            self.world.induce_reflex_fault("virtio-net")
+            self.world.stop_machine()
+            self.world.close()
+            self.world.close()
+        stop.assert_called_once_with()
+        self.assertEqual(self.rig.parked, [3, 2, 1])
+        self.assertFalse(self.world.faults)
+        self.assertIn("rig close: RigClosed: lost", self.world.verdict["close_errors"])
+
+
 class KeepaliveCountingTests(LauncherFixture):
     def window(self, during) -> None:
         started = self.world.begin_external_window()

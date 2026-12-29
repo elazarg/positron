@@ -80,9 +80,14 @@ Worker journals have one writer and bounded shutdown. New runs keep
 private decision metadata apart from shareable observations.
 
 * [E0 and E1](results/OPERATOR-E0-E1.md) check heartbeat coverage
-  through the end of a run. [E2](results/OPERATOR-E2.md) checks the
-  boot timeline against the client's record. A truncated positive
-  prefix cannot settle the remaining work.
+  through the end of a run. In an ordinary shutdown the runner closes
+  the rig before recording the final transcript length. A slow stop
+  previously put the closing note outside the 0.5 s tolerance. Run
+  `python3 -m unittest tests.test_operator_e0.ClosingTests tests.test_interactive_world.ShutdownTests`
+  to exercise a simulated 700 ms delay and interrupted cleanup.
+  The live E0 tests compare the count with the complete transcript.
+  [E2](results/OPERATOR-E2.md) checks the boot timeline against the
+  client's record. A truncated positive prefix cannot settle the remaining work.
 * [E3](results/OPERATOR-E3.md#what-can-be-recomputed) retains the
   original scores. Thirty of 88 trials have all supervised port
   observations. Fourteen have derived history only for the port.

@@ -651,7 +651,8 @@ def run_case(
         timeline["sampler_phase_ms_observed"] = (
             round(offsets[len(offsets) // 2], 2) if offsets else None)
         final_state = supervisor.close(
-            machine_reader=lambda: world.raw.peek(address, PROFILE_BYTES))
+            machine_reader=lambda: world.raw.peek(address, PROFILE_BYTES),
+            stop_machine=world.stop_machine)
     except BaseException as exc:  # noqa: BLE001 - recorded, then re-raised
         error = f"{type(exc).__name__}: {exc}"
         raise

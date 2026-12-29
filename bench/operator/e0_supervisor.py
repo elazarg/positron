@@ -2117,12 +2117,17 @@ class Supervisor(DecisionSupervisor):
             if self.worker is not None:
                 cleanup.callback(self._stop, self.worker.proc)
 
-    def close(self, machine_reader: Callable[[], bytes] | None = None) -> dict[str, Any]:
+    def close(self, machine_reader: Callable[[], bytes] | None = None, *,
+              stop_machine: Callable[[], None] | None = None) -> dict[str, Any]:
         """Stop the worker, read the record one last time, and close the books.
 
         `machine_reader` lets the experimenter read the profile record around
         an injected fault. What it returns goes to the closing-state file for
         the scorer and never into the journal.
+
+        When we own the machine, let it finish writing the port transcript
+        before anchoring its length and time. A supervisor that detaches
+        leaves the machine running and omits `stop_machine`.
         """
         self.closing = True
         try:
@@ -2131,12 +2136,15 @@ class Supervisor(DecisionSupervisor):
             self._log_sample({"kind": "end", "t_ns": self.clock()})
         finally:
             self.abort()
+        stopped = self.machine_view()["state"] == "stopped"
+        if stop_machine is not None:
+            stop_machine()
         self._journal("end", revision=self.revision, generation=self.generation,
                       transcript_seq=self.transcript_seq(),
                       fenced=self.fenced, escalated=self.escalated,
                       samples=self.sample_n, stuck_parked=self.stuck is not None,
                       heartbeats=self.heartbeats, machine_stops=self.machine_stops,
-                      machine_stopped_at_end=self.machine_view()["state"] == "stopped",
+                      machine_stopped_at_end=stopped,
                       owner_holds=sorted(self.owner_holds))
         return {"supervisor": self.summary(), "machine": machine,
                 "runtime": {"budget": self.runtime_budget,

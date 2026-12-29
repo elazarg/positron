@@ -476,9 +476,14 @@ A run directory holds:
 The scorer requires consecutive port records, ordered timestamps, a session
 per supervisor and a journal end within 0.5 s of the transcript end. The
 largest observed difference across the 87 normally ended archived E0/E1
-runs was 0.377 s. A supervisor that detaches leaves the rig open. Ordinary
-shutdown requires its closing note. New journals also record the closing
-port count. The validation saved before removing the blob store now binds
+runs was 0.377 s. A supervisor that detaches leaves the rig open. On
+ordinary shutdown the runner reads the profile one last time and reaps
+the workers. It then observes the world, parks the harts and closes the
+rig. Only then does the supervisor write the journal end with the full
+port count, including the required closing note. This keeps time spent
+stopping the rig out of the gap between records. The world's separate
+verdict comes later. A crash before the end leaves coverage unknown.
+The validation saved before removing the blob store binds
 the uncompressed transcript by SHA-256. Earlier archives lack this digest,
 so they cannot independently establish that the same bytes were validated.
 Unknown host or initial conditions preclude success.

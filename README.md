@@ -572,8 +572,9 @@ would measure when another worker can help. No physical trial ran.
 
 The [external supervisor](bench/operator/OVERSIGHT.md#bridge-loss-local-takeover-and-escalation)
 checks the active trial before automatic rollback, honors declared owner holds
-and stops worker changes on escalation. These changes have deterministic
-regression tests. The scored pilots used the earlier supervisor.
+and stops worker changes on escalation. At ordinary shutdown it records
+the [final port count](bench/RELIABILITY.md#continuity-in-the-operator)
+after the rig closes. The scored pilots used the earlier supervisor.
 
 | Area | Evidence and limits |
 |---|---|

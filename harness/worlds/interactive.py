@@ -201,6 +201,7 @@ class InteractiveWorld:
         self.external_seconds: float | None = None
         self._external_started: tuple[int | None, float] | None = None
         self.verdict: dict[str, Any] | None = None
+        self._shutdown: tuple[dict[str, Any], list[str]] | None = None
         self._closed = False
 
     @classmethod
@@ -764,7 +765,7 @@ class InteractiveWorld:
         having to infer liveness from ring arithmetic.
         """
         plan = self.component_plan.get(name)
-        if plan is None or self._closed:
+        if plan is None or self._closed or self._shutdown is not None:
             return
         # Recorded before anything is attempted, and kept whatever happens. A
         # prop that fails silently leaves a healthy world and zero recorded
@@ -828,10 +829,14 @@ class InteractiveWorld:
             "mind": mind,
         }
 
-    def close(self) -> None:
-        if self._closed:
+    def stop_machine(self) -> None:
+        """Finish the port transcript before scoring the world.
+
+        A supervisor can now record the final port count in its own journal.
+        The owner still calls close() to release resources and save the verdict.
+        """
+        if self._shutdown is not None:
             return
-        self._closed = True
         state: dict[str, Any] = {}
         close_errors: list[str] = []
         try:
@@ -847,6 +852,15 @@ class InteractiveWorld:
             self.rig.close()
         except Exception as exc:  # noqa: BLE001
             close_errors.append(f"rig close: {type(exc).__name__}: {exc}")
+        self._shutdown = state, close_errors
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        self.stop_machine()
+        assert self._shutdown is not None
+        state, close_errors = self._shutdown
         self.transcript.close()
         self.peer_socket.close()
 
