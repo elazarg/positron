@@ -12,7 +12,7 @@ from harness.transcript.replay import validate
 from harness.transcript.writer import Transcript
 from harness.verbs.transcribe import TranscribingRig
 
-from . import device, guest, pending, screen
+from . import device, discovery, guest, pending, screen
 from .guest import require
 
 LAYOUTS = {
@@ -59,12 +59,7 @@ def trial(port, states, report, layout, exe, stream=None):
                 stream.forward(reply[2:])
     digest = sha256(delivered).hexdigest()
     events = stream.finish() if stream else device.consume(exe, delivered)
-    expected = [[0, 0, 0, 0] for _ in range(10)]
-    expected[1] = [-170 if layout == "packed" else -169, -190, 0, 0]
-    expected[4] = [0, 0, 0, 1]
-    expected[6] = [-219 if layout == "predator" else -220, 0, 0, 0]
-    expected[8] = [0, 0, 1, 0]
-    require(events == expected, "Class driver disagrees with expected gestures")
+    require(events == device.expected_events(layout), "Unexpected class events")
     return {
         "actions": rows,
         "forwarded_sha256": digest,
@@ -180,11 +175,12 @@ def run(port, image, profiles, consumers):
     return result
 
 
-def experiment(folder, profiles=(), *, checker=None, mutations=True):
-    require(checker in (None, "screen", "pending"), "Unknown checker")
+def experiment(folder, profiles=(), *, checker=None, mutations=True, pair=False):
+    require(checker in (None, "screen", "pending", "discover"), "Unknown checker")
     check_image = guest.build_checker(checker) if checker else None
+    layouts = {LAYOUTS[p] for p in profiles}
     if checker:
-        profiles = ["notch"] if checker == "pending" else []
+        layouts = set() if checker == "screen" else {"thinkpad"}
     with (
         tempfile.TemporaryDirectory() as tmp,
         Transcript(
@@ -196,14 +192,17 @@ def experiment(folder, profiles=(), *, checker=None, mutations=True):
         ) as log,
     ):
         consumers = {
-            layout: device.consumer(Path(tmp), layout)
-            for layout in sorted({LAYOUTS[p] for p in profiles})
+            layout: device.consumer(Path(tmp), layout) for layout in sorted(layouts)
         }
         raw = GatePortRig(GatePortConfig(kernel=str(guest.GATE)))
         port = TranscribingRig(raw, log)
         try:
             lab, hz, cells = guest.prepare(port)
-            if checker:
+            if checker == "discover":
+                result = discovery.run(
+                    port, check_image, consumers["thinkpad"], pair=pair
+                )
+            elif checker:
                 rounds, status, states = train(
                     port, lab, "notch" if checker == "pending" else "sleep", False
                 )
@@ -292,6 +291,13 @@ def main():
         help="Compare proposal checks at fixed calibration",
     )
     mode.add_argument(
+        "--discover",
+        dest="checker",
+        action="store_const",
+        const="discover",
+        help="Choose probes and a service rule for an unfamiliar controller",
+    )
+    mode.add_argument(
         "--pending",
         dest="checker",
         action="store_const",
@@ -299,7 +305,12 @@ def main():
         help="Keep a late report pending and check all single-entry table edits",
     )
     parser.add_argument(
-        "--trace", action="store_true", help="Show counterexamples and repairs"
+        "--pair",
+        action="store_true",
+        help="With --discover, run just the queue and slot example on RV64",
+    )
+    parser.add_argument(
+        "--trace", action="store_true", help="Show probes, counterexamples and repairs"
     )
     parser.add_argument(
         "--check", type=Path, help="Compare fresh observations with an archived run"
@@ -308,20 +319,29 @@ def main():
         "--out", type=Path, help="Save a fresh gate transcript and summary"
     )
     args = parser.parse_args()
+    if args.pair and args.checker != "discover":
+        parser.error("--pair requires --discover")
     profiles = [args.profile] if args.profile else list(device.PROFILES)
     if args.out:
         args.out.mkdir(parents=True)
-        result = experiment(args.out, profiles, checker=args.checker)
+        result = experiment(args.out, profiles, checker=args.checker, pair=args.pair)
         (args.out / "run.json").write_text(json.dumps(result) + "\n")
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            result = experiment(Path(tmp), profiles, checker=args.checker)
+            result = experiment(
+                Path(tmp), profiles, checker=args.checker, pair=args.pair
+            )
     if args.checker:
         if args.check:
-            require(
-                result == json.loads(args.check.read_text()),
-                "Changed checker results",
-            )
+            recorded = json.loads(args.check.read_text())
+            if args.checker == "discover":
+                recorded["stack_changed_bytes_from_top"] = result[
+                    "stack_changed_bytes_from_top"
+                ]
+            require(result == recorded, "Changed checker results")
+        if args.checker == "discover":
+            discovery.explain(result, args.trace)
+            return
         if args.checker == "pending":
             pending.explain(result, args.trace)
             return

@@ -2326,6 +2326,16 @@ retain the contradiction. A [bounded trial](bench/reflex_lab/DISCOVERY.md)
 tests this policy with uncertain timing, storage and notifications.
 Which differences matter can depend on the caller's deadline.
 
+The [working example](workloads/reflex-lab/README.md#which-machine-differences-matter)
+uses one bit per possible controller. Each controller predicts a reply
+to each experiment. A branch carries a smaller set of controllers and
+one less observation to spend. The resident compares the best driver
+it can make now with the drivers it could make after each possible
+reply. This is a finite search over a supplied family. It assumes a
+reset between experiments, reliable observations and an unchanging
+controller. The selected 56-byte handler retains two notification bits.
+It needs neither the model family nor the planner while serving input.
+
 ---
 
 ## 6. Effects, ownership, and irreversibility

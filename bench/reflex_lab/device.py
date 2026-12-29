@@ -173,3 +173,12 @@ def consumer(folder, layout):
 def consume(exe, packets):
     data = subprocess.check_output([exe], input=packets)
     return [list(map(int, line.split())) for line in data.splitlines()]
+
+
+def expected_events(layout):
+    events = [[0, 0, 0, 0] for _ in range(10)]
+    events[1] = [-170 if layout == "packed" else -169, -190, 0, 0]
+    events[4] = [0, 0, 0, 1]
+    events[6] = [-219 if layout == "predator" else -220, 0, 0, 0]
+    events[8] = [0, 0, 1, 0]
+    return events

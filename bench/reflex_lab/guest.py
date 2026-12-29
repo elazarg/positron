@@ -212,13 +212,19 @@ def install(port, report):
 
 
 def invoke(port, phase, request, *, table=RAM):
-    # No physical MMIO. The register page is ordinary RAM in hart 2's cell.
     require((phase, len(request)) in ((0, 1), (1, 6)), "Bad adapter request")
     require(table == RAM or (phase == 0 and table == RAM + 16), "Bad table address")
+    return callback(port, phase, request, table)
+
+
+def callback(port, phase, request, table, *, stop=None):
+    # No physical MMIO. The register page is ordinary RAM in hart 2's cell.
+    require(0 < len(request) <= 40, "Bad register input")
     before = request.ljust(40, b"\xa5")
     port.poke(IO, before + b"\xff")
     state = call(port, 2, CODE, a0=IO, a1=table, a2=phase)
     require(CODE <= state.pc < CODE + CODE_SIZE, "Unexpected reflex exit")
+    require(stop is None or state.pc == stop, "Unexpected callback length")
     after = port.peek(IO, 41)
     require(after[:-1] == before, "Reflex changed its input")
     return after[-1]

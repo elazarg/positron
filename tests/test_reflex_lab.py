@@ -37,6 +37,8 @@ class ReflexLab(unittest.TestCase):
                 "--lib",
                 "--example",
                 "pending",
+                "--example",
+                "discover",
             ],
             cwd=guest.ROOT,
             check=True,

@@ -107,6 +107,66 @@ The [comparison](../../bench/results/REFLEX-LAB.md#keeping-a-late-report-pending
 also runs every single-entry edit of the second plan from tick 3. One
 admitted edit asks for a premature read when started at tick 4 instead.
 
+## Which machine differences matter?
+
+Start with two anonymous controllers. Both signal when a report becomes
+readable. One keeps a queue. The other keeps only the latest report.
+The resident starts each trial with all 64 possibilities from the
+[protocol](../../bench/reflex_lab/DISCOVERY.md).
+
+```sh
+./positron bench reflex-lab --discover --pair --trace
+```
+
+Read the lines after **RV64 trials**. Each observation comes from a new
+four-tick experiment chosen by the resident. A wire observation costs
+one probe, as does a read of the first available tag. The number at
+the left counts the machines still possible **before** each question.
+Compare the two attachments at the same deadline, then change only
+the deadline. Does it ever pay to ask about storage?
+
+The full run omits `--pair`. It takes several minutes because the harness
+stops a hart at every observation and every service decision. The first
+table in either command is a host computation over the whole family.
+To run the resident's search on the host alone, with replies from its
+own models, use the second command below.
+
+```sh
+./positron bench reflex-lab --discover --trace
+cargo run --locked --release --manifest-path workloads/reflex-lab/Cargo.toml \
+  --example discover
+```
+
+The [resident](examples/discover/main.rs) replaces the first workload
+in hart 1's cell. Its 64-bit belief starts with every bit set. Bit
+`32 * latest + 16 * (lag - 1) + wire` describes one [model](examples/discover/model.rs).
+The low four bits encode the notification truth table indexed by
+`source + 2 * newly_readable`. The [planner](examples/discover/plan.rs)
+branches on replies. Each leaf needs one table covering all remaining
+machines. It may stop early. At the breakpoint only the actual reply
+comes back from the [device](../../bench/reflex_lab/controllers.py).
+A zero is a valid observation. A missing or impossible reply ends the
+attachment without a candidate.
+
+For each possible new report, simulate waiting one tick. Would the
+same report still be there and on time? If so, service on this input
+**or** the next one suffices. Otherwise service now. These requirements
+form a graph on 16 inputs. The model gives each input a weight equal
+to its frequency over the test windows. A minimum weight vertex cover
+chooses the least costly set of inputs on which to request service.
+The independent [host check](../../bench/reflex_lab/audit.py) instead
+clocks the device and tracks the validity of all 65,536 tables in parallel.
+
+The [emitted handler](examples/discover/reflex.rs) is 14 instructions.
+It receives a raw wire bit at `a0[0]`, its two saved bits at `a1[0]` and
+the clock phase in `a2`. Table bit `8 * phase + 2 * history + wire`
+selects service. It updates its history and writes a zero or one to
+`a0[40]`. Hart 1 interprets all 16 transitions. The harness checks the
+instruction template and reads back the exact 56 bytes in hart 2's
+cell before executing there. The adapter drains packets and feeds the
+host class driver. The RV64 program decides **when** to ask for service.
+Neither hart sees the scoring tags or the true model number.
+
 ## Repeat the measurements
 
 ```sh
@@ -117,8 +177,9 @@ out=$(mktemp -d)
   --check bench/results/reflex-lab/screen-v1/run.json
 ./positron bench reflex-lab --pending --out "$out/pending" \
   --check bench/results/reflex-lab/pending-v1/run.json
-cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml --lib --example pending
-python3 -m unittest tests.test_reflex_lab tests.test_i2c_pad
+cargo test --locked --manifest-path workloads/reflex-lab/Cargo.toml \
+  --lib --example pending --example discover
+python3 -m unittest tests.test_reflex_lab tests.test_reflex_discovery tests.test_i2c_pad
 cargo run --release --manifest-path workloads/reflex-lab/Cargo.toml \
   --example sweep > "$out/sweep.csv"
 cmp "$out/sweep.csv" "$data/sweep.csv"
@@ -175,6 +236,9 @@ only during a callback. The clock jumps between events. A callback is
 atomic in logical time and may execute at most 32 instructions here.
 An illegal operation, missing effect or exhausted budget stops the
 search. No interpreter access falls through to the surrounding machine.
+
+The original timing experiment uses this interface. The discovery
+experiment above reuses the addresses with its own smaller contract.
 
 | Location | Meaning |
 |---|---|

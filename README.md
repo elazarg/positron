@@ -81,8 +81,9 @@ a [follow-up trial](bench/results/REFLEX-LAB.md#keeping-a-late-report-pending)
 recovered the same pending report without repeating either earlier
 delivery. A [separate comparison](bench/results/REFLEX-LAB.md#which-mistakes-did-rehearsal-catch)
 found a bug that appeared only when two fields changed together.
-The [next experiment](bench/reflex_lab/DISCOVERY.md) asks which
-controller differences the operator needs to learn for a given deadline.
+In the [queue and slot demo](workloads/reflex-lab/README.md#which-machine-differences-matter)
+the resident chooses what to ask an unfamiliar controller. Changing
+only the deadline can change which questions it asks.
 These experiments use QEMU and synthetic input, separate from portable UEFI.
 
 **v0.13.6 passed [52 standalone guest boots](bench/results/PORTABLE-BOOT.md)**
@@ -812,6 +813,7 @@ see `tools/install-qemu.sh`.
 ./positron world servo --workdir run/servo-1
 ./positron bench adaptive-servo --workdir run/adaptive-servo-1
 ./positron bench reflex-lab --profile drift --trace
+./positron bench reflex-lab --discover --pair --trace
 ./positron bench exchange --live --tangled
 ./positron bench federate --workdir run/federate-1
 ./positron bench transition --workdir /tmp/m5
