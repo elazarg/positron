@@ -2294,9 +2294,9 @@ before committing. This offline check packs both volumes from one Git
 index snapshot. It includes tar headers, end markers and 10,240-byte
 record padding. The largest tar that fits is 1,044,480 bytes. Omit
 `--staged` to check HEAD. New snapshots carry the [chapter lists](handbook.json).
-The main volume includes the autonomy guide. The reference carries the
-full design. Snapshots before the lists were introduced retain their
-original order and contents.
+The main volume includes the [operating guide](../GUIDE.md) and the
+autonomy guide. The reference carries the full design. Snapshots before
+the lists were introduced retain their original order and contents.
 
 Use the [USB dashboard](#starting-from-the-dedicated-usb), the usual
 private Bluetooth session and the [group prerequisites](#resident-station).

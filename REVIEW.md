@@ -1,5 +1,8 @@
 # Combined implementation review
 
+This is a historical review. For current work see the [plan](PLAN.md#immediate-work),
+[test coverage](GUIDE.md#test-coverage) and [recovery checks](bench/RELIABILITY.md).
+
 ## Project review, 17 December 2026
 
 **Recommendation.** Make the next demonstration an ordinary task that

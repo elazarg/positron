@@ -1,6 +1,6 @@
 {
   "handbook": [
-    "README.md",
+    "GUIDE.md",
     "gate/x86/README.md",
     "gate/x86/touch/README.md",
     "gate/x86/ble/README.md",

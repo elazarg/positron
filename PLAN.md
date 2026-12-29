@@ -2,7 +2,7 @@
 
 ## Immediate work
 
-**22 December 2026 · Keep one request alive in the portable workspace.**
+**29 December 2026 · Keep one request alive in the portable workspace.**
 Boot the same distribution on either laptop. On the Predator, select
 a ThinkPad folder and ask to keep `sun`. Continue typing `sunrise` while
 the ThinkPad is offline. When it returns, verify one copy of `sun`.
@@ -12,6 +12,13 @@ The [VM trial](bench/results/WORKSPACE.md#the-portable-scratchpad-keeps-one-revi
 completed the first two steps in one portable session. The public kit
 still has a RAM-only scratchpad. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
 discards that draft. The physical test must keep the workspace running.
+
+| Priority | Evidence and next step |
+| --- | --- |
+| Next physical test | [Run the paired trial](bench/keep_radio/README.md#later-on-the-paired-laptops). Record the Predator display, the ThinkPad readback and whether the disconnect was confirmed. |
+| On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
+| Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). Neither blocks the paired trial. |
+| Background | [How the pieces fit](#how-the-pieces-fit) · [Hardware backlog](#hardware-status-and-backlog) · [Repair history](#repair-history) · [Milestone record](#2-milestones) |
 
 ### One request from confirmation to readback
 
@@ -45,7 +52,9 @@ discards that draft. The physical test must keep the workspace running.
    process. Use synthetic text on this unencrypted link. Keep the Windows
    drive out of discovery, storage, checks and recovery.
 
-**Physical baseline.** The [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot)
+### Physical input
+
+The [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot)
 showed working menus and keyboard input. Touchpad tracking initially failed.
 Use the [pointer comparison](bench/results/PORTABLE-BOOT.md#pointer-diversity)
 to check discovery, clicks and keyboard fallback independently.
@@ -643,7 +652,7 @@ earlier results.
   push supersedes the branch run. The next check covers recording
   history across both pushes. CI requires the gate boot suite, builds four EFI variants
   and boots the self-test, touch dashboard, Bluetooth model and unknown-radio
-  fallback in TCG. The [test cleanup check](README.md#test-coverage) covers
+  fallback in TCG. The [test cleanup check](GUIDE.md#test-coverage) covers
   serial captures, resident observer logs and inventory transcripts.
   The servo failure has
   [three reproduced causes](bench/results/ADAPTIVE-SERVO-v0.md): a harness

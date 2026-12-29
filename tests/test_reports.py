@@ -56,7 +56,8 @@ class TestQuotedNumbersMatchTheArtifacts(unittest.TestCase):
         # starts, M1's 1895/2000 is history rather than a stale current count.
         # Live documentation carries one deliberately recognisable current marker.
         for path in [os.path.join(REPO, "gate", "README.md"),
-                     os.path.join(REPO, "README.md"), os.path.join(REPO, "PLAN.md")]:
+                     os.path.join(REPO, "README.md"), os.path.join(REPO, "GUIDE.md"),
+                     os.path.join(REPO, "PLAN.md")]:
             text = read(path)
             with self.subTest(file=os.path.relpath(path, REPO)):
                 matches = re.findall(
