@@ -89,7 +89,8 @@ class CheckedFolder(Folder):
                 self.last["reads"],
             )
         except (subprocess.SubprocessError, RuntimeError, VerbError, RigClosed) as exc:
-            # The desktop can keep editing after the read worker disappears.
+            # A successful transfer can still lose the decision that follows it.
+            self.last["worker_error"] = type(exc).__name__
             raise OSError("Read worker unavailable") from exc
         self.last["forwarded"] = True
         self.prior = live

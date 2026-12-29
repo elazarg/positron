@@ -148,8 +148,9 @@ A second check caught a missing storage charge. Declared alignment
 matched all 25 learned disk reads and saved 44 probes. The
 [optional preview](bench/portable_keep/README.md#require-a-storage-read)
 uses a declaration when available. Otherwise the permitted read itself
-can test an alignment. Check the result each time. This Linux adapter
-adds no transport to the physical workspace.
+can test an alignment. Exercise [whole guest loss](bench/readback/README.md#replace-the-read-guest)
+between checks and during one. The open Linux folder and running editor
+must survive. This adapter adds no transport to the physical workspace.
 
 ### How the pieces fit
 

@@ -177,3 +177,59 @@ class Revision(unittest.TestCase):
                 self.assertEqual(reply.data, b"sun")
                 row = folder.last["reads"][-1]
                 self.assertEqual(row["requested"], row["charged"])
+
+    def test_replace_the_whole_rv64_guest(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            closing(study.Recorded(Path(tmp), self.fresh, self.binary)) as folder,
+            patch(
+                "bench.readback.linux.declared", return_value=(4, 512)
+            ) as declaration,
+        ):
+            peer = Service(folder)
+            original = self.fresh.generation
+            peer.reply(Frame(b"Q", peer.binding))
+            write = Frame(b"W", peer.binding, data=b"sun")
+            self.assertEqual(peer.reply(write).op, b"A")
+
+            def check(n):
+                return peer.reply(Frame(b"R", peer.binding, number=n))
+
+            sample = linux.Sample(b"sun", 512)
+            folder._read = Mock(return_value=sample)
+            self.assertEqual(check(1).data, b"sun")
+            old = self.fresh.machine
+            old.stop()
+            self.assertEqual(check(2).data, b"sun")
+            self.assertIsNot(self.fresh.machine, old)
+            self.assertEqual(self.fresh.generation, original + 1)
+            self.assertEqual(folder.last["source"], "retained")
+            self.assertEqual(declaration.call_count, 1)
+
+            def interrupt(number, span):
+                self.fresh.machine.stop()
+                return sample
+
+            folder._read = Mock(side_effect=interrupt)
+            self.assertEqual(check(3).op, b"N")
+            self.assertIsNone(folder.prior)
+            self.assertFalse(self.fresh.machine.running)
+            self.assertEqual(folder.last["worker_error"], "RigClosed")
+            folder._read = Mock(return_value=sample)
+            self.assertEqual(check(4).data, b"sun")
+            self.assertEqual(self.fresh.generation, original + 2)
+            self.assertEqual(declaration.call_count, 2)
+            self.assertEqual(folder.puts, [1])
+            self.assertEqual(peer.reply(write).op, b"X")
+            score.replay_live(folder.attempts, 3)
+
+    def test_close_unstarted_or_lost_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with workshop.workshop(Path(tmp)) as (_, idle):
+                pass
+            self.assertIsNone(idle["stack_changed_bytes_from_top"])
+        with tempfile.TemporaryDirectory() as tmp:
+            with workshop.workshop(Path(tmp)) as (fresh, lost):
+                fresh()
+                fresh.machine.stop()
+            self.assertIsNone(lost["stack_changed_bytes_from_top"])

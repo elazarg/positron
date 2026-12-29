@@ -173,6 +173,12 @@ def replay_live(attempts, size):
                 )
                 prior = audit.ALL
         prior = current_reads(step["reads"], size, prior)
+        if "worker_error" in step:
+            require(
+                step["worker_error"] == "RigClosed" and prior,
+                "Expected worker loss after transfer",
+            )
+            prior = None
         require(bool(prior) == step["forwarded"], "Bad live decision")
 
 
@@ -185,6 +191,18 @@ def totals(data):
         check_reads = replay
     for boot in data["runs"]:
         check_reads(boot["attempts"], 3)
+        if boot["case"] in ("between", "inflight"):
+            generations = boot["generations"]
+            g = generations[0]
+            interrupted = boot["case"] == "inflight"
+            require(
+                generations == ([g, g, g + 1] if interrupted else [g, g + 1]),
+                "Wrong handoff",
+            )
+            require(
+                ("worker_error" in boot["attempts"][1]) == interrupted,
+                "Wrong failure point",
+            )
     for name, files in data["files"].items():
         for row in files:
             check_reads(row["attempts"], row["size"])

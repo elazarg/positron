@@ -10,6 +10,7 @@ from bench.reflex_lab.guest import require
 from harness.rig.gateport import GatePortConfig, GatePortRig
 from harness.transcript.replay import validate
 from harness.transcript.writer import Transcript
+from harness.verbs.api import RigClosed
 from harness.verbs.transcribe import TranscribingRig
 
 from . import audit
@@ -137,6 +138,49 @@ def installed(port, code, size, unit):
         guest.withdraw(port)
 
 
+class Workers:
+    """Restart only the disposable read VM. No store or request lives in it."""
+
+    def __init__(self, port, checker):
+        self.port = port
+        self.checker = checker
+        self.machine = port.inner.machine
+        self.info = self.prepare()
+        self.started = False
+        self.generation = 1
+
+    def prepare(self):
+        _, hz, cells = guest.prepare(self.port)
+        return {
+            "timebase_hz": hz,
+            "pmp": cells,
+            "checker": guest.load_checker(self.port, self.checker),
+            "gate_sha256": sha256(guest.GATE.read_bytes()).hexdigest(),
+        }
+
+    def __call__(self):
+        if not self.machine.running:
+            self.port.reset()
+            require(
+                self.prepare() == self.info, "Read worker image or isolation changed"
+            )
+            self.machine = self.port.inner.machine
+            self.generation += 1
+            self.started = False
+        resident = Resident(self.port, self.checker)
+        self.started = True
+        return resident
+
+    def measurement(self):
+        if self.started and self.machine.running:
+            try:
+                return guest.stack_depth(self.port)
+            except RigClosed:
+                # The UI may close after an interrupted read.
+                return None
+        return None
+
+
 @contextmanager
 def workshop(work):
     """Keep the transcript local. Neither cell gets a host path or file contents."""
@@ -146,17 +190,12 @@ def workshop(work):
         raw = GatePortRig(GatePortConfig(kernel=str(guest.GATE)))
         port = TranscribingRig(raw, log)
         try:
-            _, hz, cells = guest.prepare(port)
-            info = {
-                "timebase_hz": hz,
-                "pmp": cells,
-                "checker": guest.load_checker(port, checker),
-                "gate_sha256": sha256(guest.GATE.read_bytes()).hexdigest(),
-            }
-            # Each request starts at the entry point. Only the owner
-            # supplies the observations retained from an earlier request.
-            yield lambda: Resident(port, checker), info
-            info["stack_changed_bytes_from_top"] = guest.stack_depth(port)
+            workers = Workers(port, checker)
+            info = workers.info.copy()
+            yield workers, info
+            info["stack_changed_bytes_from_top"] = workers.measurement()
+            if workers.generation > 1:
+                info["guest_generations"] = workers.generation
         finally:
             port.close()
     require(not validate(path), "Invalid gate transcript")

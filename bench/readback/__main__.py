@@ -30,8 +30,9 @@ def run(out, disk, ram, accelerators, *, live=False):
             checked = sum(r["attempts"][0]["forwarded"] for r in rows)
             print(f"{name}   {checked}/{len(rows)} fresh reads forwarded", flush=True)
         runs = []
+        scenarios = workspace.CASES + (workspace.REPLACEMENTS if live else ())
         for accel in accelerators:
-            for case in workspace.CASES:
+            for case in scenarios:
                 root = ram if case == "ram" else disk
                 row = workspace.run(
                     image,

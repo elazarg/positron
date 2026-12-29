@@ -68,6 +68,27 @@ transfer waits while the desktop receives the next key. This mode
 creates no scratch file in the selected folder. The benchmark still
 runs separate fixed read controls on its disposable test files.
 
+## Replace the read guest
+
+The `--revision-only` variant includes two more editor boots per
+accelerator. These stop the RV64 QEMU process, independently of F4
+replacing the decision worker inside the editor.
+
+* **between** stops the process after the first successful check,
+  before the editor receives a reply. The Linux folder can retain a
+  method. A new guest must still obtain and check a fresh transfer.
+* **inflight** stops it after Linux returns the bytes and charge on the
+  second read, before the RV64 completion check. Look at `offline.png`.
+  The editor must process another character and a backspace while
+  the worker is absent. F5 starts a new check from the declaration.
+
+The [workshop](workshop.py) starts the replacement on demand. It
+reloads the planner and compares the clock, cell protection registers,
+checker digest and on-disk gate digest with the initial setup. Look
+for `generations` in each run. The stack sample, when present, is
+from the last process. Replacing the editor, restarting the Linux
+service, a hung worker and power failure are outside these tests.
+
 ## What to look for
 
 Each boot confirms `sun` once. Lose the receipt. Type `r` and replace the
@@ -85,7 +106,8 @@ the screen pixels. Check the actual file from a fresh Linux process.
 | ram | Use a memory filesystem throughout | Result unknown |
 
 Look for `learning.png`, `withdrawn.png` and the four final screens on
-KVM. The [runner](workspace.py) checks both virtual disks for writes
+KVM, plus the two replacement screens in revision-only mode. The
+[runner](workspace.py) checks both virtual disks for writes
 and discards. F4 expedites retry or expiry of the old request, just as
 in the preview. F5 asks the same attachment to offer its current state.
 

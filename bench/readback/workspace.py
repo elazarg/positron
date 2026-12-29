@@ -16,6 +16,7 @@ from . import linux, study
 UNKNOWN = "Readback unavailable    /    Result unknown"
 CONFLICT = "Conflict    /    Draft in RAM"
 CASES = ("keep", "change", "conflict", "ram")
+REPLACEMENTS = ("between", "inflight")
 
 
 class Interruption:
@@ -48,11 +49,22 @@ class Fixture(Interruption, linux.ReadbackFolder):
 
 
 class Live(Interruption, study.Recorded):
-    pass
+    interrupt_second = False
+
+    def _read(self, number, span):
+        result = super()._read(number, span)
+        if self.interrupt_second and len(self.reads) == 2:
+            if result.data != b"sun" or result.charge != span:
+                raise AssertionError(
+                    "Expected a qualifying transfer before worker loss"
+                )
+            self.fresh.machine.stop()
+        return result
 
 
 def run(image, fresh, accel, case, root, out, *, binary=None):
-    require(case in CASES, "Unknown workspace trial")
+    require(case in CASES or binary and case in REPLACEMENTS, "Unknown workspace trial")
+    generations = []
     with (
         TemporaryDirectory(dir=root) as tmp,
         guest(image, accel, 1024, 768, copy_port=True) as vm,
@@ -64,6 +76,8 @@ def run(image, fresh, accel, case, root, out, *, binary=None):
         closing(Store(vm.work, folder)) as store,
     ):
         folder.buffered_second = case == "change"
+        if binary:
+            folder.interrupt_second = case == "inflight"
         observed, frames = [], []
         peer = store.service
 
@@ -91,6 +105,8 @@ def run(image, fresh, accel, case, root, out, *, binary=None):
                 store.quiet(0.15)
                 shown("sunrise", CHECKING)
             reply = peer.reply(request)
+            if request.op == b"R":
+                generations.append(fresh.generation)
             if reply.op == b"D":
                 require(reply.data == b"sun", "Wrong revision before transmission")
             frames.append(
@@ -125,6 +141,10 @@ def run(image, fresh, accel, case, root, out, *, binary=None):
         first = exchange(Frame(b"R", peer.binding, number=1), drop=True)
         require(first.op == (b"N" if case == "ram" else b"D"), "First read failed")
         require(folder.during_check is None, "Check did not overlap input")
+        first_machine = fresh.machine
+        if case == "between":
+            first_machine.stop()
+            require(not first_machine.running, "Old read worker survived")
         vm.press(*"se")
         shown("sunrise", CHECKING)
         vm.press("f4")
@@ -133,12 +153,25 @@ def run(image, fresh, accel, case, root, out, *, binary=None):
         vm.press("f5")
         require(exchange(query).op == b"O", "Missing reattachment")
         reply = exchange(Frame(b"R", peer.binding, number=2), late=first)
-        if case == "change":
-            require(reply.op == b"N", "Changed path unexpectedly qualified")
-            shown("sunrise", UNKNOWN, "withdrawn")
+        if case in ("change", "inflight"):
+            require(reply.op == b"N", "Incomplete check unexpectedly qualified")
+            shown("sunrise", UNKNOWN, "withdrawn" if case == "change" else None)
+            if case == "inflight":
+                require(not first_machine.running, "Worker survived the interruption")
+                vm.press("s")
+                shown("sunrises", UNKNOWN, "offline")
+                vm.press("backspace")
+                shown("sunrise", UNKNOWN)
             vm.press("f5")
             require(exchange(query).op == b"O", "No recovery offer")
             reply = exchange(Frame(b"R", peer.binding, number=3))
+        if case in REPLACEMENTS:
+            require(
+                first_machine is not fresh.machine
+                and fresh.machine.running
+                and generations[-1] == generations[0] + 1,
+                "Missing replacement read worker",
+            )
         final = {"ram": UNKNOWN, "conflict": CONFLICT}.get(case, VERIFIED)
         require(reply.op == (b"N" if case == "ram" else b"D"), "Unexpected reply")
         shown("sunrise", final, case)
@@ -157,6 +190,7 @@ def run(image, fresh, accel, case, root, out, *, binary=None):
             "frames": frames,
             "observed": observed,
             "attempts": folder.attempts,
+            "generations": generations,
             "reopened": data.decode(),
             "writes": len(folder.puts),
             "guest_disks": vm.drive_stats(),

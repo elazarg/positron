@@ -54,7 +54,9 @@ compares every byte. There are no calibration writes in this mode.
 
 **Result unknown** means the file may exist even though the read check
 failed. Keep the VM open to preserve later edits. **F5** asks for a new
-check of the same revision. It cannot repeat the write. A RAM filesystem
+check of the same revision. It cannot repeat the write. If the RV64
+guest has exited, the next check starts a fresh guest. The editor and
+the original Linux service must still be running. A RAM filesystem
 may return the correct text and still leave this request unresolved.
 This experiment cannot certify survival of power loss. The ordinary
 `--keep-in` preview only requires matching bytes from the bound store.
