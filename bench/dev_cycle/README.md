@@ -5,6 +5,11 @@ On the Predator it starts the signed selector automatically. Hold **P**
 at the two-second prompt for the ordinary portable map. Other machines
 start portable. Keep the SanDisk inserted during a session.
 
+The enrolled stick carries [portable v0.13.9](../results/PORTABLE-BOOT.md#usb-transfer-recovery).
+It retries failed USB pointer transfers. Release the button, move the
+pointer and press **R** if it remains still. This applies to the
+portable map. The native dashboard and signed trials own their input.
+
 The confirmed generation 13 dashboard is **v0.13.4** in slot B. The
 current builder prepares **v0.13.15-lab** for slot A for one boot.
 It [returned to B in two guests](../results/INPUT-LAB.md#the-panel-renders-the-trace).

@@ -1,0 +1,92 @@
+{
+  "workspace": "v0.13.9",
+  "control": true,
+  "fixture": {
+    "lines": 1651,
+    "source": "6c9383d9316f27e819462525434986f82c2d697d66d204d384ae6cbb145676cf",
+    "efi": "3891ba6861128f6a699aaf11cdd52339e5e9f33f81ec83ff9d71ef26f636ef50"
+  },
+  "driver": "e5d6be61d197a4cf119948592ceb9deeb5b4798265b21ead9685da4773b384f5",
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "steps": [
+        [
+          "f5",
+          320,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          328,
+          true,
+          "Ready offline"
+        ],
+        [
+          "f7",
+          328,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6+2",
+          328,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f12+1",
+          null,
+          false,
+          "BLUETOOTH"
+        ]
+      ],
+      "status": [
+        "Active"
+      ],
+      "draft": "sunrise",
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "steps": [
+        [
+          "f5",
+          320,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          328,
+          true,
+          "Ready offline"
+        ],
+        [
+          "f7",
+          328,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6+2",
+          328,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f12+1",
+          null,
+          false,
+          "BLUETOOTH"
+        ]
+      ],
+      "status": [
+        "Active"
+      ],
+      "draft": "sunrise",
+      "writes_or_discards": 0
+    }
+  ]
+}

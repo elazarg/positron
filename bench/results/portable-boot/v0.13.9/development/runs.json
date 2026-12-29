@@ -1,0 +1,149 @@
+{
+  "entry": "b0d564db3ee0d9952e506ab10319a9013e6d0e7f7fc90628489b348eaa7b5b8a",
+  "fixture": {
+    "lines": 1999,
+    "efi": "e0e453abd81301c7b21e156ff906ae6819aa7b5efb4b98fd857b2d12cfb90ff9"
+  },
+  "bus_fixture": {
+    "lines": 1997,
+    "efi": "ff94db812a02aed04b8a7c710f7a0bfc1e8e2c542ec5e0d3758e4a4c9f0464e6"
+  },
+  "inventory": [
+    {
+      "accelerator": "kvm",
+      "address": 44,
+      "ownership": "BOUND",
+      "pci_power": [
+        "D3hot",
+        "D0"
+      ],
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "address": 44,
+      "ownership": "BOUND",
+      "pci_power": [
+        "D3hot",
+        "D0"
+      ],
+      "writes_or_discards": 0
+    }
+  ],
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "source": "fixture",
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          479,
+          0
+        ],
+        [
+          0,
+          299
+        ],
+        [
+          479,
+          299
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "motion": [
+        -17,
+        23
+      ],
+      "counts_per_mm": [
+        65536,
+        32768
+      ],
+      "no_endpoints": true,
+      "zero_release": [
+        [
+          1345,
+          1678
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "hold_clear_return": true,
+      "draft": "t",
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "source": "fixture",
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          479,
+          0
+        ],
+        [
+          0,
+          299
+        ],
+        [
+          479,
+          299
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "motion": [
+        -17,
+        23
+      ],
+      "counts_per_mm": [
+        65536,
+        32768
+      ],
+      "no_endpoints": true,
+      "zero_release": [
+        [
+          1345,
+          1678
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "hold_clear_return": true,
+      "draft": "t",
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "kvm",
+      "source": "usb-tablet",
+      "no_endpoints": true,
+      "hold_clear_return": true,
+      "draft": "t",
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "source": "usb-tablet",
+      "no_endpoints": true,
+      "hold_clear_return": true,
+      "draft": "t",
+      "writes_or_discards": 0
+    }
+  ],
+  "inventory_picture": "540bae64bab177c4be5f4210ef4fcc1d3b8f0a1762dd15d658e55427344f6631",
+  "picture": "4e447cb0e00bb15493a901409ff2ba034229abe5ef65de0f750b10c3fc5ba91f"
+}

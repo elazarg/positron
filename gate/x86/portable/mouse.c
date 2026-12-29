@@ -4,13 +4,13 @@
 #include "driver.h"
 #include "hid.h"
 
-enum { QUEUE = 32 };
+enum { QUEUE = 32, EFI_USB_ERR_STALL = 2 };
 static struct relative events[QUEUE];
-static unsigned head, tail, lost, changed;
+static unsigned head, tail, lost, changed, fault;
 static struct services *services;
 static struct usb *running;
 static void *attached, *requested;
-static u8 endpoint, number, original, switched;
+static u8 endpoint, number, original, switched, packet, subscribed, wait_up;
 static struct hid_pointer layout;
 
 /* Delivery only invalidates the snapshot. Discovery and binding happen
@@ -35,9 +35,14 @@ int usb_changed(void) { return __atomic_exchange_n(&changed, 0, __ATOMIC_ACQ_REL
  * edges, and never call the UI or use a firmware service in the callback. */
 static u64 received(void *data, u64 n, void *context, u32 error) {
     (void)context;
-    if (!error && !n) return 0; /* Empty poll on some UHCI implementations. */
+    if (error) {
+        if (!__atomic_fetch_or(&fault, error, __ATOMIC_ACQ_REL))
+            __atomic_store_n(&lost, 1, __ATOMIC_RELEASE);
+        return 0;
+    }
+    if (!n || __atomic_load_n(&fault, __ATOMIC_ACQUIRE)) return 0;
     struct relative event = {0};
-    if (error || !data || (layout.bytes ? !hid_sample(&layout, data, n, &event) : n < 3)) {
+    if (!data || (layout.bytes ? !hid_sample(&layout, data, n, &event) : n < 3)) {
         __atomic_store_n(&lost, 1, __ATOMIC_RELEASE);
         return 0;
     }
@@ -57,16 +62,44 @@ static void discard(void) {
     __atomic_store_n(&head, __atomic_load_n(&tail, __ATOMIC_ACQUIRE), __ATOMIC_RELEASE);
 }
 
+/* Keep ownership until firmware acknowledges cancellation. A failed clear
+ * or resubmission leaves the interface claimed but idle for the next R. */
+static int resume(void) {
+    if (!running || !endpoint) return 0;
+    if (subscribed) {
+        if (!__atomic_load_n(&fault, __ATOMIC_ACQUIRE)) return 1;
+        if (running->interrupt(running, endpoint, 0, 0, 0, 0, 0)) return 0;
+        subscribed = 0;
+    }
+    if (__atomic_load_n(&fault, __ATOMIC_ACQUIRE) & EFI_USB_ERR_STALL) {
+        u8 clear[8] = {2, 1, 0, 0, endpoint}; /* CLEAR_FEATURE(ENDPOINT_HALT) */
+        u32 status = 0;
+        if (running->control(running, clear, 2, 100, 0, 0, &status) || status) return 0;
+    }
+    __atomic_store_n(&fault, 0, __ATOMIC_RELEASE);
+    discard();
+    wait_up = 1;
+    if (running->interrupt(running, endpoint, 1, 8, packet, received, 0)) return 0;
+    subscribed = 1;
+    return 1;
+}
+
 int report(struct relative *out) {
     if (__atomic_exchange_n(&lost, 0, __ATOMIC_ACQ_REL)) {
         /* An edge may be missing. Cancel the gesture without clicking. */
         discard();
+        if (__atomic_load_n(&fault, __ATOMIC_ACQUIRE) && !resume())
+            __atomic_store_n(&changed, 1, __ATOMIC_RELEASE);
         return -1;
     }
     unsigned pos = __atomic_load_n(&head, __ATOMIC_RELAXED);
     if (pos == __atomic_load_n(&tail, __ATOMIC_ACQUIRE)) return 0;
     *out = events[pos];
     __atomic_store_n(&head, (pos + 1) % QUEUE, __ATOMIC_RELEASE);
+    if (wait_up) {
+        wait_up = out->left;
+        out->left = 0;
+    }
     return layout.bytes ? USB_POSITION : 1;
 }
 
@@ -130,8 +163,12 @@ static int listen(struct usb *u, const u8 *face) {
             switched = 1;
         }
     } else if (!absolute) return 0;
+    __atomic_store_n(&fault, 0, __ATOMIC_RELEASE);
     if (!u->interrupt(u, ep[2], 1, 8, ep[4], received, 0)) {
         endpoint = ep[2];
+        packet = ep[4];
+        subscribed = 1;
+        wait_up = 0;
         return 1;
     }
     if (switched) set_protocol(u, number, original);
@@ -174,10 +211,14 @@ static u64 start(struct binding *driver, void *device, void *path) {
 static u64 stop(struct binding *driver, void *device, u64 count, void **children) {
     (void)children;
     if (!device || device != attached || count) return UNSUPPORTED;
-    if (endpoint) {
+    if (subscribed) {
         u64 status = running->interrupt(running, endpoint, 0, 0, 0, 0, 0);
         if (status) return status;
+        subscribed = 0;
+    }
+    if (endpoint) {
         endpoint = 0;
+        __atomic_store_n(&fault, 0, __ATOMIC_RELEASE);
         if (switched) set_protocol(running, number, original);
     }
     u64 status = services->release(device, &usb_id, driver->handle, device);
@@ -200,7 +241,7 @@ int boot_mouse(struct services *bs, void *image) {
         void *device = list[i];
         if (!device) continue;
         if (attached) {
-            if (device == attached) return endpoint != 0;
+            if (device == attached) return resume();
             continue;
         }
         u8 face[9];

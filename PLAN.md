@@ -63,6 +63,10 @@ instead showed over ten distinct relative values on each axis.
 now scales relative input by the firmware resolution. The enrolled
 SanDisk passed readback. The ThinkPad owner confirmed tracking and
 reported excessive speed and occasional brief disappearance or delay.
+[Portable v0.13.9](bench/results/PORTABLE-BOOT.md#usb-transfer-recovery)
+recovered USB pointer input after injected transfer errors in both
+guests. The enrolled SanDisk passed readback. Check real USB input
+separately from firmware touchpad tracking on the next portable boot.
 The [transfer check](bench/results/PORTABLE-BOOT.md#how-far-relative-input-transfers)
 passed across four invented encodings. It also exposed an invisible
 cursor at the bottom right. Keep the hotspot accurate while drawing the

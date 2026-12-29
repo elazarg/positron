@@ -29,9 +29,9 @@ DEVICES = {
 FIXTURES = {"absolute": (1024, 768), "absolute-scaled": (1280, 720)}
 
 
-def fixture(source="absolute.c"):
+def fixture(source="absolute.c", *, mouse=b""):
     files = portable.workspace_units(portable.inputs())
-    files["pins.c"] = portable._pins(b"", b"")
+    files["pins.c"] = portable._pins(mouse, b"")
     path = Path(__file__).with_name(source)
     files[path.relative_to(build_x86.ROOT).as_posix()] = path.read_bytes()
     lines = sum(kloc.native_lines(files.items()).values())
@@ -40,7 +40,8 @@ def fixture(source="absolute.c"):
     app = portable._compile(
         files, entry="fixture_main", included=("gate/x86/portable/main.c",)
     )
-    return x86_media.build(app), {
+    drivers = [(portable.MOUSE_FILE, mouse)] if mouse else []
+    return x86_media.build(app, drivers=drivers), {
         "lines": lines,
         "source": sha256(path.read_bytes()).hexdigest(),
         "efi": sha256(app).hexdigest(),

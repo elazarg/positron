@@ -20,6 +20,8 @@ workspace stays local and uses firmware services. No pairing is needed.
 EFI/BOOT/MOUSE.DRV supports one free USB boot mouse or a USB pointer
 with a supported absolute X/Y report. INPUT SERVICE means firmware
 offers input. Try selecting a card to check that clicks work.
+If a transfer fails, release the button and move the pointer before
+clicking again. Press R to retry if the pointer stays still.
 The keyboard can do all navigation without this file.
 The public kit includes no native laptop package.
 

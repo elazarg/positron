@@ -493,6 +493,12 @@ class Recorded(Standalone, unittest.TestCase):
                     self.assertEqual(row["changed_bytes_sent"], 0)
 
 
+class Portable138(BootChecks, unittest.TestCase):
+    version = "v0.13.8"
+    path = RESULTS / version
+    kit_files = copied.NAMES
+
+
 class Current(BootChecks, unittest.TestCase):
     version = portable.VERSION
     path = RESULTS / version

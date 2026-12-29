@@ -249,15 +249,15 @@ class PortableHid137(PointerEvidence):
             )
 
 
-class PortableHid(PortableHid137):
-    folder = RESULTS / portable.VERSION
+class PortableHid138(PortableHid137):
+    folder = RESULTS / "v0.13.8"
     trial = folder / "pointers"
     manifest = folder / "portable.json"
     late_binding = ()
 
     def test_relative_clicks_in_screen_units(self):
         record = json.loads((self.folder / "relative.json").read_text())
-        self.assertEqual(record["version"], portable.VERSION)
+        self.assertEqual(record["version"], self.folder.name)
         self.assertEqual(record["assumed_counts_per_mm"], [65536, 65536])
         source = build_x86.ROOT / "bench/portable_boot/relative.c"
         self.assertEqual(
@@ -278,6 +278,67 @@ class PortableHid(PortableHid137):
                 self.assertTrue(press[3])
                 self.assertEqual(press[4], start[4])
                 self.assertEqual(release[1:], [*press[1:3], False, selection])
+
+
+class PortableHid(PortableHid138):
+    folder = RESULTS / portable.VERSION
+    trial = folder / "pointers"
+    manifest = folder / "portable.json"
+
+
+class InterruptRecovery(unittest.TestCase):
+    def test_same_fault_with_both_shipped_drivers(self):
+        folder = RESULTS / "v0.13.9"
+        source = build_x86.ROOT / "bench/portable_boot/recovery.c"
+        for name, version in (("control", "v0.13.8"), ("recovery", "v0.13.9")):
+            kit = json.loads((RESULTS / version / "portable.json").read_text())
+            record = json.loads((folder / f"{name}.json").read_text())
+            self.assertEqual(record["workspace"], folder.name)
+            self.assertIs(record["control"], name == "control")
+            self.assertEqual(record["driver"], kit["drivers"][portable.MOUSE]["sha256"])
+            fixture = record["fixture"]
+            self.assertEqual(fixture["source"], sha256(source.read_bytes()).hexdigest())
+            self.assertNotEqual(fixture["efi"], kit["efi_sha256"])
+            self.assertLessEqual(fixture["lines"], kloc.BUDGETS["stage1"])
+            runs = record["runs"]
+            self.assertEqual([r["accelerator"] for r in runs], ["kvm", "tcg"])
+            for run in runs:
+                self.assertEqual(run["writes_or_discards"], 0)
+                self.assertEqual(run["draft"], "sunrise")
+                steps = run["steps"]
+                self.assertEqual(
+                    steps[1:3],
+                    [
+                        ["f6", 328, True, "Ready offline"],
+                        ["f7", 328, False, "Ready offline"],
+                    ],
+                )
+                if name == "control":
+                    self.assertEqual(run["status"], ["Active"])
+                    self.assertEqual(
+                        steps[3:],
+                        [
+                            ["f6+2", 328, False, "PROCESSOR"],
+                            ["f12+1", None, False, "BLUETOOTH"],
+                        ],
+                    )
+                else:
+                    self.assertEqual(run["status"], ["Active", "Available", "Active"])
+                    self.assertEqual(
+                        steps[3:],
+                        [
+                            ["f6", 336, False, "Ready offline"],
+                            ["f8", 344, False, "Ready offline"],
+                            ["f6", 352, True, "Ready offline"],
+                            ["f8", 360, False, "PROCESSOR"],
+                            ["f6", 368, True, "PROCESSOR"],
+                            ["f9", 368, False, "PROCESSOR"],
+                            ["f8", 376, False, "PROCESSOR"],
+                            ["f12", 88, False, "PROCESSOR"],
+                            ["f6", 96, True, "PROCESSOR"],
+                            ["f8", 104, False, "BLUETOOTH"],
+                        ],
+                    )
 
 
 class RelativeTransfer(unittest.TestCase):

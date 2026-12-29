@@ -19,7 +19,7 @@ Use `./positron world portable --keep-in "$folder"` on Linux to try
 the [one-revision preview](../../bench/portable_keep/README.md#try-a-note).
 Choose an existing empty folder. The [recorded screens](../../bench/results/WORKSPACE.md#returning-to-the-selected-folder)
 show what happens when a different folder appears at the selected path.
-Only this option runs v0.13.16-vm. The ordinary launch and kit use v0.13.8.
+Only this option runs v0.13.16-vm. The ordinary launch and kit use v0.13.9.
 An [optional read check](../../bench/portable_keep/README.md#require-a-storage-read)
 can run an RV64 planner alongside the preview. It requires evidence
 of a storage read as well as matching bytes.
@@ -58,7 +58,7 @@ It creates these files under `build/x86/portable/`.
 
 | File | Use |
 | --- | --- |
-| `positron-portable-v0.13.8.zip` | Copy the contents to a spare, empty FAT32 USB stick. |
+| `positron-portable-v0.13.9.zip` | Copy the contents to a spare, empty FAT32 USB stick. |
 | `EFI/BOOT/BOOTX64.EFI` | The portable workspace. Can start on its own. |
 | `EFI/BOOT/MOUSE.DRV` | Optional driver for one USB boot mouse or compatible absolute pointer. |
 | `positron.img` | A 40 MiB GPT/FAT32 disk image for a virtual machine. |
@@ -93,7 +93,7 @@ applications. If firmware declines the application, use the emulated
 test below. There is no need to change the boot order, security settings
 or internal disk.
 
-A successful graphical boot says **POSITRON · PORTABLE / V0.13.6**
+A successful graphical boot says **POSITRON · PORTABLE / V0.13.9**
 and **Ready offline**. A text console shows **THIS COMPUTER**.
 No radio or other computer is needed to get past startup.
 
@@ -163,11 +163,17 @@ does not change the display mode or choose an external monitor.
 On the [ThinkPad](../../bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot),
 keyboard navigation worked even when pointer tracking failed.
 Under **D**, **USB mouse · Available** means the driver loaded. **Active**
-means it bound a USB interface. On the map, **INPUT SERVICE** means
+means it has an interrupt request on a USB interface. On the map, **INPUT SERVICE** means
 firmware offers pointer input. **USB BOOT MOUSE** and **USB ABSOLUTE**
 show which USB input format the driver chose. **INPUT RECEIVED** records
 a report.
 Test actual movement and a click separately.
+
+If a USB transfer fails, the driver [tries to restart input](../../bench/results/PORTABLE-BOOT.md#usb-transfer-recovery).
+It cancels a press in progress. Release the button and move the pointer
+before clicking again. If the driver shows **Available**, press **R**
+to retry. You can still use the keyboard and keep editing. A pointer
+that goes silent without reporting any error can still appear active.
 
 To [compare pointer behavior](../../bench/results/PORTABLE-BOOT.md#pointer-diversity)
 without rebooting, run this from the repository root on a Linux host

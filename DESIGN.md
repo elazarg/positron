@@ -1135,9 +1135,21 @@ click near a card's centre should leave the pointer on that card.
 Clamping alone guarantees in-bounds positions even with incorrect units.
 The test has known targets. The map does not infer intent or retune gain.
 
-In v0.13.8 the portable application counts 1,557 lines including three
-generated lines for file fingerprints. The mouse driver counts 664,
-with 333 shared, giving 1,888 distinct lines. The v0.13.6 optional native
+The [USB pointer](gate/x86/portable/mouse.c) tracks the interface claim
+separately from the outstanding interrupt request. A transfer error
+invalidates the queued gesture. The callback only records error bits.
+The foreground cancels the old request, clears an endpoint halt for a
+stall and submits a new request on the same endpoint. A failed cancel
+leaves ownership outstanding, so another subscription must wait. If
+recovery fails, discovery retries once and **R** can retry later. Stop
+tries to restore the original HID protocol even after the transfer stops.
+After recovery, movement counts immediately but another press requires
+a button-up report. [Two drivers with the same timeout](bench/results/PORTABLE-BOOT.md#usb-transfer-recovery)
+show why binding alone cannot establish that input still works.
+
+In v0.13.9 the portable application counts 1,557 lines including three
+generated lines for file fingerprints. The mouse driver counts 702,
+with 333 shared, giving 1,926 distinct lines. The v0.13.6 optional native
 launcher counted 970 including its matcher and selector. The native
 dashboard remains 3,955 lines. These are separate image counts with
 overlap. The selector source now has four additional conditional

@@ -72,6 +72,11 @@ selected both cards that v0.13.6 missed in Bochs. QEMU also switched
 from mouse to tablet and back while keeping a draft open. These USB
 tests exercise a separate input path.
 
+**[Portable v0.13.9](bench/results/PORTABLE-BOOT.md#usb-transfer-recovery)**
+restarts failed USB pointer transfers. Two guests canceled a press on
+timeout and accepted a fresh click. When the device refused to restart,
+**R** worked once it became available. Physical recovery is untested.
+
 A [shared HID-over-I²C prototype](bench/results/HID-TRANSFER.md#hid-over-i2c-in-the-portable-map)
 used both laptops' actual report descriptions in six guest boots. Simulated
 strokes, taps and button presses worked on the map. Six more boots used
@@ -136,7 +141,7 @@ and advance prompts over Bluetooth. The [study panel now draws its own QR codes]
 KVM and TCG agreed on all 30 reports and seven decisions with and
 without the observer. This revision has only run in guests.
 
-The dedicated SanDisk has [portable v0.13.8](bench/results/PORTABLE-BOOT.md#relative-motion-in-v0138).
+The dedicated SanDisk has [portable v0.13.9](bench/results/PORTABLE-BOOT.md#usb-transfer-recovery).
 The ThinkPad [applies queued releases](bench/dev_cycle/README.md#refresh-the-enrolled-sandisk)
 when that stick mounts. The guide covers recovery after an interrupted
 inventory update.
@@ -160,7 +165,7 @@ now follows the trace through replay, map clicks and **R**. Both guests
 recovered a deliberately interrupted click read. The Predator repeat
 used separate trace and status commands.
 
-The ordinary v0.13.8 ZIP still includes a mouse driver. The original
+The ordinary v0.13.9 ZIP still includes a mouse driver. The original
 paired v0.13.6 kit is [backed up on the controller](bench/dev_cycle/README.md#prepare-or-restore-the-stick).
 It offers the [optional dashboard](gate/x86/touch/README.md#dashboard-boot)
 through **D**, **Enter**, **Y**. Its [readback](bench/results/PORTABLE-BOOT.md#portable-startup-and-driver-files)

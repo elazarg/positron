@@ -6,6 +6,29 @@ one board. Bochs exercises a separate CPU and device implementation.
 Run this experiment on demand. The archived observations have a fast
 check in `python3 -m unittest tests.test_portable_pointers`.
 
+## USB transfer recovery
+
+Run from the root with QEMU, OVMF, KVM and the [portable build tools](../../worlds/portable/README.md#try-it).
+For the control use Clang 21, the pinned Rust linker and a checkout
+containing `e8368fb7`. The runner rebuilds the old driver and checks
+its digest against the v0.13.8 release before boot.
+
+```sh
+python3 -m bench.portable_boot.recovery --control > control.json
+python3 -m bench.portable_boot.recovery > recovery.json
+python3 -m unittest tests.test_portable_boot.Native tests.test_portable_pointers.InterruptRecovery
+```
+
+The [test application](recovery.c) installs a synthetic USB I/O protocol
+in a disposable guest. The [runner](recovery.py) sends keys to that
+interface and reads the map, driver status and draft from the screen.
+It loads the actual driver file for each release. F7 cuts delivery on
+the current subscription. F9 requires cancellation and clearing a halt
+before a new subscription. F10 also refuses new requests until F11.
+Only the new driver reaches the stall tests. The [observations](../results/PORTABLE-BOOT.md#usb-transfer-recovery)
+cover the callback contract. The fake interface never talks to a USB
+host controller. Neither release includes the fixture.
+
 ## Relative motion
 
 With the [portable build tools](../../worlds/portable/README.md#try-it),

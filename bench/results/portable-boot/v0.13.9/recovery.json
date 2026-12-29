@@ -1,0 +1,192 @@
+{
+  "workspace": "v0.13.9",
+  "control": false,
+  "fixture": {
+    "lines": 1651,
+    "source": "6c9383d9316f27e819462525434986f82c2d697d66d204d384ae6cbb145676cf",
+    "efi": "14a3cd08a70ce7860e21d77e29008ce12482ed36da435545e4c8c427c9ad3fc8"
+  },
+  "driver": "bfd2fcde713d0432e3a803cc51be0f64b353d6497de71172362fe06e784e3a55",
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "steps": [
+        [
+          "f5",
+          320,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          328,
+          true,
+          "Ready offline"
+        ],
+        [
+          "f7",
+          328,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          336,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f8",
+          344,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          352,
+          true,
+          "Ready offline"
+        ],
+        [
+          "f8",
+          360,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f6",
+          368,
+          true,
+          "PROCESSOR"
+        ],
+        [
+          "f9",
+          368,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f8",
+          376,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f12",
+          88,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f6",
+          96,
+          true,
+          "PROCESSOR"
+        ],
+        [
+          "f8",
+          104,
+          false,
+          "BLUETOOTH"
+        ]
+      ],
+      "status": [
+        "Active",
+        "Available",
+        "Active"
+      ],
+      "draft": "sunrise",
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "steps": [
+        [
+          "f5",
+          320,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          328,
+          true,
+          "Ready offline"
+        ],
+        [
+          "f7",
+          328,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          336,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f8",
+          344,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          352,
+          true,
+          "Ready offline"
+        ],
+        [
+          "f8",
+          360,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f6",
+          368,
+          true,
+          "PROCESSOR"
+        ],
+        [
+          "f9",
+          368,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f8",
+          376,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f12",
+          88,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f6",
+          96,
+          true,
+          "PROCESSOR"
+        ],
+        [
+          "f8",
+          104,
+          false,
+          "BLUETOOTH"
+        ]
+      ],
+      "status": [
+        "Active",
+        "Available",
+        "Active"
+      ],
+      "draft": "sunrise",
+      "writes_or_discards": 0
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "version": "v0.13.9",
+  "fixture": {
+    "lines": 1593,
+    "source": "b0dec8908a14d7ce125a0b0802d41b84ff8a0aef41d42d102dee255a73832ab8",
+    "efi": "26a97aaaa258edaf1714d609dddf9b2dc1fcb8d502de42ef2d7b71e5acc636df"
+  },
+  "assumed_counts_per_mm": [
+    65536,
+    65536
+  ],
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "steps": [
+        [
+          "f5",
+          526,
+          304,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          310,
+          110,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f7",
+          316,
+          110,
+          true,
+          "Ready offline"
+        ],
+        [
+          "f8",
+          316,
+          110,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f9",
+          91,
+          110,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f10",
+          81,
+          108,
+          true,
+          "PROCESSOR"
+        ],
+        [
+          "f8",
+          81,
+          108,
+          false,
+          "BLUETOOTH"
+        ]
+      ],
+      "writes_or_discards": 0
+    },
+    {
+      "accelerator": "tcg",
+      "steps": [
+        [
+          "f5",
+          526,
+          304,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f6",
+          310,
+          110,
+          false,
+          "Ready offline"
+        ],
+        [
+          "f7",
+          316,
+          110,
+          true,
+          "Ready offline"
+        ],
+        [
+          "f8",
+          316,
+          110,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f9",
+          91,
+          110,
+          false,
+          "PROCESSOR"
+        ],
+        [
+          "f10",
+          81,
+          108,
+          true,
+          "PROCESSOR"
+        ],
+        [
+          "f8",
+          81,
+          108,
+          false,
+          "BLUETOOTH"
+        ]
+      ],
+      "writes_or_discards": 0
+    }
+  ]
+}

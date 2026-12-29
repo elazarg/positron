@@ -1,5 +1,61 @@
 # A local workspace before laptop drivers
 
+## USB transfer recovery
+
+**29 December 2026 · portable v0.13.9.** Can a USB pointer work again
+after firmware reports an error during a press? The
+[guest fixture](../portable_boot/README.md#usb-transfer-recovery)
+stops the current subscription with a timeout. Both drivers cancel
+the pending press at (328, 110). The next report moves eight pixels
+with the button still held.
+
+| Shipped file in the same test application | Observed on KVM and TCG |
+| --- | --- |
+| [v0.13.8](portable-boot/v0.13.9/control.json) | Cursor stays at 328 while the keyboard selects Processor. Drivers says **Active**. After **R**, another move leaves the map waiting for its first USB report. A number key selects Bluetooth. |
+| [v0.13.9](portable-boot/v0.13.9/recovery.json) | Cursor moves to 336. The interrupted press selects nothing on release. A new click selects Processor. Another interrupted press recovers from a stall. When the interface then refuses new requests, **Active** becomes **Available**. Letting requests through and pressing **R** restores **Active** and a click selects Bluetooth. |
+
+All four guests kept `sun` editable and ended at `sunrise` without disk
+writes or discards. The fixture supplies a USB I/O interface inside
+OVMF. The driver files match their release digests. The host test
+also refuses cancellation and halt clearing, checks repeated errors
+and verifies release of a tablet whose resubmission failed.
+The [EDK II mouse driver](https://github.com/tianocore/edk2/blob/master/MdeModulePkg/Bus/Usb/UsbMouseDxe/UsbMouse.c#L760-L792)
+also restarts transfers on errors. POSITRON keeps the firmware calls
+in its foreground loop. A silent device without a reported error can
+still appear active. No physical transfer failure was induced. The
+ThinkPad's firmware touchpad uses a separate path.
+
+The [startup matrix](portable-boot/v0.13.9/portable.json) covers 18
+ordinary and six replacement boots. The [copied ZIP](portable-boot/v0.13.9/kit.json)
+passed on both FAT32 layouts. [22 pointer boots](portable-boot/v0.13.9/pointers/runs.json),
+[USB swaps](portable-boot/v0.13.9/replug.json), [relative motion](portable-boot/v0.13.9/relative.json)
+and the [Bochs tablet](portable-boot/v0.13.9/bochs/runs.json) repeated
+the previous selection checks. That gives 60 guest boots including
+the four fault cases. The release has 1,926 distinct lines and an
+8,704-byte mouse driver.
+
+The ThinkPad verified the enrolled SanDisk after changing the portable
+entry, mouse driver and checksum list. Its [candidate](portable-boot/v0.13.9/development/candidate.json)
+and [readback](portable-boot/v0.13.9/development/readback.json) returned
+identical results on ten boots each. The six [trace and inventory boots](portable-boot/v0.13.9/development/runs.json)
+on each copy produced identical records and pictures. Both [readback
+tablet boots](portable-boot/v0.13.9/development/tablet.json) selected a
+card and retained the draft. These 34 guest boots leave physical startup
+and the paired copy trial open. The confirmed dashboard stays at v0.13.4.
+
+To repeat, use the [public kit commands](#usb-pointer-reports-in-v0137),
+the [fault pair](../portable_boot/README.md#usb-transfer-recovery) and
+`python3 -m bench.portable_boot.relative > relative.json`. On the enrolled
+controller only, follow the [refresh guide](../dev_cycle/README.md#refresh-the-enrolled-sandisk).
+Check the trace in two new directories with these commands.
+
+```sh
+python3 -m bench.dev_cycle.trace_test "$TMP/before" --candidate --backup "$SAVE"
+python3 -m bench.dev_cycle.trace_test "$TMP/after" --readback "$USB" --backup "$SAVE"
+diff -qr "$TMP/before" "$TMP/after"
+python3 -m unittest tests.test_portable_boot tests.test_portable_pointers tests.test_dev_cycle
+```
+
 ## How far relative input transfers
 
 **23 December 2026 · v0.13.8.** On the next ThinkPad boot the owner
