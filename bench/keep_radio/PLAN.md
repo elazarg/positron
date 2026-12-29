@@ -21,9 +21,9 @@ ASCII throughout. The link has authentication and no confidentiality.
    A replacement at the same name must receive no revision. Restore the
    selected attachment and recheck it.
 3. Lose the reply after publication. Keep editing to `sunrise` during at
-   least a minute without the central. Never issue another write after
-   handing the write to the transport. A possibly lost publication
-   requires a fresh read, even if no file reached Linux.
+   least a minute without the central. Never issue another write if
+   the service could have called `put`. A possibly lost publication
+   requires a fresh check, even if no file reached Linux.
 4. Cut a read reply in the middle. Retire the RV64 worker. On reconnect
    use the [read simulator](../readback/README.md) to rehearse and check
    a new operation. The editor must compare the complete fresh answer
@@ -62,3 +62,22 @@ Check both sides of every exchange against [these predictions](score.py).
 Then interrupt a 96-byte note between pages in the signed guest.
 Keep editing, change workers and reconnect. Expect a single copy of
 the original 96 bytes and the longer note on screen.
+
+## Recover when the live service can rule out publication
+
+The agreed-prefix trial stranded the draft when the two sides disagreed
+about the cursor. The service knew whether it had called `put`, but
+used the same reply for an unstarted write and a failed read.
+
+In `v0.13.20-link` let the same live attachment answer the numbered
+read with that distinction. Recheck capacity before sending a new
+frame. Only the confirmed bytes can move. Keep the previous refusal
+to send a suffix across a gap. Expect recovery in all 26 short and 626
+long single cuts, with two frame starts only for a lost page and at
+most one `put` across both. Interrupt the new exchanges too.
+
+Exercise an unavailable directory at offer, query and write inspection.
+After any call to `put`, even one raising an exception without leaving
+a file, subsequent checks can only read. Test controller recovery past
+the old 12-retry limit after withholding a real receipt in the guest.
+The physical link and long-term connection behavior remain untested.

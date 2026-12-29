@@ -39,9 +39,13 @@ class TestLink(Peer):
     """Present the controller's open/close interface over the USB fixture."""
 
     connected = False
+    misses = 0
 
     async def reconnect(self):
         await self.close()
+        if self.misses:
+            self.misses -= 1
+            raise ConnectionError("No advertisement during this scan")
         self.connect()
         self.connected = True
 
@@ -67,6 +71,9 @@ async def paired(vm, peer, key, image, folder, hold):
             if not hold:
                 vm.press(*"rise")
         if message == "Offline after publication":
+            # Exercise the controller's real retry loop past the original
+            # lifetime limit. These are failed scans, not elapsed scan time.
+            peer.misses = 14
             vm.press(*"rise")
             wait(
                 vm.capture,
@@ -75,11 +82,15 @@ async def paired(vm, peer, key, image, folder, hold):
             )
 
     vm.press(*"sun", "f6")
-    state = await follow(
-        peer, key, image, Service(folder), offline=hold, reconnects=0, notify=notify
-    )
+    async with asyncio.timeout(hold + 120):
+        state = await follow(
+            peer, key, image, Service(folder), offline=hold, notify=notify
+        )
+    misses = events.count("Link interrupted. Checking the trial again.")
     check(
-        state == "verified" and peer.connections == 1 + bool(hold),
+        state == "verified"
+        and peer.connections == 1 + bool(hold)
+        and misses == (14 if hold else 0),
         "Wrong controller result",
     )
     wait(
@@ -109,6 +120,7 @@ async def paired(vm, peer, key, image, folder, hold):
     score.replay_live(folder.attempts, 3)
     return {
         "case": "controller",
+        "failed_scans": misses,
         "events": events,
         "connections": peer.connections,
         "att_writes": peer.writes,
@@ -235,7 +247,7 @@ async def exercise(vm, peer, key, image, folder, hold, case, output):
         record["interrupted_before_pull"] = True
     if case == "lost":
         # The owner handed the final W page to ATT, but Linux never saw
-        # the complete request. The editor has no evidence of absence.
+        # the complete request. Only this service can rule out a put.
         row = await link.poll()
         check(row.state == "queued" and row.length == 18, "No pending write")
         peer.drop = True
@@ -247,19 +259,23 @@ async def exercise(vm, peer, key, image, folder, hold, case, output):
             raise AssertionError("Write page arrived")
         radio.disconnect()
         vm.press(*"rise")
+        shown("sunrise", UNKNOWN, save="lost")
         link = await connect()
-        for number in (1, 2):
-            if number == 2:
-                vm.press("f5")
-            await exchange(query, Frame(b"O", binding, 0))
-            await exchange(
-                Frame(b"R", binding, number=number), Frame(b"N", binding, number=number)
-            )
-            shown("sunrise", UNKNOWN, save="lost" if number == 2 else None)
+        await exchange(query, Frame(b"O", binding, 0))
+        await exchange(Frame(b"R", binding, number=1), Frame(b"U", binding, number=1))
+        shown("sunrise", WAIT)
         check(
             not any(folder.path.iterdir()) and not folder.puts and not folder.reads,
-            "Repeated write",
+            "A lost page reached the store",
         )
+        await exchange(query, Frame(b"O", binding, 0))
+        await exchange(Frame(b"W", binding, data=b"sun"), Frame(b"A", binding))
+        shown("sunrise", CHECK)
+        await exchange(
+            Frame(b"R", binding, number=2), Frame(b"D", binding, number=2, data=b"sun")
+        )
+        shown("sunrise", VERIFIED, save="recovered")
+        saved = b"sun"
         record["lost_write_page"] = True
     else:
         row, receipt = await receive(Frame(b"W", binding, data=b"sun"))
@@ -336,22 +352,20 @@ async def exercise(vm, peer, key, image, folder, hold, case, output):
             )
             shown("sunrise", CONFLICT, save="conflict")
             saved = b"sin"
-        check(
-            folder.puts == [1]
-            and list(folder.path.iterdir()) == [path]
-            and reopen(path) == saved,
-            "Independent reopen failed",
-        )
-        record["reopened"] = saved.decode()
-        score.replay_live(folder.attempts, 3)
-    vm.press("f3")
-    if case != "lost":
-        vm.press("f5")
+    check(
+        folder.puts == [1]
+        and list(folder.path.iterdir()) == [path]
+        and reopen(path) == saved,
+        "Independent reopen failed",
+    )
+    record["reopened"] = saved.decode()
+    score.replay_live(folder.attempts, 3)
+    vm.press("f3", "f5")
     final = await link.poll()
     check(
         not final.length
         and final.state
-        == {"lost": "uncertain", "conflict": "different", "keep": "verified"}[case],
+        == {"lost": "verified", "conflict": "different", "keep": "verified"}[case],
         "New request after final check",
     )
     record.update(

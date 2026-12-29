@@ -13,7 +13,7 @@ from bench.input_lab.wire import FRAME
 from bench.keep_radio import build, controller, cuts, protocol, score, trial
 from bench.keep_radio.protocol import BLOCK, PAGE, PUSH, Connection, Service
 from bench.operator.note_folder import ObservedFolder
-from bench.portable_keep.service import HEADER, MAX_TEXT, Frame
+from bench.portable_keep.service import HEADER, MAX_TEXT, UNAVAILABLE, Frame
 from tools import build_x86, kloc, portable
 
 
@@ -124,13 +124,13 @@ class Recovery(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             efi = cuts.compile_editor(Path(tmp))
             for size, counts in (
-                (3, [27, 344, 96, 9]),
-                (96, [59, 369, 429, 169]),
-                (180, [92, 395, 850, 625]),
+                (3, [388, 99, 9]),
+                (96, [466, 455, 169]),
+                (180, [550, 925, 625]),
             ):
                 with self.subTest(size=size):
                     self.assertEqual(
-                        asyncio.run(exercise(efi, size)), dict(enumerate(counts))
+                        asyncio.run(exercise(efi, size)), dict(enumerate(counts, 1))
                     )
 
 
@@ -176,14 +176,18 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         sweep = await cuts.sweep(self.efi)
         self.assertEqual(len(sweep["cuts"]), 26)
         self.assertEqual(sweep["baseline"]["final"], "verified")
-        self.assertTrue(
-            all(row["puts"] <= row["handed_to_link"] <= 1 for row in sweep["cuts"])
-        )
+        self.assertTrue(all(row["puts"] == 1 for row in sweep["cuts"]))
         self.assertEqual(
-            [row["cut"] for row in sweep["cuts"] if row["final"] != "verified"],
+            [row["cut"] for row in sweep["cuts"] if row["confirmed_no_attempt"]],
             [(8, "after")],
         )
-        self.assertEqual(score.replay(sweep), {"verified": 25, "uncertain": 1})
+        self.assertEqual(score.replay(sweep), {"verified": 26, "uncertain": 0})
+        lost = next(r for r in sweep["cuts"] if r["confirmed_no_attempt"])
+        self.assertEqual((lost["handed_to_link"], lost["write_frame_bytes"]), (2, 36))
+        lost["confirmed_no_attempt"] = 0
+        with self.assertRaisesRegex(ValueError, "Unexpected outcome"):
+            score.replay(sweep)
+        lost["confirmed_no_attempt"] = 1
         sweep["cuts"][-1]["reads"] += 1
         with self.assertRaisesRegex(ValueError, "Unexpected outcome"):
             score.replay(sweep)
@@ -240,6 +244,79 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
             )
         radio.close.assert_awaited_once()
 
+    async def test_live_binding_outlasts_repeated_scan_failures(self):
+        radio = AsyncMock()
+        radio.reconnect.side_effect = [
+            *([ConnectionError()] * 15),
+            None,
+            *([OSError("No adapter")] * 17),
+            None,
+        ]
+
+        def notify(message):
+            if message == "idle":
+                self.key(12)
+                self.key(13, b"sun")
+            elif message == "Offline after publication":
+                self.reconnect()
+
+        with (
+            patch.object(Connection, "open", return_value=self.link) as identify,
+            patch.object(controller.asyncio, "sleep", new=AsyncMock()),
+        ):
+            state = await controller.follow(
+                radio, bytes(16), bytes(512), self.service, offline=1, notify=notify
+            )
+        self.assertEqual(state, "verified")
+        self.assertEqual((radio.reconnect.await_count, identify.await_count), (34, 2))
+        self.assertEqual((self.folder.puts, self.folder.reads), ([1], [1]))
+
+    async def test_retry_stops_on_cancellation_or_wrong_identity(self):
+        for error in (asyncio.CancelledError(), ValueError("Wrong trial")):
+            radio = AsyncMock()
+            with (
+                self.subTest(error=error),
+                patch.object(Connection, "open", side_effect=error),
+                self.assertRaises(type(error)),
+            ):
+                await controller.follow(
+                    radio, bytes(16), bytes(512), self.service, notify=Mock()
+                )
+            radio.reconnect.assert_awaited_once()
+            radio.close.assert_awaited_once()
+
+    async def test_controller_reports_unavailable_until_a_new_offer(self):
+        events = []
+
+        def notify(message):
+            events.append(message)
+            if message == "folder unavailable":
+                self.assertTrue(self.key(15))
+            elif message == "idle":
+                self.assertTrue(self.key(12))
+                self.assertTrue(self.key(13, b"sun"))
+
+        with (
+            patch.object(Connection, "open", return_value=self.link),
+            patch.object(controller.asyncio, "sleep", new=AsyncMock()),
+            patch.object(
+                self.service,
+                "offer",
+                side_effect=[
+                    UNAVAILABLE,
+                    Frame(b"O", self.binding, 0),
+                    Frame(b"O", self.binding, 0),
+                    Frame(b"O", self.binding, 0),
+                ],
+            ),
+        ):
+            state = await controller.follow(
+                AsyncMock(), bytes(16), bytes(512), self.service, notify=notify
+            )
+        self.assertLess(events.index("folder unavailable"), events.index("idle"))
+        self.assertEqual(state, "verified")
+        self.assertEqual(self.folder.puts, [1])
+
     async def test_the_physical_study_declines_other_text(self):
         await self.confirm(b"test")
         with (
@@ -259,6 +336,123 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         blocked = await self.link.serve(self.service)
         self.assertEqual(blocked.state, "different")
         self.assertFalse(blocked.length or self.folder.puts)
+
+    async def test_storage_outage_during_offer_query_and_before_put(self):
+        def failed_listing():
+            return patch(
+                "bench.portable_keep.service.os.listdir",
+                side_effect=OSError("I/O error"),
+            )
+
+        with failed_listing():
+            self.assertEqual((await self.link.serve(self.service)).state, "idle")
+        self.assertFalse(self.key(12))
+        self.assertTrue(self.key(15))
+        await self.confirm()
+        self.reconnect()
+        with failed_listing():
+            row = await self.link.serve(self.service)
+            self.assertEqual((row.state, row.length), ("queued", 0))
+            self.assertFalse(self.service.queried)
+        self.assertTrue(self.key(15))
+        row = await self.link.serve(self.service)
+        request = await self.link.request(row, self.service)
+        with failed_listing():
+            reply = self.service.respond(row, request)
+        self.assertEqual(reply, UNAVAILABLE)
+        self.assertFalse(self.service.attempted or self.service.queried)
+        self.assertEqual(
+            (await self.link.answer(row, reply, self.service)).state, "uncertain"
+        )
+        for state in ("reading", "queued", "queued", "reading", "verified"):
+            self.assertEqual((await self.link.serve(self.service)).state, state)
+        self.assertEqual((self.folder.puts, self.folder.reads), ([1], [1]))
+
+    async def pending_read_after_loss(self):
+        await self.confirm()
+        row = await self.link.poll()
+        self.assertEqual(
+            await self.link.request(row, self.service),
+            Frame(b"W", self.binding, data=b"sun"),
+        )
+        self.reconnect()
+        read = await self.link.serve(self.service)
+        self.assertEqual(
+            await self.link.request(read, self.service),
+            Frame(b"R", self.binding, number=1),
+        )
+        return read
+
+    async def test_negative_reply_requires_current_turn_attachment_slot_revision_and_number(
+        self,
+    ):
+        for fake in (
+            Frame(b"U", self.binding, number=2),
+            Frame(b"U", 0, number=1),
+            Frame(b"U", self.binding, number=1, slot=2),
+            Frame(b"U", self.binding, revision=2, number=1),
+            Frame(b"U", self.binding, number=1, data=b"x"),
+        ):
+            with self.subTest(reply=fake):
+                self.link = Connection(cuts.Local(self.efi))
+                read = await self.pending_read_after_loss()
+                with self.assertRaises(ConnectionError):
+                    await self.link.answer(read, fake, self.service)
+                self.assertEqual((await self.link.poll()).state, "uncertain")
+                self.assertFalse(self.folder.puts)
+        self.link = Connection(cuts.Local(self.efi))
+        old = await self.pending_read_after_loss()
+        self.reconnect()
+        with self.assertRaises(ConnectionError):
+            await self.link.answer(
+                old, Frame(b"U", self.binding, number=1), self.service
+            )
+        self.assertEqual((await self.link.poll()).state, "uncertain")
+
+    async def test_recheck_the_offer_after_ruling_out_an_attempt(self):
+        read = await self.pending_read_after_loss()
+        reply = self.service.reply(Frame(b"R", self.binding, number=1))
+        self.assertEqual(reply, Frame(b"U", self.binding, number=1))
+        self.assertEqual(
+            (await self.link.answer(read, reply, self.service)).state, "queued"
+        )
+        foreign = self.folder.path / self.folder.filename(1)
+        foreign.write_bytes(b"sin")
+        self.assertEqual((await self.link.serve(self.service)).state, "different")
+        self.assertEqual(self.link.monitor.disclosures, 1)
+        self.assertFalse(self.folder.puts)
+        self.assertEqual(foreign.read_bytes(), b"sin")
+
+    async def test_no_retry_after_put_even_when_the_folder_is_empty(self):
+        await self.confirm()
+        with patch.object(self.folder, "put", side_effect=OSError("No space")) as put:
+            self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+            put.assert_called_once_with(1, b"sun")
+        self.assertTrue(self.service.attempted)
+        for i in range(2):
+            if i:
+                self.assertTrue(self.key(15))
+            self.assertEqual((await self.link.serve(self.service)).state, "reading")
+            self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertEqual(
+            self.service.reply(Frame(b"W", self.binding, data=b"sun")).op, b"X"
+        )
+        self.assertEqual(self.link.monitor.disclosures, 1)
+        self.assertFalse(list(self.folder.path.iterdir()))
+
+    async def test_negative_reply_cannot_override_receipt(self):
+        await self.confirm()
+        read = await self.link.serve(self.service)
+        await self.link.request(read, self.service)
+        with self.assertRaises(ConnectionError):
+            await self.link.answer(
+                read, Frame(b"U", self.binding, number=1), self.service
+            )
+        self.assertEqual((await self.link.poll()).state, "uncertain")
+        self.assertTrue(self.key(15))
+        self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertEqual((await self.link.serve(self.service)).state, "verified")
+        self.assertEqual(self.folder.puts, [1])
 
     async def test_maximum_transfer_checks_every_byte(self):
         data = b"0123456789abcdef" * 256
@@ -300,17 +494,30 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.folder.puts, [1])
         self.assertEqual(self.folder.read(1), data)
 
-    async def test_missing_page_cannot_be_requested_again(self):
-        await self.confirm(b"abc" * 111)
+    async def test_missing_page_requires_a_negative_check_before_a_new_frame(self):
+        data = b"abc" * 111
+        await self.confirm(data)
         row = await self.cut_before_next_page("after")
         self.assertEqual(row.prefix, 2 * PAGE)
         self.assertEqual(len(self.service.pending[-1]), PAGE)
         self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
         self.assertIsNone(self.service.pending)
         self.assertEqual((await self.link.serve(self.service)).state, "reading")
-        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertEqual((await self.link.serve(self.service)).state, "queued")
         self.assertEqual(self.link.monitor.sent, 2 * PAGE)
         self.assertFalse(self.folder.puts)
+        self.assertFalse(self.service.queried)
+        self.assertEqual(
+            self.service.reply(Frame(b"W", self.binding, data=data)).op, b"X"
+        )
+        self.assertTrue(self.key(14))
+        self.assertFalse(self.key(13, b"sunrise"))
+        self.assertEqual((await self.link.serve(self.service)).state, "queued")
+        self.assertEqual((await self.link.serve(self.service)).state, "reading")
+        self.assertEqual((await self.link.serve(self.service)).state, "verified")
+        self.assertEqual(self.link.monitor.disclosures, 2)
+        self.assertEqual(self.folder.puts, [1])
+        self.assertEqual(self.folder.read(1), data)
 
     async def test_corrupt_prefix_cannot_collect_a_suffix(self):
         await self.confirm(b"abc" * 111)
@@ -321,7 +528,8 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.link.monitor.sent, PAGE)
         self.reconnect()
         self.assertEqual((await self.link.serve(self.service)).state, "reading")
-        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertEqual((await self.link.serve(self.service)).state, "queued")
+        self.assertEqual(self.link.monitor.sent, PAGE)
         self.assertFalse(self.folder.puts)
 
     async def test_partial_write_refuses_read_data_and_receipts(self):
@@ -338,9 +546,7 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.link.poll()).state, "uncertain")
                 self.reconnect()
                 self.assertEqual((await self.link.serve(self.service)).state, "reading")
-                self.assertEqual(
-                    (await self.link.serve(self.service)).state, "uncertain"
-                )
+                self.assertEqual((await self.link.serve(self.service)).state, "queued")
                 self.assertFalse(self.folder.puts)
 
     async def test_new_service_cannot_continue_on_the_same_directory(self):
@@ -357,7 +563,7 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
             result = await cuts.sweep(self.efi, size)
             score.replay(result)
             missed = [
-                row["cut"] for row in result["cuts"] if row["final"] == "uncertain"
+                row["cut"] for row in result["cuts"] if row["confirmed_no_attempt"]
             ]
             expected = [(8, "after")]
             if size + HEADER.size > PAGE:
@@ -517,5 +723,5 @@ class Mailbox(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ConnectionError):
             await self.link.page(row.turn, pos + PAGE, name)
         self.assertEqual((await self.link.serve(self.service)).state, "reading")
-        self.assertEqual((await self.link.serve(self.service)).state, "uncertain")
+        self.assertEqual((await self.link.serve(self.service)).state, "queued")
         self.assertFalse(self.folder.puts)

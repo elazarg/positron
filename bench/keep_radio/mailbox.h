@@ -11,6 +11,7 @@ struct mailbox {
     u64 binding;
     u32 turn, number, length, sent, received, expected;
     int online, changed, resuming;
+    int put_reported; /* The service acknowledged put or reported a failed read. */
     u8 request[HEADER], reply[HEADER + MAX_TEXT];
 };
 void link_event(struct mailbox *, int);

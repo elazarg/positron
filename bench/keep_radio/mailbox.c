@@ -133,10 +133,13 @@ static int complete(struct mailbox *m) {
         withdraw(m);
         return 1;
     }
-    /* No matching prefix, or publication failed with an unknown effect. */
-    if (op == 'W' && k->state == SENT && *p == 'O' && !id && !p[1] && !p[2] && !n && !number) {
+    /* A failed offer gives no authority. A failed write, including a
+     * missing prefix, first needs a separate check of the attempt. */
+    if (*p == 'O' && !id && !p[1] && !p[2] && !n && !number) {
+        if (op == 'R' || (op == 'W' && k->state != SENT)) return 0;
+        if (op != 'W' && m->sent != m->length) return 0;
         withdraw(m);
-        refresh(m);
+        if (op == 'W') refresh(m);
         return 1;
     }
     if (m->sent != m->length) return 0;
@@ -151,12 +154,22 @@ static int complete(struct mailbox *m) {
     }
     if (p[2] != k->revision) return 0;
     if (op == 'W' && *p == 'A' && !number && !n) {
+        m->put_reported = 1;
         advance(m);
         return 1;
     }
     if (op != 'R' || number != m->number) return 0;
     if (*p == 'D') return read_back(k, 1, p[2], (const char *)p + HEADER, n);
+    if (*p == 'U' && !n && !m->put_reported && k->state == READING && k->peer == k->destination) {
+        /* This live service never called put. Invalidate every older
+         * proposal and recheck the empty slot before sending a new frame. */
+        k->state = QUEUED;
+        offer(k, 0, 0);
+        refresh(m);
+        return 1;
+    }
     if (*p != 'N' || n) return 0;
+    m->put_reported = 1;
     unavailable(k);
     return 1;
 }

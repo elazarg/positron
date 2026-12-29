@@ -120,12 +120,12 @@ These are exhaustive positions in one fixed exchange sequence per
 length. They give no estimate of how often a physical link fails.
 The sweep bypasses USB, authentication and the RV64 reader. The
 [checker](../keep_radio/score.py) derives the exchange order, writes,
-reads and outcomes from frame lengths and the chosen policy. Only
-the last version recorded the total write bytes handed out per cut.
+reads and outcomes from frame lengths and the chosen policy. The
+agreed-prefix version recorded the total write bytes handed out per cut.
 
-A separate [regression test](../../tests/test_keep_radio.py) interrupts
-the actual recovery path again and replaces the local worker at each
-disconnect. It checks 476 pairs of cuts for three bytes, 1,026 for 96
+At `505efbfb` the [regression test](../../tests/test_keep_radio.py) interrupted
+the actual recovery path again and replaced the local worker at each
+disconnect. It checked 476 pairs of cuts for three bytes, 1,026 for 96
 and 1,962 for 180. These are test cases only. The archived sweeps
 above each have a single cut.
 
@@ -152,7 +152,7 @@ run the following from the repository root.
 
 ```sh
 python3 -m unittest tests.test_keep_radio_evidence
-python3 -m bench.keep_radio.score bench/results/keep-radio/60f21e07/long.json
+python3 -m bench.keep_radio.score --policy resume bench/results/keep-radio/60f21e07/long.json
 python3 -m unittest tests.test_keep_radio.Recovery
 ```
 

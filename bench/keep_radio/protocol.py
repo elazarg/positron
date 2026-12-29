@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from bench.dev_cycle import controller, protocol
 from bench.input_lab.wire import FRAME, check, checksum
 from bench.input_radio.protocol import Monitor
-from bench.portable_keep.service import HEADER, HELLO, MAX_TEXT, Frame
+from bench.portable_keep.service import HEADER, HELLO, MAX_TEXT, UNAVAILABLE, Frame
 from bench.portable_keep.service import Service as FolderService
 
 REVISION = 0x84
@@ -86,6 +86,7 @@ class Service(FolderService):
     """Only this live attachment can retain a prefix of the outgoing W."""
 
     pending = None
+    no_attempt = b"U"
 
     def buffer(self, row):
         if not row.prefix:
@@ -107,9 +108,9 @@ class Service(FolderService):
         if request:
             return self.reply(request)
         if row.prefix and self.queried and self.current():
-            # A page was handed out and never arrived. Abandon this
-            # transfer and ask for a fresh check. Never ask for it again.
-            return Frame(b"O", 0, 0, slot=0)
+            # A gap abandons this frame. Only a numbered read of this
+            # attachment can establish whether put ever started.
+            return UNAVAILABLE
         return Frame(b"X", self.binding)
 
 

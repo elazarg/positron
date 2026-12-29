@@ -54,10 +54,15 @@ class Frame:
 
 
 HELLO = Frame(b"H", 0, 0, slot=0)
+UNAVAILABLE = Frame(b"O", 0, 0, slot=0)
 
 
 class Service:
     """Keep the descriptor live across socket changes. A fresh service gets a new ID."""
+
+    # The serial preview treats all unavailable reads alike. Only the
+    # authenticated radio trial can restart a lost transfer on this evidence.
+    no_attempt = b"N"
 
     def __init__(self, folder):
         self.folder = folder
@@ -75,7 +80,10 @@ class Service:
         if not self.current():
             return Frame(b"X", self.binding)
         # No write probe. The interactive preview uses a dedicated empty folder.
-        occupied = bool(os.listdir(self.folder.fd))
+        try:
+            occupied = bool(os.listdir(self.folder.fd))
+        except OSError:
+            return UNAVAILABLE
         return Frame(b"O", self.binding, int(occupied))
 
     def reply(self, request):
@@ -93,23 +101,30 @@ class Service:
             return Frame(b"X", self.binding)
         if request.op == b"Q" and not request.number and not request.data:
             response = self.offer()
-            self.queried = response.op == b"O" and not response.revision
+            self.queried = response == Frame(b"O", self.binding, 0)
             return response
         if request.op == b"W" and not request.number and request.data:
-            if not self.queried or self.attempted or os.listdir(self.folder.fd):
+            if not self.queried or self.attempted:
+                return Frame(b"X", self.binding)
+            self.queried = False
+            offer = self.offer()
+            if offer.op != b"O" or offer == UNAVAILABLE:
+                return offer
+            if offer.revision:
                 return Frame(b"X", self.binding)
             self.attempted = True
             try:
                 self.folder.put(1, request.data)
             except OSError:
                 # An exception can follow publication. Only readback can settle it.
-                return Frame(b"O", 0, 0, slot=0)
+                return UNAVAILABLE
             if not self.current():
                 return Frame(b"X", self.binding)
             return Frame(b"A", self.binding)
         if request.op == b"R" and request.number and not request.data:
             if not self.attempted:
-                return Frame(b"N", self.binding, number=request.number)
+                self.queried = False
+                return Frame(self.no_attempt, self.binding, number=request.number)
             try:
                 data = self.folder.read(1)
             except (OSError, ValueError):

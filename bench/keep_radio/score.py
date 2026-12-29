@@ -9,7 +9,7 @@ from bench.portable_keep.service import HEADER, MAX_TEXT
 
 from .protocol import BLOCK, PAGE
 
-POLICIES = ("prepare", "handoff", "resume")
+POLICIES = ("prepare", "handoff", "resume", "recheck")
 
 
 def schedule(size):
@@ -24,7 +24,7 @@ def schedule(size):
             yield [turn, "reply", offset]
 
 
-def replay(report, policy="resume"):
+def replay(report, policy="recheck"):
     check(policy in POLICIES, "Unknown write policy")
     size = report["size"] if policy != "prepare" else 3
     check(1 <= size <= MAX_TEXT, "Invalid note size")
@@ -35,15 +35,17 @@ def replay(report, policy="resume"):
     announced = wire.index([2, "reply", 0]) + 1
     first = wire.index([3, "pull", 0]) + 1
 
-    def verify(row, handoff, sent, published, reread):
+    def verify(row, handoff, sent, published, reread, retried=False):
         expected = {
-            "handed_to_link": int(handoff),
+            "handed_to_link": int(handoff) + retried,
             "puts": int(published),
             "reads": int(published) + int(reread),
             "final": "verified" if published else "uncertain",
         }
-        if policy == "resume":
-            expected["write_frame_bytes"] = sent
+        if policy in ("resume", "recheck"):
+            expected["write_frame_bytes"] = sent + (frame if retried else 0)
+        if policy == "recheck":
+            expected["confirmed_no_attempt"] = int(retried)
         check(
             all(row[key] == value for key, value in expected.items()),
             f"Unexpected outcome at {row['cut']}",
@@ -61,13 +63,16 @@ def replay(report, policy="resume"):
         early = policy == "prepare" and announced <= delivered < first
         writing = turn == 3 and kind == "pull"
         lost = writing and after
-        stranded = writing and not after and offset > 0 and policy != "resume"
-        published = not (early or lost or stranded)
+        stranded = (
+            writing and not after and offset > 0 and policy in ("prepare", "handoff")
+        )
+        retried = policy == "recheck" and lost
+        published = retried or not (early or lost or stranded)
         # A read happens before the first answer block. A new read is
         # necessary until the editor has accepted the entire answer.
         reread = turn == 4 and kind == "reply" and not (after and index == len(wire))
         sent = min(frame, offset + PAGE) if lost else frame
-        verify(row, not early, sent, published, reread)
+        verify(row, not early, sent, published, reread, retried)
         verified += published
     return {"verified": verified, "uncertain": len(report["cuts"]) - verified}
 
@@ -75,6 +80,6 @@ def replay(report, policy="resume"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
-    parser.add_argument("--policy", choices=POLICIES, default="resume")
+    parser.add_argument("--policy", choices=POLICIES, default="recheck")
     args = parser.parse_args()
     print(json.dumps(replay(json.loads(args.report.read_text()), args.policy)))

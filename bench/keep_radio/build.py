@@ -3,7 +3,7 @@
 from bench.dev_cycle import build as cycle
 from tools import build_x86
 
-VERSION = "v0.13.19-link"
+VERSION = "v0.13.20-link"
 CHILD = (
     "gate/x86/draw.h",
     "worlds/portable/desktop.c",

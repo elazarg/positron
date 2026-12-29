@@ -12,8 +12,10 @@ two computers. The [VM preview](bench/results/WORKSPACE.md#returning-to-the-sele
 lets you keep typing while a replaceable worker checks a confirmed copy.
 It waits if the selected folder changes. In a [signed guest trial](bench/results/KEEP-RADIO.md)
 the editor verified `sun` after a minute offline with `sunrise` open.
-Its EFI Bluetooth driver used a simulated USB radio. A longer transfer
-resumed between pages of the confirmed revision.
+Its EFI Bluetooth driver used a simulated USB radio. The [current
+trial](bench/keep_radio/README.md#what-crosses-the-link) can recover
+a lost page if the original service confirms it never attempted
+the write. Keep that service running across outages.
 The physical link still needs a two-laptop test.
 The [design](DESIGN.md) explains the operator's role.
 

@@ -70,7 +70,9 @@ class Local:
         self.wire = []
         self.disclosures = 0
         self.sent = 0
-        self.lost_write_page = False
+        self.frame_sent = 0
+        self.requeued = 0
+        self.lost_pages = 0
         efi.start_editor()
 
     async def exchange(self, op, data, validate):
@@ -83,14 +85,24 @@ class Local:
         out = ctypes.create_string_buffer(FRAME)
         self.efi.packet(turn, pos, block, out)
         page = validate(out.raw)
+        if pos == PUSH and block[:1] == b"U" and page.state == "queued":
+            self.requeued += 1
         if page.offset == 0 and page.data.startswith(b"W"):
+            check(
+                self.disclosures == self.requeued, "New frame without a negative check"
+            )
             self.disclosures += 1
+            self.frame_sent = 0
         if page.data and page.state == "sent":
-            check(page.offset == self.sent, "Repeated or skipped a write page")
+            check(
+                page.offset == self.frame_sent,
+                "Repeated or skipped a page in one frame",
+            )
+            self.frame_sent += len(page.data)
             self.sent += len(page.data)
         if self.cut == (len(self.wire), "after"):
             if page.data and page.state == "sent":
-                self.lost_write_page = True
+                self.lost_pages += 1
             raise Cut
         return page
 
@@ -102,7 +114,7 @@ async def one(efi, text, cut=None, *later):
     confirmed = False
     with TemporaryDirectory() as tmp, closing(ObservedFolder(Path(tmp))) as folder:
         service = Service(folder)
-        for _ in range(12 + 4 * len(later)):
+        for _ in range(12 + 6 * len(later)):
             try:
                 row = await link.serve(service)
             except Cut:
@@ -127,27 +139,23 @@ async def one(efi, text, cut=None, *later):
         saved = list(folder.path.iterdir())
         check(confirmed and monitor.cut is None, "Missing intervention")
         check(
-            monitor.disclosures == 1
-            and len(folder.puts) == int(not monitor.lost_write_page),
+            monitor.requeued == monitor.lost_pages
+            and monitor.disclosures == 1 + monitor.requeued,
             "Dispatch or publication disagrees with delivered pages",
         )
         check(
-            (
-                row.state == "verified"
-                and monitor.sent == len(text) + HEADER.size
-                and folder.puts == [1]
-                and 1 <= len(folder.reads) <= 1 + bool(cut) + len(later)
-                and len(saved) == 1
-                and saved[0].read_bytes() == text
-            )
-            or (
-                row.state == "uncertain" and not (saved or folder.puts or folder.reads)
-            ),
+            row.state == "verified"
+            and monitor.frame_sent == len(text) + HEADER.size
+            and folder.puts == [1]
+            and 1 <= len(folder.reads) <= 1 + bool(cut) + len(later)
+            and len(saved) == 1
+            and saved[0].read_bytes() == text,
             "Wrong final outcome",
         )
         return {
             "cut": (cut, *later) if later else cut,
             "handed_to_link": monitor.disclosures,
+            "confirmed_no_attempt": monitor.requeued,
             "write_frame_bytes": monitor.sent,
             "puts": len(folder.puts),
             "reads": len(folder.reads),

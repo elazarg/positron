@@ -41,7 +41,7 @@ static struct lines status(void) {
                                                    : "F5  Check the original folder"};
     switch (k->state) {
     case IDLE:
-        return (struct lines){"RAM only", !k->peer  ? "Waiting for a folder"
+        return (struct lines){"RAM only", !k->peer  ? "Waiting for a folder. F5  Check again"
                                           : k->head ? "Folder in use. F5  Check again"
                                                     : "F2  Select ThinkPad folder"};
     case SELECTED:
@@ -62,7 +62,7 @@ static struct lines status(void) {
                               "Comparing the read with the confirmed text"};
     case UNCERTAIN:
         return (struct lines){"Readback unavailable    /    Result unknown",
-                              "F5  Check again. No repeat write."};
+                              "F5  Check again with the same folder"};
     case DIFFERENT:
         return (struct lines){"Conflict    /    Draft in RAM",
                               "Inspect the folder. No further writes."};

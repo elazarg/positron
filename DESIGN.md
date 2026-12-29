@@ -2453,9 +2453,18 @@ The editor knows how far it has sent. The service knows how much it
 received. On reconnect the live service can name the attachment,
 request, frame length, next offset and checksum of the prefix. If those
 agree with the editor's immutable snapshot, it can send the next page.
-The service publishes only a complete frame. A lost page leaves a gap.
-The editor will neither fill the gap by sending that page again nor
-treat agreement about a prefix as evidence that a file exists.
+The service publishes only a complete frame. A lost page leaves a gap,
+so the service abandons that frame. Agreement about a prefix cannot
+establish that a file exists.
+
+The service has a second observation the editor lacks. It knows
+whether it has called the storage operation at all. It records that
+attempt before entering the call and retains it through every radio
+outage. On a numbered check, the same live attachment can report that
+it never made the call. Only then can the editor recheck the slot
+and send the confirmed snapshot in a new frame. This depends on a
+single synchronous service with no outstanding background publication.
+Even an empty directory after a failed call cannot recover this right.
 
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and

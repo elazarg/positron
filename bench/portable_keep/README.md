@@ -31,6 +31,13 @@ restore the original at its old path and press **F5**. An occupied folder
 at startup is refused. Choose a fresh empty folder for another run.
 This version handles a single revision, up to 4,096 ASCII bytes.
 
+Once the VM is open, a directory listing error withdraws the offer
+and leaves the preview socket open. Press **F5** to check again when
+the directory is available. The serial preview cannot resend an
+uncertain write. The [separate radio trial](../keep_radio/README.md#what-crosses-the-link)
+can restart an interrupted frame when its original service can rule
+out a publication attempt.
+
 ## Require a storage read
 
 For an experimental second check, add `--require-storage-read`.

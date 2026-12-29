@@ -47,10 +47,10 @@ The expected observations per accelerator are as follows.
 | Case | What to check |
 | --- | --- |
 | keep | A cut inside ATT leaves typing live. A new directory at the selected name gets no text. After one publication, lose the receipt, keep editing, drop part of a read reply, retire the reader and refuse the old suffix. A fresh read verifies the earlier revision. |
-| lost | Lose the write page before it reaches Linux. Leave the result unknown through a second check and the directory empty. |
+| lost | Lose the write page before it reaches Linux. Type `rise`. Check that the same service rules out a write, rechecks the folder and receives only the original `sun`. Verify one publication. |
 | conflict | After publication change `sun` to `sin` outside POSITRON. A successful storage read still leads to a conflict. |
 | prefix | Interrupt a 96-byte note after the first 90 bytes of the write frame. Edit offline, change workers, reconnect and send the last 21 bytes. Reopen the 96-byte revision. |
-| controller | Start at the confirmed dashboard. Stage the exact signed image, reboot once, use the same controller loop as on Linux and return to the dashboard after local exit. |
+| controller | Start at the confirmed dashboard, stage the signed image and reboot once. During an outage fail 14 consecutive scan attempts before reconnecting. Check the fallback after local exit. With `--seconds 0` skip the outage and failed scans. |
 
 Each boot checks the consumed slot and the fallback. The simulated USB
 can change at startup as the selector clears the trial and firmware
@@ -81,9 +81,11 @@ buffer holds a 15-byte header. The confirmed text stays with the owner.
 The [checker](score.py) derives the exchanges from the request and
 response sizes. It predicts each outcome, including the number of reads
 and the write bytes handed out. Use `--policy prepare` for the original
-three-byte sweep and `--policy handoff` for the second implementation.
-The default expects a 4,096-byte note to survive every interruption
-between its 46 write pages. A lost page still leaves the result open.
+three-byte sweep, `--policy handoff` for the second implementation and
+`--policy resume` for `60f21e07`. The default, `recheck`, expects the
+editor to recover from every single cut with the same service. After
+losing a page, count a second frame only after a negative answer from
+that service. A frame start and a filesystem write are separate counts.
 
 ## What crosses the link
 
@@ -110,11 +112,20 @@ returns to the confirmed dashboard.
   Its first pull includes `NEXT` and the little-endian CRC32 of the
   prefix, including the header. The editor checks the buffer against
   its snapshot before releasing the next page. Authentication still
-  comes from the existing radio protocol. No page is sent twice.
-* If a page goes missing, the service abandons the frame. After a
-  possible publication, reconnecting or pressing F5 can only query and
-  read. Disconnection discards partial answers. Restarting the service
-  loses the attachment even when the path is unchanged.
+  comes from the existing radio protocol. Within a frame the cursor
+  only advances.
+* A gap abandons the frame. On a new numbered read, only the same
+  live service can answer `U`, meaning it never called `put`. The editor
+  checks the turn, binding, slot, revision and read number. It invalidates
+  the old offer, queries the folder again and can start a new frame
+  with the frozen bytes if the slot is still free. Bytes may cross the
+  radio again. The service spends its one publication attempt **before**
+  entering `put`, even when that call raises an exception.
+* A failed read (`N`), an empty directory and a missing receipt cannot
+  substitute for `U`. After a receipt or a reported read failure the
+  editor rejects a contradictory `U`. Disconnection discards partial
+  answers. Restarting the service loses the attachment even when the
+  path is unchanged.
 * The RV64 worker sees lengths and results, never text or a host path.
   A useful read method can survive worker replacement. A partially
   delivered answer cannot supply evidence for the next read.
@@ -143,6 +154,10 @@ uv run --no-project --with bleak==3.1.0 python -m bench.keep_radio.controller st
 
 When the scratchpad appears, press **F6**. On the ThinkPad run the
 following in the same checkout. Keep the process and directory alive.
+The controller retries link failures until completion or **Ctrl-C**.
+It authenticates the trial again on every connection. An identity
+mismatch still stops the test. If the folder cannot be inspected, keep
+the original directory open and press **F5** when it is available.
 
 ```sh
 folder=$(mktemp -d "$HOME/positron-radio.XXXXXXXX")

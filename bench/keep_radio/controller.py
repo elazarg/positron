@@ -13,6 +13,7 @@ from bench.dev_cycle import controller
 from bench.input_lab.wire import check
 from bench.input_radio.monitor import Radio
 from bench.input_radio.provision import controller_key, default_key
+from bench.portable_keep.service import UNAVAILABLE
 from bench.readback import linux, workshop
 from bench.readback.revision import CheckedFolder
 from tools.boot_cycle import release
@@ -28,6 +29,7 @@ GUIDANCE = {
     "reading": "Checking revision 1.",
     "uncertain": "Result unknown. Keep this process running. F5 requests a fresh check.",
     "folder changed": "Restore the original folder. F5 checks again.",
+    "folder unavailable": "Cannot inspect the folder. Keep the draft open. F5 checks again.",
     "different": "Conflict. No further writes.",
     "verified": "The editor verified revision 1. Later edits remain in RAM.",
 }
@@ -38,11 +40,12 @@ def announce(message):
 
 
 async def follow(
-    link, key, image, service, *, offline=0, reconnects=12, notify=announce
+    link, key, image, service, *, offline=0, reconnects=None, notify=announce
 ):
     """Retain the same service, including its single write attempt, across outages."""
     channel = previous = None
     checked = False
+    unavailable = False
     try:
         while True:
             try:
@@ -71,7 +74,11 @@ async def follow(
                     if reply.op == b"D":
                         checked = reply.data == b"sun"
                     row = await channel.answer(row, reply, service)
+                    if request and request.op in (b"H", b"Q"):
+                        unavailable = reply == UNAVAILABLE
                 state = "folder changed" if row.changed else row.state
+                if unavailable and not row.changed and not row.length:
+                    state = "folder unavailable"
                 if state == "verified":
                     check(
                         service.attempted and checked and service.current(),
@@ -84,10 +91,13 @@ async def follow(
                     return state
                 if not row.length:
                     await asyncio.sleep(0.25)
-            except (ConnectionError, TimeoutError, EOFError):
-                if not reconnects:
+            except (OSError, EOFError):
+                # The live service owns the selected folder and the only
+                # publication attempt. Only tests limit link retries.
+                if reconnects == 0:
                     raise
-                reconnects -= 1
+                if reconnects is not None:
+                    reconnects -= 1
                 channel = None
                 notify("Link interrupted. Checking the trial again.")
                 await asyncio.sleep(1)
@@ -122,6 +132,9 @@ async def serve(path, image, offline):
         with closing(CheckedFolder(path, fresh, binary)) as folder:
             check(not os.listdir(folder.fd), "Choose a new empty test folder")
             announce(f"ThinkPad folder    {folder.path}")
+            announce(
+                "Keep this process running across outages. Ctrl-C ends this attachment."
+            )
             announce(
                 "Unencrypted test. Type sun only. F6 starts the radio. F2 selects. F3 confirms."
             )

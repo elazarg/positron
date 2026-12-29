@@ -2,18 +2,19 @@
 
 import json
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from bench.operator.note_folder import ObservedFolder
 from bench.portable_boot.guest import WRITES
 from bench.portable_keep import build, preview
 from bench.portable_keep.__main__ import Store
-from bench.portable_keep.service import HEADER, HELLO, Frame, Service
+from bench.portable_keep.service import HEADER, HELLO, UNAVAILABLE, Frame, Service
 from tests.git_history import require_revision
 from tools import build_x86, kloc, portable
 
@@ -108,6 +109,38 @@ class Local(unittest.TestCase):
             self.assertEqual(service.reply(request).op, b"X")
             self.assertEqual(service.reply(Frame(b"R", key, number=1)).data, b"blue")
             self.assertEqual(folder.puts, [1])
+
+    def test_directory_errors_leave_the_preview_socket_live(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = ObservedFolder(Path(tmp))
+            self.addCleanup(folder.close)
+            service = Service(folder)
+            host, guest = socket.socketpair()
+            self.addCleanup(host.close)
+            self.addCleanup(guest.close)
+            guest.settimeout(2)
+            host.settimeout(2)
+
+            def exchange(request):
+                guest.sendall(request.encode())
+                service.exchange(host)
+                return Frame.receive(guest)
+
+            key = service.binding
+            query = Frame(b"Q", key)
+            write = Frame(b"W", key, data=b"sun")
+            for request in (HELLO, query, write):
+                with patch(
+                    "bench.portable_keep.service.os.listdir",
+                    side_effect=OSError("I/O error"),
+                ):
+                    self.assertEqual(exchange(request), UNAVAILABLE)
+                self.assertFalse(service.queried or service.attempted or folder.puts)
+                self.assertEqual(exchange(query), Frame(b"O", key, 0))
+            self.assertEqual(
+                exchange(Frame(b"R", key, number=1)), Frame(b"N", key, number=1)
+            )
+            self.assertFalse(folder.puts or folder.reads)
 
     def test_replacement_between_offer_and_dispatch(self):
         with tempfile.TemporaryDirectory() as tmp:
