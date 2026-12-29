@@ -39,6 +39,45 @@ cannot make a claim about what its predecessor did. A write operation
 that raised an error can have unknown effects. Its one attempt stays
 spent. The physical radios and the two-laptop copy remain untested.
 
+## When the first read fails
+
+Can the editor verify a copy after both a missing receipt and an
+unavailable read? At clean commit `1baf8af3` we tested **F5** on the
+[signed guest](../keep_radio/PLAN.md#what-can-f5-settle-after-a-failed-read).
+Each run started on the confirmed dashboard and used the same editor
+image and RV64 read program as the earlier controls.
+
+| Before the failed read | Connections | Result on KVM and TCG |
+| --- | ---: | --- |
+| [Receipt delivered](keep-radio/1baf8af3/connected.json) | 1 | F5 read `sun` on the original connection. |
+| [Receipt withheld](keep-radio/1baf8af3/combined.json) | 2 | A minute offline and 14 simulated scan failures preceded reconnection. F5 read `sun` on that second connection. |
+
+The resident chose a 512-byte read. The harness returned an I/O error
+(`EIO`) in place of that transfer. No revision bytes reached the editor.
+The service had already called `put`, so its reply was `N`. Only a new
+read could settle the request.
+
+After F5 the reader asked Linux about alignment again. It chose the
+same program as before. This time its 512-byte request returned three
+bytes and Linux charged the reader 512 bytes. The editor matched all
+three against the confirmed text. A separate process found only that
+copy in the selected folder.
+
+The first failed scan came 60.417 s after the disconnect notice on KVM
+and 60.422 s after it on TCG. This includes typing `rise`. The fixture
+fails scans immediately and the controller waits a second between tries.
+
+| [Before F5](keep-radio/1baf8af3/read-error.png) | [After F5](keep-radio/1baf8af3/after-f5.png) |
+| --- | --- |
+| ![The failed read leaves sunrise in the editor with F5 offered](keep-radio/1baf8af3/read-error.png) | ![The earlier sun is verified and sunrise remains in RAM](keep-radio/1baf8af3/after-f5.png) |
+
+The two KVM runs gave identical pictures at each step. All four
+sessions published once, kept `sunrise` open and returned to slot B,
+sequence 2. The internal disk fixture saw no reads during editing and
+no write or discard attempts. These were scripted keypresses and a
+single injected error on a simulated link. A permanent storage failure
+can still leave the outcome unknown.
+
 ## When closing the link fails
 
 At clean commit `fa748f07` we kept the same signed image inputs as
@@ -197,6 +236,20 @@ At `dfb3f863` the additional recovery exchanges increased these
 counts to 496, 1,090 and 2,100. All 3,686 pairs verified with one write.
 
 ## Reproduce
+
+For the first read error use the [guest setup](../keep_radio/README.md#repeat-the-guest-trial)
+at `1baf8af3` on a Linux filesystem supporting direct I/O.
+
+```sh
+./positron build gate reflex-lab
+out=$(mktemp -d)
+./positron bench keep-radio "$out/connected" --case read-error --seconds 0
+./positron bench keep-radio "$out/combined" --case read-error
+```
+
+Each run writes `trial.json` and two KVM captures. The archive names
+the reports after the output folders. Both reports give the same
+digests for the two screens, so the archive holds one pair.
 
 To compare closure outcomes, use the [guest prerequisites](../keep_radio/README.md#repeat-the-guest-trial)
 at `fa748f07` with a home filesystem that supports direct I/O.

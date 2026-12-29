@@ -1,5 +1,6 @@
 """Recheck the radio study without keys, a radio or hardware acceleration."""
 
+import errno
 import json
 import unittest
 from hashlib import sha256
@@ -299,3 +300,68 @@ class CloseEvidence(RadioEvidence):
                                 ],
                             ],
                         )
+
+
+class ReadErrorEvidence(RadioEvidence):
+    def test_f5_with_and_without_the_write_receipt(self):
+        directory = ROOT / "1baf8af3"
+        screens = {
+            name: sha256((directory / name).read_bytes()).hexdigest()
+            for name in ("read-error.png", "after-f5.png")
+        }
+        for name, original, delay in (
+            ("connected", "plain", 0),
+            ("combined", "trial", 60),
+        ):
+            report = load(directory / f"{name}.json")
+            baseline = load(RECHECK / f"{original}.json")
+            self.assertEqual(report["manifest"], baseline["manifest"])
+            self.assertEqual(
+                report["resident"]["checker"], baseline["resident"]["checker"]
+            )
+            self.assertEqual(report["requested_seconds"], delay)
+            self.assertEqual(report["screens"], screens)
+            controls = {
+                r["accelerator"]: r
+                for r in baseline["runs"]
+                if r["case"] == "controller"
+            }
+            self.assertCountEqual(
+                [r["accelerator"] for r in report["runs"]], ["kvm", "tcg"]
+            )
+            for row in report["runs"]:
+                with self.subTest(case=name, accel=row["accelerator"]):
+                    self.check_retry(row, controls[row["accelerator"]], delay)
+
+    def check_retry(self, row, control, delay):
+        self.check_boot(row)
+        self.assertTrue(row["boot_next_consumed"])
+        self.assertEqual(row["case"], "read-error")
+        for key in ("connections", "failed_scans", "publications", "final", "reopened"):
+            self.assertEqual(row[key], control[key])
+        expected = control["events"][:-1] + ["uncertain", "reading", "verified"]
+        self.assertEqual(row["events"], expected)
+        if delay:
+            self.assertGreaterEqual(row["seconds_to_first_miss"], delay)
+        else:
+            self.assertNotIn("seconds_to_first_miss", row)
+        self.assertEqual(
+            row["observed"],
+            [
+                ["sunrise", "Readback unavailable    /    Result unknown"],
+                ["sunrise", "Earlier revision verified  /  Current edits in RAM"],
+            ],
+        )
+        self.assertEqual(row["reads"], [1, 1])
+        readback.replay_live(row["attempts"], 3)
+        program = control["attempts"][0]["reads"][0]["sha256"]
+        replies = []
+        for step in row["attempts"]:
+            self.assertEqual(step["source"], "declared")
+            (read,) = step["reads"]
+            self.assertEqual(read["requested"], 512)
+            self.assertEqual(read["sha256"], program)
+            replies.append(
+                (read["errno"], read["returned"], read["charged"], step["forwarded"])
+            )
+        self.assertEqual(replies, [(errno.EIO, 0, None, False), (None, 3, 512, True)])

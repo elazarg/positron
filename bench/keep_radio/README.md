@@ -197,8 +197,10 @@ uv run --no-project --with bleak==3.1.0 python -m bench.keep_radio.controller se
 2. The ThinkPad requests disconnection after publication and withholds
    the receipt. During the pause add `rise` to the draft. Watch for
    **Earlier revision verified** and **Current edits in RAM** after
-   reconnection. F4 replaces the local decision worker. **F5** checks
-   again if a read was unavailable. Keep later edits on screen.
+   reconnection. F4 replaces the local decision worker. Keep later
+   edits on screen. If the ThinkPad asks for [a fresh check](../results/KEEP-RADIO.md#when-the-first-read-fails),
+   press **F5** on the Predator to request another read on the current
+   connection. Keep the same controller running.
    **Bluetooth disconnect unconfirmed** means the link may still be
    up. The controller waits just as long and retries the close before
    connecting again. Record this separately from an observed outage.

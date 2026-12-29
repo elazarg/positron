@@ -33,6 +33,19 @@ bytes and attachment identities.
 | Next check | Compare the complete contents of that slot on the same attachment with the frozen bytes. |
 | Current draft | The user has since typed `rise`. Verifying revision 1 cannot establish that these edits survived. |
 
+**Result unknown** describes the editor's knowledge. What can the
+service tell it? In the [signed trial](../keep_radio/README.md#what-crosses-the-link)
+the reply to a numbered read distinguishes two situations.
+
+| Service reply on the same attachment | What the editor can conclude | Next step |
+| --- | --- | --- |
+| [`U` after a lost page](../results/KEEP-RADIO.md#a-lost-page-and-a-lost-receipt-need-different-answers) | The service never tried to publish. | Recheck that the slot is free before resending the confirmed revision. |
+| [`N` after a read error](../results/KEEP-RADIO.md#when-the-first-read-fails) | The service spent its write attempt. The contents remain unknown. | Offer F5 for a fresh read. |
+
+These meanings belong to this protocol. The serial preview also uses
+`N` when no write was attempted. Neither an empty folder nor an earlier
+error gives permission to resend.
+
 Scope identifiers too. In one [hosted example](../../tests/test_autonomy.py)
 the confirmed view is revision 7 and the attempted store slot is 1.
 A worker number belongs to an editor boot. A copy job can count route
