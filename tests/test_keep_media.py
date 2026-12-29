@@ -65,6 +65,60 @@ class Native(unittest.TestCase):
 
 
 class Evidence(unittest.TestCase):
+    def test_failed_checkpoint_readback(self):
+        folder = RESULTS / "beb74cf3"
+        for accel in ("kvm", "tcg"):
+            for control in (True, False):
+                prefix = "before" if control else "after"
+                trial = json.loads((folder / f"{prefix}-{accel}.json").read_bytes())
+                self.assertEqual(
+                    (trial["accelerator"], trial["control"]), (accel, control)
+                )
+                blank = b"USBNOTE1" + bytes.fromhex(trial["build"]["volume_id"])
+                blank = blank.ljust(build.VOLUME, b"\0")
+                first, first_boot, later, later_boot = trial["boots"]
+                for fault, start, end, draft in (
+                    (64, first, first_boot, "sunrise"),
+                    (96, later, later_boot, "sunrisex"),
+                ):
+                    self.assertEqual(start["draft"], draft)
+                    errors = [op for op in start["io"] if len(op) == 4]
+                    self.assertEqual(
+                        errors, [["read", fault, 17, "error injected, not applied"]]
+                    )
+                    self.assertEqual(
+                        start["f5_sectors"], [] if control else [0, 64, 0, 96]
+                    )
+                    writer = start["writer"]
+                    self.assertNotEqual(writer, end["reader"])
+                    self.assertFalse(any(op[0] != "read" for op in end["io"]))
+                    self.assertEqual(start["cache_lost"] + end["cache_lost"], 0)
+                    records = [(64, "sun", 1)]
+                    if fault == 96 or not control:
+                        records.extend([(96, "sunrise", 2), (128, "", 1)])
+                    if fault == 96 and not control:
+                        records.append((64, draft, 3))
+                    expected = blank
+                    for slot, text, seq in records:
+                        data = witness.record(
+                            blank, slot, writer, text, len(text), generation=seq
+                        )
+                        expected = witness.put(expected, slot, data)
+                    self.assertEqual(start["writes"], 2 * len(records))
+                    self.assertEqual(start["flushes"], 3 * len(records))
+                    self.assertEqual(start["disk_sha256"], sha256(expected).hexdigest())
+                    self.assertEqual(end["disk_sha256"], start["disk_sha256"])
+                    self.assertEqual(
+                        end["recovered"],
+                        ("sun" if fault == 64 else "sunrise") if control else draft,
+                    )
+                    self.assertEqual(
+                        end["status"],
+                        witness.MISSING
+                        if control and fault == 64
+                        else witness.RECOVERED,
+                    )
+
     def rows(self):
         for accel in ("kvm", "tcg"):
             trial = json.loads((RESULTS / f"{accel}.json").read_bytes())

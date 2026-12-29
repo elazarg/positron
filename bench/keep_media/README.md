@@ -36,8 +36,9 @@ python3 -m bench.keep_media.demo --accel kvm
    terminal again to discard the demonstration.
 
 **F2** cancels a selection before confirmation. **F4** writes only the
-checkpoint. **F5** requests a new read when the revision is unresolved.
-It cannot recreate a missing or partial revision. **F6** checks the
+checkpoint. **F5** checks an outstanding checkpoint first, otherwise
+it requests a new read when the revision is unresolved. It cannot
+recreate a missing or partial revision. **F6** checks the
 [current draft](worker/README.md) in RAM. The keyboard and editor still
 work without the second stick. Edits alone never write to it. If displaying
 a frame fails, storage keys are ignored until a successful repaint.
@@ -60,6 +61,30 @@ Firmware, accelerator and guest compiler versions matter. A new trigger
 location or a different cache policy can change which request a numbered
 fault hits. The harness checks the stopped request and the resulting
 medium. Inspect both if it fails.
+
+## Recover a failed checkpoint read
+
+When the screen offers **F5** for a checkpoint, you can keep typing.
+Press **F5** to check both journal slots. If the check succeeds,
+**F4** can save later changes, including a moved cursor. If the first
+checkpoint held up publication, **F3** can now finish keeping the
+text under **CONFIRMED**. Pressing **F5** alone never writes.
+
+To [compare the same keystrokes](../results/KEEP-MEDIA.md#when-the-editor-loses-a-checkpoint-read)
+with the previous editor, run from the repository root with Git history
+and Clang on the path. The old checkout uses the current test driver.
+
+```sh
+out=$(mktemp -d)
+script=$PWD/bench/keep_media/recheck.py
+export CLANG=$(python3 -c 'from tools.build_x86 import compiler; print(compiler())')
+git worktree add --detach "$out/old" beb74cf3
+for accel in kvm tcg; do
+  (cd "$out/old" && PYTHONPATH=. python3 "$script" "$out/before-$accel" --control --accel "$accel")
+  python3 -m bench.keep_media.recheck "$out/after-$accel" --accel "$accel"
+done
+git worktree remove "$out/old"
+```
 
 ## Scope of the write permission
 
@@ -109,11 +134,13 @@ and checks revision 1 separately. It acquires fresh handles and an empty
 worker cache. No saved verdict, outstanding worker proposal or past grant
 can dispatch a write. A new checkpoint still needs **F4**.
 
-An unverified checkpoint can block the next save. If the write reached
-the stick but its readback failed, the running editor still expects the
-old generation. It refuses to overwrite a newer one. Keep the editor
-open if the current changes matter. A restart can resolve which
-checkpoint survived, but loses any later work held only in RAM.
+If the adapter reported success but readback failed, the editor retains
+the expected digest. **F5** requires the exact record, boot label and
+next sequence and an intact previous checkpoint when there was one.
+It leaves the live text and cursor alone. A changed record, unreadable
+slot or failed synchronization can still block the next save. Keep
+the editor open if later edits matter. Restart loses work held only
+in RAM and can never resume a withheld publication.
 
 This study assumes one trusted writer and disposable media. A checksum
 cannot detect a coherent rollback of the whole volume. The guest relies

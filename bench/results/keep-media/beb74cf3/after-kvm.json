@@ -1,0 +1,111 @@
+{
+  "accelerator": "kvm",
+  "control": false,
+  "qemu": {
+    "micro": 1,
+    "minor": 2,
+    "major": 10
+  },
+  "ovmf": {
+    "CODE": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+    "VARS": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+  },
+  "build": {
+    "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+    "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+    "volume_id": "53c927d83892cdfd26e47c77fc846598",
+    "efi_bytes": 38400,
+    "efi_sha256": "8b5ce184e173645f35ddf439e1a91dccf5c99a304eb1e999bb9f66e71bf7866b",
+    "lines": 1817,
+    "sources": {
+      "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+      "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+      "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+      "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+      "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+      "gate/x86/portable/graphics.c": "e23fd67b696d42e240fc97440a0149998bac5f04bb5024bc03db843680126576",
+      "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+      "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+      "worlds/portable/keep.c": "79b8477525fea3a12ec29a15ca9af5ed1321f1b6c4ac1ba0b9dce15ed13a0f17",
+      "worlds/portable/keep.h": "d62f82b405f63d4d7b7d0038286e7bef3092ce383b96fc89d372e9f05a87b629",
+      "bench/keep_media/device.c": "8b96242ef370746020bf51fb88d86420aff3f5593f2bd76b38c315aec24d97d2",
+      "bench/keep_media/transport.h": "310d007bf3bad8291ee2a73a95949d49045fae96c52cbace2976b42f9a7d9be0",
+      "bench/keep_media/journal.c": "fb7f80387f0163594f7afea85607429d3407a857d3ef6181c759bc1005638770",
+      "bench/keep_media/journal.h": "387a66b14ab65a3b0b0362d1428213c46634066dbae03e797a8f05603251382f",
+      "bench/keep_media/session.c": "29178b9ca4321f6ba82b1236c0ad9175f968cd25464064c96c0f123bc12da3ca",
+      "bench/keep_media/worker/worker.c": "69dee14566c090236a0272d974f21d4970abda5734e08bbb4730bcd9ba6281ef",
+      "bench/keep_media/worker/worker.h": "88ea3f2d836a85e5a4737dd89385b971269bf31eedca4e9dbc5c2df0a22e3a11",
+      "fixture.c": "fda200595ceb4771ffdea19df37705db3d6422b40b808144a48c0785fae6be5d"
+    }
+  },
+  "boots": [
+    {
+      "case": "first",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17,"error injected, not applied"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 6,
+      "flushes": 9,
+      "writer": "C2AB77C0EC60D501",
+      "before": "Revision withheld",
+      "after_f5": "Revision withheld    /    F3  Keep confirmed text",
+      "f5_sectors": [
+        0,
+        64,
+        0,
+        96
+      ],
+      "draft": "sunrise",
+      "status": "Earlier revision read back",
+      "checkpoint": "Checkpoint read back    /    Restart to check persistence",
+      "disk_sha256": "e181b4c3bc788dd3980e4e4e02007c66c13bc6847f41d1a4c697c195a0f9718f"
+    },
+    {
+      "case": "first-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "e181b4c3bc788dd3980e4e4e02007c66c13bc6847f41d1a4c697c195a0f9718f",
+      "reader": "994DB7BA8728C17A",
+      "recovered": "sunrise",
+      "status": "Earlier revision verified on restart"
+    },
+    {
+      "case": "later",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17,"error injected, not applied"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17]],
+      "cache_lost": 0,
+      "writes": 8,
+      "flushes": 12,
+      "writer": "4FC9E704C4E0C2D7",
+      "before": "Earlier revision read back",
+      "after_f5": "Earlier revision read back",
+      "f5_sectors": [
+        0,
+        64,
+        0,
+        96
+      ],
+      "draft": "sunrisex",
+      "status": "Earlier revision read back",
+      "checkpoint": "Checkpoint read back    /    Restart to check persistence",
+      "disk_sha256": "daf3271ceca48409155614495dc6f8d8779b31e39eeecc8cd9547c5d6c5284b2"
+    },
+    {
+      "case": "later-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "daf3271ceca48409155614495dc6f8d8779b31e39eeecc8cd9547c5d6c5284b2",
+      "reader": "2A8C1EEEA551319D",
+      "recovered": "sunrisex",
+      "status": "Earlier revision verified on restart"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ enum result {
     EMPTY,
     BAD_LOG,
     ISSUE_FAILED,
+    WITHHELD,
     MISSING,
     PARTIAL,
     UNREADABLE,
@@ -18,10 +19,10 @@ enum result {
 struct workspace {
     struct keep request;
     unsigned long long boot, origin;
-    unsigned char saved[32];
+    unsigned char saved[32], pending[32];
     unsigned sequence;
     enum result result;
-    int recovered, fallback, dirty, save_failed, issue_error;
+    int recovered, fallback, dirty, save_failed, checking, issue_error;
 };
 extern const unsigned char trial_id[16];
 extern const unsigned direct_usb;

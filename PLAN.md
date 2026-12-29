@@ -65,7 +65,10 @@ discards the draft.
    counted the draft without media access. A fresh boot opened the
    latest complete checkpoint and checked the revision without writing.
    Firmware readback alone lost 26,112 bytes on a volatile disk.
-   Direct USB synchronization preserved them. A physical store, removal
+   Direct USB synchronization preserved them. [F5](bench/results/KEEP-MEDIA.md#when-the-editor-loses-a-checkpoint-read)
+   resolved a lost checkpoint read in the same boot without overwriting
+   subsequent edits. An error synchronizing the write still leaves
+   persistence in doubt. A physical store, removal
    during a transfer and concurrent pointer use remain open.
 
 ### Physical input

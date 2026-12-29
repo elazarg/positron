@@ -6,7 +6,7 @@
 
 const byte trial_id[16] = {1};
 static struct record a, b, revision;
-static unsigned limit, torn, fail_read, writes;
+static unsigned limit, torn, fail_read, fail_after, fail_flush, writes, reads;
 static struct workspace w;
 static struct note draft;
 
@@ -16,6 +16,7 @@ static struct record *region(unsigned sector) {
 }
 
 int read_slot(unsigned sector, void *data) {
+    ++reads;
     if (sector == fail_read) return 0;
     memcpy(data, region(sector), sizeof(a));
     return 1;
@@ -25,7 +26,8 @@ int write_slot(unsigned sector, const void *data) {
     ++writes;
     unsigned count = torn == sector ? limit : SECTORS;
     memcpy(region(sector), data, count * SECTOR);
-    return count == SECTORS;
+    if (sector == fail_after) fail_read = sector;
+    return count == SECTORS && sector != fail_flush;
 }
 
 static void boot(unsigned id) {
@@ -38,7 +40,7 @@ static void boot(unsigned id) {
 
 static void fresh(void) {
     a = b = revision = (struct record){0};
-    torn = fail_read = 0;
+    torn = fail_read = fail_after = fail_flush = 0;
     boot(11);
     assert(w.result == EMPTY && !draft.size);
 }
@@ -238,9 +240,108 @@ static void extremes(void) {
     no_replay();
 }
 
+static void rechecks(void) {
+    fresh();
+    fail_after = FIRST;
+    confirm();
+    assert(writes == 1 && w.checking && !w.sequence && w.request.state == SENT);
+    type("sunrise");
+    key(15);
+    key(13);
+    key(14);
+    assert(writes == 1 && w.checking && !w.sequence);
+    fail_after = fail_read = 0;
+    reads = 0;
+    key(15);
+    assert(reads == 2 && writes == 1 && w.result == WITHHELD && w.sequence == 1);
+    assert(!w.checking && w.dirty && same_revision(&draft, "sunrise", 7));
+    key(14);
+    assert(writes == 2 && !w.dirty && w.result == WITHHELD && w.sequence == 2);
+    fail_read = SECOND;
+    key(13);
+    assert(writes == 2 && w.result == WITHHELD);
+    fail_read = 0;
+    key(13);
+    key(13);
+    key(15);
+    assert(writes == 3 && w.result == MATCH && revision.sequence == 1);
+    assert(!revision.length && !memcmp(revision.snapshot, "sun", 3));
+
+    type("sun rise");
+    fail_after = FIRST;
+    key(14);
+    assert(writes == 4 && w.checking && w.save_failed && w.sequence == 2);
+    fail_after = fail_read = 0;
+    draft.cursor = 4;
+    struct record prior = b, next = a;
+    for (int n = 0; n < 5; ++n) {
+        a = next;
+        b = prior;
+        switch (n) {
+        case 0:
+            a.cursor--;
+            seal(&a);
+            break;
+        case 1:
+            b.draft[0] = 'S';
+            seal(&b);
+            break;
+        case 2:
+            b = (struct record){0};
+            break;
+        case 3:
+            a = (struct record){0};
+            break;
+        case 4:
+            a.boot++;
+            seal(&a);
+            break;
+        }
+        key(15);
+        key(14);
+        assert(writes == 4 && w.sequence == 2 && w.checking && draft.cursor == 4);
+    }
+    a = next;
+    key(15);
+    assert(writes == 4 && w.dirty && draft.cursor == 4 && w.sequence == 3);
+    assert(!w.save_failed && !w.checking);
+    key(14);
+    assert(!w.dirty && writes == 5 && w.sequence == 4);
+    boot(12);
+    assert(w.result == MATCH && draft.cursor == 4 && same_revision(&draft, "sun rise", 8));
+
+    fresh();
+    fail_after = FIRST;
+    confirm();
+    fail_after = fail_read = 0;
+    key(15);
+    assert(!w.dirty && w.result == WITHHELD);
+    boot(12);
+    assert(w.result == MISSING);
+    no_replay();
+
+    fresh();
+    fail_flush = FIRST;
+    confirm();
+    assert(valid(&a, FIRST) && !w.checking && w.result == ISSUE_FAILED);
+    writes = 0;
+    no_replay();
+    fresh();
+    confirm();
+    fail_flush = SECOND;
+    type("sunrise");
+    key(14);
+    assert(valid(&b, SECOND) && !w.checking && w.save_failed);
+    fail_flush = 0;
+    key(15);
+    key(14);
+    assert(writes == 3 && w.save_failed && w.sequence == 1);
+}
+
 int main(void) {
     cuts();
     damage();
     stale();
     extremes();
+    rechecks();
 }

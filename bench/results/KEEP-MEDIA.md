@@ -74,9 +74,41 @@ Each of these requests produced zero disk operations. The
 [worker tests](../keep_media/worker/README.md) cover longer text,
 misleading answers and stale replies.
 
+## When the editor loses a checkpoint read
+
+The disk accepted the writes and final synchronization. The very next
+read of the checkpoint failed. The previous editor kept the old sequence
+in RAM, so even a deliberate save could no longer advance the journal.
+The [repeatable comparison](../keep_media/README.md#recover-a-failed-checkpoint-read)
+continued typing, pressed **F5**, **F4**, **F3** twice and cut power.
+Both accelerators recovered the same bytes in a new process.
+
+| Read that failed | Text at exit | Previous editor after restart | Revised editor after restart |
+| --- | --- | --- | --- |
+| First checkpoint, before publishing `sun` | `sunrise` | `sun`, revision missing | `sunrise`, verified `sun` |
+| Second checkpoint, after publishing `sun` | `sunrisex` | `sunrise`, verified `sun` | `sunrisex`, verified `sun` |
+
+**F5** read sectors 0, 64, 0 and 96. Each identity check preceded
+one checkpoint read. The editor accepted only its pending record and
+retained the later edits. **F4** saved the new draft. In the first case
+the live owner still knew it had never sent the revision, so **F3**
+could publish the originally confirmed text. In the second case the
+first publication already existed. Each revised run wrote the revision
+once. No recovery boot wrote anything. A failed synchronization is
+outside this repair, even when a read happens to match.
+
+The [driver](../keep_media/recheck.py) checked the failed request,
+visible text and cursor on restart and all 1 MiB of each volume.
+Each recording covers four boots. The control at `beb74cf3`
+([KVM](keep-media/beb74cf3/before-kvm.json), [TCG](keep-media/beb74cf3/before-tcg.json))
+measured 1,773 lines. The revision built on that checkout
+([KVM](keep-media/beb74cf3/after-kvm.json), [TCG](keep-media/beb74cf3/after-tcg.json))
+measured 1,817 lines and 38,400 bytes. The records include the source
+digests. No physical USB device participated.
+
 ## Reading the records
 
-The test ran with the study sources still uncommitted on `3d2c7904`,
+The original power cuts ran with the study sources still uncommitted on `3d2c7904`,
 using QEMU 10.2.1, Clang 21.1.8 and LLD 22.1.6. Both application
 variants measured 37,888 bytes and 1,773 counted source lines including
 the editor, owner, worker and both adapters. The recordings include OVMF

@@ -124,6 +124,37 @@ void open_store(struct workspace *w, struct note *draft) {
     verify(w);
 }
 
+static const struct record *current(const struct workspace *w) {
+    int fallback = 0;
+    const struct record *r = latest(&fallback);
+    return r && r->sequence == w->sequence && equal(r->digest, w->saved, sizeof(w->saved)) &&
+                   same_revision(&w->request.snapshot, r->snapshot, r->size)
+               ? r
+               : 0;
+}
+
+static void adopt(struct workspace *w, const struct note *draft, const struct record *r) {
+    w->sequence = r->sequence;
+    transfer(w->saved, r->digest, sizeof(w->saved));
+    w->dirty = draft->cursor != r->cursor || !same_revision(draft, r->draft, r->length);
+    w->checking = w->save_failed = w->fallback = w->recovered = 0;
+}
+
+/* Only a completed write with a failed read can get here. Never reload the
+ * draft over later edits, or accept an unrelated but well-formed generation. */
+static void recheck(struct workspace *w, const struct note *draft) {
+    int fallback = 0;
+    if (!read_log()) return;
+    const struct record *r = latest(&fallback);
+    const struct record *prior = r == &first ? &second : &first;
+    if (!r || fallback || r->sequence != w->sequence + 1 || r->boot != w->boot ||
+        !equal(r->digest, w->pending, sizeof(w->pending)) ||
+        (w->sequence && !equal(prior->digest, w->saved, sizeof(w->saved))))
+        return;
+    if (!w->sequence) w->result = WITHHELD;
+    adopt(w, draft, r);
+}
+
 static int save(struct workspace *w, const struct note *draft) {
     struct record *r = &copy;
     const struct keep *k = &w->request;
@@ -132,12 +163,7 @@ static int save(struct workspace *w, const struct note *draft) {
         w->sequence == ~0U || !read_log())
         return 0;
     if (w->sequence) {
-        int fallback = 0;
-        const struct record *last = latest(&fallback);
-        if (!last || last->sequence != w->sequence ||
-            !equal(last->digest, w->saved, sizeof(w->saved)) ||
-            !same_revision(&k->snapshot, last->snapshot, last->size))
-            return 0;
+        if (!current(w)) return 0;
     } else if (!empty_log() || !read_slot(REVISION, &copy) || !blank(&copy, sizeof(copy)))
         return 0;
     transfer(r->owner, trial_id, 16);
@@ -153,23 +179,22 @@ static int save(struct workspace *w, const struct note *draft) {
     for (unsigned i = 0; i < sizeof(r->padding); ++i)
         r->padding[i] = 0;
     sha256((const byte *)r, sizeof(*r) - sizeof(r->digest), r->digest);
-    if (!write_slot(r->sector, r) || !read_slot(r->sector, &first) || !equal(&first, r, sizeof(*r)))
+    if (!write_slot(r->sector, r)) return 0;
+    if (!read_slot(r->sector, &first) || !equal(&first, r, sizeof(*r))) {
+        transfer(w->pending, r->digest, sizeof(w->pending));
+        w->checking = 1;
         return 0;
-    w->sequence = r->sequence;
-    transfer(w->saved, r->digest, sizeof(w->saved));
-    w->dirty = w->fallback = w->recovered = 0;
+    }
+    adopt(w, draft, r);
     return 1;
 }
 
-static void issue(struct workspace *w, const struct note *draft) {
-    struct keep *k = &w->request;
-    if (!confirm_copy(k, draft)) return;
+static void publish(struct workspace *w) {
+    /* Consume the live continuation before entering the adapter. A reboot
+     * can restore the confirmed text but can never resume this call. */
     w->result = ISSUE_FAILED;
-    offer(k, k->destination, 0);
-    if (!accept(k, propose(k)) || !save(w, draft)) return;
-    /* The previous save committed a possible attempt before publication.
-     * Never send subsequent edits to this slot, even if its reply is lost. */
     copy.sector = REVISION;
+    copy.sequence = 1;
     copy.length = copy.cursor = 0;
     for (unsigned i = 0; i < MAX_TEXT; ++i)
         copy.draft[i] = 0;
@@ -179,9 +204,28 @@ static void issue(struct workspace *w, const struct note *draft) {
     verify(w);
 }
 
+static void issue(struct workspace *w, const struct note *draft) {
+    struct keep *k = &w->request;
+    if (w->result == WITHHELD && k->state == SENT) {
+        const struct record *r = read_log() ? current(w) : 0;
+        if (!r) return;
+        transfer(&copy, r, sizeof(copy));
+    } else {
+        if (w->result != EMPTY || !confirm_copy(k, draft)) return;
+        w->result = ISSUE_FAILED;
+        offer(k, k->destination, 0);
+        if (!accept(k, propose(k)) || !save(w, draft)) return;
+    }
+    publish(w);
+}
+
 void media_key(struct workspace *w, const struct note *draft, unsigned scan) {
+    if (w->checking) {
+        if (scan == 15) recheck(w, draft);
+        return;
+    }
     if (scan == 12 && w->result == EMPTY) select_store(&w->request);
-    if (scan == 13 && w->result == EMPTY) issue(w, draft);
+    if (scan == 13) issue(w, draft);
     if (scan == 14 && w->sequence && w->dirty) w->save_failed = !save(w, draft);
     if (scan == 15 && w->sequence && w->request.state == UNCERTAIN) verify(w);
 }

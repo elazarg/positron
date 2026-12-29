@@ -24,7 +24,9 @@ static const char *revision(void) {
     case EMPTY:
         return book.request.state == SELECTED ? "Trial USB selected" : "RAM only";
     case ISSUE_FAILED:
-        return "Checkpoint failed    /    Revision withheld";
+        return book.checking ? "Revision withheld" : "Checkpoint failed    /    Revision withheld";
+    case WITHHELD:
+        return "Revision withheld    /    F3  Keep confirmed text";
     case UNREADABLE:
         return transport_ready() ? "Revision unreadable    /    F5  Check again"
                                  : "USB stopped    /    Restart to check revision";
@@ -54,6 +56,9 @@ static const char *checkpoint(void) {
         return book.request.state == SELECTED
                    ? "F3  Keep revision and checkpoint draft    /    F2  Cancel"
                    : "F2  Select trial USB";
+    if (book.checking)
+        return transport_ready() ? "Checkpoint unverified    /    F5  Check again"
+                                 : "USB stopped    /    Current edits in RAM";
     if (!book.sequence) return "Local editing available";
     if (book.save_failed) return "Checkpoint unverified    /    Current edits in RAM";
     if (book.dirty) return "Changes in RAM    /    F4  Checkpoint draft and cursor";

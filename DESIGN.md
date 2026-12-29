@@ -2525,6 +2525,16 @@ checkpoint can recover work even when the publication is missing.
 It gives no permission to repeat the publication. The local worker's
 cached count and outstanding decisions disappear on restart.
 
+The running editor knows more than its successor. When the checkpoint
+write and synchronization complete but readback fails, it remembers
+the intended record's digest. [A new read of both slots](bench/results/KEEP-MEDIA.md#when-the-editor-loses-a-checkpoint-read)
+can establish which generation it wrote. This advances the editor's
+knowledge of the store while leaving its current draft and cursor
+alone. Only the still-running owner knows if the first checkpoint
+interrupted the operation before publication. In that case a separate
+confirmation can finish the request once. A failed synchronization
+never qualifies for this recovery.
+
 A storage model needs to distinguish volatile and retained bytes.
 Both can produce the same immediate read. In the [power cut experiment](bench/results/KEEP-MEDIA.md)
 firmware reported success on the flush, yet a new guest recovered
