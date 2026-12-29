@@ -16,6 +16,8 @@ input-observer.key
 # Session artifacts. Transcripts that back a measurement live in bench/results/
 # and ARE committed; scratch runs are not.
 /run/
+# Local conversation attachments can include private photos.
+/.codex-attachments/
 # Review notes and their probes. A review is a working note, not a project
 # document: nothing tracked links to it.
 /tmp/
