@@ -12,6 +12,16 @@ static struct record a, b, revision;
 static unsigned limit, torn, fail_read, fail_after, fail_flush, writes, reads;
 static struct workspace w;
 static struct note draft;
+static unsigned edit_on_call;
+
+/* Model a turn of the real editor before a command returns. */
+static void edit_during_io(void) {
+    if (edit_on_call && !--edit_on_call) {
+        draft.text[draft.size++] = 'x';
+        draft.cursor = 1;
+        w.dirty = 1;
+    }
+}
 
 static struct record *region(unsigned sector) {
     assert(sector == FIRST || sector == SECOND || sector == REVISION);
@@ -20,6 +30,7 @@ static struct record *region(unsigned sector) {
 
 int read_slot(unsigned sector, void *data) {
     ++reads;
+    edit_during_io();
     if (sector == fail_read) return 0;
     memcpy(data, region(sector), sizeof(a));
     return 1;
@@ -27,6 +38,7 @@ int read_slot(unsigned sector, void *data) {
 
 int write_slot(unsigned sector, const void *data) {
     ++writes;
+    edit_during_io();
     unsigned count = torn == sector ? limit : SECTORS;
     memcpy(region(sector), data, count * SECTOR);
     if (sector == fail_after) fail_read = sector;
@@ -243,6 +255,38 @@ static void extremes(void) {
     no_replay();
 }
 
+static void editing(void) {
+    /* First F3 has three preflight reads, a journal write and readback,
+     * then a separate read, write and verification for the revision. */
+    for (unsigned i = 1; i <= 8; ++i) {
+        fresh();
+        edit_on_call = i;
+        confirm();
+        assert(!edit_on_call && w.sequence == 1 && w.result == MATCH && w.dirty);
+        assert(!can_finish(&w) && draft.cursor == 1 && same_revision(&draft, "sunx", 4));
+        assert(valid(&a, FIRST) && a.cursor == 3 && a.length == 3 && !memcmp(a.draft, "sun", 3));
+        assert(valid(&revision, REVISION) && revision.size == 3 && !memcmp(revision.snapshot, "sun", 3));
+        boot(12);
+        assert(w.result == MATCH && draft.cursor == 3 && same_revision(&draft, "sun", 3));
+    }
+    for (unsigned i = 1; i <= 4; ++i) {
+        fresh();
+        confirm();
+        type("sunrise");
+        draft.cursor = 3;
+        edit_on_call = i;
+        key(14);
+        assert(!edit_on_call && w.sequence == 2 && w.dirty && !w.save_failed);
+        assert(draft.cursor == 1 && same_revision(&draft, "sunrisex", 8));
+        assert(valid(&b, SECOND) && b.cursor == 3 && b.length == 7 && !memcmp(b.draft, "sunrise", 7));
+        key(14);
+        assert(can_finish(&w) && w.sequence == 3 && !w.dirty);
+        boot(12);
+        assert(w.result == MATCH && draft.cursor == 1 && same_revision(&draft, "sunrisex", 8));
+        assert(same_revision(&w.request.snapshot, "sun", 3));
+    }
+}
+
 static void rechecks(void) {
     fresh();
     fail_after = FIRST;
@@ -449,6 +493,7 @@ int main(void) {
     damage();
     stale();
     extremes();
+    editing();
     rechecks();
     finish_controls();
 }

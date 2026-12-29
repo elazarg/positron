@@ -272,10 +272,13 @@ using its host's network or filesystem proves only the hosted case.
    new boot checked the revision after interrupted writes and reads.
    A local restart recovered the cursor. A later keyboard shutdown
    preserved another edit. [Removing the virtual store](../../bench/results/KEEP-MEDIA.md#losing-the-store-while-input-stays-connected)
-   during access left the wired keyboard and mouse usable, with a
-   pause before the queued keystroke appeared. Check longer input,
-   repeat with an explicitly selected physical test device and check actual
-   persistence after power loss. The [existing updater](../../bench/BOOT-CYCLE.md)
+   during access left the wired keyboard and mouse usable. A longer
+   [typing trial](../../bench/results/KEEP-MEDIA.md#typing-through-a-slow-save)
+   exposed lost keys during successful saves. Servicing input between
+   USB commands kept the 32 test characters separate from the saved
+   draft. Check longer stalls and different typing rates. A physical
+   persistence test needs an explicitly selected test device and an
+   independent check after power loss. The [existing updater](../../bench/BOOT-CYCLE.md)
    provides no document store.
 4. **Run inference locally.** With both radios off, load a measured
    CPU model as a replaceable service. Keep the weights and working

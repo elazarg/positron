@@ -63,7 +63,10 @@ static int bulk(u8 endpoint, void *buffer, u32 length) {
     u64 n = length;
     if (!live || !u) return 0;
     u64 (*transfer)(struct usb *, u8, void *, u64 *, u64, u32 *) = u->bulk;
-    if (transfer(u, endpoint, buffer, &n, 1500, &status) || n != length || status || claimed != u)
+    /* A bulk stage blocks the shared USB keyboard. Bound that pause more
+     * tightly during editing. Discovery and the final check run separately. */
+    u64 timeout = input_turn ? 900 : 1500;
+    if (transfer(u, endpoint, buffer, &n, timeout, &status) || n != length || status || claimed != u)
         live = 0;
     return live;
 }
@@ -77,6 +80,7 @@ static void put(u8 *p, u32 n) {
  * An intact CHECK CONDITION may be followed by a new read. */
 static int command(u8 op, u32 sector, void *buffer, u32 length) {
     if (!live || serial == ~0U) return 0;
+    if (input_turn) input_turn(1);
     u8 wrapper[31] = {0};
     put(wrapper, 0x43425355);
     put(wrapper + 4, ++serial);
@@ -93,6 +97,7 @@ static int command(u8 op, u32 sector, void *buffer, u32 length) {
         little(wrapper + 4) != serial || wrapper[12] > 1 ||
         little(wrapper + 8) > (wrapper[12] ? length : 0))
         live = 0;
+    if (input_turn) input_turn(0);
     return live && !wrapper[12];
 }
 

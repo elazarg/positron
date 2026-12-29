@@ -7,7 +7,6 @@ from secrets import token_bytes
 from tools import build_x86, kloc, portable, x86_media
 
 VERSION = "USB VM"
-GRAPHICS = "gate/x86/portable/graphics.c"
 VOLUME = 1 << 20
 
 
@@ -23,7 +22,7 @@ def sources(identity, direct=True, mouse=b""):
         "gate/x86/portable/bus.c",
         "gate/x86/portable/checksum.c",
         "gate/x86/portable/media.c",
-        GRAPHICS,
+        "bench/keep_media/view.h",
         "worlds/portable/desktop.c",
         "worlds/portable/desktop.h",
         "worlds/portable/keep.c",
@@ -64,7 +63,6 @@ def build(*, direct=True):
         files,
         version=VERSION + (" / DIRECT" if direct else " / UEFI"),
         entry="media_main",
-        included=(GRAPHICS,),
     )
     metadata = {
         "compiler": subprocess.check_output(

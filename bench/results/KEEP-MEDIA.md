@@ -192,6 +192,66 @@ the one from the portable build byte for byte. The [CI check](../../tools/ci_ima
 compares both driver digests to the portable build and enforces the
 2,000-line limit per image.
 
+## Typing through a slow save
+
+**One queued key hid a failure.** When the earlier editor finished a
+slow but successful save it had lost much of the text typed during
+the wait. In [eight cases per accelerator](../keep_media/README.md#type-through-a-slow-save)
+the previous build retained 405 of 512 characters. The new one retained
+all 512 in order. A separate check of every byte on the disk found only
+the draft and cursor from the initiating key, or the previous checkpoint
+when the save stopped before writing.
+
+The [driver](../keep_media/typing_trial.py) sent `abcdefghijklmnopqrstuvwxyz012345`
+through the USB keyboard, targeting one key every 125 ms. It sampled the
+screen after key 16, added a separate `-` after the wait, decoded the text
+and checked it against **F6**. Each row gives the number of those 32
+characters in the final draft. Counts exclude the starting text and
+marker. The first-to-last dispatch interval ranged from 3.877 to 4.265 s.
+No guest reported its own keystrokes to the harness.
+
+| Delay during save | Earlier KVM / TCG | Revised KVM / TCG | Reopened in the revised guest |
+| --- | ---: | ---: | --- |
+| No delay, type after **F4** completes | 32 / 32 | 32 / 32 | `sunrise` |
+| **F3** on `sun`, eight reads at 550 ms each | 13 / 12 | 32 / 32 | `sun` |
+| **F4** on `sunrise`, eight reads at 550 ms each | [13](keep-media/88aa6ec3/before-later.png) / 13 | [32](keep-media/88aa6ec3/after-later.png) / 32 | `sunrise` |
+| **F4**, both writes and three flushes at 550 ms each | 21 / 21 | 32 / 32 | `sunrise` |
+| One 800 ms read | 32 / 32 | 32 / 32 | `sunrise` |
+| One 1.1 s read before writing | 31 / 31 | 32 / 32 | `sun` |
+| Final flush applied, answer delayed 1.1 s | 31 / 31 | 32 / 32 | `sunrise` |
+| Remove the store during an 800 ms read | 30 / 30 | 32 / 32 | `sun` |
+
+[<img src="keep-media/88aa6ec3/after-halfway.png" width="640" alt="F4 still waiting for storage with sun confirmed and 15 new letters visible after sunrise">](keep-media/88aa6ec3/after-halfway.png)
+
+In the three long saves the old editor showed zero new letters at
+the halfway sample. The new one showed 12–15 while still waiting.
+It freezes the draft and cursor before any transfer. After each
+complete USB command it accepts up to 32 local keys. If a command
+took at least 50 ms it gives the firmware up to 150 ms to deliver
+reports. A timer failure leaves just the nonblocking reads. Another
+storage or power request cannot run inside that turn.
+
+**The tradeoff is a shorter timeout.** The direct driver requests
+900 ms per bulk stage during editing, down from 1,500 ms. Discovery
+and the final power checks still use 1,500 ms. A whole save can
+take much longer than a single stage. Both 1.1 s delays
+stopped access and left the [checkpoint unverified](keep-media/88aa6ec3/after-late-sync.png).
+The earlier build completed both saves. With the revised build a
+fresh boot found checkpoint 1 after the slow read and checkpoint 2
+after the late flush. The confirmed revision remained `sun` in every
+case. No recovery boot wrote to the disk.
+
+The [KVM](keep-media/88aa6ec3/before-kvm.json) and
+[TCG](keep-media/88aa6ec3/before-tcg.json) controls used `88aa6ec3`.
+The revised [KVM](keep-media/88aa6ec3/after-kvm.json) and
+[TCG](keep-media/88aa6ec3/after-tcg.json) runs used the changes on that
+checkout, including a [scratchpad display](../keep_media/view.h) for
+the fixed 1280 × 800 fixture. The direct image measured 1,803 lines
+and 36,352 bytes. The firmware comparison remains synchronous throughout
+each operation. These 64 boots used one scripted sequence and one timing
+profile. Exact losses varied in development runs. The results cannot
+identify which layer dropped reports or guarantee lossless physical input.
+
 ## Reading the records
 
 The original power cuts ran with the study sources still uncommitted on `3d2c7904`,

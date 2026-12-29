@@ -8,15 +8,16 @@ verified the original `sun` after a minute offline while the owner saw
 `sunrise` on the Predator. Only the first three bytes survived exit.
 In a [separate VM](bench/results/KEEP-MEDIA.md) the later draft and
 cursor survived a simulated power cut and a keyboard restart.
-USB input survived removal of the virtual store, with a visible pause.
-Next, measure how much input the editor can retain during a slow save.
+The guest kept typing through slow saves and storage removal. An
+unanswered flush can still leave a newer draft on disk than the
+running editor can verify.
 The [public kit](worlds/portable/README.md) still keeps
 notes in RAM. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
 discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [Restart from the keyboard](bench/keep_media/README.md#restart-from-the-keyboard). Compare a slow, healthy write with [device loss](bench/results/KEEP-MEDIA.md#losing-the-store-while-input-stays-connected) under continuous typing. Keep the Windows disk and boot slots out of the experiment. |
+| Local work | [Restart from the keyboard](bench/keep_media/README.md#restart-from-the-keyboard). The next problem is keeping the live draft while checking storage again after a timeout. A replacement device must receive no writes. Keep the Windows disk and boot slots out of the experiment. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -80,8 +81,14 @@ discards the draft.
    [guest](bench/results/KEEP-MEDIA.md#losing-the-store-while-input-stays-connected)
    used a keyboard, mouse and two USB sticks on the same controller.
    In six cases, losing the data stick left the keyboard and mouse
-   working. An edit took 1.50–1.54 seconds to appear. Longer input,
-   a permanently blocked call and physical removal remain open.
+   working. An edit took 1.50–1.54 seconds to appear on that build.
+8. **Editing during a save · passed at the tested rate.** In the
+   [32-key comparison](bench/results/KEEP-MEDIA.md#typing-through-a-slow-save)
+   the earlier build dropped keys even during successful saves. The
+   revised editor kept every test character in order and saved only
+   the text and cursor at **F3** or **F4**. The shorter timeout also
+   stopped a slow but responsive store. A permanently blocked call,
+   other rates and physical removal remain open.
 
 ### Physical input
 

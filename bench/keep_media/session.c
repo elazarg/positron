@@ -3,15 +3,16 @@
 #include "journal.h"
 #include "driver.h"
 #include "worker/worker.h"
-#include "graphics.c"
+#include "view.h"
 #include "finish.h"
 
 void bind_fixture(void *, struct services *);
 static struct desktop desk = {.view = NOTE};
 static struct workspace book;
-static struct display output;
 static struct request mouse = {.operation = MOUSE};
 static struct cursor pointer;
+static struct system *host;
+static void *deadline;
 static int shown;
 static const char *worker;
 static const struct guid graphics_id = {
@@ -61,9 +62,11 @@ static const char *checkpoint(void) {
         return book.request.state == SELECTED
                    ? "F3  Keep revision and checkpoint draft    /    F2  Cancel"
                    : "F2  Select trial USB";
-    if (book.checking)
-        return transport_ready() ? "Checkpoint unverified    /    F5  Check again"
-                                 : "USB stopped    /    Current edits in RAM";
+    if ((book.sequence || book.checking) && !transport_ready())
+        return book.checking || book.save_failed
+                   ? "Checkpoint unverified    /    Keep this session open"
+                   : "Keep this session open to continue editing";
+    if (book.checking) return "Checkpoint unverified    /    F5  Check again";
     if (!book.sequence) return "Local editing available";
     if (book.save_failed) return "Checkpoint unverified    /    Current edits in RAM";
     if (book.dirty) return "Changes in RAM    /    F4  Checkpoint draft and cursor";
@@ -96,13 +99,11 @@ static void stamp(unsigned x, unsigned y, const char *name, u64 id) {
 }
 
 static void paint(int fresh, int waiting) {
-    struct layout l = geometry(&output);
-    header(&desk, l);
-    notebook(&desk, l);
-    rect(l.w - 180, 12, 180, 16, BG);
-    stamp(l.w - 146, 16, "BOOT", book.boot);
-    rect(l.w - 104, 47, 88, 24, BG);
-    if (book.origin) stamp(l.w - 146, 57, "FROM", book.origin);
+    notebook(&desk.draft);
+    label(360, 16, SOFT, "CHECKPOINT");
+    decimal(&sheet, 426, 16, book.sequence);
+    stamp(W - 146, 16, "BOOT", book.boot);
+    if (book.origin) stamp(W - 146, 57, "FROM", book.origin);
     if (book.request.snapshot.size) {
         const struct note *n = &book.request.snapshot;
         char excerpt[29];
@@ -116,33 +117,32 @@ static void paint(int fresh, int waiting) {
         label(164, 57, SOFT, "CONFIRMED");
         label(232, 57, WHITE, excerpt);
     }
-    rect(0, l.h - 54, l.w, 54, BG);
-    label(16, l.h - 47, CYAN, revision());
+    label(16, H - 47, CYAN,
+          waiting && book.result == ISSUE_FAILED ? "Confirmed text pending" : revision());
     const char *prompt = waiting ? "Waiting for USB storage" : end_status();
-    label(16, l.h - 32, WHITE, prompt ? prompt : checkpoint());
-    label(16, l.h - 17, WHITE, worker);
+    label(16, H - 32, WHITE, prompt ? prompt : checkpoint());
+    if (waiting && direct_usb) label(W - 130, H - 32, CYAN, "Edit and count only");
+    label(16, H - 17, WHITE, worker);
     if (!waiting && !in_menu(ending) && power_available())
-        label(l.w - 112, l.h - 17, CYAN, "F10  End session");
+        label(W - 112, H - 17, CYAN, "F10  End session");
     if (!in_menu(ending) && pointer.shown) {
-        rect(16, l.h - 8, 90, 1, CYAN);
-        arrow(&pointer, l);
+        rect(16, H - 8, 90, 1, CYAN);
+        arrow(&pointer);
     }
-    shown = present(&output, fresh || !shown);
+    shown = present(fresh || !shown);
 }
 
-static void keypress(struct key k) {
-    pointer.pressed = 0;
+/* This entry point can run between storage commands. It must not dispatch
+ * another transfer, change the confirmed text or enter the power menu. */
+static void local_key(struct key k) {
     static const unsigned keys[] = {0, UP, DOWN, RIGHT, LEFT, HOME, END, 0, DEL};
     struct note *n = &desk.draft;
-    if (end_key(k, shown, &book, n)) return;
     unsigned size = n->size, cursor = n->cursor;
-    if (k.scan && k.scan < sizeof(keys) / sizeof(keys[0]))
-        action(&desk, keys[k.scan]);
-    else if (k.scan) {
-        /* A failed presentation needs a complete repaint before another
-         * selection, confirmation or checkpoint key can take effect. */
-        if (shown && k.scan >= 13 && k.scan <= 15 && transport_ready()) paint(0, 1);
-        if (shown) media_key(&book, n, k.scan);
+    if (k.scan) {
+        if (k.scan < sizeof(keys) / sizeof(keys[0]))
+            action(&desk, keys[k.scan]);
+        else if (k.scan != 16)
+            return;
     } else if (k.code == '\r')
         action(&desk, '\n');
     else if (k.code == '\t' || k.code == '\b' || (k.code >= ' ' && k.code <= '~'))
@@ -162,14 +162,51 @@ static int motion(void) {
         c->down = c->shown = c->pressed = 0;
         return 1;
     }
-    c->x = clamp(c->x + r.x, output.w - 7);
-    c->y = clamp(c->y + r.y, output.h - 13);
+    c->x = clamp(c->x + r.x, W - 7);
+    c->y = clamp(c->y + r.y, H - 13);
     c->shown = 1;
-    int count = shown && inside(c->x, c->y, 16, output.h - 22, 90, 16);
+    int count = shown && c->x >= 16 && c->x < 106 && c->y >= H - 22 && c->y < H - 6;
     if (r.left && !c->down) c->pressed = count;
     if (!r.left && c->down && c->pressed && count) worker = worker_step(&desk.draft, 16, 0);
     c->down = r.left;
     return 1;
+}
+
+/* Drain ready keys only between complete commands. After a command takes
+ * 50 ms, give the firmware up to 150 ms to deliver queued reports. The
+ * timer comes first in WaitForEvent. Even a stuck key has a finite turn. */
+static void serve_input(int before) {
+    struct services *bs = host->bs;
+    u64 (*check)(void *) = bs->check;
+    if (before) {
+        if (deadline && bs->set_timer(deadline, 2, 500000)) deadline = 0;
+        return;
+    }
+    int slow = deadline && !check(deadline) && !bs->set_timer(deadline, 2, 1500000);
+    void *events[] = {deadline, host->in->wait};
+    for (unsigned i = 0; i < 32; ++i) {
+        struct key k;
+        u64 which;
+        if (slow && (bs->wait(2, events, &which) || !which)) break;
+        if (host->in->read(host->in, &k)) break;
+        local_key(k);
+        paint(0, 1);
+    }
+}
+
+static void keypress(struct key k) {
+    pointer.pressed = 0;
+    if (end_key(k, shown, &book, &desk.draft)) return;
+    if (k.scan < 12 || k.scan > 15) {
+        local_key(k);
+        return;
+    }
+    /* A failed Blt requires a full repaint before another storage action. */
+    if (shown && k.scan != 12 && transport_ready()) paint(0, 1);
+    if (!shown) return;
+    input_turn = serve_input;
+    media_key(&book, &desk.draft, k.scan);
+    input_turn = 0;
 }
 
 u64 media_main(void *image, struct system *sys) {
@@ -179,10 +216,14 @@ u64 media_main(void *image, struct system *sys) {
         sys->bs->header.size < sizeof(*sys->bs))
         return UNSUPPORTED;
     struct services *bs = sys->bs;
-    if (!bs->wait || !bs->watchdog || bs->watchdog(0, 0x10000, 0, 0) ||
-        !display_mode(&output, interface(bs, 0, &graphics_id)))
+    output = interface(bs, 0, &graphics_id);
+    if (!bs->wait || !bs->watchdog || bs->watchdog(0, 0x10000, 0, 0) || !ready_screen())
         return UNSUPPORTED;
     runtime = sys->runtime;
+    host = sys;
+    if (direct_usb && bs->event && bs->check && bs->set_timer &&
+        bs->event(0x80000000, 0, 0, 0, &deadline))
+        deadline = 0;
     book.boot = boot_label();
     if (book.boot) bind_fixture(image, bs);
     open_store(&book, &desk.draft);

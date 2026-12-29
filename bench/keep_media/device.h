@@ -9,6 +9,7 @@ static const struct guid block_id = {
 static const struct guid path_id = {
     0x09576e91, 0x6d3f, 0x11d2, {0x8e, 0x39, 0, 0xa0, 0xc9, 0x69, 0x72, 0x3b}};
 static struct services *services;
+void (*input_turn)(int before);
 static void *selected;
 static u8 path[28];
 static const u8 magic[] = "USBNOTE1";

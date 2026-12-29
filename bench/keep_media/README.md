@@ -40,9 +40,20 @@ binding can no longer issue commands. The menu affects the VM only.
 
 The interactive window uses a USB keyboard and mouse. Move the mouse
 and click **F6  Count draft** to run the same local check as **F6**.
-A click cannot select the store, write, restart or power off. Wait
-for **Waiting for USB storage** to clear before relying on immediate
-feedback. The editor uses synchronous firmware transfers.
+A click cannot select the store, write, restart or power off.
+
+**Waiting for USB storage** means the direct driver can still accept
+edits and **F6** between commands. A single transfer can still pause
+the display. Wait for the message to clear before another storage or
+power key. The editor ignores those keys during the save. **F3** and
+**F4** take the draft and cursor as they stand when pressed. Press
+**F4** again to keep later edits. **CHECKPOINT** shows the last
+generation the editor could check. Zero means none.
+
+If the screen says **Storage stopped**, keep the window open for
+access to the current text. A timed-out request may have taken effect.
+The editor leaves the disk alone for the rest of this boot. The
+interactive demo erases its images on exit.
 
 ## Try two boots
 
@@ -100,6 +111,30 @@ medium. Inspect both if it fails. The [removal test](../results/KEEP-MEDIA.md#lo
 disables PS/2, injects a keystroke and mouse motion during a delayed
 checkpoint and requests removal of the data device. QEMU may flush
 the disk before releasing it. Use the power cuts to test cache loss.
+
+## Type through a slow save
+
+The [keyboard comparison](../results/KEEP-MEDIA.md#typing-through-a-slow-save)
+uses the same wired setup. Run the current test driver against both
+checkouts, from the repository root with Git history available.
+
+```sh
+out=$(mktemp -d)
+script=$PWD/bench/keep_media/typing_trial.py
+export CLANG=$(python3 -c 'from tools.build_x86 import compiler; print(compiler())')
+git worktree add --detach "$out/old" 88aa6ec3
+for accel in kvm tcg; do
+  (cd "$out/old" && PYTHONPATH=. python3 "$script" "$out/before-$accel" --control --accel "$accel")
+  python3 -m bench.keep_media.typing_trial "$out/after-$accel" --accel "$accel"
+done
+git worktree remove "$out/old"
+```
+
+Compare the decoded text at key 16, the final count, the timed
+keystrokes and the disk after each restart. The old build's missing
+or repeated characters vary with timing. The current test requires
+all 32 in order and a separate end marker. It also checks the
+entire disk against the text and cursor from the initiating key.
 
 ## Recover a failed checkpoint read
 
@@ -186,8 +221,9 @@ in RAM and can never resume a withheld publication.
 
 This study assumes one trusted writer and disposable media. A checksum
 cannot detect a coherent rollback of the whole volume. The guest relies
-on firmware USB services, graphics and keyboard input. It does not test
-physical flash retention, arbitrary unplug timing or sustained typing
-during a blocked synchronous call.
+on firmware USB services, graphics and keyboard input. Its [display](view.h)
+requires the fixture's 1280 × 800 mode. Physical flash retention,
+arbitrary unplug timing, other typing rates and a firmware call that
+never returns remain untested.
 The public portable release, the paired copy trial and the SanDisk
 maintenance slots are unchanged.

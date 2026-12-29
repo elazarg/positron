@@ -27,9 +27,16 @@ static u8 opcode;
 static struct usb io;
 static struct services bs;
 static u8 payload[SECTOR * SECTORS];
+static unsigned turns;
+
+static void turn(int before) {
+    assert(before == !(turns & 1));
+    ++turns;
+}
 
 static u64 transfer(struct usb *device, u8 pipe, void *data, u64 *n, u64 timeout, u32 *status) {
-    assert(device == &io && claimed == device && timeout > 0);
+    assert(device == &io && claimed == device && timeout == (input_turn ? 900 : 1500));
+    assert(!input_turn || (turns & 1));
     u8 *p = data;
     ++calls;
     *status = 0;
@@ -154,15 +161,20 @@ int main(void) {
     assert(!write_slot(SECOND, payload) && !writes && syncs == 1);
 
     reset(COMMAND_FAILED);
+    input_turn = turn;
     assert(!read_slot(SECOND, payload) && transport_ready());
+    assert(turns == 2);
     mode = OK;
     assert(read_slot(SECOND, payload));
+    assert(turns == 6);
     enum test corrupt[] = {SHORT, RESIDUE, OVERFLOW, TAG, PHASE};
     for (unsigned i = 0; i < sizeof(corrupt) / sizeof(*corrupt); ++i) {
         reset(corrupt[i]);
+        turns = 0;
         assert(!read_slot(SECOND, payload) && !transport_ready());
         unsigned stopped = calls;
         mode = OK;
         assert(!read_slot(SECOND, payload) && !write_slot(REVISION, payload) && stopped == calls);
+        assert(turns == 2);
     }
 }

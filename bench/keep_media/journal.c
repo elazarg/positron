@@ -176,11 +176,17 @@ static int save(struct workspace *w, const struct note *draft) {
     const struct keep *k = &w->request;
     if (!valid_text(k->snapshot.text, k->snapshot.size) || !k->snapshot.size ||
         !valid_text(draft->text, draft->size) || draft->cursor > draft->size ||
-        w->sequence == ~0U || !read_log())
+        w->sequence == ~0U)
         return 0;
+    /* A slow read may yield to the live editor. Capture the entire proposal
+     * before the first transfer and compare with the live draft at adoption. */
+    transfer(r->draft, draft->text, MAX_TEXT);
+    r->length = draft->size;
+    r->cursor = draft->cursor;
+    if (!read_log()) return 0;
     if (w->sequence) {
         if (!current(w)) return 0;
-    } else if (!empty_log() || !read_slot(REVISION, &copy) || !blank(&copy, sizeof(copy)))
+    } else if (!empty_log() || !read_slot(REVISION, &second) || !blank(&second, sizeof(second)))
         return 0;
     transfer(r->owner, trial_id, 16);
     r->sequence = w->sequence + 1;
@@ -189,9 +195,6 @@ static int save(struct workspace *w, const struct note *draft) {
     r->revision = k->revision;
     transfer(r->snapshot, k->snapshot.text, MAX_TEXT);
     r->size = k->snapshot.size;
-    transfer(r->draft, draft->text, MAX_TEXT);
-    r->length = draft->size;
-    r->cursor = draft->cursor;
     for (unsigned i = 0; i < sizeof(r->padding); ++i)
         r->padding[i] = 0;
     sha256((const byte *)r, sizeof(*r) - sizeof(r->digest), r->digest);

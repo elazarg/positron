@@ -26,6 +26,7 @@ struct workspace {
 };
 extern const unsigned char trial_id[16];
 extern const unsigned direct_usb;
+extern void (*input_turn)(int before);
 int read_slot(unsigned sector, void *data);
 int write_slot(unsigned sector, const void *data);
 int transport_ready(void);

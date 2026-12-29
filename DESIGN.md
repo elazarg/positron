@@ -2562,6 +2562,20 @@ share a controller and the editor still makes synchronous calls.
 [Delayed input](bench/results/KEEP-MEDIA.md#losing-the-store-while-input-stays-connected)
 can therefore outlive an operation without being displayed promptly.
 
+The [keyboard comparison](bench/results/KEEP-MEDIA.md#typing-through-a-slow-save)
+showed that even a successful save can lose input. The editor now
+freezes the proposed checkpoint before the first read. Only the
+live draft and local count can change between USB commands. This
+keeps the journal's scratch buffers and the power menu out of reach
+of a nested keypress. On readback the owner compares the live text
+and cursor with the frozen record. A difference still needs a save.
+
+The same timeout can leave two different histories on disk. A read
+can time out before any write. A final synchronization can complete
+and lose its reply. Both stop that USB binding. The owner keeps the
+draft available and leaves the checkpoint unverified. Only a later
+observation can distinguish the two histories.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

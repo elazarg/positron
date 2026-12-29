@@ -1,11 +1,13 @@
 """Recheck the USB checkpoint owner, transport and archived power cuts offline."""
 
 import json
+import platform
 import shutil
 import subprocess
 import tempfile
 import unittest
 from hashlib import sha256
+from itertools import pairwise
 from pathlib import Path
 
 from bench.keep_media import build, witness
@@ -49,6 +51,21 @@ class Native(unittest.TestCase):
     def test_wrong_owner_replaced_header_and_failed_commands(self):
         self.compile_test("keep_media_usb", ["gate/x86/portable/bus.c"])
 
+    @unittest.skipUnless(shutil.which("cc"), "C compiler")
+    @unittest.skipUnless(
+        platform.machine().lower() in ("x86_64", "amd64"), "x86-64 CPUID"
+    )
+    def test_edit_during_storage_and_repaint_before_next_save(self):
+        self.compile_test(
+            "keep_media_ui",
+            [
+                "worlds/portable/keep.c",
+                "worlds/portable/desktop.c",
+                "gate/x86/portable/bus.c",
+                "bench/keep_media/worker/worker.c",
+            ],
+        )
+
     def test_build_budget_and_live_kit_separation(self):
         for direct in (True, False):
             sources = build.sources(bytes(range(16)), direct)
@@ -70,6 +87,102 @@ class Native(unittest.TestCase):
 
 
 class Evidence(unittest.TestCase):
+    def test_typing_and_the_snapshot_at_confirmation(self):
+        folder = RESULTS / "88aa6ec3"
+        keys = "abcdefghijklmnopqrstuvwxyz012345"
+        cases = {
+            "fast": ([], 0, (32, 32)),
+            "first": (["read"] * 8, 0.55, (13, 12)),
+            "later": (["read"] * 8, 0.55, (13, 13)),
+            "write": (["flush", "write", "flush", "write", "flush"], 0.55, (21, 21)),
+            "within": (["read"], 0.8, (32, 32)),
+            "overdue": (["read"], 1.1, (31, 31)),
+            "late-sync": (["flush"], 1.1, (31, 31)),
+            "unplug": (["read"], 0.8, (30, 30)),
+        }
+        for accel in ("kvm", "tcg"):
+            for prefix in ("before", "after"):
+                trial = json.loads((folder / f"{prefix}-{accel}.json").read_bytes())
+                old = prefix == "before"
+                self.assertEqual((trial["accelerator"], trial["control"]), (accel, old))
+                self.assertEqual(
+                    (trial["keys"], trial["period_ms"], trial["i8042"]),
+                    (keys, 125, False),
+                )
+                self.assertEqual(len(trial["boots"]), len(cases) * 2)
+                self.assertLessEqual(trial["build"]["lines"], kloc.BUDGETS["stage1"])
+                header = b"USBNOTE1" + bytes.fromhex(trial["build"]["volume_id"])
+                for i, name in enumerate(cases):
+                    operations, delay, before = cases[name]
+                    start, cold = trial["boots"][i * 2 : i * 2 + 2]
+                    self.assertEqual(
+                        (start["case"], cold["case"]), (name, name + "-restart")
+                    )
+                    times = start["key_ms"]
+                    self.assertEqual(len(times), len(keys))
+                    self.assertTrue(all(a < b for a, b in pairwise(times)))
+                    draft = "sun" if name == "first" else "sunrise"
+                    self.assertTrue(start["draft"].startswith(draft))
+                    self.assertTrue(start["draft"].endswith("-"))
+                    typed = start["draft"][len(draft) : -1]
+                    self.assertEqual(typed, "".join(k for k in keys if k in typed))
+                    expected = before[0 if accel == "kvm" else 1] if old else len(keys)
+                    self.assertEqual(len(typed), expected)
+                    if name in ("first", "later", "write"):
+                        self.assertTrue(start["waiting"])
+                        if old:
+                            self.assertEqual(start["halfway"], draft)
+                        else:
+                            self.assertTrue(
+                                (draft + keys[:16]).startswith(start["halfway"])
+                            )
+                            self.assertGreater(len(start["halfway"]), len(draft))
+                    delayed = [op for op in start["io"] if len(op) == 4]
+                    self.assertEqual(
+                        [(op[0], op[-1]) for op in delayed],
+                        [
+                            (op, f"applied, answered {delay} s late")
+                            for op in operations
+                        ],
+                    )
+                    stopped = name == "unplug" or (
+                        not old and name in ("overdue", "late-sync")
+                    )
+                    self.assertEqual(start["removed"], name == "unplug")
+                    self.assertEqual(
+                        start["status"],
+                        "Storage stopped    /    Edits in RAM"
+                        if stopped
+                        else witness.EARLIER,
+                    )
+                    saved = (
+                        "sun"
+                        if name in ("first", "unplug")
+                        or (name == "overdue" and not old)
+                        else "sunrise"
+                    )
+                    self.assertEqual(
+                        (cold["recovered"], cold["cursor"], cold["confirmed"]),
+                        (saved, len(saved), "sun"),
+                    )
+                    writer = start["writer"]
+                    self.assertNotEqual(writer, cold["reader"])
+                    self.assertEqual(start["cache_lost"] + cold["cache_lost"], 0)
+                    self.assertEqual(
+                        (start["writes"], cold["writes"]),
+                        (4 if saved == "sun" else 6, 0),
+                    )
+                    disk = header.ljust(build.VOLUME, b"\0")
+                    disk = witness.put(
+                        disk, 64, witness.record(disk, 64, writer, "sun", 3)
+                    )
+                    disk = witness.put(disk, 128, witness.record(disk, 128, writer))
+                    if saved == "sunrise":
+                        data = witness.record(disk, 96, writer, saved, 7, generation=2)
+                        disk = witness.put(disk, 96, data)
+                    self.assertEqual(sha256(disk).hexdigest(), start["disk_sha256"])
+                    self.assertEqual(cold["disk_sha256"], start["disk_sha256"])
+
     def test_input_survives_storage_removal(self):
         for accel in ("kvm", "tcg"):
             trial = json.loads((RESULTS / "4ed5bec5" / f"{accel}.json").read_bytes())

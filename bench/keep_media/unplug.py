@@ -52,6 +52,12 @@ def remove_during(vm, disk, op, index, sector):
     start = time.monotonic()
     vm.press("f4")
     visible(vm, screen.EARLIER, "sun rise", cursor=4, checkpoint=WAITING)
+    # The editor can now repaint between commands. Its busy message can
+    # precede the particular read or write we want to interrupt.
+    while time.monotonic() - start < DELAY:
+        if disk.log[-1].get("result", "").endswith("late"):
+            break
+        time.sleep(0.005)
     entry = disk.log[-1]
     check(
         entry["event"] == op
