@@ -30,6 +30,7 @@ class WhileSaving(unittest.TestCase):
     def setUpClass(cls):
         folders = [ROOT / stage for stage in ("before", "after", "repeat")]
         folders.append(ROOT.parent / "85fa087a" / "typing")
+        folders.append(ROOT.parent / "00842219" / "typing")
         cls.studies = [
             json.loads((path / "trial.json").read_bytes()) for path in folders
         ]

@@ -16,6 +16,42 @@ input. It generates its own signing key, USB, EFI variables and internal
 drive. The portable release and the paired SanDisk have no such notebook.
 Leave the existing installation and its file inventory intact.
 
+## Try the window
+
+Use the [development build prerequisites](../BOOT-CYCLE.md#reproduce-without-a-laptop)
+on Linux and QEMU with the GTK display. Building the synthetic kit
+still uses the pinned Intel firmware inputs. The notebook VM has no
+radio. Use invented text. **Closing QEMU discards the whole trial.**
+
+```sh
+python3 -m bench.keep_file.active.demo
+```
+
+The [demo](active/demo.py) defaults to software emulation. For KVM on
+a host with RDRAND, add `--accel kvm`. To try recovery, add
+`--refuse-once`. After the build, use the QEMU window for every step.
+
+1. Press **N** within five seconds of the [boot menu](../results/keep-file/00842219/window/kvm/ordinary/menu.png).
+   Enter or the timeout continues to the usual startup.
+2. Type `sun`. Press **F2** to select the notebook, then **F3** to
+   confirm this revision. With `--refuse-once`, the first sync fails.
+   Press **F5** when [offered](../results/keep-file/00842219/window/kvm/refusal/retry.png).
+3. Wait for **USB sync checked**. Type `rise`, press the left arrow
+   four times and press **F4**. Wait for the check again.
+4. Press **F10**, then **R** in the [power menu](../results/keep-file/00842219/window/kvm/ordinary/restart.png).
+   Press **N** at the next boot. Look for [the recovered draft](../results/keep-file/00842219/window/kvm/ordinary/reopened.png)
+   `sunrise` with the cursor just after `sun`. The confirmed text is
+   still `sun`.
+5. **F6** counts the draft. To save a new edit, insert a space,
+   select with **F2** and press **F4**. A previous boot's selection
+   expires. After the sync, **F10 R** restarts again or **F10 P**
+   ends the demo. **Esc** cancels a power prompt.
+
+If the final storage check fails after releasing the volume, the
+editor stays open for typing and counting. A failed power request
+cannot retry the transfer or resume startup on an old volume handle.
+Only a failed interactive checkpoint can offer [F5](#retry-a-checkpoint-sync).
+
 ## Run the comparison
 
 Use the [development guest prerequisites](../dev_cycle/README.md#rehearse-without-the-laptops),
@@ -309,3 +345,23 @@ handing it back for the usual boot-file, FAT and sync checks.
 Without an offer, the session stays in RAM. The [comparison](../results/KEEP-FILE.md#retrying-a-sync)
 includes a lost cache and three mismatches. It cannot establish whether
 a real stick retained a write, or recover from a call that never returns.
+
+## Check the restart in one VM
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.keep_file.active.restart "$out/restart" --accel both
+python3 -m unittest tests.test_keep_file_local tests.test_keep_file_restart
+```
+
+The [test](active/restart.py) keeps the original QEMU process, OVMF
+variable store and both disks. It checks for a guest reset event,
+rereads the boot selection and compares the next editor's text,
+cursor and writer with an independent reading of the disk. The two
+successful resets use **R**. The last boot ends with **P**. Five more
+VMs per accelerator inject one fault each on the final check.
+
+The [results](../results/KEEP-FILE.md#two-restarts-in-one-vm) distinguish
+firmware startup reads from reads while editing. They also include
+the [earlier cuts](#save-without-ending-the-session) and
+[retry cases](#retry-a-checkpoint-sync) repeated with the new editor.

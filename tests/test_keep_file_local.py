@@ -75,7 +75,7 @@ class Local(unittest.TestCase):
     def check_adapters(self, flag):
         with tempfile.TemporaryDirectory() as d:
             binary = Path(d) / "test"
-            for component in "keep_file", "keep_file_power":
+            for component in "keep_file", "keep_file_power", "keep_file_prompt":
                 with self.subTest(component=component):
                     subprocess.run(
                         [

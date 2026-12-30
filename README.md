@@ -13,18 +13,17 @@ survived a minute offline. The Predator showed `sunrise` and verified
 the earlier revision. A second process on the ThinkPad found just
 `sun`.
 
-With **one virtual boot stick**, POSITRON can now [save while the
-editor stays open](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open).
-After a simulated power cut, a fresh boot recovered `sunrise` at cursor
-3. In the [typing comparison](bench/results/KEEP-FILE.md#typing-through-a-driver-change),
-all 32 later characters stayed in RAM in order. After a failed sync,
-[F5 checked the same checkpoint](bench/results/KEEP-FILE.md#retrying-a-sync)
-without rewriting it. **F4** then saved the newer edits. No radio or
-controller was present. The physical SanDisk has no local notebook.
+With **one virtual boot stick**, POSITRON can now save a draft,
+[restart from the keyboard](bench/results/KEEP-FILE.md#two-restarts-in-one-vm)
+and reopen the note at the same cursor. A [separate power cut](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open)
+also preserved `sunrise`. Neither test needed a radio or a second
+computer. The physical SanDisk has no local notebook.
 
-[<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)
+[<img src="bench/results/keep-file/00842219/window/kvm/ordinary/reopened.png" width="640" alt="The QEMU notebook on its next boot with the cursor between sun and rise and sun still confirmed">](bench/keep_file/README.md#try-the-window)
 
-*The signed editor in QEMU. The [two-laptop run](bench/keep_radio/README.md#on-the-paired-laptops) used a real keyboard and Bluetooth link.*
+*After a restart in QEMU, the draft is `sunrise`, the cursor is after
+`sun` and the earlier revision is still `sun`. The [two-laptop run](bench/keep_radio/README.md#on-the-paired-laptops)
+used a separate editor over Bluetooth.*
 
 ## Status
 
@@ -58,6 +57,12 @@ Press **Esc** to open the scratchpad. Type `sun`, press **F2** to select
 the folder and **F3** to confirm. When verified, add `rise`. Close the VM.
 The last command should print `sun`. For a local editor without a VM,
 see [native](worlds/native/README.md) or [browser](worlds/tab/README.md).
+
+To try the [one-stick experiment](bench/keep_file/README.md#try-the-window)
+on a Linux development host, run `python3 -m bench.keep_file.active.demo`.
+Press **N** at boot, type `sun` and press **F2**, **F3**. Add `rise` and
+press **F4**. After the sync, press **F10**, **R**, then **N** at the
+next boot. Closing the QEMU window discards the simulated drive.
 
 ### Run the Rust gate
 

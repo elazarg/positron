@@ -14,16 +14,6 @@ from harness.rig.qmp import QmpClient
 from harness.worlds.portable import firmware
 
 
-class MediaGuest(Guest):
-    def __init__(self, qmp, work, process):
-        super().__init__(qmp, work)
-        self.process = process
-
-    def wait_for_exit(self, timeout=None):
-        if self.process.wait(timeout=timeout):
-            raise RuntimeError("The disposable guest exited with an error")
-
-
 @contextmanager
 def fixture(initial):
     with tempfile.TemporaryDirectory() as directory:
@@ -96,7 +86,7 @@ def guest(
                 with QmpClient(path) as qmp:
                     if qmp.execute("query-kvm")["enabled"] != (accel == "kvm"):
                         raise ValueError("Unexpected accelerator")
-                    yield MediaGuest(qmp, work, proc)
+                    yield Guest(qmp, work, process=proc)
             finally:
                 if proc.poll() is None:
                     proc.kill()

@@ -5,13 +5,13 @@ extern int retry_sync;
 static unsigned generation;
 static int synced;
 
-static int end_storage(const struct workspace *w, const struct note *draft) {
+static int end_storage(const struct workspace *w, const struct note *draft, int restart) {
     struct reset_table *rt = editor_sys->runtime;
     synced = 0;
     if (!available(rt) || !check_store(w, draft)) return USB_REFUSED;
     request_off.detached = 1;
     if (!sync_file(editor_image) || !available(rt)) return USB_UNCERTAIN;
-    rt->reset(2, 0, 0, 0);
+    rt->reset(restart ? 0 : 2, 0, 0, 0);
     return RETURNED;
 }
 

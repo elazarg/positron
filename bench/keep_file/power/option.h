@@ -6,9 +6,9 @@ void retire_store(void);
 
 /* Power is a terminal handoff. A firmware disconnect, even one reporting
  * failure, can invalidate the selector's handles. Never resume it then. */
-static int end_storage(const struct workspace *w, const struct note *draft) {
+static int end_storage(const struct workspace *w, const struct note *draft, int restart) {
     struct services *bs = editor_sys->bs;
-    if (!bs->load || !bs->start || !bs->unload || !available(editor_sys->runtime) ||
+    if (restart || !bs->load || !bs->start || !bs->unload || !available(editor_sys->runtime) ||
         !check_store(w, draft))
         return USB_REFUSED;
     void *image = 0;

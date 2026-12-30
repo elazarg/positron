@@ -13,6 +13,8 @@ from bench.portable_boot.observe import Screen, wait
 
 from .probe import CASES, FAILURES, HELD, SYNC, Probe
 
+PROMPT = "Sync USB?    R  Restart    P  Power off    Esc  Cancel"
+
 
 def initial(note, label):
     note = put(note, screen.FIRST, record(note, screen.FIRST, label, "sun", 3))
@@ -109,7 +111,7 @@ def resume(app, vm, backend, case, raw, note, writer, row):
         wait(vm.capture, Screen.home, "ordinary portable map", 35)
         row.update(portable_map=True)
     else:
-        end.confirm(vm, disk, screen.RECOVERED, "sun rise", 4, SYNC)
+        end.confirm(vm, disk, screen.RECOVERED, "sun rise", 4, SYNC, prompt=PROMPT)
         vm.press("p")
         row.update(guest_event=end.event(vm, "SHUTDOWN"))
         check(vm.qmp.status()["status"] == "shutdown", "No shutdown")

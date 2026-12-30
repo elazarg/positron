@@ -17,7 +17,7 @@ from bench.keep_media.witness import check, put, record, visible
 from tools.boot_cycle import build as slots
 
 from . import build
-from .probe import RETRY, RETRYABLE, SYNC, Probe
+from .probe import RETRY, RETRYABLE, STOP, SYNC, Probe
 from .trial import initial, reopen
 
 REFUSE = ("lost", "file", "bank", "raw")
@@ -63,7 +63,7 @@ class Retry(Probe):
         ok = not stop and self.case != "error"
         prompt = SYNC if self.case == "clean" else screen.EDITED
         if not ok:
-            prompt = end.STOP if stop else RETRY
+            prompt = STOP if stop else RETRY
         self.arm()
         before = stats(vm)
         index = len(disk.log)
@@ -196,7 +196,7 @@ def exercise(app, raw, case):
                     end.unchanged(vm, disk, index)
             vm.save(app.out / f"{case}-retry.png")
             if case in REFUSE:
-                end.stopped(vm, disk, None, text, cursor)
+                end.stopped(vm, disk, None, text, cursor, stop=STOP)
             elif case not in ("clean", "during"):
                 slot, generation = (
                     (screen.SECOND, 2) if case == "initial" else (screen.FIRST, 3)

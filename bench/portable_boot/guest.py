@@ -28,11 +28,16 @@ BOARDS = {
 
 
 class Guest:
-    def __init__(self, qmp, work, internal=INTERNAL, *, stick=None):
+    def __init__(self, qmp, work, internal=INTERNAL, *, stick=None, process=None):
         self.qmp = qmp
         self.work = work
         self.internal = internal
         self.stick = work / "stick.img" if stick is None else stick
+        self.process = process
+
+    def wait_for_exit(self, timeout=None):
+        if not self.process or self.process.wait(timeout=timeout):
+            raise RuntimeError("The disposable guest did not exit cleanly")
 
     def capture(self):
         self.qmp.execute("screendump", filename="screen.ppm")
@@ -116,6 +121,8 @@ def guest(
     pointing=(),
     backend=None,
     no_shutdown=False,
+    allow_reset=False,
+    window=False,
 ):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -125,6 +132,11 @@ def guest(
             raise ValueError("Expected the same disposable boot disk")
         (work / "internal.img").write_bytes(internal)
         args = x86_boot._argv(accel, standalone=True)
+        if allow_reset:
+            args.remove("-no-reboot")
+        if window:
+            args[args.index("-display") + 1] = "gtk,zoom-to-fit=off,show-menubar=off"
+            args += ["-name", "POSITRON disposable notebook", "-monitor", "none"]
         if no_shutdown:
             args.append("-no-shutdown")
         if rom is None:
@@ -190,7 +202,7 @@ def guest(
                 QmpClient.wait_for_socket(path, time.monotonic() + 8)
                 with QmpClient(path) as qmp:
                     stick = None if backend is None else Path(backend.disk.path)
-                    yield Guest(qmp, work, internal, stick=stick)
+                    yield Guest(qmp, work, internal, stick=stick, process=proc)
             finally:
                 # The fault disk intentionally never replies to a held request.
                 # A clean QEMU exit could wait forever trying to drain it.

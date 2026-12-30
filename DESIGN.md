@@ -2696,6 +2696,15 @@ boot file and independent FAT walk must all agree before a new sync.
 An affirmative result refers to that new sync. Any later typing still
 requires a separate save. Terminal power requests cannot offer a retry.
 
+In the [single-device restart test](bench/results/KEEP-FILE.md#two-restarts-in-one-vm)
+the guest owns the decision to restart. **F10** only displays a choice.
+A separate **R** or **P** requires a visible prompt, an unchanged draft
+and cursor, a verified revision and a new storage check. Only then can
+the editor request a firmware reset or shutdown. If the firmware call
+returns, the editor stays in RAM. No boot variable or slot record is
+part of that request. The next boot reads the file anew and grants no
+write authority until the user selects it again.
+
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its
 canvas once from the firmware mode, centers it and scales whole pixels.

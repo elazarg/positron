@@ -14,6 +14,7 @@ from bench.keep_media.witness import check, visible
 from tools.boot_cycle import build as slots
 
 SYNC = "USB sync checked    /    F10  End session"
+STOP = "USB not confirmed    /    Session in RAM    /    No restart or power off"
 RETRY = "USB not confirmed    /    F5  Retry last sync    /    Then F4 for new edits"
 RETRYABLE = ("error", "late", "postread")
 HELD = ("before", "after")
@@ -130,7 +131,7 @@ class Probe:
                     end.STOPPED,
                     draft,
                     cursor=cursor,
-                    checkpoint=retry or end.STOP,
+                    checkpoint=retry or STOP,
                     timeout=40,
                 )
             else:
@@ -187,7 +188,7 @@ class Probe:
         check(writes, "No editor writes")
         if case in FAILURES:
             if edit:
-                end.stopped(vm, disk, None, draft, cursor, retry=retry)
+                end.stopped(vm, disk, None, draft, cursor, retry=retry, stop=STOP)
         else:
             check(vm.qmp.status()["running"], "Guest stopped after saving")
         row = {

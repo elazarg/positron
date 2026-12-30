@@ -57,7 +57,7 @@ def stats(vm):
 
 
 @contextmanager
-def machine(app, raw, backend):
+def machine(app, raw, backend, *, allow_reset=False):
     internal = x86_media.build(app.image)
     with guest(
         raw,
@@ -69,6 +69,7 @@ def machine(app, raw, backend):
         internal=internal,
         backend=backend,
         no_shutdown=True,
+        allow_reset=allow_reset,
     ) as vm:
         app.qemu = vm.qmp.greeting["QMP"]["version"]["qemu"]
         try:
@@ -100,7 +101,7 @@ def machine(app, raw, backend):
             raise
 
 
-def open_editor(app, vm, before, step):
+def open_editor(app, vm, before, step, *, written=0):
     wait(vm.capture, menu, "local boot prompt", 45)
     if step == "first":
         vm.save(app.out / "menu.png")
@@ -121,7 +122,10 @@ def open_editor(app, vm, before, step):
         vm.save(app.out / f"{step}.png")
     else:
         label = visible(vm, screen.AVAIL, cursor=0, timeout=35)
-    check(order(vm) == prior and stats(vm)[0] == 0, "Automatic write or changed boot")
+    check(
+        order(vm) == prior and stats(vm)[0] == written,
+        "Automatic write or changed boot",
+    )
     return label, prior
 
 

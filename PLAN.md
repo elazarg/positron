@@ -17,7 +17,7 @@ discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | The one-stick guest [retries a failed sync](bench/results/KEEP-FILE.md#retrying-a-sync) while preserving later edits. Try a keyboard restart in the same VM, with the same firmware variables. Keep boot records and the internal drive out of editor writes. |
+| Local work | [Two keyboard restarts](bench/results/KEEP-FILE.md#two-restarts-in-one-vm) kept the draft, cursor and USB boot choice. [Try the window](bench/keep_file/README.md#try-the-window). Before a physical save, establish how the real firmware releases and reacquires the boot volume. The enrolled stick lacks the test layout. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -150,6 +150,14 @@ discards the draft.
     RAM until a separate **F4**. A different notebook, an older checkpoint
     or a changed boot file stopped recovery. The same checks on a
     physical device remain open.
+
+18. **Restart from the notebook · passed in KVM and TCG.**
+    The [same VM](bench/results/KEEP-FILE.md#two-restarts-in-one-vm)
+    reopened `sunrise` and then `sun rise` across two guest resets.
+    The editor required a fresh selection to save. Five faults on
+    the final check stopped the requested reset on each accelerator.
+    The [window demo](bench/keep_file/README.md#try-the-window) handles
+    save, sync retry, restart and shutdown from the guest keyboard.
 
 ### Physical input
 

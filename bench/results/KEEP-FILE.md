@@ -387,3 +387,60 @@ attempt. Measurements used the notebook sources at `85fa087a` with
 the retry changes here. No real device was attached. A successful
 retry cannot identify which sync made the bytes durable or establish
 power-loss behavior on the physical SanDisk.
+
+## Two restarts in one VM
+
+The resident guest recovered a refused sync, restarted twice from the
+keyboard and powered off. KVM and TCG each ran the full sequence in a
+single QEMU process with the same virtual USB, internal drive and OVMF
+variables. A separate series exercised the graphical window.
+
+[Try the window](../keep_file/README.md#try-the-window) ·
+[Reproduce the checks](../keep_file/README.md#check-the-restart-in-one-vm) ·
+[Power events and storage traces](keep-file/00842219/trial.json)
+
+| Boot | Action | Draft at end | Total guest USB writes |
+| --- | --- | --- | ---: |
+| 1 | Confirm `sun`. Save `sunrise`, retry the refused sync with **F5** and choose **F10 R**. | `sunrise` · cursor 3 | 29,184 B |
+| 2 | Press **N**. Insert a space. Check that **F4** waits for **F2**. Select, save and restart. | `sun rise` · cursor 4 | 38,912 B |
+| 3 | Press **N**. [Read the new draft](keep-file/00842219/boot-3.png), count it and choose **F10 P**. | `sun rise` · cursor 4 | 38,912 B |
+
+The screen showed a different boot label each time. **FROM** identified
+the writer of the recovered checkpoint. The revision stayed `sun`.
+QEMU reported two `guest-reset` events and a `guest-shutdown`. Each
+power action included a fresh sync and a direct and firmware readback
+before the guest requested it. Dropping the cache after each event
+lost zero bytes. A reset cannot by itself demonstrate what survives a
+power cut. The [cut comparison](keep-file/00842219/cuts/trial.json) and
+[F5 cases](keep-file/00842219/retry/trial.json) used fresh VMs.
+All 16 runs of the [typing test](keep-file/00842219/typing/trial.json)
+kept all 32 characters in order and counted the live draft correctly.
+
+The boot order stayed `2, 3, 0, 1, 4`, with USB at 2 and no BootNext.
+The 8 MiB update file was unchanged. The internal drive recorded 55,808
+bytes read per startup, 167,424 in total. There were no internal reads
+during editing and no internal write or discard attempts.
+
+**When restart must stop.** A missing or dirty checkpoint blocked
+restart. Cancelling the prompt issued no device request. In ten further
+runs, the final check met a [refused sync](keep-file/00842219/error-stopped.png),
+a reply delayed by three seconds, a failed read after the sync or a
+changed byte on either file's final read. The guest stayed in RAM with
+editing and counting available. No reset, power off or retry followed.
+
+**Graphical check.** The 1280 × 720 [window](keep-file/00842219/window/kvm/ordinary/menu.png)
+received keyboard events through XTest on a private Xvfb display.
+Each session saved, [restarted](keep-file/00842219/window/kvm/ordinary/restart.png),
+[reopened](keep-file/00842219/window/kvm/ordinary/reopened.png) and powered
+off. The ordinary [KVM](keep-file/00842219/window/kvm/ordinary/trial.json)
+and [TCG](keep-file/00842219/window/tcg/ordinary/trial.json) runs each
+wrote 29,184 bytes. With [one refusal](keep-file/00842219/window/kvm/refusal/retry.png),
+[KVM](keep-file/00842219/window/kvm/refusal/trial.json) and
+[TCG](keep-file/00842219/window/tcg/refusal/trial.json) wrote the same
+amount. The window records include QEMU's own flushes as it exits.
+Closing the window removes the temporary files.
+
+The comparison used QEMU 10.2.1, OVMF and `00842219` with the restart
+changes here. The resident boot file measured 95,744 bytes and 1,922
+lines. Its editor measured 36,352 bytes and 1,991 lines. No physical
+keyboard, stick or Predator firmware was used.

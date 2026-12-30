@@ -30,21 +30,21 @@ def refusal(vm, disk):
     unchanged(vm, disk, index)
 
 
-def confirm(vm, disk, state, text, cursor, checkpoint, folder=None):
+def confirm(vm, disk, state, text, cursor, checkpoint, folder=None, *, prompt=PROMPT):
     index = len(disk.log)
     vm.press("f10")
-    visible(vm, state, text, checkpoint=PROMPT, cursor=cursor)
+    visible(vm, state, text, checkpoint=prompt, cursor=cursor)
     if folder:
         vm.save(folder / "menu.png")
     vm.press("esc")
     visible(vm, state, text, checkpoint=checkpoint, cursor=cursor)
     vm.press("f10")
-    visible(vm, state, text, checkpoint=PROMPT, cursor=cursor)
+    visible(vm, state, text, checkpoint=prompt, cursor=cursor)
     unchanged(vm, disk, index)
 
 
-def stopped(vm, disk, folder, draft, cursor, *, retry=None):
-    visible(vm, STOPPED, draft, cursor=cursor, checkpoint=retry or STOP, timeout=25)
+def stopped(vm, disk, folder, draft, cursor, *, retry=None, stop=STOP):
+    visible(vm, STOPPED, draft, cursor=cursor, checkpoint=retry or stop, timeout=25)
     index = len(disk.log)
     check_key = () if retry else ("f5",)
     vm.press("end", "x", "esc", "d", "f2", "f3", "f4", *check_key, "f10", "f6")
@@ -54,7 +54,7 @@ def stopped(vm, disk, folder, draft, cursor, *, retry=None):
         STOPPED,
         draft,
         cursor=len(draft),
-        checkpoint=retry or STOP,
+        checkpoint=retry or stop,
         report=screen.COUNT
         + f"    {len(draft)} characters / 1 line    Checked locally (extended)",
     )

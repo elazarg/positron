@@ -67,7 +67,8 @@ class Common:
             [(r["accelerator"], r["case"]) for r in controls],
             [(a, c) for a in ("kvm", "tcg") for c in cases],
         )
-        for vm in self.runs + [r["cold"] for r in self.runs] + controls:
+        cold = [r["cold"] for r in self.runs if "cold" in r]
+        for vm in self.runs + cold + controls:
             self.assertTrue(vm["internal_identical"])
             self.assertEqual(vm["internal_write_or_discard_attempts"], 0)
             if "selection" in vm:
