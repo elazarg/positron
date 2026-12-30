@@ -215,13 +215,26 @@ static void run(enum fault f) {
     job = (struct shutdown){.magic = OFF_MAGIC};
     sha256(disk + note_at, NOTE_SIZE, job.digest);
     if (f == WRONG_NOTE) job.digest[15] ^= 1;
+#ifdef LOCAL_NOTE
+    token = (struct ticket){.magic = LOCAL_MAGIC, .slot = ~0u, .boot = NO_BOOT};
+#else
     token = (struct ticket){.magic = TICKET_MAGIC, .kind = TRIAL_BOOT, .sequence = 3};
+#endif
     sha256(disk + update_at, 512, token.binding);
     memcpy(actual, path, sizeof(path));
     if (f == OTHER_PARTITION) actual[48] ^= 1;
     if (f == OTHER_USB) actual[22] ^= 1;
     assert(boot_partition(&token, actual, sizeof(actual)));
-    if (f == WRONG_TICKET) token.kind = KEEP_BOOT;
+    if (f == WRONG_TICKET) {
+#ifdef LOCAL_NOTE
+        token.magic = TICKET_MAGIC;
+        token.slot = 0;
+        token.kind = TRIAL_BOOT;
+        token.sequence = 3;
+#else
+        token.kind = KEEP_BOOT;
+#endif
+    }
     if (f == WRONG_PATH) {
         actual[17] ^= 1;
         token.path = path;

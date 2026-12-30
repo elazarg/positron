@@ -17,7 +17,7 @@ discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [Keyboard shutdown](bench/results/KEEP-FILE.md#power-off-from-the-editor) kept the draft and consumed trial on one virtual USB stick. Reopen the notebook from the keyboard on the next cold boot without another signed trial or a controller. Keep the Windows disk and boot records out of editor access. |
+| Local work | [The guest can reopen the notebook](bench/results/KEEP-FILE.md#five-boots-without-a-radio) with one stick and no controller. Find a way to synchronize a checkpoint while the editor stays open. Keep the Windows disk and boot records out of editor writes. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -121,6 +121,13 @@ discards the draft.
     reply. Conflicting bytes, a failed flush or a failed second read
     kept the session open. After a firmware handoff the only remaining
     operations on error are editing and counting in RAM.
+
+14. **Reopen from the keyboard · passed in KVM and TCG.** Five
+    [radio-free boots](bench/keep_file/README.md#open-the-notebook-without-a-controller)
+    carried the surviving USB bytes from one VM to the next. The
+    notebook recovered the prior or newer draft after two different
+    faults. No boot record changed. Separate controls exercised the
+    original signed selector, including a pending trial.
 
 ### Physical input
 

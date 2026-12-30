@@ -15,6 +15,7 @@ def study_lines():
     from bench.dev_cycle import startup
     from bench.input_radio import build as observer
     from bench.keep_file import build as notebook
+    from bench.keep_file.local import build as local
     from bench.keep_file.power import build as power
     from bench.keep_media import build as offline
     from bench.keep_radio import build as copy
@@ -35,7 +36,8 @@ def study_lines():
     if any(image["mouse"]["sha256"] != driver for image in (direct, firmware)):
         raise ValueError("Offline editor and portable kit use different mouse drivers")
     # Only the generated fingerprint changes with the paired dashboard.
-    _, entry = startup.entry({**files, portable.NATIVE: b""})
+    default, entry = startup.entry({**files, portable.NATIVE: b""})
+    _, chooser = local.bundle(bytes(range(16)), default, bytes(range(32)))
     return {
         "portable kit": kit["lines"],
         "development entry": entry["lines"],
@@ -53,6 +55,9 @@ def study_lines():
         "boot USB notebook": single["lines"],
         "boot USB power menu": terminal["lines"],
         "boot USB sync": terminal["owner"]["lines"],
+        "local USB chooser": chooser["lines"],
+        "local USB editor": chooser["editor"]["lines"],
+        "local USB sync": chooser["editor"]["owner"]["lines"],
     }
 
 

@@ -3,6 +3,9 @@
 #include "../keep_media/journal.h"
 #include "driver.h"
 
+#ifndef LEAVE_PROMPT
+#define LEAVE_PROMPT "Return to dashboard?    D  Leave    Esc  Cancel"
+#endif
 #define STORE_NAME "POSNOTE.BIN"
 #define SELECT_HINT "F2  Select POSNOTE.BIN on boot USB"
 static int ending, leave, discard, store_stale, locked, resumed, selected;
@@ -21,7 +24,7 @@ static const char *end_status(void) {
 #endif
     if (ending)
         return discard ? "Unsaved work    /    D  Discard and leave    Esc  Cancel"
-                       : "Return to dashboard?    D  Leave    Esc  Cancel";
+                       : LEAVE_PROMPT;
     if (locked) return "Incomplete history    /    Read only";
     if (resumed && transport_ready()) {
         if (!selected) return "Read only    /    " SELECT_HINT;

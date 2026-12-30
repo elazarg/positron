@@ -11,14 +11,13 @@ operator can run on another computer or move some decisions onto the machine.
 ThinkPad switched off. The [first physical copy](bench/results/KEEP-RADIO.md#predator-to-thinkpad)
 survived a minute offline. The Predator showed `sunrise` and verified
 the earlier revision. A second process on the ThinkPad found just
-`sun`. In a [separate guest](bench/keep_media/README.md#restart-from-the-keyboard),
-the editor can save the later draft on a second USB image and pick
-up at the same cursor [on a different screen](bench/results/KEEP-MEDIA.md#changing-screens-between-boots).
-With [one virtual USB stick](bench/results/KEEP-FILE.md), a power cut
-can lose the draft and bring back the signed trial. A separate
-[keyboard shutdown](bench/results/KEEP-FILE.md#power-off-from-the-editor)
-saved both changes before powering off. The next boot went to the
-dashboard. The physical SanDisk still has no local notebook.
+`sun`.
+
+In [five cold boots without a radio](bench/results/KEEP-FILE.md#five-boots-without-a-radio),
+POSITRON opened, edited and recovered a notebook from **one virtual
+boot stick**. The last boot showed `sun rises` at cursor 9. A checkpoint
+can still disappear before [keyboard shutdown](bench/keep_file/README.md#power-off-from-the-keyboard).
+The physical SanDisk has no local notebook.
 
 [<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)
 

@@ -20,6 +20,8 @@ OWNER = (
     "tools/boot_cycle/format.h",
     "tools/boot_cycle/path.h",
     "bench/boot_cycle/volume.h",
+    "bench/keep_file/source.h",
+    PREFIX + "device.h",
 )
 INCLUDED = ("bench/keep_file/session.c", "bench/keep_file/file.c")
 

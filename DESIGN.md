@@ -2626,6 +2626,23 @@ power off. They leave different evidence. When the device refused the
 sync the old bytes survived. When the next read failed the new bytes
 survived. Neither observation authorizes rewriting the file.
 
+The [local boot experiment](bench/keep_file/local/chooser.c) separates
+opening a workspace from changing the boot selection. The first EFI
+file contains the editor and the original development entry. Only
+an explicit keyboard choice on a recognized virtual disk can launch
+the editor. Both presentation and acceptance of that choice require
+the expected digest of the entire update file, with empty A and the
+original confirmed B. The digest comes from the build. Changing either
+slot sends control to the normal startup path. A real installation
+would need an explicit way to provision and maintain that binding.
+
+The local editor has a [distinct handoff](bench/keep_file/source.h).
+It carries the path and public selector binding, with no payload,
+staging buffer, boot number or slot to act on. The two builds reject
+each other's handoff. After opening, neither a valid file nor a previous
+selection permits a new write. The operator selects the destination
+anew in each session.
+
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its
 canvas once from the firmware mode, centers it and scales whole pixels.

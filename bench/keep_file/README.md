@@ -6,6 +6,8 @@ a later draft and the cursor in one preallocated file. **A readback
 can still disappear.** One simulated power cut also restored the signed
 trial record, so the next boot ran the editor again without another
 request. [Compare the two cache policies](../results/KEEP-FILE.md).
+A [separate startup option](#open-the-notebook-without-a-controller)
+can reopen the notebook without a radio or another trial.
 
 This is a guest experiment. It takes no device, image or notebook as
 input. It generates its own signing key, USB, EFI variables and internal
@@ -144,3 +146,51 @@ harness checks the backing file inside the NBD request, before it
 replies to the guest. A later QEMU flush cannot explain that result.
 There is no real stick, firmware driver handoff on the Predator or
 power-loss guarantee in this test.
+
+## Open the notebook without a controller
+
+The [local study](local/__main__.py) uses the same guest prerequisites.
+It builds a disposable boot file containing the keyboard editor and
+the original development entry. The first five VMs per accelerator
+have one USB disk, a USB keyboard and a writable internal disk. They
+have no Bluetooth device, network adapter or connection to a controller.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.keep_file.local "$out/local" --accel both
+python3 -m unittest tests.test_keep_file_local tests.test_keep_file_power
+```
+
+The [driver](local/trial.py) supplies the keys. At the
+[boot prompt](../results/keep-file/073f6da8/menu.png), **N** opens the
+notebook. **Enter** or five seconds without input continues normal
+startup. **N** does not grant write permission.
+
+1. Type `sun`, press **F2 F3**, add `rise` and move left four times.
+   Press **F4** and then **F10 P**. The first pair of function keys
+   keeps `sun` as the confirmed revision. The later draft has its own
+   checkpoint and cursor.
+2. On the next cold boot, press **N** again. Check **FROM**, the
+   earlier revision, `sunrise` and the cursor after `sun`. Insert a
+   space. Use **F2 F4** to save the change. **F4** alone cannot save it.
+3. The driver injects two different failures of **F10 P** on two
+   successive boots. Each time it keeps typing before discarding the
+   simulated cache. A fresh VM then opens just the surviving bytes.
+4. On the fourth boot, go to the end of `sun rise`, append `s` and
+   save and shut down. On the fifth boot, count the recovered draft
+   with **F6**. **Esc D** continues ordinary startup. With the radio
+   absent this reaches the portable map.
+
+In [the measurements](../results/KEEP-FILE.md#five-boots-without-a-radio),
+compare each row's `durable` and `file_durable` with the next row's
+`original` and `file_opened`. The two dashboard controls use a
+separate simulated radio to identify the confirmed slot. They supply
+no data to the five cold boots.
+
+This profile is specific to a disposable QEMU image. The notebook
+is built into neither dashboard slot. The first boot file is part
+of the trusted fixture. A digest inside it cannot authenticate a
+replacement of that same file. The [builder](local/build.py)
+accepts the two known synthetic confirmed slot headers and clears
+the older record in memory before building the disk. The loader
+itself never edits a slot. Do not copy these files to an enrolled USB.

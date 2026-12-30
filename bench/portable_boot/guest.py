@@ -28,10 +28,11 @@ BOARDS = {
 
 
 class Guest:
-    def __init__(self, qmp, work, internal=INTERNAL):
+    def __init__(self, qmp, work, internal=INTERNAL, *, stick=None):
         self.qmp = qmp
         self.work = work
         self.internal = internal
+        self.stick = work / "stick.img" if stick is None else stick
 
     def capture(self):
         self.qmp.execute("screendump", filename="screen.ppm")
@@ -90,7 +91,8 @@ class Guest:
             if any(stats[key] for key in WRITES):
                 raise ValueError(f"{drive} received a write or discard")
             expected = image if drive == "stick" else self.internal
-            if (self.work / f"{drive}.img").read_bytes() != expected:
+            actual = self.stick if drive == "stick" else self.work / "internal.img"
+            if actual.read_bytes() != expected:
                 raise ValueError(f"Unexpected changes to {drive}")
         if not rows["stick"]["rd_bytes"]:
             raise ValueError("No observed boot medium reads")
@@ -112,12 +114,19 @@ def guest(
     rom=None,
     copy_port=False,
     pointing=(),
+    backend=None,
+    no_shutdown=False,
 ):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
-        (work / "stick.img").write_bytes(image)
+        if backend is None:
+            (work / "stick.img").write_bytes(image)
+        elif Path(backend.disk.path).read_bytes() != image:
+            raise ValueError("Expected the same disposable boot disk")
         (work / "internal.img").write_bytes(internal)
         args = x86_boot._argv(accel, standalone=True)
+        if no_shutdown:
+            args.append("-no-shutdown")
         if rom is None:
             firmware(work)
         else:
@@ -145,7 +154,11 @@ def guest(
             i = args.index("VGA")
             args[i - 1 : i + 1] = ["-serial", "file:console.log"]
         idx = args.index("if=none,id=stick,format=raw,readonly=on,file=usb.img")
-        args[idx] = "if=none,id=stick,format=raw,file=stick.img"
+        args[idx] = (
+            "if=none,id=stick,format=raw,file=stick.img"
+            if backend is None
+            else backend.qemu_drive("stick")[1]
+        )
         args += [
             "-drive",
             "if=none,id=internal,format=raw,file=internal.img",
@@ -176,7 +189,8 @@ def guest(
                 path = str(work / "qmp.sock")
                 QmpClient.wait_for_socket(path, time.monotonic() + 8)
                 with QmpClient(path) as qmp:
-                    yield Guest(qmp, work, internal)
+                    stick = None if backend is None else Path(backend.disk.path)
+                    yield Guest(qmp, work, internal, stick=stick)
             finally:
                 proc.terminate()
                 proc.wait(timeout=6)

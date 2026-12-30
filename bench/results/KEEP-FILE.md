@@ -144,3 +144,61 @@ lines and 8,704 bytes. The [native mock](../../tests/native/keep_file_power.c)
 also refused wrong devices, conflicting owners, unexpected transfers,
 FAT disagreements and failures during release. No measurements here
 cover a physical power cut or a real driver disconnect.
+
+## Five boots without a radio
+
+The notebook can reopen from one virtual boot stick with the controller
+absent. The [keyboard route](../keep_file/README.md#open-the-notebook-without-a-controller)
+uses a different boot file on a disposable USB. Pressing **N** leaves
+both signed boot slots intact. The experiment started each new VM with
+the exact USB bytes that survived the previous one, fresh firmware
+variables, a USB keyboard and a writable internal disk. No Bluetooth
+device was present.
+
+[Measurements](keep-file/073f6da8/trial.json) ·
+[Boot menu](keep-file/073f6da8/menu.png) ·
+[Old draft](keep-file/073f6da8/old.png) ·
+[New draft](keep-file/073f6da8/new.png) ·
+[Final boot](keep-file/073f6da8/reopened.png)
+
+| Boot | Opened at the keyboard | Action | Surviving checkpoint |
+| ---: | --- | --- | --- |
+| 1 | Blank | Keep `sun`, extend to `sunrise`, move left four, checkpoint and power off | 2 · `sunrise` at 3 |
+| 2 | `sunrise` at 3 | Insert a space, checkpoint, refuse the device sync | 2 · `sunrise` at 3 |
+| 3 | `sunrise` at 3 | Insert a space, checkpoint, fail the first read after sync | 3 · `sun rise` at 4 |
+| 4 | `sun rise` at 4 | Append `s`, checkpoint and power off | 4 · `sun rises` at 9 |
+| 5 | `sun rises` at 9 | Count nine characters and return to the portable map | Unchanged |
+
+The confirmed text stayed `sun`. The cursor counted characters from
+the start of the draft. Each fresh editor showed the boot label of
+the surviving writer. Neither the earlier selection nor pressing
+**F4** alone caused a write. After the two failures both screens
+showed the same uncertainty. Both editors kept typing and counted
+`sun risexd`. The extra `xd` was never checkpointed. Losing the cache
+discarded 9,728 bytes on boot 2 and zero on boot 3. The next boot
+settled which edit survived.
+
+**The remaining gap is before the sync.** A separate cut after the
+first **F4** readback discarded 29,184 bytes, including repeated
+directory writes. The backing file matched the original blank USB.
+In this profile the boot selection does not depend on consuming a
+trial. The entire 8 MiB update file stayed byte-identical on all five
+boots. No internal write or discard attempt occurred.
+
+The [controls](../keep_file/local/controls.py) also checked **Enter**,
+a changed inactive payload, a different byte returned only after **N**
+and a mismatched notebook ID. They reached the portable map without
+writes. The last case allowed RAM editing and counting. With simulated
+Bluetooth restored, a timeout on the final disk reached confirmed B
+at sequence 2. A separate disk with a signed pending A ran that trial
+without offering **N**, cleared A and returned to B. The
+[signed power comparison](keep-file/073f6da8/power/trial.json)
+also repeated all four previous outcomes with the shared source changes.
+
+The study used the sources on `073f6da8` plus this change, QEMU 10.2.1
+and OVMF. Both KVM and TCG ran five consecutive boots and seven controls
+each. The boot file was 95,744 bytes including two applications. The
+chooser measured 1,457 lines, the editor 1,989 and the sync helper
+976. The local option is bound to the fixture's initial update file.
+It has no upgrade procedure. None of this establishes flash retention,
+a safe handoff on physical firmware or offline saving in the public kit.

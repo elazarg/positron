@@ -136,8 +136,12 @@ static void setup(void) {
     assert(!root_open && !file_open);
     roots = opened = reads = writes = syncs = 0;
     fault = NONE;
+#ifdef LOCAL_NOTE
+    token = (struct ticket){.magic = LOCAL_MAGIC, .slot = ~0u, .boot = NO_BOOT, .binding = {9}};
+#else
     token =
         (struct ticket){.magic = TICKET_MAGIC, .kind = TRIAL_BOOT, .sequence = 3, .binding = {9}};
+#endif
     memcpy(path, (u8[]){3, 5, 6, 0, 4, 0, 4, 1, 42, 0, 1, 0, 0, 0}, 14);
     store32(path + 14, 2048);
     store32(path + 22, 65536);
@@ -174,6 +178,27 @@ static void refuse(void) {
 }
 
 int main(void) {
+#ifdef LOCAL_NOTE
+    setup();
+    token.magic = TICKET_MAGIC;
+    token.slot = 0;
+    token.kind = TRIAL_BOOT;
+    token.sequence = 3;
+    refuse();
+    assert(!roots);
+    setup();
+    token.running = drive;
+    refuse();
+    setup();
+    token.work = drive;
+    refuse();
+    setup();
+    token.boot = 1;
+    refuse();
+    setup();
+    token.length = SIZE;
+    refuse();
+#endif
     setup();
     bind_fixture(&app, &bs);
     assert(live && roots == 1 && mode == 1 && !writes);

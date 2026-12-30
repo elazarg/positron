@@ -43,17 +43,19 @@ def confirm(vm, disk, state, text, cursor, checkpoint, folder=None):
     unchanged(vm, disk, index)
 
 
-def stopped(vm, disk, folder):
-    visible(vm, STOPPED, "sunrise", cursor=3, checkpoint=STOP, timeout=25)
+def stopped(vm, disk, folder, draft, cursor):
+    visible(vm, STOPPED, draft, cursor=cursor, checkpoint=STOP, timeout=25)
     index = len(disk.log)
     vm.press("end", "x", "esc", "d", "f2", "f3", "f4", "f5", "f10", "f6")
+    draft += "xd"
     visible(
         vm,
         STOPPED,
-        "sunrisexd",
-        cursor=9,
+        draft,
+        cursor=len(draft),
         checkpoint=STOP,
-        report=screen.COUNT + "    9 characters / 1 line    Checked locally (extended)",
+        report=screen.COUNT
+        + f"    {len(draft)} characters / 1 line    Checked locally (extended)",
     )
     unchanged(vm, disk, index)
     if folder:
@@ -72,7 +74,19 @@ def readback(ops, start):
     return len(seen) * 512
 
 
-def power(vm, disk, stick, start, original, live, case, folder=None):
+def power(
+    vm,
+    disk,
+    stick,
+    start,
+    original,
+    live,
+    case,
+    folder=None,
+    *,
+    draft="sunrise",
+    cursor=3,
+):
     check(
         case in CASES and stick.read_bytes() == original != live, "Need a volatile save"
     )
@@ -117,7 +131,7 @@ def power(vm, disk, stick, start, original, live, case, folder=None):
             result = event(vm, "SHUTDOWN")
             check(vm.qmp.status()["status"] == "shutdown", "No shutdown")
         else:
-            stopped(vm, disk, folder)
+            stopped(vm, disk, folder, draft, cursor)
     trace = disk.log[index:]
     check(raw_path and changed == (case == "changed"), "Wrong USB path or fault")
     check(not any(op["event"] == "write" for op in trace), "Block write during handoff")
@@ -160,7 +174,7 @@ def power(vm, disk, stick, start, original, live, case, folder=None):
         "notebook_read_after_sync": reads_after,
         "handoff_writes": 0,
         "cancel_io": 0,
-        "still_editable": None if result else "sunrisexd",
+        "still_editable": None if result else draft + "xd",
     }
 
 

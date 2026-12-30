@@ -27,6 +27,7 @@ def sources(identity):
         ("bench/keep_file/session.c",),
         transport=(
             "bench/keep_file/file.c",
+            "bench/keep_file/source.h",
             "tools/boot_cycle/format.h",
             "tools/boot_cycle/path.h",
             "gate/x86/ble/seed.h",

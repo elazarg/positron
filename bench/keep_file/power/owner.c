@@ -2,6 +2,8 @@
  * change owners. The editor never calls the selector after this handoff. */
 #include "driver.h"
 #include "../../../tools/boot_cycle/path.h"
+#include "../source.h"
+#include "device.h"
 #include "protocol.h"
 #include "usb.h"
 #include "verify.h"
@@ -53,18 +55,14 @@ static const struct ticket *select_boot(struct services *bs, const struct loaded
         ((u64)editor->options & 7) || editor->options_size != sizeof(struct ticket))
         return 0;
     const struct ticket *t = editor->options;
-    if (t->magic != TICKET_MAGIC || t->kind != TRIAL_BOOT || t->slot || t->sequence != 3 ||
-        !t->path || t->path_size != 70 || empty(t->binding, 32))
-        return 0;
+    if (!allowed(t) || !t->path || t->path_size != 70 || empty(t->binding, 32)) return 0;
     const struct loaded *parent = interface(bs, editor->parent, &loaded_id);
     if (!parent || parent->device != editor->device) return 0;
     const u8 *p = interface(bs, editor->device, &path_id);
     struct ticket actual;
     if (!boot_partition(&actual, p, t->path_size) || t->path_size != actual.path_size ||
         !same(t->path, p, actual.path_size) || t->disk != actual.disk ||
-        actual.disk != 0x042feb41 || t->port != actual.port || t->sectors != actual.sectors ||
-        actual.sectors != 77824 || number(p) != 0x000c0102 || number(p + 4) != 0x0a0341d0 ||
-        number(p + 8) || number(p + 12) != 0x00060101 || p[16] || p[17] != 20 || actual.port != 1)
+        t->port != actual.port || t->sectors != actual.sectors || !fixture_device(&actual))
         return 0;
     return t;
 }

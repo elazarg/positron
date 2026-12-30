@@ -1,8 +1,9 @@
-/* Only a signed trial's own boot volume, one existing file and three records.
+/* Only the editor's own boot volume, one existing file and three records.
  * Reopen and compare all bytes on the handle used for each bounded write. */
 #include "driver.h"
 #include "../keep_media/journal.h"
 #include "../../tools/boot_cycle/path.h"
+#include "source.h"
 
 struct file {
     u64 revision;
@@ -102,9 +103,7 @@ void bind_fixture(void *image, struct services *bs) {
         app->options_size != sizeof(struct ticket))
         return;
     const struct ticket *t = app->options;
-    if (t->magic != TICKET_MAGIC || t->kind != TRIAL_BOOT || t->slot || t->sequence != 3 ||
-        !t->path || empty(t->binding, 32))
-        return;
+    if (!allowed(t) || !t->path || empty(t->binding, 32)) return;
     struct loaded *parent = interface(bs, app->parent, &loaded_id);
     const u8 *p = interface(bs, app->device, &path_id);
     struct ticket found;
