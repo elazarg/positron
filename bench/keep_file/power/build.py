@@ -33,7 +33,10 @@ def files(names):
 def owner():
     inputs = files(
         OWNER
-        + tuple(PREFIX + s for s in ("protocol.h", "owner.c", "usb.h", "verify.h"))
+        + tuple(
+            PREFIX + s
+            for s in ("protocol.h", "owner.c", "handoff.h", "usb.h", "verify.h")
+        )
     )
     inputs["tools/boot_cycle/ble/seed.h"] = b'#include "../../../gate/x86/ble/seed.h"\n'
     return inputs
@@ -43,7 +46,10 @@ def editor(identity, child):
     return (
         base.sources(identity)
         | files(
-            tuple(PREFIX + s for s in ("protocol.h", "option.h", "editor.c", "bound.c"))
+            tuple(
+                PREFIX + s
+                for s in ("protocol.h", "prompt.h", "option.h", "editor.c", "bound.c")
+            )
         )
         | embedded("shutdown_image", child)
     )

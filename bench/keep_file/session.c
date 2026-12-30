@@ -11,7 +11,7 @@
 static int ending, leave, discard, store_stale, locked, resumed, selected;
 
 #ifdef POWER_OPTION
-#include "power/option.h"
+#include POWER_OPTION
 static const char *end_hint(void) { return request_off.detached ? 0 : "Esc Back  F10 End"; }
 static int in_menu(int mode) { return mode && !request_off.detached; }
 #else
@@ -26,6 +26,9 @@ static const char *end_status(void) {
         return discard ? "Unsaved work    /    D  Discard and leave    Esc  Cancel"
                        : LEAVE_PROMPT;
     if (locked) return "Incomplete history    /    Read only";
+#ifdef ACTIVE_NOTE
+    if (synced) return "USB sync checked    /    F10  End session";
+#endif
     if (resumed && transport_ready()) {
         if (!selected) return "Read only    /    " SELECT_HINT;
         return "POSNOTE.BIN selected    /    F4  Checkpoint    F2  Cancel";
@@ -80,6 +83,9 @@ u64 file_main(void *image, struct system *sys) {
         if (sys->bs->wait(1, &event, &index) && sys->bs->stall) sys->bs->stall(16000);
         if (sys->in->read(sys->in, &k)) continue;
         keypress(k);
+#ifdef ACTIVE_NOTE
+        after_key(&book, k.scan);
+#endif
         if (!book.recovered) resumed = 0;
         if (!leave) paint(0, 0);
     }

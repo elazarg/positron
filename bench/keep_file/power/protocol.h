@@ -12,7 +12,7 @@ struct reset_table {
     void (*reset)(u32, u64, u64, const void *);
 };
 OFFSET(reset_table, reset, 104);
-static int available(struct reset_table *r) {
+static inline int available(struct reset_table *r) {
     return r && r->header.signature == 0x56524553544e5552ULL && r->header.size >= sizeof(*r) &&
            r->reset;
 }

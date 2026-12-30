@@ -144,8 +144,12 @@ static void launch(const u8 *data, u32 size, struct ticket *choice) {
         struct loaded *child = interface(bs, handle, &loaded_id);
         if (child && child->device == device && child->parent == parent) {
             if (choice) {
+#ifdef ACTIVE_NOTE
+                attach(child, choice);
+#else
                 child->options = choice;
                 child->options_size = sizeof(*choice);
+#endif
             }
             bs->start(handle, 0, 0);
             return;

@@ -3,7 +3,7 @@
 from hashlib import sha256
 
 from bench.keep_media import build as media
-from tools import kloc, portable
+from tools import build_x86, kloc, portable
 
 SIZE = 128 * 1024
 VERSION = "POSNOTE.BIN"
@@ -21,6 +21,14 @@ def empty(identity, binding):
     return head.ljust(SIZE - 512, b"\0") + b"POSEND01" + head[8:]
 
 
+def format_helpers():
+    """Share the selector's byte operations without importing its radio and timer ABI."""
+    seed = (build_x86.SOURCE / "ble/seed.h").read_bytes()
+    start = seed.index(b"static inline u32 word(")
+    stop = seed.index(b"static inline u64 ticks(", start)
+    return b'#include "../../../gate/x86/boot.h"\n' + seed[start:stop]
+
+
 def sources(identity):
     units = media.common(
         identity,
@@ -30,10 +38,9 @@ def sources(identity):
             "bench/keep_file/source.h",
             "tools/boot_cycle/format.h",
             "tools/boot_cycle/path.h",
-            "gate/x86/ble/seed.h",
         ),
     )
-    units["tools/boot_cycle/ble/seed.h"] = b'#include "../../../gate/x86/ble/seed.h"\n'
+    units["tools/boot_cycle/ble/seed.h"] = format_helpers()
     return units
 
 

@@ -192,5 +192,10 @@ def guest(
                     stick = None if backend is None else Path(backend.disk.path)
                     yield Guest(qmp, work, internal, stick=stick)
             finally:
-                proc.terminate()
+                # The fault disk intentionally never replies to a held request.
+                # A clean QEMU exit could wait forever trying to drain it.
+                if backend is not None and backend.disk.held is not None:
+                    proc.kill()
+                else:
+                    proc.terminate()
                 proc.wait(timeout=6)

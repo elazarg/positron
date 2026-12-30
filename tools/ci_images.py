@@ -15,6 +15,7 @@ def study_lines():
     from bench.dev_cycle import startup
     from bench.input_radio import build as observer
     from bench.keep_file import build as notebook
+    from bench.keep_file.active import build as active
     from bench.keep_file.local import build as local
     from bench.keep_file.power import build as power
     from bench.keep_media import build as offline
@@ -38,6 +39,7 @@ def study_lines():
     # Only the generated fingerprint changes with the paired dashboard.
     default, entry = startup.entry({**files, portable.NATIVE: b""})
     _, chooser = local.bundle(bytes(range(16)), default, bytes(range(32)))
+    _, resident = active.bundle(bytes(range(16)), default, bytes(range(32)))
     return {
         "portable kit": kit["lines"],
         "development entry": entry["lines"],
@@ -58,6 +60,8 @@ def study_lines():
         "local USB chooser": chooser["lines"],
         "local USB editor": chooser["editor"]["lines"],
         "local USB sync": chooser["editor"]["owner"]["lines"],
+        "resident USB chooser": resident["lines"],
+        "resident USB editor": resident["editor"]["lines"],
     }
 
 

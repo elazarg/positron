@@ -100,7 +100,7 @@ void bind_fixture(void *image, struct services *bs) {
     live = 0;
     struct loaded *app = image ? interface(bs, image, &loaded_id) : 0;
     if (!app || !app->device || !app->parent || !app->options || ((u64)app->options & 7) ||
-        app->options_size != sizeof(struct ticket))
+        app->options_size != sizeof(FILE_HANDOFF))
         return;
     const struct ticket *t = app->options;
     if (!allowed(t) || !t->path || empty(t->binding, 32)) return;

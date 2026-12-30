@@ -2,11 +2,20 @@
  * Neither the mock nor its caller has a token for any other filesystem. */
 #include <assert.h>
 #include <string.h>
+#ifdef ACTIVE_NOTE
+#include "../../bench/keep_file/active/storage.c"
+#else
 #include "../../bench/keep_file/file.c"
+#endif
 
 const unsigned char trial_id[16] = {12, 34};
 static u8 drive[SIZE], sample[LENGTH], result[LENGTH], path[52], actual[52];
+#ifdef ACTIVE_NOTE
+static struct session choice;
+#define token choice.source
+#else
 static struct ticket token;
+#endif
 static struct loaded app, parent;
 static struct services bs;
 static struct file root, handle;
@@ -14,6 +23,7 @@ static struct volume fs;
 static u64 pos, mode;
 static unsigned roots, opened, reads, writes, syncs, visits, root_open, file_open;
 static int hardware, other;
+static void *current;
 enum failure {
     NONE,
     NO_ROOT,
@@ -43,7 +53,7 @@ static u64 lookup(void *object, const struct guid *id, void **out) {
         assert(id == &loaded_id);
         *out = object;
     } else {
-        assert(object == &hardware);
+        assert(object == current);
         if (id == &path_id)
             *out = actual;
         else {
@@ -121,7 +131,7 @@ static u64 write_file(struct file *f, u64 *n, const void *src) {
     memcpy(drive + pos, src, *n);
     return 0;
 }
-static u64 sync_file(struct file *f) {
+static u64 flush_file(struct file *f) {
     assert(f == &handle && file_open && mode == 3 && syncs + 1 == writes);
     ++syncs;
     if (fault == CHANGE_TAIL) drive[SIZE - 1] ^= 1;
@@ -132,7 +142,22 @@ static void turn(int before) {
     assert(!root_open && !file_open);
 }
 
+#ifdef ACTIVE_NOTE
+static u32 commits, reject, change;
+static void *remount(void *old, const u8 *digest) {
+    assert(!root_open && !file_open && !device && !live && old == current);
+    u8 hash[32];
+    sha256(drive, sizeof(drive), hash);
+    assert(!memcmp(digest, hash, 32));
+    ++commits;
+    current = current == &hardware ? &other : &hardware;
+    if (change) drive[SIZE - 1] ^= 1;
+    return reject ? 0 : current;
+}
+#endif
+
 static void setup(void) {
+    current = &hardware;
     assert(!root_open && !file_open);
     roots = opened = reads = writes = syncs = 0;
     fault = NONE;
@@ -153,6 +178,12 @@ static void setup(void) {
     parent.device = &hardware;
     app = (struct loaded){
         .parent = &parent, .device = &hardware, .options_size = sizeof(token), .options = &token};
+#ifdef ACTIVE_NOTE
+    commits = reject = change = 0;
+    choice.commit = remount;
+    app.options = &choice;
+    app.options_size = sizeof(choice);
+#endif
     bs.handle = lookup;
     fs.open = open_volume;
     root = (struct file){.open = open_file, .close = close_file};
@@ -161,7 +192,7 @@ static void setup(void) {
                            .write = write_file,
                            .seek = seek,
                            .close = close_file,
-                           .flush = sync_file};
+                           .flush = flush_file};
     memset(drive, 0, sizeof(drive));
     memcpy(drive, "POSNOTE1", 8);
     memcpy(drive + 8, trial_id, 16);
@@ -176,6 +207,34 @@ static void refuse(void) {
     assert(!live && !read_slot(FIRST, result) && !write_slot(FIRST, sample) && !writes);
     assert(!file_open && !root_open);
 }
+
+#ifdef ACTIVE_NOTE
+static void exercise_handoff(void) {
+    setup();
+    app.options = &token;
+    app.options_size = sizeof(token);
+    refuse();
+    setup();
+    bind_fixture(&app, &bs);
+    assert(sync_file(&app) && device == &other);
+    assert(write_slot(FIRST, sample) && sync_file(&app));
+    assert(device == &hardware && commits == 2 && !root_open && !file_open);
+    for (int i = 0; i < 6; ++i) {
+        setup();
+        bind_fixture(&app, &bs);
+        if (!i) app.options_size--;
+        if (i == 1) choice.commit = 0;
+        if (i == 2) token.magic = 0;
+        if (i == 3) reject = 1;
+        if (i == 4) change = 1;
+        if (i == 5) fault = SHORT_READ;
+        assert(!sync_file(&app) && !live && commits == (i >= 3));
+        unsigned calls = roots;
+        assert(!sync_file(&app) && !write_slot(FIRST, sample) && !read_slot(FIRST, result));
+        assert(roots == calls && !writes && !root_open && !file_open);
+    }
+}
+#endif
 
 int main(void) {
 #ifdef LOCAL_NOTE
@@ -284,4 +343,7 @@ int main(void) {
     bind_fixture(&app, &bs);
     drive[REVISION * SECTOR] ^= 1;
     assert(!read_slot(SECOND, result) && !transport_ready());
+#ifdef ACTIVE_NOTE
+    exercise_handoff();
+#endif
 }

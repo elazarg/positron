@@ -1,0 +1,49 @@
+"""Keep the sync service in the boot image while the editor owns the file."""
+
+from bench.keep_file import build as base
+from bench.keep_file.local import build as local
+from bench.keep_file.power import build as power
+
+PREFIX = "bench/keep_file/active/"
+
+
+def editor(identity):
+    units = base.sources(identity) | power.files(
+        (
+            power.PREFIX + "prompt.h",
+            power.PREFIX + "protocol.h",
+            PREFIX + "link.h",
+            PREFIX + "editor.c",
+            PREFIX + "option.h",
+            PREFIX + "storage.c",
+        )
+    )
+    return power.compile_app(units, "file_main", power.INCLUDED)
+
+
+def bundle(identity, startup, bank_hash):
+    notebook, meta = editor(identity)
+    meta["volume_id"] = identity.hex()
+    inputs = local.sources(startup, notebook, bank_hash)
+    inputs.update(
+        power.files(
+            (
+                "bench/boot_cycle/volume.h",
+                power.PREFIX + "protocol.h",
+                power.PREFIX + "handoff.h",
+                power.PREFIX + "usb.h",
+                power.PREFIX + "verify.h",
+                PREFIX + "chooser.c",
+                PREFIX + "link.h",
+                PREFIX + "remount.c",
+            )
+        )
+    )
+    return local.assemble(
+        inputs,
+        startup,
+        notebook,
+        meta,
+        bank_hash,
+        included=(local.PREFIX + "chooser.c",),
+    )

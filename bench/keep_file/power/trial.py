@@ -62,15 +62,13 @@ def stopped(vm, disk, folder, draft, cursor):
         vm.save(folder / "stopped.png")
 
 
-def readback(ops, start):
-    """Which notebook sectors were actually read during this phase?"""
+def readback(ops, start, size=build.SIZE):
+    """Which file sectors were actually read during this phase?"""
     seen = set()
     for r in ops:
         if r["event"] == "read" and r["result"] == "ok":
             at = r["offset"]
-            seen.update(
-                range(max(at, start), min(at + r["length"], start + build.SIZE), 512)
-            )
+            seen.update(range(max(at, start), min(at + r["length"], start + size), 512))
     return len(seen) * 512
 
 

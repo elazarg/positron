@@ -8,6 +8,8 @@ trial record, so the next boot ran the editor again without another
 request. [Compare the two cache policies](../results/KEEP-FILE.md).
 A [separate startup option](#open-the-notebook-without-a-controller)
 can reopen the notebook without a radio or another trial.
+The [latest version](#save-without-ending-the-session) synchronizes
+each checked checkpoint and returns to editing.
 
 This is a guest experiment. It takes no device, image or notebook as
 input. It generates its own signing key, USB, EFI variables and internal
@@ -194,3 +196,47 @@ replacement of that same file. The [builder](local/build.py)
 accepts the two known synthetic confirmed slot headers and clears
 the older record in memory before building the disk. The loader
 itself never edits a slot. Do not copy these files to an enrolled USB.
+
+## Save without ending the session
+
+The [resident version](active/) uses the same disposable image layout,
+keyboard and five-second boot choice. The first EFI program stays in
+memory while the notebook runs. It can give the boot USB back to
+firmware after checking a synchronization. This is the only variant
+here that attempts that handoff on **F3** and **F4**.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.keep_file.active "$out/active" --accel both
+python3 -m unittest tests.test_keep_file_active tests.test_keep_file_local
+```
+
+The [test](active/trial.py) sends every key. Each pair of VMs begins
+with a blank notebook. Open with **N**, type `sun`, select the file
+with **F2** and confirm with **F3**. Type `rise`, move left four times
+and press **F4**. **USB sync checked** means the editor closed the file,
+the device reported success, a direct read matched and the reopened
+filesystem returned the expected file. Subsequent edits clear the hint.
+
+The [observer](active/probe.py) records the backing bytes before the
+device sync and again before its reply. It checks the full logical USB
+against the expected file and permitted FAT timestamps. It discards
+cached writes before QEMU can flush them on exit. A new VM with fresh
+firmware variables gets only the surviving USB bytes. Compare its
+`cold.opened` with the first VM's `survived` in
+[the record](../results/KEEP-FILE.md#cut-power-with-the-editor-open).
+
+* In `cut` and `typing`, press space after the check or while the reply
+  is pending. Reopen, insert the space again, select with **F2** and
+  save with **F4**. One run returns to startup with **Esc D**. The
+  other cancels one power prompt, then uses **F10 P**.
+* In `before` and `after`, cut power with the request unanswered.
+  A permanently blocked device can also stall the emulator. These
+  runs make no claim about typing after a permanent stall.
+* In `error`, `late`, `postread`, `bank` and `file`, check the RAM-only
+  warning, type more text and count it with **F6**. No further key
+  may issue storage traffic, power off or return through a stale handle.
+
+A device-wide sync can commit other cached writes on the same device.
+Use only the generated fixture. This study cannot establish how an
+actual boot disk or its firmware handles a driver change or power loss.

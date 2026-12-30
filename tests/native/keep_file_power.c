@@ -3,11 +3,16 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef ACTIVE_NOTE
+#include "../../bench/keep_file/active/remount.c"
+#else
 #include "../../bench/keep_file/power/owner.c"
+#endif
 
 static u8 disk[81920 * 512], path[70], actual[70];
 static u32 update_at, note_at, root_at;
-static int device, other, agent;
+static int device, other, agent, fresh;
+static u32 connects;
 static struct loaded editor, child, parent;
 static struct shutdown job;
 static struct ticket token;
@@ -55,7 +60,18 @@ static enum fault {
     WRONG_NOTE,
     SYNC_ERROR,
     CHANGED_AFTER,
-    RELEASE_ERROR
+    RELEASE_ERROR,
+    OLD_MOUNT,
+    LOST_DEVICE,
+    CHANGED_MODEL,
+    CONNECT_ERROR,
+    NEW_USB,
+    NO_BLOCK,
+    SWITCH_DRIVER,
+    BROKEN_ENDPOINT,
+    NO_MOUNT,
+    NEW_PATH,
+    SHORT_MATCH
 } fault;
 
 static u64 lookup(void *h, const struct guid *id, void **out) {
@@ -65,6 +81,9 @@ static u64 lookup(void *h, const struct guid *id, void **out) {
     } else if (h == &device) {
         assert(id == &path_id && !disconnects);
         *out = actual;
+    } else if (h == &fresh) {
+        assert(id == &path_id && connects == 1);
+        *out = actual;
     } else {
         assert(h == &io);
         if (id == &block_id) {
@@ -72,24 +91,44 @@ static u64 lookup(void *h, const struct guid *id, void **out) {
             if (fault == BLOCK_ERROR) return 1;
             if (fault != STILL_BLOCK) return UNSUPPORTED;
         } else
-            assert(id == &usb_id && !disconnects);
+            assert(id == &usb_id && (!disconnects || releases));
         *out = &io;
     }
     return 0;
 }
 static u64 locate_path(const struct guid *kind, u8 **p, void **out) {
-    assert(!disconnects && !memcmp(*p, path, 24) && path_end(*p + 24));
+#ifdef ACTIVE_NOTE
+    if (kind == &fs_id) {
+        assert(!memcmp(*p, path, 70));
+        if (disconnects && !connects && fault != OLD_MOUNT) return 1;
+        if (connects && fault == NO_MOUNT) return 1;
+        *p += connects && fault == SHORT_MATCH ? 24 : 66;
+        *out = connects ? &fresh : &device;
+        return 0;
+    }
+    if (releases) {
+        assert(syncs == 1 && !drive);
+        if (fault == LOST_DEVICE || (connects && fault == NO_BLOCK && kind == &block_id)) return 1;
+        if (connects && fault == NEW_USB) {
+            *p += 24;
+            *out = &other;
+            return 0;
+        }
+    }
+#endif
+    assert((!disconnects || releases) && !memcmp(*p, path, 24) && path_end(*p + 24));
     assert(kind == &usb_id || kind == &block_id);
     *p += fault == SHORT_PATH ? 18 : 24;
     *out = (kind == &block_id && fault == DIFFERENT_HANDLE) ? (void *)&other : (void *)&io;
     return kind == &block_id && fault == NOT_BLOCK;
 }
 static u64 info(void *h, const struct guid *id, struct entry **list, u64 *count) {
-    assert(h == &io && id == &usb_id && !disconnects);
+    assert(h == &io && id == &usb_id && (!disconnects || connects));
     *list = entries;
     *count = 2;
     entries[0] = (struct entry){&agent, &io, 0x10, 1};
     entries[1] = (struct entry){&child, 0, 1, 1};
+    if (connects && fault == SWITCH_DRIVER) entries[0].agent = &other;
     if (fault == TWO_DRIVERS) entries[1] = entries[0];
     if (fault == EXCLUSIVE) entries[1].attributes = 0x20;
     if (fault == SHARED) entries[0].count = 2;
@@ -97,13 +136,15 @@ static u64 info(void *h, const struct guid *id, struct entry **list, u64 *count)
     return 0;
 }
 static u64 release_pool(void *p) {
-    assert(p == entries && !frees++);
+    assert(p == entries && frees++ == connects);
     return fault == FREE_FAILED;
 }
 static u64 disconnect(void *handle, void *driver, void *specific) {
-    assert(handle == &io && driver == &agent && !specific && job.detached && frees == 1 &&
-           !disconnects++);
+    assert(handle == &io && driver == &agent && !specific && frees == 1 && !disconnects++);
+#ifndef ACTIVE_NOTE
+    assert(job.detached);
     memset(&token, 0, sizeof(token)); /* The selector's data cannot be consulted again. */
+#endif
     return fault == DISCONNECT_FAILED;
 }
 static u64 claim(void *h, const struct guid *id, void **obj, void *a, void *c, u32 mode) {
@@ -118,10 +159,20 @@ static u64 release(void *h, const struct guid *id, void *a, void *c) {
     return fault == RELEASE_ERROR;
 }
 
+#ifdef ACTIVE_NOTE
+static u64 reconnect(void *h, void **drivers, void *rest, u8 recursive) {
+    assert(h == &io && drivers && drivers[0] == &agent && !drivers[1] && !rest && recursive == 1);
+    assert(!connects++ && releases == 1 && syncs == 1 && !drive && !stage && reads > 512);
+    if (fault == NEW_PATH) actual[48] ^= 1;
+    return fault == CONNECT_ERROR;
+}
+#endif
+
 static u64 desc(struct usb *u, u8 *p) {
     assert(u == &io);
     memcpy(p, (u8[]){18, 1, 0, 0, 0, 0, 0, 0, 0xf4, 0x46, 1, 0}, 12);
     if (fault == WRONG_DEVICE || (claims && fault == REPLACED)) p[8] = 0;
+    if (releases && fault == CHANGED_MODEL) p[8] = 0;
     return 0;
 }
 static u64 iface(struct usb *u, u8 *p) {
@@ -132,7 +183,7 @@ static u64 iface(struct usb *u, u8 *p) {
 static u64 ep(struct usb *u, u8 which, u8 *p) {
     assert(u == &io && which < 2);
     memcpy(p, (u8[]){7, 5, which ? 2 : 0x81, 2, 0, 4, 0}, 7);
-    if (fault == WRONG_ENDPOINT) p[2] = 2;
+    if (fault == WRONG_ENDPOINT || (connects && fault == BROKEN_ENDPOINT)) p[2] = 2;
     return 0;
 }
 static u64 send(struct usb *u, u8 endpoint, void *buf, u64 *size, u64 timeout, u32 *result) {
@@ -190,6 +241,7 @@ static u64 send(struct usb *u, u8 endpoint, void *buf, u64 *size, u64 timeout, u
     return 0;
 }
 
+#ifndef ACTIVE_NOTE
 static void reset(u32 type, u64 status, u64 size, const void *data) {
     (void)type;
     (void)status;
@@ -198,7 +250,10 @@ static void reset(u32 type, u64 status, u64 size, const void *data) {
     assert(0 && "The child cannot request power off");
 }
 
+#endif
+
 static void run(enum fault f) {
+    connects = 0;
     fault = f;
     claims = disconnects = frees = releases = syncs = transfers = reads = tags = stage = serial =
         error = capacity = 0;
@@ -209,9 +264,13 @@ static void run(enum fault f) {
                           .disconnect = disconnect,
                           .open = claim,
                           .release = release};
+#ifdef ACTIVE_NOTE
+    bs.connect = reconnect;
+#else
     struct reset_table rt = {.header = {.signature = 0x56524553544e5552ULL, .size = sizeof(rt)},
                              .reset = reset};
     struct system sys = {.bs = &bs, .runtime = &rt};
+#endif
     job = (struct shutdown){.magic = OFF_MAGIC};
     sha256(disk + note_at, NOTE_SIZE, job.digest);
     if (f == WRONG_NOTE) job.digest[15] ^= 1;
@@ -244,6 +303,14 @@ static void run(enum fault f) {
         .device = &device, .parent = &parent, .options = &token, .options_size = sizeof(token)};
     child = (struct loaded){.parent = &editor, .options = &job, .options_size = sizeof(job)};
     io = (struct usb){.descriptor = desc, .interface = iface, .endpoint = ep, .bulk = send};
+#ifdef ACTIVE_NOTE
+    token.path = path;
+    void *result = remount(&bs, &child, parent.device, &token, job.digest);
+    assert(result == (f == OK ? &fresh : 0));
+    assert(connects == (f == OK || f >= CONNECT_ERROR));
+    assert(disconnects == (f == OK || f >= DISCONNECT_FAILED));
+    if (f == OK) assert(frees == 2 && drive == 0);
+#else
     u64 rc = sync_main(&child, &sys);
     if (rc != (f == OK ? 0 : UNSUPPORTED))
         fprintf(stderr, "fail %d rc %llx, %u disconnects, %u tags, %u reads, %u syncs, err %u\n", f,
@@ -251,6 +318,7 @@ static void run(enum fault f) {
     assert(rc == (f == OK ? 0 : UNSUPPORTED));
     assert(job.checked == (f == OK));
     assert(disconnects == (f == OK || f >= DISCONNECT_FAILED) && job.detached == disconnects);
+#endif
     assert(claims == (f == OK || f >= CLAIM_FAILED));
     assert(releases == (f == OK || f > CLAIM_FAILED));
     assert(syncs == (f == OK || f >= SYNC_ERROR));
@@ -273,7 +341,12 @@ int main(void) {
     store32(path + 48, 0x042feb41);
     path[64] = path[65] = 1;
     store32(path + 66, 0x0004ff7f);
-    for (enum fault f = OK; f <= RELEASE_ERROR; f++)
+#ifdef ACTIVE_NOTE
+    enum fault last = SHORT_MATCH;
+#else
+    enum fault last = RELEASE_ERROR;
+#endif
+    for (enum fault f = OK; f <= last; f++)
         run(f);
     unsigned calls = transfers;
     error = 0;

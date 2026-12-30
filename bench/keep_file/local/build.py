@@ -72,6 +72,10 @@ def sources(startup, notebook, bank_hash):
 def bundle(identity, startup, bank_hash):
     notebook, meta = editor(identity)
     inputs = sources(startup, notebook, bank_hash)
+    return assemble(inputs, startup, notebook, meta, bank_hash)
+
+
+def assemble(inputs, startup, notebook, meta, bank_hash, *, included=()):
     lines = sum(
         kloc.native_lines(
             (k, v)
@@ -81,7 +85,9 @@ def bundle(identity, startup, bank_hash):
     )
     if lines > kloc.BUDGETS["stage1"]:
         raise ValueError(f"Chooser exceeds budget at {lines} lines")
-    chooser = portable._compile(inputs, entry="local_main", included=(GRAPHICS,))
+    chooser = portable._compile(
+        inputs, entry="local_main", included=(GRAPHICS, *included)
+    )
     if chooser.count(notebook) != 1 or chooser.count(startup) != 1:
         raise ValueError("Unrecognized boot entry")
     return chooser, {

@@ -178,7 +178,7 @@ showed the same uncertainty. Both editors kept typing and counted
 discarded 9,728 bytes on boot 2 and zero on boot 3. The next boot
 settled which edit survived.
 
-**The remaining gap is before the sync.** A separate cut after the
+**This build waits for shutdown to sync.** A separate cut after the
 first **F4** readback discarded 29,184 bytes, including repeated
 directory writes. The backing file matched the original blank USB.
 In this profile the boot selection does not depend on consuming a
@@ -202,3 +202,72 @@ chooser measured 1,457 lines, the editor 1,989 and the sync helper
 976. The local option is bound to the fixture's initial update file.
 It has no upgrade procedure. None of this establishes flash retention,
 a safe handoff on physical firmware or offline saving in the public kit.
+
+## Cut power with the editor open
+
+A fresh VM reopened **`sunrise` at cursor 3 after F4**, with no power
+menu, controller or radio. A space inserted during the sync appeared
+in the live draft at cursor 4. After the cut it was gone. The editor
+had checkpointed the text and cursor from the keypress. The confirmed
+revision remained `sun`.
+
+[Reproduce](../keep_file/README.md#save-without-ending-the-session) ·
+[Measurements](keep-file/2c145677/trial.json) ·
+[Sync checked](keep-file/2c145677/saved.png) ·
+[Later edit](keep-file/2c145677/typing.png) ·
+[Stopped](keep-file/2c145677/stopped.png)
+
+Each row below started with a new **F3** checkpoint of `sun`. The
+observer saw those bytes in the backing file before replying to the
+first sync. The second key, **F4**, added a draft checkpoint. A new
+VM got only the USB bytes that survived the cut. The guest and an
+independent [reader](../keep_file/reader.py) agreed in all 18 pairs.
+
+| What happened at the second sync | Live session | Lost cache bytes | New boot |
+| --- | --- | ---: | --- |
+| Normal reply, edit after the check | `sun rise` in RAM | 0 | `sunrise` |
+| Space typed while the reply was pending | `sun rise` in RAM | 0 | `sunrise` |
+| Cut before applying, no reply | Cut immediately | 9,728 | [`sun`](keep-file/2c145677/before.png) |
+| Cut after applying, no reply | Cut immediately | 0 | [`sunrise`](keep-file/2c145677/after.png) |
+| Refuse sync | Storage stopped | 9,728 | `sun` |
+| Delay reply by three seconds | Storage stopped | 0 | `sunrise` |
+| Fail the first direct read after sync | Storage stopped | 0 | `sunrise` |
+| Change one inactive payload byte on remount | Storage stopped | 0 | `sunrise` |
+| Change the last notebook byte on remount | Storage stopped | 0 | `sunrise` |
+
+In the last two rows the fault changed only the bytes returned by
+firmware. The saved file stayed intact. In all five stopped sessions
+per accelerator the editor accepted more input, counted `sunrisexd`
+and issued no further storage requests. A withheld reply is a different
+test. We cut at the backend and make no claim that a permanently
+blocked device would let the editor regain control.
+
+Every **F4** in the table issued one sync after writing 8,704 journal
+bytes and two 512-byte directory updates. A direct read covered the full
+128 KiB file before the sync. Returning to editing also required a
+second direct read, a fresh 8 MiB boot file comparison and a complete
+notebook match through the new filesystem. QEMU can read ahead into
+the notebook when reading the boot file. Partial sector coverage there
+does not establish that the editor accepted a file.
+
+The fresh editor started read-only. In the first two cases the test
+reinserted the space, selected the file again and saved `sun rise` at
+cursor 4. **Esc D** reached ordinary startup in one run. **F10 P**
+requested guest shutdown in the other. The 36 VMs in the table had
+no internal disk reads during editing and no internal write or discard
+attempts. The update file stayed byte-identical. Twelve separate
+controls covered the other startup choices, including a signed pending
+trial and the confirmed dashboard with simulated Bluetooth.
+
+The [previous local build rerun](keep-file/2c145677/local/trial.json)
+still lost all 29,184 bytes before **F10**. The [signed power
+rerun](keep-file/2c145677/power/trial.json) also reproduced all four
+outcomes. Both used the revised common sources. The resident boot
+file measured 93,184 bytes, including the normal startup and 35,328-byte
+editor. The chooser and editor measured 1,839 and 1,939 lines. The
+study used `2c145677` plus this change with QEMU 10.2.1 and OVMF on KVM
+and TCG.
+
+One queued space says little about extended typing. Slow USB commands
+can still overflow the firmware input queue. This study establishes
+neither general input reliability nor physical media retention.

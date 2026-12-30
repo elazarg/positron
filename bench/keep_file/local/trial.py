@@ -109,7 +109,7 @@ def open_editor(app, vm, before, step):
     if before:
         label = visible(
             vm,
-            screen.RECOVERED,
+            screen.SURVIVED if before.draft == before.confirmed else screen.RECOVERED,
             before.draft,
             cursor=before.cursor,
             confirmed="sun",

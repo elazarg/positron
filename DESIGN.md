@@ -2643,6 +2643,31 @@ each other's handoff. After opening, neither a valid file nor a previous
 selection permits a new write. The operator selects the destination
 anew in each session.
 
+The [resident application](bench/keep_file/active/chooser.c) can keep
+that session open through a change of drivers. It keeps a copy of the
+partition path and a build-time digest of the update file. The editor
+closes the file and retires its volume handle before asking for a sync.
+The application checks the update file, takes the USB interface, compares
+the notebook with the editor's digest, synchronizes the device and
+compares the notebook again. Only firmware writes file contents.
+
+A successful sync says nothing about which filesystem is now safe to use.
+The [handoff](bench/keep_file/active/remount.c) checks that the old
+mount is gone, offers the prior driver first and checks which driver
+actually claimed the interface. UEFI [ConnectController](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html#efi-boot-services-connectcontroller)
+can try other drivers. The application looks up the partition again
+and checks the whole update file. The editor independently compares every
+byte of the notebook through that new handle. Only then may another save
+begin. A failed handoff leaves the editor in RAM.
+
+In [two cuts without a reply](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open)
+the operator has the same observations through the last request. Its
+model must allow both the old and new checkpoint. The observer running
+the experiment can see which one survived. That private observation
+cannot justify an action in the guest. A fresh boot can narrow the
+possibilities by reading the surviving journal, but writing still
+requires a new selection.
+
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its
 canvas once from the firmware mode, centers it and scales whole pixels.

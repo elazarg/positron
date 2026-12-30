@@ -13,11 +13,11 @@ survived a minute offline. The Predator showed `sunrise` and verified
 the earlier revision. A second process on the ThinkPad found just
 `sun`.
 
-In [five cold boots without a radio](bench/results/KEEP-FILE.md#five-boots-without-a-radio),
-POSITRON opened, edited and recovered a notebook from **one virtual
-boot stick**. The last boot showed `sun rises` at cursor 9. A checkpoint
-can still disappear before [keyboard shutdown](bench/keep_file/README.md#power-off-from-the-keyboard).
-The physical SanDisk has no local notebook.
+With **one virtual boot stick**, POSITRON can now [save while the
+editor stays open](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open).
+After a simulated power cut, a fresh boot recovered `sunrise` at cursor
+3. A space typed during the save stayed in RAM. No radio or controller
+was present. The physical SanDisk has no local notebook.
 
 [<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)
 

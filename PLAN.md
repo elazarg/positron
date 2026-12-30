@@ -17,7 +17,7 @@ discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [The guest can reopen the notebook](bench/results/KEEP-FILE.md#five-boots-without-a-radio) with one stick and no controller. Find a way to synchronize a checkpoint while the editor stays open. Keep the Windows disk and boot records out of editor writes. |
+| Local work | [The one-stick guest saves while editing](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open). Check for lost input during the handoff. Find out when a failed synchronization can be checked again without losing the live draft. Keep boot records and the internal drive out of editor writes. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -128,6 +128,14 @@ discards the draft.
     notebook recovered the prior or newer draft after two different
     faults. No boot record changed. Separate controls exercised the
     original signed selector, including a pending trial.
+
+15. **Synchronize a checkpoint in the open editor · passed in KVM and TCG.**
+    The [resident boot application](bench/keep_file/README.md#save-without-ending-the-session)
+    released the file, synchronized the simulated boot USB and obtained
+    a new filesystem handle. A cut after **F4** preserved `sunrise` at
+    cursor 3. With no sync reply, cuts on opposite sides of the write
+    recovered different drafts. A returned error left typing and counting
+    available in RAM. Physical driver ownership and retention remain open.
 
 ### Physical input
 

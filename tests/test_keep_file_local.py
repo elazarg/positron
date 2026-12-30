@@ -66,6 +66,13 @@ class Local(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("cc"), "C compiler")
     def test_file_and_sync_reject_the_other_handoff(self):
+        self.check_adapters("LOCAL_NOTE")
+
+    @unittest.skipUnless(shutil.which("cc"), "C compiler")
+    def test_reconnect_only_on_the_expected_volume_and_driver(self):
+        self.check_adapters("ACTIVE_NOTE")
+
+    def check_adapters(self, flag):
         with tempfile.TemporaryDirectory() as d:
             binary = Path(d) / "test"
             for component in "keep_file", "keep_file_power":
@@ -75,7 +82,7 @@ class Local(unittest.TestCase):
                             "cc",
                             "-std=c11",
                             "-O2",
-                            "-DLOCAL_NOTE",
+                            f"-D{flag}",
                             "-Wall",
                             "-Wextra",
                             "-Werror",
