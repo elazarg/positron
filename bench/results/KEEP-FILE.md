@@ -65,3 +65,36 @@ digests. Each I/O tuple gives operation, sector and sector count.
 Only writes and flushes are listed. These cuts followed a successful
 readback. They do not test every interruption point, real flash,
 a corrupt FAT chain or multiple writers.
+
+## After returning to the dashboard
+
+An ordinary **Esc D** returned the editor to B. It left every write in
+the simulated USB cache. The [second experiment](../keep_file/README.md#ask-the-dashboard-to-finish)
+then tried a signed program on B, with the original selector and editor
+unchanged. [KVM and TCG](keep-file/06474412/trial.json) agreed in all four cases.
+
+| Case | Device flushes | Bytes discarded | State after losing power |
+| --- | ---: | ---: | --- |
+| Return to B | 0 | 30,208 | Empty file, signed trial A back |
+| Check B and synchronize once | 1 succeeded | 0 | `sunrise`, cursor 3, A empty |
+| Refuse that flush at the disk | 1 failed | 30,208 | Empty file, signed trial A back |
+| Start B with an older confirmed A still present | 0 | 0 | Original disk unchanged |
+
+In the success case a fresh VM booted the surviving USB straight to the
+confirmed dashboard with no writes. An independent reader checked the
+earlier `sun`, the draft and the cursor. The program itself wrote no new
+blocks. Its selector checks ran on both sides of the successful flush.
+The injected error stopped it before the second check (fault 17).
+The nonempty A control, labelled `pending`, stopped before the flush
+(fault 39). All three program cases released the USB device. No internal
+disk read accompanied the program and no write or discard was attempted
+on that disk in any boot.
+
+The [driver](../keep_file/finish.py) used the study code on `06474412`
+and a fresh synthetic identity. The editor remained at 1,860 lines.
+The native program and its resident dependencies totalled 4,318 lines
+under the [dashboard count](../predator_inventory.py). Each accelerator
+ran four cases and one independent restart. The simulated controller
+signed and loaded the temporary program after reconnecting. A machine
+without that controller still needs a local way to finish. A cut before
+the device acknowledges synchronization remains unresolved.

@@ -77,3 +77,27 @@ boot files. Firmware may date the directory entry. The editor contains
 no block writer, driver installation, boot selection or radio command.
 The separate selector clears A before entering the editor. The simulated
 controller stages a new A only after observing a cold dashboard.
+
+## Ask the dashboard to finish
+
+The [second comparison](../results/KEEP-FILE.md#after-returning-to-the-dashboard)
+keeps the same volatile cache and lets the signed editor return normally.
+A temporary program on the native dashboard can ask the USB device to
+synchronize once. The simulated controller starts the program. The editor
+has already exited. This does not help a power cut while it was open.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.keep_file.finish "$out/return" --accel both
+python3 -m unittest tests.test_keep_file
+```
+
+Look at `flush_replies`, the five fields in `result` and `cold` in
+`trial.json`. The [program](flush.c) verifies the measured receiver,
+boot path, USB device, FAT mapping, both selector markers, empty A and
+the signed B header matching the running image. It requests one
+SCSI SYNCHRONIZE CACHE, reads the markers and records again and
+releases the device. There is no command to accept sectors, upload
+contents, change the boot order or restart. A successful reply covers
+the device's entire cache. The program has no independent view of
+what the flash retained. The harness checks that separately.

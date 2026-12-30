@@ -183,6 +183,17 @@ class ColdReader(unittest.TestCase):
                 self.read(witness.put(self.empty, witness.FIRST, damaged))
 
 
+def first_save(file, writer):
+    for s, text, pos, seq in (
+        (64, "sun", 3, 1),
+        (128, "", 0, 1),
+        (96, "sunrise", 3, 2),
+    ):
+        data = witness.record(file, s, writer, text, pos, generation=seq)
+        file = witness.put(file, s, data)
+    return file
+
+
 class Evidence(unittest.TestCase):
     def test_two_cache_policies_and_the_next_boot(self):
         report = json.loads((RESULTS / "ebc21767" / "trial.json").read_bytes())
@@ -243,17 +254,7 @@ class Evidence(unittest.TestCase):
                 )
             self.assertEqual(cut["lost_bytes"], 512 * len(blocks) if lost else 0)
             self.assertEqual(cut["usb_write_bytes"], len(blocks) * 512)
-            file = blank
-            for s, text, pos, seq in (
-                (64, "sun", 3, 1),
-                (128, "", 0, 1),
-                (96, "sunrise", 3, 2),
-            ):
-                file = witness.put(
-                    file,
-                    s,
-                    witness.record(file, s, cut["writer"], text, pos, generation=seq),
-                )
+            file = first_save(blank, cut["writer"])
             self.assertEqual(sha256(file).hexdigest(), cut["file_readback"])
             if lost:
                 file = blank
@@ -312,3 +313,75 @@ class Evidence(unittest.TestCase):
             ):
                 self.assertEqual(row[key], 0)
         self.assertCountEqual(seen, [(a, c) for a in ("kvm", "tcg") for c in cases])
+
+    def test_sync_from_the_confirmed_dashboard(self):
+        from bench.keep_file import flush
+
+        report = json.loads((RESULTS / "06474412" / "trial.json").read_bytes())
+        identity = bytes.fromhex(report["build"]["volume_id"])
+        binding = bytes.fromhex(report["binding"])
+        blank = build.empty(identity, binding)
+        cases = {
+            "ordinary": (None, []),
+            "sync": ([0, 1, 1, 1, 1], ["ok"]),
+            "error": ([17, 1, 0, 0, 1], ["error injected, not applied"]),
+            "pending": ([39, 0, 0, 0, 1], []),
+        }
+        seen = []
+        for row in report["runs"]:
+            case = row["case"]
+            seen.append((row["accelerator"], case))
+            result, effects = cases[case]
+            self.assertTrue(row["internal_identical"] and row["order_unchanged"])
+            for key in (
+                "service_writes",
+                "service_internal_reads",
+                "internal_write_or_discard_attempts",
+            ):
+                self.assertEqual(row[key], 0)
+            self.assertEqual(row["flush_replies"], effects)
+            if result is None:
+                self.assertIsNone(row["dashboard"])
+                self.assertIsNone(row["result"])
+            else:
+                meta = row["dashboard"]
+                self.assertEqual(meta["header_sha256"], flush.HEADER)
+                self.assertEqual(
+                    (meta["receiver"], meta["trial"]),
+                    (flush.release.TARGET, flush.VERSION),
+                )
+                self.assertEqual([row["result"][k] for k in flush.FIELDS], result)
+            initial = row["prior_io"]
+            self.assertTrue(all(op[0] == "write" for op in initial))
+            self.assertEqual(sum(op[2] * 512 for op in initial), row["usb_write_bytes"])
+            self.assertEqual(row["usb_write_bytes"], 0 if case == "pending" else 30208)
+            saved = case == "sync"
+            self.assertEqual(row["lost_bytes"], 0 if saved else row["usb_write_bytes"])
+            self.assertEqual(row["lost_writes"], 0 if saved else len(initial))
+            self.assertEqual(row["durable"], row["live" if saved else "original"])
+            self.assertEqual(row["a_nonempty"], not saved)
+            file = blank
+            if saved:
+                restart = row["restart"]
+                self.assertEqual(restart["original"], row["durable"])
+                self.assertTrue(restart["dashboard"] and restart["internal_identical"])
+                self.assertEqual(
+                    (
+                        restart["usb_write_bytes"],
+                        restart["internal_write_or_discard_attempts"],
+                    ),
+                    (0, 0),
+                )
+                file = first_save(blank, row["writer"])
+            self.assertEqual(row["final_file"], sha256(file).hexdigest())
+            self.assertEqual(
+                row["cold"], asdict(reader.recover(file, identity, binding))
+            )
+        self.assertCountEqual(seen, [(a, c) for a in ("kvm", "tcg") for c in cases])
+
+    def test_sync_rejects_other_receivers_before_building(self):
+        from bench.keep_file import flush
+
+        for target, gen in ((flush.release.TARGET, 12), ("unknown", 13)):
+            with self.assertRaisesRegex(ValueError, "v0.13.4"):
+                flush.template({"receiver": target, "generation": gen})

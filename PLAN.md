@@ -17,7 +17,7 @@ discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [A single boot stick](bench/results/KEEP-FILE.md) lost both the draft and the record of trial consumption with writeback caching. Check whether POSITRON can synchronize the selected device before power-off. Keep the Windows disk and boot slots out of editor access. |
+| Local work | [A single boot stick](bench/results/KEEP-FILE.md) lost both the draft and the record of trial consumption with writeback caching. The [native dashboard](bench/results/KEEP-FILE.md#after-returning-to-the-dashboard) synchronized both on request. Move that last step under keyboard control. Keep the Windows disk and boot slots out of editor access. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -107,6 +107,13 @@ discards the draft.
     draft on a write-through disk. With a volatile cache the next
     boot repeated the signed trial. Each boot still required keyboard
     selection before saving. Physical retention is unknown.
+
+12. **Synchronization after exit · passed in KVM and TCG.** The
+    [dashboard program](bench/keep_file/flush.c) synchronized the
+    volatile device without sending any new block writes. The original
+    confirmed B booted after losing power. A failed synchronization
+    and a nonempty A were both reported. Starting the program still
+    required a controller.
 
 ### Physical input
 

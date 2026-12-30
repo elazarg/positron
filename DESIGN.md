@@ -2600,6 +2600,14 @@ checkpoint but needs a new local selection even if its bytes are intact.
 It compares the entire file before each write and stops on a mismatch.
 The filesystem still owns the mapping to physical blocks.
 
+After returning to the confirmed dashboard the native driver can
+[check the stick and request cache synchronization](bench/results/KEEP-FILE.md#after-returning-to-the-dashboard).
+It accepts no block address or payload. Rechecking the boot records
+answers whether the device still presents the same selection. A
+successful synchronization is a separate observation. Losing power
+after it and reading the file again tests a third claim. The current
+controller-dependent sequence leaves the whole editing interval exposed.
+
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its
 canvas once from the firmware mode, centers it and scales whole pixels.
