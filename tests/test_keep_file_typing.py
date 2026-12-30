@@ -28,9 +28,10 @@ DELAYS = {
 class WhileSaving(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        folders = [ROOT / stage for stage in ("before", "after", "repeat")]
+        folders.append(ROOT.parent / "85fa087a" / "typing")
         cls.studies = [
-            json.loads((ROOT / stage / "trial.json").read_bytes())
-            for stage in ("before", "after", "repeat")
+            json.loads((path / "trial.json").read_bytes()) for path in folders
         ]
 
     def test_input_at_the_same_delays(self):

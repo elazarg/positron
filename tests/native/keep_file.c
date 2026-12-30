@@ -143,7 +143,13 @@ static void turn(int before) {
 }
 
 #ifdef ACTIVE_NOTE
-static u32 commits, reject, change;
+static u32 commits, reject, change, retries;
+static u8 pending[32];
+static void *retry(const u8 *digest) {
+    assert(!file_open && !root_open && !live && !device && input_turn && !retries++);
+    choice.retry = 0;
+    return !memcmp(pending, digest, 32) ? current : 0;
+}
 static void *remount(void *old, const u8 *digest, void (*keyboard)(int)) {
     assert(keyboard == input_turn);
     assert(!root_open && !file_open && !device && !live && old == current);
@@ -152,6 +158,10 @@ static void *remount(void *old, const u8 *digest, void (*keyboard)(int)) {
     assert(!memcmp(digest, hash, 32));
     ++commits;
     current = current == &hardware ? &other : &hardware;
+    if (reject == 2) {
+        memcpy(pending, digest, 32);
+        choice.retry = retry;
+    }
     if (change) drive[SIZE - 1] ^= 1;
     return reject ? 0 : current;
 }
@@ -180,8 +190,9 @@ static void setup(void) {
     app = (struct loaded){
         .parent = &parent, .device = &hardware, .options_size = sizeof(token), .options = &token};
 #ifdef ACTIVE_NOTE
-    commits = reject = change = 0;
+    commits = reject = change = retries = retry_sync = 0;
     choice.commit = remount;
+    choice.retry = 0;
     app.options = &choice;
     app.options_size = sizeof(choice);
 #endif
@@ -234,6 +245,34 @@ static void exercise_handoff(void) {
         unsigned calls = roots;
         assert(!sync_file(&app) && !write_slot(FIRST, sample) && !read_slot(FIRST, result));
         assert(roots == calls && !writes && !root_open && !file_open);
+    }
+    for (int i = 0; i < 9; ++i) {
+        setup();
+        bind_fixture(&app, &bs);
+        reject = 2;
+        if (i == 1) input_turn = 0; /* A terminal sync cannot be retried. */
+        assert(!sync_file(&app) && commits == 1 && !device && !live && retry_sync == (i != 1));
+        assert(!write_slot(FIRST, sample) && !read_slot(FIRST, result) && roots == 1);
+        reject = 0;
+        if (i == 2) choice.retry = 0;
+        if (i == 3) input_turn = 0;
+        if (i == 4) ++pending[0];
+        if (i == 5) ++drive[SIZE - 1];
+        if (i == 6) fault = SHORT_READ;
+        if (i == 7) change = 1;
+        if (i == 8) reject = 1;
+        assert(sync_file(&app) == !i && !retry_sync && !writes && !syncs);
+        assert(retries == (unsigned)(!i || i >= 4));
+        assert(commits == 1 + (unsigned)(!i || i >= 7));
+        assert(!root_open && !file_open);
+        if (!i) {
+            assert(live && device == &hardware && reads == 3 && mode == 1);
+            assert(write_slot(FIRST, sample) && writes == 2 && syncs == 2);
+        } else {
+            unsigned calls = roots;
+            assert(!live && !sync_file(&app) && !write_slot(FIRST, sample));
+            assert(!read_slot(FIRST, result) && roots == calls && !writes);
+        }
     }
 }
 #endif

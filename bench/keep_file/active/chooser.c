@@ -9,6 +9,17 @@ static void (*keys)(int);
 
 void *remount(struct services *, void *, void *, const struct ticket *, const u8 *, void (*)(int));
 
+static struct session session;
+int retry_possible(void);
+void *reacquire(struct services *, void *, const struct ticket *, const u8 *);
+
+static void *retry(const u8 *hash) {
+    session.retry = 0;
+    if (device) return 0;
+    device = reacquire(bs, parent, &local, hash);
+    return device;
+}
+
 /* Lose the old device before the first possible disconnect. It remains
  * invalid until the reopened partition has passed the boot check again. */
 static void *commit(void *old, const u8 *hash, void (*turn)(int)) {
@@ -17,13 +28,13 @@ static void *commit(void *old, const u8 *hash, void (*turn)(int)) {
     int matches = bank_matches();
     device = 0;
     if (matches) device = remount(bs, parent, old, &local, hash, turn);
+    if (!device && retry_possible()) session.retry = retry;
     if (device && !bank_matches()) device = 0;
     keys = 0;
     return device;
 }
 
 static void attach(struct loaded *editor, const struct ticket *choice) {
-    static struct session session;
     session.source = *choice;
     session.commit = commit;
     editor->options = &session;

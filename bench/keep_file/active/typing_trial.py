@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from bench.keep_file import reader
-from bench.keep_file.active import build
+from bench.keep_file.active import build, probe
 from bench.keep_file.active.probe import SYNC
 from bench.keep_file.active.trial import initial, reopen
 from bench.keep_file.build import SIZE
@@ -136,8 +136,9 @@ def enter(vm, name, folder, control):
         final.h - 17,
         screen.COUNT + f"    {len(text)} characters / 1 line    Checked locally (full)",
     )
+    warning = end.STOP if control else probe.RETRY
     check(
-        final.says(16, final.h - 32, end.STOP if stopped else screen.EDITED),
+        final.says(16, final.h - 32, warning if stopped else screen.EDITED),
         "Edits shown as saved",
     )
     if not control:

@@ -14,8 +14,10 @@ from bench.keep_media.witness import check, visible
 from tools.boot_cycle import build as slots
 
 SYNC = "USB sync checked    /    F10  End session"
+RETRY = "USB not confirmed    /    F5  Retry last sync    /    Then F4 for new edits"
+RETRYABLE = ("error", "late", "postread")
 HELD = ("before", "after")
-FAILURES = ("error", "late", "postread", "bank", "file")
+FAILURES = (*RETRYABLE, "bank", "file")
 CASES = ("cut", "typing", *HELD, *FAILURES)
 
 
@@ -88,8 +90,11 @@ class Probe:
                 self.checked = True
         return data
 
-    def save(self, original, note, key, state, draft, cursor, *, snapshot=None):
+    def save(
+        self, original, note, key, state, draft, cursor, *, snapshot=None, edit=True
+    ):
         vm, disk, case = self.vm, self.disk, self.case
+        retry = RETRY if case in RETRYABLE else None
         self.arm()
         self.typed = Event()
         index = len(disk.log)
@@ -125,7 +130,7 @@ class Probe:
                     end.STOPPED,
                     draft,
                     cursor=cursor,
-                    checkpoint=end.STOP,
+                    checkpoint=retry or end.STOP,
                     timeout=40,
                 )
             else:
@@ -181,7 +186,8 @@ class Probe:
         writes = traffic(trace[:cut])
         check(writes, "No editor writes")
         if case in FAILURES:
-            end.stopped(vm, disk, None, draft, cursor)
+            if edit:
+                end.stopped(vm, disk, None, draft, cursor, retry=retry)
         else:
             check(vm.qmp.status()["running"], "Guest stopped after saving")
         row = {
@@ -202,5 +208,6 @@ class Probe:
             "firmware_fault": self.changed,
             "saved": asdict(reader.recover(note, self.app.identity, self.app.binding)),
             "stopped": case in FAILURES,
+            "retry_offered": bool(retry),
         }
         return row, expected

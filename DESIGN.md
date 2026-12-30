@@ -2677,6 +2677,25 @@ cannot justify an action in the guest. A fresh boot can narrow the
 possibilities by reading the surviving journal, but writing still
 requires a new selection.
 
+The [resident editor](bench/keep_file/README.md#retry-a-checkpoint-sync)
+can also act before it learns the outcome of the first sync. Either the
+device applied the checkpoint or those exact bytes still need a sync.
+Both cases allow the same action if the entire notebook still matches.
+If the bytes disappeared, the comparison fails even when the medium
+holds a valid earlier checkpoint.
+
+Only a complete direct comparison and a successful release of the USB
+interface can leave an interactive retry available. A reported command
+failure or timeout during sync or the following read qualifies. A short
+reply, inconsistent status, changed contents or failed release keeps
+storage closed. **F5** consumes one offer. The boot application must
+find the same interface, driver and partition again. After a timeout it
+first reclaims the interface for [Bulk-Only reset recovery](https://www.usb.org/sites/default/files/usbmassbulk_10.pdf#page=16).
+It uses no port reset or data writes. The reopened notebook, pinned
+boot file and independent FAT walk must all agree before a new sync.
+An affirmative result refers to that new sync. Any later typing still
+requires a separate save. Terminal power requests cannot offer a retry.
+
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its
 canvas once from the firmware mode, centers it and scales whole pixels.

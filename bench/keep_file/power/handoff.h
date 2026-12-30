@@ -54,25 +54,26 @@ static int synchronize(struct services *bs, void *image, const struct ticket *t,
                        struct shutdown *job, struct link *previous) {
     u32 n = t->path_size - 46;
     void *h = target(bs, &usb_id, t->path, n);
-    if (!h || h != target(bs, &block_id, t->path, n) || !model(interface(bs, h, &usb_id)))
-        return 0;
+    if (!h || h != target(bs, &block_id, t->path, n) || !model(interface(bs, h, &usb_id))) return 0;
     void *agent = owner(bs, h);
     if (!agent || agent == image) return 0;
     struct ticket binding = *t;
     binding.path = 0;
     job->detached = 1;
     void *block = 0;
-    if (bs->disconnect(h, agent, 0) || bs->handle(h, &block_id, &block) != UNSUPPORTED)
-        return 0;
+    if (bs->disconnect(h, agent, 0) || bs->handle(h, &block_id, &block) != UNSUPPORTED) return 0;
     /* BY_DRIVER refuses a newly arrived owner. EXCLUSIVE would ask firmware
      * to disconnect it, which we did not authorize. */
     void *io = 0;
     if (bs->open(h, &usb_id, &io, image, h, 0x10)) return 0;
     drive = io;
-    int ok = model(drive) && ready() && verify(&binding, job->digest) && command(0x35, 0, 0) &&
-             verify(&binding, job->digest);
-    if (bs->release(h, &usb_id, image, h) || !ok) return 0;
-    *previous = (struct link){h, agent};
+    int verified = model(drive) && ready() && verify(&binding, job->digest);
+    int ok = verified && command(0x35, 0, 0) && verify(&binding, job->digest);
+    if (bs->release(h, &usb_id, image, h)) return 0;
+    /* A caller may keep the original binding only after checking the
+     * complete file and releasing our claim. No open handle survives. */
+    if (verified) *previous = (struct link){h, agent};
+    if (!ok) return 0;
     job->checked = 1;
     return 1;
 }

@@ -58,7 +58,20 @@ static enum fault {
     UPDATE_ALIAS,
     BAD_LENGTH,
     WRONG_NOTE,
+    PRE_REFUSED,
+    PRE_TIMEOUT,
     SYNC_ERROR,
+    SYNC_TIMEOUT,
+    TRANSFER_TIMEOUT,
+    MIXED_ERROR,
+    SYNC_SHORT,
+    SYNC_BAD_TAG,
+    SYNC_PHASE,
+    SYNC_RESIDUE,
+    POST_REFUSED,
+    POST_RESIDUE,
+    POST_EXCESS,
+    TIMEOUT_RELEASE,
     CHANGED_AFTER,
     RELEASE_ERROR,
     OLD_MOUNT,
@@ -75,7 +88,28 @@ static enum fault {
 } fault;
 
 #ifdef ACTIVE_NOTE
-static u32 starts, ends;
+static u32 starts, ends, controls;
+static enum again {
+    RETRY_OK,
+    STALE_DIGEST,
+    STALE_BINDING,
+    STALE_PATH,
+    NEW_IMAGE,
+    NEW_TABLE,
+    MOUNT_RETURNED,
+    BLOCK_RETURNED,
+    OTHER_HANDLE,
+    LOST_CLAIM,
+    NEW_DEVICE,
+    NO_CONTROL,
+    BAD_RESET,
+    BAD_IN,
+    BAD_OUT,
+    BAD_RELEASE,
+    GONE,
+    NEW_OWNER,
+    NEW_PARTITION
+} again;
 static void input(int before) {
     assert(claims == 1 && !releases);
     if (before)
@@ -98,7 +132,7 @@ static u64 lookup(void *h, const struct guid *id, void **out) {
     } else {
         assert(h == &io);
         if (id == &block_id) {
-            assert(disconnects == 1 && !claims);
+            assert(disconnects == 1 && claims == releases && !connects);
             if (fault == BLOCK_ERROR) return 1;
             if (fault != STILL_BLOCK) return UNSUPPORTED;
         } else
@@ -160,22 +194,36 @@ static u64 disconnect(void *handle, void *driver, void *specific) {
 }
 static u64 claim(void *h, const struct guid *id, void **obj, void *a, void *c, u32 mode) {
     assert(disconnects == 1 && h == &io && id == &usb_id && a == &child && c == h && mode == 0x10 &&
-           !claims++);
+           claims == releases && claims < 2);
+    ++claims;
     *obj = &io;
     return fault == CLAIM_FAILED;
 }
 static u64 release(void *h, const struct guid *id, void *a, void *c) {
-    assert(claims == 1 && h == &io && id == &usb_id && a == &child && c == h && !releases++ &&
+    assert(claims == releases + 1 && h == &io && id == &usb_id && a == &child && c == h &&
            !job.checked);
-    return fault == RELEASE_ERROR;
+    ++releases;
+    return fault == RELEASE_ERROR || fault == TIMEOUT_RELEASE;
 }
 
 #ifdef ACTIVE_NOTE
 static u64 reconnect(void *h, void **drivers, void *rest, u8 recursive) {
     assert(h == &io && drivers && drivers[0] == &agent && !drivers[1] && !rest && recursive == 1);
-    assert(!connects++ && releases == 1 && syncs == 1 && !drive && !stage && reads > 512);
+    assert(!connects++ && claims == releases && syncs == 1 && !drive && !stage && reads > 256);
+    assert((releases == 1 && !controls) || (releases == 2 && controls == 3));
     if (fault == NEW_PATH) actual[48] ^= 1;
     return fault == CONNECT_ERROR;
+}
+
+static u64 control(struct usb *u, u8 *p, u32 direction, u32 timeout, void *buffer, u64 length,
+                   u32 *result) {
+    const u8 expected[3][8] = {{0x21, 0xff}, {2, 1, 0, 0, 0x81}, {2, 1, 0, 0, 2}};
+    assert(interactive && u == &io && claims == 2 && releases == 1 && !connects);
+    assert(direction == 2 && timeout == 100 && !buffer && !length && !*result);
+    assert(controls < 3 && !memcmp(p, expected[controls], 8));
+    ++controls;
+    if (again == BAD_IN && controls == 2) *result = 1;
+    return (again == BAD_RESET && controls == 1) || (again == BAD_OUT && controls == 3);
 }
 #endif
 
@@ -248,9 +296,70 @@ static u64 send(struct usb *u, u8 endpoint, void *buf, u64 *size, u64 timeout, u
         store32(p + 8, fault == RESIDUE);
         p[12] = fault == CSW_ERROR ? 2 : fault == UNREADY || (fault == SYNC_ERROR && op == 0x35);
         stage = 0;
+        if (op == 0x28 && at == note_at + NOTE_SIZE - 512 && !syncs) {
+            if (fault == PRE_REFUSED) p[12] = 1;
+            if (fault == PRE_TIMEOUT) *result = 0x40;
+        }
+        if (op == 0x35) {
+            if (fault == SYNC_TIMEOUT || fault == TIMEOUT_RELEASE) *result = 0x40;
+            if (fault == MIXED_ERROR) *result = 0x41;
+            if (fault == TRANSFER_TIMEOUT || fault == MIXED_ERROR) return 0x8000000000000012ULL;
+            if (fault == SYNC_SHORT) --*size;
+            if (fault == SYNC_BAD_TAG) p[4] ^= 1;
+            if (fault == SYNC_PHASE) p[12] = 2;
+            if (fault == SYNC_RESIDUE) p[8] = p[12] = 1;
+        }
+        if (op == 0x28 && syncs && fault >= POST_REFUSED && fault <= POST_EXCESS) {
+            store32(p + 8, n + (fault == POST_EXCESS));
+            p[12] = fault != POST_RESIDUE;
+        }
     }
     return 0;
 }
+
+#ifdef ACTIVE_NOTE
+static void retry(struct services *bs) {
+    int timeout = fault == SYNC_TIMEOUT || fault == TRANSFER_TIMEOUT;
+    int can = interactive && (timeout || fault == SYNC_ERROR || fault == POST_REFUSED);
+    assert(retry_possible() == can);
+    u32 previous = transfers;
+    if (can) {
+        assert(!remount(bs, &child, &device, &token, job.digest, input));
+        assert(retry_possible() && error == (timeout ? BULK_TIMEOUT : COMMAND_FAILED));
+        u8 different[70];
+        memcpy(different, path, sizeof(path));
+        different[48] ^= 1;
+        if (again == STALE_PATH) token.path = different;
+        if (again == STALE_DIGEST) ++job.digest[0];
+        if (again == STALE_BINDING) ++token.binding[0];
+        if (again == MOUNT_RETURNED) fault = OLD_MOUNT;
+        if (again == BLOCK_RETURNED) fault = STILL_BLOCK;
+        if (again == OTHER_HANDLE) fault = LOST_DEVICE;
+        if (again == LOST_CLAIM) fault = CLAIM_FAILED;
+        if (again == NEW_DEVICE) fault = CHANGED_MODEL;
+        if (again == NO_CONTROL) io.control = 0;
+        if (again == BAD_RELEASE) fault = RELEASE_ERROR;
+        if (again == GONE) fault = NO_MOUNT;
+        if (again == NEW_OWNER) fault = SWITCH_DRIVER;
+        if (again == NEW_PARTITION) fault = NEW_PATH;
+        struct services different_bs = *bs;
+        void *got = reacquire(again == NEW_TABLE ? &different_bs : bs,
+                              again == NEW_IMAGE ? &other : (void *)&child, &token, job.digest);
+        assert(got == (again == RETRY_OK ? &fresh : 0));
+        assert(!error == (again == RETRY_OK));
+        assert(connects == (again == RETRY_OK || again >= GONE));
+        u32 expected = !timeout || (again && again < BAD_RESET) ? 0
+                       : again == BAD_RESET                     ? 1
+                       : again == BAD_IN                        ? 2
+                                                                : 3;
+        assert(controls == expected && claims == releases + (again == LOST_CLAIM));
+        assert(claims == 1 + (unsigned)(timeout && (!again || again >= LOST_CLAIM)));
+        token.path = path;
+    }
+    assert(!retry_possible() && !reacquire(bs, &child, &token, job.digest));
+    assert(previous == transfers && !drive && !transfer_turn);
+}
+#endif
 
 #ifndef ACTIVE_NOTE
 static void reset(u32 type, u64 status, u64 size, const void *data) {
@@ -316,7 +425,8 @@ static void run(enum fault f) {
     io = (struct usb){.descriptor = desc, .interface = iface, .endpoint = ep, .bulk = send};
 #ifdef ACTIVE_NOTE
     token.path = path;
-    starts = ends = 0;
+    starts = ends = controls = 0;
+    io.control = control;
     void *result = remount(&bs, &child, parent.device, &token, job.digest, interactive ? input : 0);
     assert(!transfer_turn && !drive && starts == ends && starts == (interactive ? tags : 0));
     assert(result == (f == OK ? &fresh : 0));
@@ -339,6 +449,9 @@ static void run(enum fault f) {
     if (f == UNREADY) assert(tags == 4);
     if (f == OK) assert(reads > 512 && !stage);
     if (f == SHORT_IO || f == RESULT_ERROR) assert(transfers == 1);
+#ifdef ACTIVE_NOTE
+    retry(&bs);
+#endif
 }
 
 int main(void) {
@@ -356,7 +469,13 @@ int main(void) {
     store32(path + 66, 0x0004ff7f);
 #ifdef ACTIVE_NOTE
     run(OK); /* The terminal power path has no keyboard callback. */
+    run(SYNC_ERROR);
+    run(SYNC_TIMEOUT);
+    run(POST_REFUSED);
     interactive = 1;
+    for (again = STALE_DIGEST; again <= NEW_PARTITION; again++)
+        run(SYNC_TIMEOUT);
+    again = RETRY_OK;
     enum fault last = SHORT_MATCH;
 #else
     enum fault last = RELEASE_ERROR;

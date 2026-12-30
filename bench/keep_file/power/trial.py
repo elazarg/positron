@@ -43,17 +43,18 @@ def confirm(vm, disk, state, text, cursor, checkpoint, folder=None):
     unchanged(vm, disk, index)
 
 
-def stopped(vm, disk, folder, draft, cursor):
-    visible(vm, STOPPED, draft, cursor=cursor, checkpoint=STOP, timeout=25)
+def stopped(vm, disk, folder, draft, cursor, *, retry=None):
+    visible(vm, STOPPED, draft, cursor=cursor, checkpoint=retry or STOP, timeout=25)
     index = len(disk.log)
-    vm.press("end", "x", "esc", "d", "f2", "f3", "f4", "f5", "f10", "f6")
+    check_key = () if retry else ("f5",)
+    vm.press("end", "x", "esc", "d", "f2", "f3", "f4", *check_key, "f10", "f6")
     draft += "xd"
     visible(
         vm,
         STOPPED,
         draft,
         cursor=len(draft),
-        checkpoint=STOP,
+        checkpoint=retry or STOP,
         report=screen.COUNT
         + f"    {len(draft)} characters / 1 line    Checked locally (extended)",
     )

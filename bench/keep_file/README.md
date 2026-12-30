@@ -8,8 +8,8 @@ trial record, so the next boot ran the editor again without another
 request. [Compare the two cache policies](../results/KEEP-FILE.md).
 A [separate startup option](#open-the-notebook-without-a-controller)
 can reopen the notebook without a radio or another trial.
-The [latest version](#save-without-ending-the-session) synchronizes
-each checked checkpoint and returns to editing.
+The [resident version](#save-without-ending-the-session) synchronizes
+each checkpoint and can [retry an uncertain sync](#retry-a-checkpoint-sync).
 
 This is a guest experiment. It takes no device, image or notebook as
 input. It generates its own signing key, USB, EFI variables and internal
@@ -233,9 +233,10 @@ firmware variables gets only the surviving USB bytes. Compare its
 * In `before` and `after`, cut power with the request unanswered.
   A permanently blocked device can also stall the emulator. These
   runs make no claim about typing after a permanent stall.
-* In `error`, `late`, `postread`, `bank` and `file`, check the RAM-only
-  warning, type more text and count it with **F6**. No further key
-  may issue storage traffic, power off or return through a stale handle.
+* In `error`, `late`, `postread`, `bank` and `file`, check the warning,
+  type more text and count it with **F6**. The first three offer a
+  separate **F5** retry. The cut test leaves that offer unanswered.
+  The last two must ignore **F5** too.
 
 A device-wide sync can commit other cached writes on the same device.
 Use only the generated fixture. This study cannot establish how an
@@ -272,3 +273,39 @@ While **Edit and count only** is visible, the test expects draft edits
 to stay separate from the saved snapshot. Even a successful **F3** or
 **F4** cannot include input received after the keypress.
 [Compare the before and after runs](../results/KEEP-FILE.md#typing-through-a-driver-change).
+
+## Retry a checkpoint sync
+
+When the bottom line offers **F5  Retry last sync**, keep editing or
+press **F5** once. The editor checks the bytes from the last **F3** or
+**F4**. If the check succeeds and the draft has changed, press **F4**
+to save the newer text and cursor. **F6** counts the live draft even
+when storage has stopped. A second failure may offer **F5** again.
+There is no automatic retry.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.keep_file.active.recheck "$out/retry" --accel both
+python3 -m unittest tests.test_keep_file_retry tests.test_keep_file_active tests.test_keep_file_typing
+```
+
+The [driver](active/recheck.py) presses all the keys in two disposable
+VMs per case. In the first, it interrupts a save and observes the next
+**F5** from the simulated device. Each entry in `attempts` records the
+regions read, the flush result and how many bytes the guest wrote.
+Compare `failed.live` with `attempts[-1].durable` for a successful retry.
+The second VM sees only the bytes that survived a cache cut. Compare
+`cold.opened` with `later.saved` if another **F4** followed.
+
+The [boot application](active/remount.c) allows this only on the
+fixture's USB interface after a complete direct check and release.
+After a timeout it follows [Bulk-Only Transport §5.3.4](https://www.usb.org/sites/default/files/usbmassbulk_10.pdf#page=16)
+through [UEFI USB I/O](https://uefi.org/specs/UEFI/2.10/17_Protocols_USB_Support.html).
+It sends a class reset, then clears halt on the bulk input and output
+endpoints in that order. A reported command failure needs no reset.
+The editor checks the whole notebook again through firmware before
+handing it back for the usual boot-file, FAT and sync checks.
+
+Without an offer, the session stays in RAM. The [comparison](../results/KEEP-FILE.md#retrying-a-sync)
+includes a lost cache and three mismatches. It cannot establish whether
+a real stick retained a write, or recover from a call that never returns.

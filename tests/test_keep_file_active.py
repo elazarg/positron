@@ -31,7 +31,7 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
-class Recorded(unittest.TestCase):
+class Common:
     folder = RESULTS
 
     @classmethod
@@ -60,6 +60,33 @@ class Recorded(unittest.TestCase):
         self.assertNotIn(power.PREFIX + "usb.h", editor["sources"])
         self.assertNotIn("bench/keep_file/file.c", boot["sources"])
 
+    def test_internal_disk_and_other_boot_choices(self):
+        controls = self.report["controls"]
+        cases = ("enter", "changed", "late", "notebook", "timeout", "pending")
+        self.assertCountEqual(
+            [(r["accelerator"], r["case"]) for r in controls],
+            [(a, c) for a in ("kvm", "tcg") for c in cases],
+        )
+        for vm in self.runs + [r["cold"] for r in self.runs] + controls:
+            self.assertTrue(vm["internal_identical"])
+            self.assertEqual(vm["internal_write_or_discard_attempts"], 0)
+            if "selection" in vm:
+                order = vm["selection"]
+                self.assertIsNone(order["next"])
+                self.assertEqual(order["order"][0], order["usb"])
+        for r in controls:
+            if r["case"] == "pending":
+                self.assertEqual(r["consumed"], r["final"])
+                self.assertFalse(r["trial_pending"])
+            else:
+                self.assertEqual(r["usb_write_bytes"], 0)
+            if r["case"] in ("timeout", "pending"):
+                self.assertEqual((r["returned_slot"], r["returned_sequence"]), (1, 2))
+            else:
+                self.assertTrue(r["portable_map"])
+
+
+class Recorded(Common, unittest.TestCase):
     def test_cut_outcome_and_new_boot(self):
         self.assertCountEqual(
             [(r["accelerator"], r["case"]) for r in self.runs],
@@ -189,31 +216,18 @@ class Recorded(unittest.TestCase):
                     )
                 self.assertEqual(written, vm["usb_write_bytes"])
 
-    def test_internal_disk_and_other_boot_choices(self):
-        controls = self.report["controls"]
-        cases = ("enter", "changed", "late", "notebook", "timeout", "pending")
-        self.assertCountEqual(
-            [(r["accelerator"], r["case"]) for r in controls],
-            [(a, c) for a in ("kvm", "tcg") for c in cases],
-        )
-        for vm in self.runs + [r["cold"] for r in self.runs] + controls:
-            self.assertTrue(vm["internal_identical"])
-            self.assertEqual(vm["internal_write_or_discard_attempts"], 0)
-            if "selection" in vm:
-                order = vm["selection"]
-                self.assertIsNone(order["next"])
-                self.assertEqual(order["order"][0], order["usb"])
-        for r in controls:
-            if r["case"] == "pending":
-                self.assertEqual(r["consumed"], r["final"])
-                self.assertFalse(r["trial_pending"])
-            else:
-                self.assertEqual(r["usb_write_bytes"], 0)
-            if r["case"] in ("timeout", "pending"):
-                self.assertEqual((r["returned_slot"], r["returned_sequence"]), (1, 2))
-            else:
-                self.assertTrue(r["portable_map"])
-
 
 class WithKeyboardTurns(Recorded):
     folder = RESULTS.parent / "e01270a7" / "cuts"
+
+
+class WithRetry(Recorded):
+    folder = RESULTS.parent / "85fa087a" / "cuts"
+
+    def test_retry_only_after_the_initial_raw_comparison(self):
+        for r in self.runs:
+            self.assertFalse(r["first"]["retry_offered"])
+            self.assertEqual(
+                r["second"]["retry_offered"],
+                r["case"] in ("error", "late", "postread"),
+            )

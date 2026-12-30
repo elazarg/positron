@@ -19,6 +19,10 @@ static const char *end_hint(void) { return "Esc  Dashboard"; }
 static int in_menu(int mode) { return mode; }
 #endif
 static const char *end_status(void) {
+#ifdef ACTIVE_NOTE
+    if (retry_sync)
+        return "USB not confirmed    /    F5  Retry last sync    /    Then F4 for new edits";
+#endif
 #ifdef POWER_OPTION
     if (ending >= POWER) return power_text();
 #endif
@@ -92,7 +96,8 @@ u64 file_main(void *image, struct system *sys) {
         keypress(k);
 #ifdef ACTIVE_NOTE
         input_turn = serve_input;
-        after_key(&book, k.scan);
+        if (retry_sync && k.scan == 15 && shown) paint(0, 1);
+        after_key(&book, k.scan, shown);
         input_turn = 0;
 #endif
         if (!book.recovered) resumed = 0;

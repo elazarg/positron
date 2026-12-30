@@ -17,7 +17,7 @@ discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [The one-stick guest saves while editing](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open). The [typing test](bench/results/KEEP-FILE.md#typing-through-a-driver-change) passed at eight keys per second. Check whether the guest can retry a failed sync without losing later edits or rewriting a record. Keep boot records and the internal drive out of editor writes. |
+| Local work | The one-stick guest [retries a failed sync](bench/results/KEEP-FILE.md#retrying-a-sync) while preserving later edits. Try a keyboard restart in the same VM, with the same firmware variables. Keep boot records and the internal drive out of editor writes. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -142,6 +142,14 @@ discards the draft.
     reads. [The revised guest](bench/keep_file/README.md#type-through-a-save)
     kept all 32 characters in order during the test. A 1.1-second
     reply still stopped the storage path. The draft remained editable.
+
+17. **Retry an uncertain sync · passed in KVM and TCG.**
+    [F5](bench/keep_file/README.md#retry-a-checkpoint-sync) repeated the
+    sync after a refusal, a timeout or a failed read after the sync.
+    It wrote no notebook bytes. An edit made during recovery stayed in
+    RAM until a separate **F4**. A different notebook, an older checkpoint
+    or a changed boot file stopped recovery. The same checks on a
+    physical device remain open.
 
 ### Physical input
 

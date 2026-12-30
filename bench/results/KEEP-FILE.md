@@ -335,3 +335,55 @@ accelerator. The resident boot file measured 94,208 bytes, including
 the 35,840-byte editor. The programs measured 1,861 and 1,955 lines.
 The comparison used `e01270a7` and the changes here on QEMU 10.2.1 and
 OVMF. The two revised samples used independent disposable kits.
+
+## Retrying a sync
+
+**F5 recovered an interrupted save without rewriting the notebook.**
+The editor had checked `sunrise` at cursor 3 and then lost confirmation
+from the virtual USB. In one case the device had refused the sync. In
+two others the bytes were already on disk. Pressing **F5** worked in
+all three cases. A space typed in the meantime stayed in RAM. A separate
+**F4** saved `sun rise` at cursor 4. A fresh boot opened that draft and
+showed `sun` as the confirmed text.
+
+[Reproduce](../keep_file/README.md#retry-a-checkpoint-sync) ·
+[Device and boot records](keep-file/85fa087a/trial.json) ·
+[Offer](keep-file/85fa087a/error-offer.png) ·
+[After F5](keep-file/85fa087a/error-retry.png) ·
+[After F4 and a cold boot](keep-file/85fa087a/reopen-retry-error.png)
+
+Each row ran on both KVM and TCG. The observer dropped the cache while
+the editor was still open. A second VM received only the surviving
+disk bytes and had to open the same text and cursor through **N**.
+
+| What happened | Result of F5 | Next save | Next boot and cursor |
+| --- | --- | --- | --- |
+| Sync refused | Checked | F4 | `sun rise` · 4 |
+| Reply three seconds late | Checked | F4 | `sun rise` · 4 |
+| First read after sync failed | Checked | F4 | `sun rise` · 4 |
+| Sync refused twice | Refused, then checked on a second F5 | F4 | `sun rise` · 4 |
+| First F3 sync refused, then typed `rise` | Checked | F4 | `sunrise` · 7 |
+| Sync refused, no edit | Checked | None | `sunrise` · 3 |
+| Space typed during F5 | Checked, space in RAM | None | `sunrise` · 3 |
+| Cache dropped before F5 | [Stopped](keep-file/85fa087a/lost-retry.png) | Blocked | `sun` · 3 |
+| Last notebook byte changed through firmware | Stopped | Blocked | `sun` · 3 |
+| Inactive boot payload byte changed through firmware | Stopped | Blocked | `sun` · 3 |
+| Last notebook byte changed on the direct read | Stopped | Blocked | `sun` · 3 |
+
+There were **24 F5 presses and zero data writes during those presses**.
+Fourteen reached a new successful sync, two reached a second refusal
+and eight stopped before issuing a sync. A successful attempt read all
+128 KiB of the notebook through firmware and through the independent FAT
+walk, both before and after the sync. Firmware read the entire 8 MiB
+boot file on each mount. Each attempt required its own keypress.
+The simulator changed only the returned data in the three mismatch
+tests. The lost-cache case actually discarded 9,728 bytes before **F5**.
+
+The [original cuts](keep-file/85fa087a/cuts/trial.json) and
+[typing comparison](keep-file/85fa087a/typing/trial.json) also passed
+again. The two studies with startup controls each included 12 checks
+of other boot choices. The guest made no internal write or discard
+attempt. Measurements used the notebook sources at `85fa087a` with
+the retry changes here. No real device was attached. A successful
+retry cannot identify which sync made the bytes durable or establish
+power-loss behavior on the physical SanDisk.
