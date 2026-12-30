@@ -19,7 +19,7 @@ from tools.boot_cycle import build, release
 from . import medium, startup
 
 
-def disk(files, arena, fw, trace):
+def disk(files, arena, fw, trace, *, notebook=None):
     check(
         touch_media.PRIVATE not in files and len(trace) == 16,
         "Only public bytes and a temporary key",
@@ -30,6 +30,7 @@ def disk(files, arena, fw, trace):
         files[touch_media.PUBLIC],
         arena,
         files=fw,
+        notebook=notebook,
         drivers=[
             (portable.MOUSE_FILE, files[portable.MOUSE]),
             (portable.NATIVE_FILE, files[portable.NATIVE]),

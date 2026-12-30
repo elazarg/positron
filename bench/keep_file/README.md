@@ -1,0 +1,79 @@
+# Keep a draft on the boot stick in QEMU
+
+Can the Predator save locally with just its boot stick? In a disposable
+[development kit](../dev_cycle/README.md), the editor kept a revision,
+a later draft and the cursor in one preallocated file. **A readback
+can still disappear.** One simulated power cut also restored the signed
+trial record, so the next boot ran the editor again without another
+request. [Compare the two cache policies](../results/KEEP-FILE.md).
+
+This is a guest experiment. It takes no device, image or notebook as
+input. It generates its own signing key, USB, EFI variables and internal
+drive. The portable release and the paired SanDisk have no such notebook.
+Leave the existing installation and its file inventory intact.
+
+## Run the comparison
+
+Use the [development guest prerequisites](../dev_cycle/README.md#rehearse-without-the-laptops),
+an x86-64 host with RDRAND for KVM and a new output directory.
+The guest uses OVMF, a simulated USB radio and a writable NVMe control.
+The [fault disk](../../harness/devices/faultdisk.py) serves temporary
+images through loopback NBD. Only synthetic text is used.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.keep_file "$out/notebook" --accel both
+python3 -m unittest tests.test_keep_file tests.test_keep_media
+python3 -m tools.ci_images --studies
+```
+
+Use `--accel tcg` to run just the software emulator. The [driver](trial.py)
+checks the screen, the boot target and the entire USB before and after
+each cut. Look in `trial.json` for the digest of `durable` and the next
+boot's `original`. They must match. Compare `saved.png` and `recovered.png`
+in each accelerator folder. The [independent reader](reader.py) checks
+the two markers, reserved bytes, hashes, text, cursor, sequence and
+revision on the bytes that survived.
+
+## Keyboard procedure exercised by the driver
+
+1. Start the signed A trial. Type `sun`. **F2** selects
+   `POSNOTE.BIN` on the boot USB. **F3** keeps that text and cursor.
+2. Type `rise`, move left four places and press **F4**. **F6** counts
+   seven characters locally. The confirmation still says `sun`.
+3. The harness drops all unflushed disk writes. A fresh VM boots the
+   surviving stick. If B starts, the simulated controller requests a
+   fresh signed trial. If A runs again, the harness makes no such request.
+4. On a valid recovery, insert a space. Check that **F4** alone cannot
+   write. Press **F2** to select the file again, then **F4** to save
+   `sun rise`. **F2** can cancel the selection before saving.
+5. **Esc** opens the exit prompt. **Esc** cancels. **D** at the prompt
+   returns to B and discards unsaved edits. Neither key asks for a
+   restart. The guest checks that B is still confirmed and A reads empty.
+
+## What the editor can touch
+
+The [file adapter](file.c) requires a selector ticket for A, sequence 3,
+a matching parent and loaded device, and the same direct USB partition
+path. It opens only the existing root file `POSNOTE.BIN` (128 KiB).
+A 16-byte notebook ID in the signed image and a 32-byte selector binding
+must match at both ends of the file. These values are public identifiers.
+The editor checks the filename, attributes, size, allocation and every
+reserved byte before opening the [journal](../keep_media/journal.c).
+
+Each write compares the entire file with the previous observation on
+the writable handle. Only an 8 KiB prefix and a 512-byte tail may change
+in a record at sector 64, 96 or 128. The file is flushed and closed
+after each piece. A separate read compares the result. A changed file,
+short transfer or error stops the adapter for the rest of the session.
+A damaged checkpoint can leave an earlier draft readable. An incomplete
+history blocks additional writes. The [native tests](../../tests/native/keep_file.c)
+exercise the boundary with fake EFI services.
+
+The study assumes a trusted selector, one writer, a correctly allocated
+FAT filesystem and cooperating firmware. It cannot detect a complete
+rollback or protect against a filesystem that aliases data clusters to
+boot files. Firmware may date the directory entry. The editor contains
+no block writer, driver installation, boot selection or radio command.
+The separate selector clears A before entering the editor. The simulated
+controller stages a new A only after observing a cold dashboard.

@@ -17,7 +17,7 @@ discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [Check the returning store](bench/keep_media/README.md#check-a-returning-usb-store) or [restart from the keyboard](bench/keep_media/README.md#restart-from-the-keyboard). Real persistence still needs a dedicated data device, explicit selection and a check after power loss. Keep the Windows disk and boot slots out of the experiment. |
+| Local work | [A single boot stick](bench/results/KEEP-FILE.md) lost both the draft and the record of trial consumption with writeback caching. Check whether POSITRON can synchronize the selected device before power-off. Keep the Windows disk and boot slots out of editor access. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -101,6 +101,12 @@ discards the draft.
     moved through four firmware modes. The next edit landed at the
     recovered cursor in each case. Screen dimensions alone tell us
     nothing about physical storage discovery or retention.
+
+11. **One-stick recovery · depends on the cache policy.** The
+    [signed file editor](bench/keep_file/README.md) recovered the
+    draft on a write-through disk. With a volatile cache the next
+    boot repeated the signed trial. Each boot still required keyboard
+    selection before saving. Physical retention is unknown.
 
 ### Physical input
 

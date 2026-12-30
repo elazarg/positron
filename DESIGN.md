@@ -1095,8 +1095,12 @@ The handoff count covers the code used for that trial.
 **Optional USB updates.** The [managed boot](bench/BOOT-CYCLE.md)
 adds a separate, fixed UEFI selector to the removable volume.
 It pins a recovery image, owner public key and two matching file
-markers. A signed one-shot slot is consumed before the dashboard
-starts. The selector can fall back to a confirmed slot or recovery.
+markers. Before executing a trial, the selector clears its header and
+reads back zeroes. The [one-stick test](bench/results/KEEP-FILE.md)
+shows the limit of that observation. If the device loses cached writes,
+the same signed header can win again. A child must start with no live
+authority to repeat a previous action. The selector can fall back to a
+confirmed slot or recovery.
 The [receiver](gate/x86/touch/boot/handoff.h) preserves the EFI load
 option pointing to the boot record, original image, workspace and
 physical firmware services. It has no standing disk or restart commands.
@@ -2587,6 +2591,14 @@ and boot label, with its predecessor intact. This resolves which slot
 can receive the next checkpoint. It gives no evidence about an
 unacknowledged synchronization. The live draft stays in memory until
 the user explicitly saves it again.
+
+The [signed file editor](bench/keep_file/README.md#what-the-editor-can-touch)
+shares this journal with the two-stick study. It confines all file
+operations to one preallocated notebook on the loaded USB partition.
+The selector owns the boot records. The editor can observe an earlier
+checkpoint but needs a new local selection even if its bytes are intact.
+It compares the entire file before each write and stops on a mismatch.
+The filesystem still owns the mapping to physical blocks.
 
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its

@@ -11,6 +11,10 @@ behind a local [NBD server](../../harness/devices/nbd_backend.py) on the host.
 The guest sees USB. Closing the study erases both images. The commands
 accept no physical device, existing disk image or mounted folder.
 
+A [separate signed trial](../keep_file/README.md) uses the same editor
+with a preallocated file on the boot image. It tests what happens when
+both the note and boot selection share a volatile cache.
+
 ## Restart from the keyboard
 
 On Linux, install the [portable build tools and QEMU](../../worlds/portable/README.md#try-it),

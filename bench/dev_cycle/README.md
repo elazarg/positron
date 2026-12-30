@@ -17,9 +17,12 @@ The latest [physical input trial](../results/INPUT-RADIO.md#predator-repeat)
 used **v0.13.14-lab**. The controller
 publishes a signed trial and requests one restart. Before execution the
 selector clears the trial record and verifies that it is empty. Returning
-from the trial starts B in the same boot. A full reboot after consumption
-also selects B. The trial never becomes the confirmed version. Its bytes
-can remain in the reusable window until overwritten.
+from the trial starts B in the same boot. A later boot selects B if the
+clear persisted. In the [volatile-cache guest](../results/KEEP-FILE.md)
+an abrupt power loss restored the signed header and A ran again.
+After an interruption, check what actually booted before issuing a new
+request. A trial never becomes confirmed by running it. Its bytes can
+remain in the reusable window until overwritten.
 
 The [copy study](../keep_radio/README.md) uses the same one-use slot
 for a separate keyboard workspace. It has its own start and folder

@@ -14,6 +14,8 @@ the earlier revision. A second process on the ThinkPad found just
 `sun`. In a [separate guest](bench/keep_media/README.md#restart-from-the-keyboard),
 the editor can save the later draft on a second USB image and pick
 up at the same cursor [on a different screen](bench/results/KEEP-MEDIA.md#changing-screens-between-boots).
+A [one-stick guest](bench/results/KEEP-FILE.md) exposed a second risk.
+A power cut can lose the draft and bring back the signed trial.
 
 [<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)
 

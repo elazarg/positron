@@ -11,7 +11,9 @@ the release. The protocol generation identifies the commands it understands.
 The Predator starts the confirmed dashboard automatically and **P**
 selects portable mode. Companion 89 accepts the verified short partition
 path as well as a full device path. A disposable trial uses slot A.
-The original two-slot backup stays on the controller. The procedures
+The original two-slot backup stays on the controller. A
+[power cut in QEMU](results/KEEP-FILE.md) restored a previously cleared
+trial header. After losing power, verify which slot is running. The procedures
 below describe other profiles, including the original paired kit.
 
 **21 December 2026.** The paired setup boots **portable

@@ -51,7 +51,7 @@ def verify(row, seconds):
         )
 
 
-def one_shot(key, kit, image):
+def one_shot(key, kit, image, *, notebook=None):
     files, initial, fw = kit
     entry, _ = startup.profile(files)
     arena = bytearray(initial)
@@ -59,7 +59,7 @@ def one_shot(key, kit, image):
     start = slots.payload(0)
     arena[start : start + len(image)] = image
     trace_key = secrets.token_bytes(16)
-    raw, at = preview.disk(entry, bytes(arena), fw, trace_key)
+    raw, at = preview.disk(entry, bytes(arena), fw, trace_key, notebook=notebook)
     return raw, at, arena, trace_key
 
 

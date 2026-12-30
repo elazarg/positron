@@ -13,7 +13,7 @@ from tools import x86_media as fat
 from tools.boot_cycle import build
 
 
-def image(boot, recovery, public, arena, *, files=None, drivers=()):
+def image(boot, recovery, public, arena, *, files=None, drivers=(), notebook=None):
     """Model partition 1 at LBA 2048, 512-byte blocks and two FATs."""
     if len(arena) != build.FILE_SIZE:
         raise ValueError("Wrong test volume")
@@ -64,6 +64,10 @@ def image(boot, recovery, public, arena, *, files=None, drivers=()):
         title, ext = name.split(".")
         add(support, (title.ljust(8) + ext).encode(), data)
     start = add(root, b"POSBOOT UPD", arena)
+    if notebook is not None:
+        if not 0 < len(notebook) <= 128 * 1024:
+            raise ValueError("Invalid simulated notebook size")
+        add(root, b"POSNOTE BIN", notebook)
     fat._fat32(media, identity, cluster - 2)
     for index, entries in enumerate((root, efi, default, support)):
         pos = (fat.ROOT_LBA + index) * 512
@@ -89,12 +93,19 @@ def guest(
     witness=False,
     variable_store=None,
     mouse=False,
+    backend=None,
+    writethrough=False,
 ):
     """The only writable drives and EFI variables live in TemporaryDirectory."""
     with tempfile.TemporaryDirectory() as d:
         work = Path(d)
         usb = work / "test.img"
-        usb.write_bytes(media)
+        if backend is None:
+            usb.write_bytes(media)
+        else:
+            usb = Path(backend.disk.path)
+            if readonly or usb.read_bytes() != media:
+                raise ValueError("Expected the same writable test disk")
         internal = work / "internal.img"
         # A second valid ESP gives firmware an alternative boot target.
         # Keep it writable so attempted and completed writes are observable.
@@ -120,9 +131,12 @@ def guest(
             args.remove("-no-reboot")
             args[args.index("VGA")] = f"VGA,xres=1920,yres={height}"
             old = "if=none,id=stick,format=raw,readonly=on,file=usb.img"
-            args[args.index(old)] = (
-                f"if=none,id=stick,format=raw,readonly={'on' if readonly else 'off'},file={usb}"
-            )
+            drive = f"if=none,id=stick,format=raw,readonly={'on' if readonly else 'off'},file={usb}"
+            if backend is not None:
+                drive = backend.qemu_drive("stick")[1]
+                if writethrough:
+                    drive = drive.replace("cache=writeback", "cache=writethrough")
+            args[args.index(old)] = drive
             if mouse:
                 args += ["-device", "usb-mouse,bus=xhci.0,port=3"]
             if witness:
