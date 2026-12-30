@@ -96,6 +96,11 @@ discards the draft.
    On the original, **F4** saved the later edits without replacing the
    newest good slot. A new boot verified the earlier revision and
    reopened the draft. A byte-for-byte clone remains indistinguishable.
+10. **Different screen on restart · passed in KVM and TCG.** The
+    [same editor and data](bench/results/KEEP-MEDIA.md#changing-screens-between-boots)
+    moved through four firmware modes. The next edit landed at the
+    recovered cursor in each case. Screen dimensions alone tell us
+    nothing about physical storage discovery or retention.
 
 ### Physical input
 

@@ -12,8 +12,8 @@ ThinkPad switched off. The [first physical copy](bench/results/KEEP-RADIO.md#pre
 survived a minute offline. The Predator showed `sunrise` and verified
 the earlier revision. A second process on the ThinkPad found just
 `sun`. In a [separate guest](bench/keep_media/README.md#restart-from-the-keyboard),
-the editor can save the later draft on a second USB image, restart
-from the keyboard and pick up at the same cursor.
+the editor can save the later draft on a second USB image and pick
+up at the same cursor [on a different screen](bench/results/KEEP-MEDIA.md#changing-screens-between-boots).
 
 [<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)
 

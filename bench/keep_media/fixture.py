@@ -52,6 +52,7 @@ def guest(
     window=False,
     allow_reset=False,
     wired=False,
+    resolution=(1280, 800),
 ):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -69,7 +70,8 @@ def guest(
                 "usb-mouse,bus=xhci.0,id=mouse,port=4",
             ]
         args[args.index("qemu-xhci,id=xhci")] += ",addr=6,p2=4,p3=4"
-        args[args.index("VGA")] = "VGA,xres=1280,yres=800"
+        width, height = resolution
+        args[args.index("VGA")] = f"VGA,xres={width},yres={height}"
         if window:
             args[args.index("-display") + 1] = "gtk,zoom-to-fit=on"
             args += ["-name", "POSITRON disposable USB trial", "-monitor", "none"]

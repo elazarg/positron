@@ -172,7 +172,7 @@ static int motion(void) {
     c->x = clamp(c->x + r.x, W - 7);
     c->y = clamp(c->y + r.y, H - 13);
     c->shown = 1;
-    int count = shown && c->x >= 16 && c->x < 106 && c->y >= H - 22 && c->y < H - 6;
+    int count = shown && c->x >= 16 && c->x < 106 && c->y >= (int)H - 22 && c->y < (int)H - 6;
     if (r.left && !c->down) c->pressed = count;
     if (!r.left && c->down && c->pressed && count) worker = worker_step(&desk.draft, 16, 0);
     c->down = r.left;
@@ -203,6 +203,7 @@ static void serve_input(int before) {
 
 static void keypress(struct key k) {
     pointer.pressed = 0;
+    if (!ready_screen()) shown = 0;
     if (end_key(k, shown, &book, &desk.draft)) return;
     if (k.scan < 12 || k.scan > 15) {
         local_key(k);

@@ -2588,6 +2588,14 @@ can receive the next checkpoint. It gives no evidence about an
 unacknowledged synchronization. The live draft stays in memory until
 the user explicitly saves it again.
 
+The checkpoint describes a cursor in the text. Pixel coordinates belong
+to the current boot. The [editor](bench/keep_media/view.h) sizes its
+canvas once from the firmware mode, centers it and scales whole pixels.
+It checks the mode again before dispatching a save or ending the session.
+A mode change or failed redraw invalidates the prompt. Acting on it
+requires a full repaint in the original mode. A [fresh boot](bench/results/KEEP-MEDIA.md#changing-screens-between-boots)
+can choose a different size without changing a stored byte.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

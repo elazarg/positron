@@ -1,0 +1,181 @@
+{
+  "accelerator": "kvm",
+  "qemu": {
+    "micro": 1,
+    "minor": 2,
+    "major": 10
+  },
+  "ovmf": {
+    "CODE": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+    "VARS": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+  },
+  "build": {
+    "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+    "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+    "volume_id": "69b04737c5245e12ab0e548a5d602188",
+    "efi_bytes": 37888,
+    "efi_sha256": "ebb1a216c3050b798afecb73de0be1bd314d60f98e94192e6b290b1edd1150ce",
+    "lines": 1890,
+    "mouse": {
+      "sha256": "bfd2fcde713d0432e3a803cc51be0f64b353d6497de71172362fe06e784e3a55",
+      "bytes": 8704,
+      "lines": 702
+    },
+    "sources": {
+      "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+      "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+      "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+      "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+      "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+      "gate/x86/portable/media.c": "c947f9d5bf68aa9a30564fdf216923281f7f3f26d281ee53684a840a99b82cdd",
+      "bench/keep_media/view.h": "a0c604c5e981ac990b4507972830a98b665f85f0e913813dcc705e5fb474d8fd",
+      "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+      "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+      "worlds/portable/keep.c": "79b8477525fea3a12ec29a15ca9af5ed1321f1b6c4ac1ba0b9dce15ed13a0f17",
+      "worlds/portable/keep.h": "d62f82b405f63d4d7b7d0038286e7bef3092ce383b96fc89d372e9f05a87b629",
+      "bench/keep_media/device.h": "0c5d36a88575832735154fc182c714e6d5937a5592b20b21b552f298ed6795f9",
+      "bench/keep_media/journal.c": "44cfcb7dd9e9efeefaeb0e65ba79be1da503f66530dadcbd496bd260666fde2c",
+      "bench/keep_media/journal.h": "e5d9cbc3f1c0531bb95df2aa291ba332340152c862eed494ea5bbe9e324b5d3b",
+      "bench/keep_media/finish.h": "f462f439d57c11405f310d02b87f8faf4e3bb4f0e39c1b8923b02d4dba4c3d65",
+      "bench/keep_media/session.c": "8f96e15892201a5139f07e55259e938dd5d8113989dd1f97234d1e3ce51e936f",
+      "bench/keep_media/worker/worker.c": "69dee14566c090236a0272d974f21d4970abda5734e08bbb4730bcd9ba6281ef",
+      "bench/keep_media/worker/worker.h": "88ea3f2d836a85e5a4737dd89385b971269bf31eedca4e9dbc5c2df0a22e3a11",
+      "bench/keep_media/device.c": "4aaaf68fc3397b916585458dc34473ecbf630044984ff87e0a30021eadaef57a",
+      "bench/keep_media/transport.h": "90fd1065091e372748656eecdeb9387a8a473b05c03dee46372bdd256b631b77",
+      "fixture.c": "8cc8f5bf6dd838a6d7a70d1b63c8a5604efc703bf15ce1978f589b3f513e2fa0",
+      "pins.c": "b7614e3cf16a4673c6f8b6f21dcc0069c3d49da522519c75b66925b969817141"
+    }
+  },
+  "boots": [
+    {
+      "case": "1280x800",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["flush",0,0],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 6,
+      "flushes": 12,
+      "opened": {
+        "boot": "8520BB8D7E8B004D",
+        "origin": null,
+        "draft": "",
+        "cursor": 0,
+        "pixels": [
+          1280,
+          800
+        ],
+        "canvas": [
+          640,
+          400
+        ],
+        "scale": 2
+      },
+      "draft": "sunrise",
+      "cursor": 3,
+      "count": 7,
+      "shutdown": {
+        "event": "SHUTDOWN",
+        "guest": true,
+        "reason": "guest-shutdown"
+      },
+      "disk_sha256": "3eeb86d2350a2423ac14d8147744a5e9903d3104b391957c1a680a18fb2c6b12"
+    },
+    {
+      "case": "1920x1080",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["flush",0,0],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 2,
+      "flushes": 6,
+      "opened": {
+        "boot": "14C63984C3315F51",
+        "origin": "8520BB8D7E8B004D",
+        "draft": "sunrise",
+        "cursor": 3,
+        "pixels": [
+          1920,
+          1080
+        ],
+        "canvas": [
+          640,
+          360
+        ],
+        "scale": 3
+      },
+      "draft": "sun rise",
+      "cursor": 4,
+      "count": 8,
+      "shutdown": {
+        "event": "SHUTDOWN",
+        "guest": true,
+        "reason": "guest-shutdown"
+      },
+      "disk_sha256": "bbdec5ca3611d3cea98b9f2c63c0f206042143c03e569f4118467acfc4a6627f"
+    },
+    {
+      "case": "1920x1200",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["flush",0,0],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 2,
+      "flushes": 6,
+      "opened": {
+        "boot": "D3F2D105759DFA7F",
+        "origin": "14C63984C3315F51",
+        "draft": "sun rise",
+        "cursor": 4,
+        "pixels": [
+          1920,
+          1200
+        ],
+        "canvas": [
+          640,
+          400
+        ],
+        "scale": 3
+      },
+      "draft": "sun rises",
+      "cursor": 9,
+      "count": 9,
+      "shutdown": {
+        "event": "SHUTDOWN",
+        "guest": true,
+        "reason": "guest-shutdown"
+      },
+      "disk_sha256": "d6f13c065f19d0185b016bf340508d6f3f3a0b4e3a60517af6d10cb4787a5525"
+    },
+    {
+      "case": "1024x768",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["flush",0,0],["flush",0,0]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 3,
+      "opened": {
+        "boot": "807AF2EBF8F91F3B",
+        "origin": "D3F2D105759DFA7F",
+        "draft": "sun rises",
+        "cursor": 9,
+        "pixels": [
+          1024,
+          768
+        ],
+        "canvas": [
+          960,
+          600
+        ],
+        "scale": 1
+      },
+      "draft": "sun rises",
+      "cursor": 9,
+      "count": 9,
+      "shutdown": {
+        "event": "SHUTDOWN",
+        "guest": true,
+        "reason": "guest-shutdown"
+      },
+      "disk_sha256": "d6f13c065f19d0185b016bf340508d6f3f3a0b4e3a60517af6d10cb4787a5525"
+    }
+  ]
+}

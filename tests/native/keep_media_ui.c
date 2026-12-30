@@ -6,7 +6,7 @@
 
 const unsigned direct_usb = 1;
 void (*input_turn)(int);
-static unsigned dispatches, rows, full, waits, timers, consumed, available;
+static unsigned dispatches, rows, full, waits, timers, consumed, available, fills;
 static int late, fail_timer, fail_blt;
 static struct key pending[40];
 
@@ -75,18 +75,26 @@ static u64 read_key(struct input *in, struct key *k) {
 }
 static u64 blt(struct graphics *g, u32 *pixels, u32 op, u64 sx, u64 sy, u64 x, u64 y, u64 width,
                u64 height, u64 step) {
-    assert(g == output && op == 2 && !sx && !sy && !step && height == 2);
-    assert(width && !(width & 1) && x + width <= W * 2 && y + 2 <= H * 2);
-    assert(!memcmp(pixels, pixels + width, width * sizeof(*pixels)));
-    for (u64 i = 0; i < width; i += 2)
-        assert(pixels[i] == pixels[i + 1]);
+    assert(g == output && !sx && !sy && !step);
+    if (!op) {
+        assert(!x && !y && *pixels == BG && width == screen_width && height == screen_height);
+        ++fills;
+        return fail_blt;
+    }
+    assert(op == 2 && height == scale && width && width % scale == 0);
+    assert(x + width <= screen_width && y + height <= screen_height);
+    if (width == scale * W) assert(x == (screen_width - width) / 2);
+    for (u64 j = 1; j < height; ++j)
+        assert(!memcmp(pixels, pixels + j * width, width * sizeof(*pixels)));
+    for (u64 i = 0; i < width; ++i)
+        assert(pixels[i] == pixels[i - i % scale]);
     ++rows;
-    full += width == 2 * W;
+    full += width == scale * W;
     return fail_blt;
 }
 
 int main(void) {
-    struct mode_info info = {.width = W * 2, .height = H * 2};
+    struct mode_info info = {.width = 1280, .height = 800};
     struct graphics_mode mode = {.count = 1, .info = &info, .info_size = sizeof(info)};
     struct graphics g = {.mode = &mode, .blt = blt};
     struct services bs = {.set_timer = timer, .wait = wait_key, .check = check_timer};
@@ -111,6 +119,14 @@ int main(void) {
     assert(shown && !rows);
 
     struct key save = {.scan = 14};
+    mode.count = 2;
+    ++mode.current;
+    keypress(save);
+    assert(!shown && !dispatches && !rows);
+    --mode.current;
+    paint(0, 0);
+    assert(shown && full == H);
+    rows = full = 0;
     fail_blt = 1;
     keypress(save);
     assert(!shown && rows == 1 && !dispatches);
@@ -153,4 +169,31 @@ int main(void) {
     pointer = (struct cursor){.shown = 1, .x = W - 7, .y = H - 13};
     paint(0, 0);
     assert(shown);
+
+    static const unsigned modes[][5] = {
+        {640, 360, 1, 640, 360}, {1025, 769, 1, 960, 600}, {1280, 720, 2, 640, 360},
+        {1920, 1080, 3, 640, 360}, {1920, 1200, 3, 640, 400}, {3840, 2160, 6, 640, 360},
+        {16384, 16384, 6, 960, 600}};
+    scale = 0;
+    info.width = 639;
+    assert(!ready_screen());
+    info.width = 640;
+    info.height = 359;
+    assert(!ready_screen());
+    info.height = 16385;
+    assert(!ready_screen());
+    for (unsigned i = 0; i < sizeof(modes) / sizeof(modes[0]); ++i) {
+        const unsigned *m = modes[i];
+        scale = rows = full = fills = 0;
+        info.width = m[0];
+        info.height = m[1];
+        assert(ready_screen() && scale == m[2] && W == m[3] && H == m[4]);
+        pointer.x = W - 7;
+        pointer.y = H - 13;
+        paint(1, 0);
+        assert(shown && full == H && rows == H);
+        assert(fills == (W * scale != m[0] || H * scale != m[1]));
+        paint(0, 0);
+        assert(rows == H);
+    }
 }

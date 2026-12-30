@@ -87,6 +87,59 @@ class Native(unittest.TestCase):
 
 
 class Evidence(unittest.TestCase):
+    def test_draft_and_cursor_across_display_modes(self):
+        modes = [
+            ((1280, 800), (640, 400), 2, "sunrise", 3, [64, 128, 96]),
+            ((1920, 1080), (640, 360), 3, "sun rise", 4, [64]),
+            ((1920, 1200), (640, 400), 3, "sun rises", 9, [96]),
+            ((1024, 768), (960, 600), 1, "sun rises", 9, []),
+        ]
+        for accel in ("kvm", "tcg"):
+            path = RESULTS / "023594f8" / f"{accel}.json"
+            trial = json.loads(path.read_bytes())
+            self.assertEqual(trial["accelerator"], accel)
+            self.assertLessEqual(trial["build"]["lines"], kloc.BUDGETS["stage1"])
+            header = b"USBNOTE1" + bytes.fromhex(trial["build"]["volume_id"])
+            volume = header.ljust(build.VOLUME, b"\0")
+            writer, draft, cursor, seq = None, "", 0, 1
+            self.assertEqual(len({b["opened"]["boot"] for b in trial["boots"]}), 4)
+            for row, (pixels, canvas, scale, text, pos, slots) in zip(
+                trial["boots"], modes, strict=True
+            ):
+                opened = row["opened"]
+                self.assertEqual(row["case"], f"{pixels[0]}x{pixels[1]}")
+                self.assertEqual(
+                    (opened["pixels"], opened["canvas"], opened["scale"]),
+                    (list(pixels), list(canvas), scale),
+                )
+                self.assertEqual(
+                    (opened["origin"], opened["draft"], opened["cursor"]),
+                    (writer, draft, cursor),
+                )
+                self.assertEqual(
+                    (row["draft"], row["cursor"], row["count"]), (text, pos, len(text))
+                )
+                self.assertEqual(
+                    row["shutdown"],
+                    {"event": "SHUTDOWN", "guest": True, "reason": "guest-shutdown"},
+                )
+                writes = []
+                for slot in slots:
+                    writer = opened["boot"]
+                    writes.extend([["write", slot, 16], ["write", slot + 16, 1]])
+                    if slot == witness.REVISION:
+                        data = witness.record(volume, slot, writer)
+                    else:
+                        draft, cursor = ("sun", 3) if seq == 1 else (text, pos)
+                        data = witness.record(
+                            volume, slot, writer, draft, cursor, generation=seq
+                        )
+                        seq += 1
+                    volume = witness.put(volume, slot, data)
+                self.assertEqual([op for op in row["io"] if op[0] == "write"], writes)
+                self.assertEqual((row["writes"], row["cache_lost"]), (len(writes), 0))
+                self.assertEqual(sha256(volume).hexdigest(), row["disk_sha256"])
+
     def test_reconnection_compares_history_before_accepting_another_save(self):
         folder = RESULTS / "63885ba7"
         expected_reads = [0, 64, 0, 96, 0, 128]

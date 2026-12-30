@@ -320,6 +320,31 @@ had independent files and servers. The revised direct image measured
 one trusted writer and a firmware driver that releases the old handle.
 It covers neither physical reattachment nor an interrupted first copy.
 
+## Changing screens between boots
+
+The same two USB images went through four fresh QEMU processes per
+accelerator. The [driver](../keep_media/panels.py) read the text,
+caret and previous boot label from the screen before typing. After
+each edit it checked the new cursor, clicked **Count draft** without
+storage traffic and requested **F10 P**. The last boot only read,
+counted and shut down. All four showed the same confirmed `sun`
+after the first save.
+
+| Firmware mode | Action | Draft at shutdown | Cursor | Data writes |
+| --- | --- | --- | ---: | ---: |
+| 1280 × 800 | Keep `sun`, type `rise`, move left four, save | `sunrise` | 3 | 6 |
+| [1920 × 1080](keep-media/023594f8/1920x1080.png) | Insert a space and save | `sun rise` | 4 | 2 |
+| 1920 × 1200 | Move to end, type `s` and save | `sun rises` | 9 | 2 |
+| [1024 × 768](keep-media/023594f8/1024x768.png) | Reopen without editing | `sun rises` | 9 | 0 |
+
+The [KVM](keep-media/023594f8/kvm.json) and [TCG](keep-media/023594f8/tcg.json)
+records agree. The harness reconstructed the full 1 MiB after each
+shutdown from the keystrokes and boot labels. The direct image measured
+1,890 lines with the study changes on `023594f8`. The [native test](../../tests/native/keep_media_ui.c)
+also exercises odd margins, sixfold scaling, invalid dimensions and a
+mode change before a save. [Reproduce the four boots](../keep_media/README.md#reproduce-the-power-cuts)
+with OVMF. These are simulated modes. Neither laptop ran this image.
+
 ## Reading the records
 
 The original power cuts ran with the study sources still uncommitted on `3d2c7904`,

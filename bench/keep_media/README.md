@@ -102,7 +102,15 @@ python3 -m bench.keep_media.finish "$out/menu-kvm" --accel kvm
 python3 -m bench.keep_media.finish "$out/menu-tcg" --accel tcg
 python3 -m bench.keep_media.unplug "$out/unplug-kvm" --accel kvm
 python3 -m bench.keep_media.unplug "$out/unplug-tcg" --accel tcg
+python3 -m bench.keep_media.panels "$out/panels-kvm" --accel kvm
+python3 -m bench.keep_media.panels "$out/panels-tcg" --accel tcg
 ```
+
+The [screen test](../results/KEEP-MEDIA.md#changing-screens-between-boots)
+starts four processes with the same two images. Look for the space
+inserted after `sun` on the second screen. The cursor was saved there
+at the end of the first boot. Each folder has four screenshots and
+`trial.json` with the boot labels and storage requests.
 
 Compare [the measurements and controls](../results/KEEP-MEDIA.md).
 Firmware, accelerator and guest compiler versions matter. A new trigger
@@ -259,7 +267,9 @@ if its current text and cursor still match that record.
 This study assumes one trusted writer and disposable media. A checksum
 cannot detect a coherent rollback of the whole volume. The guest relies
 on firmware USB services, graphics and keyboard input. Its [display](view.h)
-requires the fixture's 1280 × 800 mode. Physical flash retention,
+uses the current mode, at least 640 × 360 and at most 16,384 pixels
+on either axis. It stops accepting storage and power commands if the
+mode changes during a session. Physical flash retention,
 arbitrary unplug timing, other typing rates and a firmware call that
 never returns remain untested.
 The public portable release, the paired copy trial and the SanDisk
