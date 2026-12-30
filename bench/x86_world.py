@@ -38,6 +38,7 @@ import time
 from bench import x86_world_score as score
 from bench.x86_world_client import COVERAGE
 from harness import x86_host, x86_lan as lan
+from harness.x86_console import ScreenGate
 from harness.x86_relay import Journal
 from tools import build_x86, x86_media
 
@@ -150,7 +151,33 @@ class Session:
     def screen(self):
         return self.ask("screen")["screen"]
 
+    def finish_receipt(self):
+        """Give a live relay its normal display deadline to record the last command.
+
+        The client can see the effect before the relay sees it. The ledger
+        permits one open intent. A withdrawn command can reuse its sequence,
+        so only a matching receipt *after* the intent ends this wait.
+        """
+        deadline = time.monotonic() + ScreenGate.settle
+        while True:
+            pending = None
+            for row in Journal.load(self.out / "relay.jsonl")[0]:
+                key = (row.get("session"), row.get("sequence"))
+                if row.get("type") == "intent":
+                    pending = key
+                elif row.get("type") == "receipt" and key == pending:
+                    pending = None
+            if pending is None or time.monotonic() >= deadline:
+                return pending
+            if not any(role == "relay" and p.poll() is None for role, p in self.processes.values()):
+                return pending
+            time.sleep(.01)
+
     def close(self):
+        try:
+            pending = self.finish_receipt()
+        except OSError:
+            pending = "unreadable journal"
         try:
             if self.client.poll() is None:
                 self.client.stdin.write("quit\n")
@@ -158,7 +185,7 @@ class Session:
                 self.client.wait(10)
         except (OSError, subprocess.TimeoutExpired):
             self.client.kill()
-        self.event("teardown")
+        self.event("teardown", unfinished_receipt=pending)
         for name, (_, process) in self.processes.items():
             if process.poll() is None:
                 process.kill()

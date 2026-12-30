@@ -775,7 +775,10 @@ earlier results.
   lacks. The [hosted two-computer loop](bench/results/X86-WORLD.md) is
   measured in emulation with scripted workers: a relay attaches to a VM it
   does not own, and the world survives replacement of the worker, of the
-  relay and of both. [E3](bench/results/OPERATOR-E3.md) compares a fixed
+  relay and of both. During [test shutdown](bench/results/X86-WORLD.md#the-last-receipt)
+  the client keeps watching until the last receipt arrives, the relay
+  exits or its display deadline expires. The scorer still fails a missing
+  receipt for an observed effect. [E3](bench/results/OPERATOR-E3.md) compares a fixed
   policy with the scripted worker on 22 incidents. For new trials the
   [supervisor and scorer](bench/RELIABILITY.md#continuity-in-the-operator)
   use the recorded readback time to select the first full window.

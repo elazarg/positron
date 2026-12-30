@@ -1,0 +1,573 @@
+{
+  "base": "85fa087a",
+  "pause_ms": 400,
+  "scenario": "relay",
+  "accelerator": "tcg",
+  "qemu": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+  "image": "74f078e34769f63d8f02c7e7615f20023c3bd30f0da460af520a890cf29bd91c",
+  "ovmf": {
+    "CODE": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+    "VARS": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+  },
+  "trials": [
+    {
+      "build": "before",
+      "repetition": 0,
+      "client": {
+        "type": "screen",
+        "t": 205772.095055741,
+        "session": "f4a0b9ba",
+        "next": 6,
+        "value": 61,
+        "last": "xor",
+        "state": "returned",
+        "entry": "",
+        "exit": false
+      },
+      "before_pause": 205772.117806426,
+      "relay": [
+        {
+          "type": "intent",
+          "relay": "r2",
+          "t": 205771.779561646,
+          "session": "f4a0b9ba",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "unknown",
+          "reply": null,
+          "acknowledgement": "not sent",
+          "missing": [],
+          "predicted": {
+            "session": "f4a0b9ba",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "origin": "input",
+          "key": "3",
+          "previous_value": 60
+        }
+      ],
+      "teardown": {
+        "type": "teardown",
+        "t": 205772.168065927
+      },
+      "verdict": "fail",
+      "reasons": [
+        "the display showed NEXT 5 applied and the relay has no receipt for it"
+      ]
+    },
+    {
+      "build": "before",
+      "repetition": 1,
+      "client": {
+        "type": "screen",
+        "t": 205776.190565946,
+        "session": "fa8cdfb3",
+        "next": 6,
+        "value": 61,
+        "last": "xor",
+        "state": "returned",
+        "entry": "",
+        "exit": false
+      },
+      "before_pause": 205776.202854478,
+      "relay": [
+        {
+          "type": "intent",
+          "relay": "r2",
+          "t": 205775.862459771,
+          "session": "fa8cdfb3",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "unknown",
+          "reply": null,
+          "acknowledgement": "not sent",
+          "missing": [],
+          "predicted": {
+            "session": "fa8cdfb3",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "origin": "input",
+          "key": "3",
+          "previous_value": 60
+        }
+      ],
+      "teardown": {
+        "type": "teardown",
+        "t": 205776.2611485
+      },
+      "verdict": "fail",
+      "reasons": [
+        "the display showed NEXT 5 applied and the relay has no receipt for it"
+      ]
+    },
+    {
+      "build": "before",
+      "repetition": 2,
+      "client": {
+        "type": "screen",
+        "t": 205780.850805972,
+        "session": "f72d7112",
+        "next": 6,
+        "value": 61,
+        "last": "xor",
+        "state": "returned",
+        "entry": "",
+        "exit": false
+      },
+      "before_pause": 205780.85788012,
+      "relay": [
+        {
+          "type": "intent",
+          "relay": "r2",
+          "t": 205780.521212578,
+          "session": "f72d7112",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "unknown",
+          "reply": null,
+          "acknowledgement": "not sent",
+          "missing": [],
+          "predicted": {
+            "session": "f72d7112",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "origin": "input",
+          "key": "3",
+          "previous_value": 60
+        }
+      ],
+      "teardown": {
+        "type": "teardown",
+        "t": 205780.972927767
+      },
+      "verdict": "fail",
+      "reasons": [
+        "the display showed NEXT 5 applied and the relay has no receipt for it"
+      ]
+    },
+    {
+      "build": "after",
+      "repetition": 0,
+      "client": {
+        "type": "screen",
+        "t": 205825.285439119,
+        "session": "fdfe375e",
+        "next": 6,
+        "value": 61,
+        "last": "xor",
+        "state": "returned",
+        "entry": "",
+        "exit": false
+      },
+      "before_pause": 205825.295375864,
+      "relay": [
+        {
+          "type": "intent",
+          "relay": "r2",
+          "t": 205824.955057476,
+          "session": "fdfe375e",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "unknown",
+          "reply": null,
+          "acknowledgement": "not sent",
+          "missing": [],
+          "predicted": {
+            "session": "fdfe375e",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "origin": "input",
+          "key": "3",
+          "previous_value": 60
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205825.295367842,
+          "session": "fdfe375e",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "fdfe375e",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "not sent",
+          "missing": []
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205825.704880366,
+          "session": "fdfe375e",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "fdfe375e",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "sent",
+          "missing": []
+        }
+      ],
+      "teardown": {
+        "type": "teardown",
+        "t": 205825.764420629,
+        "unfinished_receipt": null
+      },
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "build": "after",
+      "repetition": 1,
+      "client": {
+        "type": "screen",
+        "t": 205829.752477877,
+        "session": "f402a87f",
+        "next": 6,
+        "value": 61,
+        "last": "xor",
+        "state": "returned",
+        "entry": "",
+        "exit": false
+      },
+      "before_pause": 205829.771446972,
+      "relay": [
+        {
+          "type": "intent",
+          "relay": "r2",
+          "t": 205829.436172861,
+          "session": "f402a87f",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "unknown",
+          "reply": null,
+          "acknowledgement": "not sent",
+          "missing": [],
+          "predicted": {
+            "session": "f402a87f",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "origin": "input",
+          "key": "3",
+          "previous_value": 60
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205829.771438826,
+          "session": "f402a87f",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "f402a87f",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "not sent",
+          "missing": []
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205830.180749212,
+          "session": "f402a87f",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "f402a87f",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "sent",
+          "missing": []
+        }
+      ],
+      "teardown": {
+        "type": "teardown",
+        "t": 205830.237080407,
+        "unfinished_receipt": null
+      },
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "build": "after",
+      "repetition": 2,
+      "client": {
+        "type": "screen",
+        "t": 205834.655789493,
+        "session": "e5fb10ce",
+        "next": 6,
+        "value": 61,
+        "last": "xor",
+        "state": "returned",
+        "entry": "",
+        "exit": false
+      },
+      "before_pause": 205834.661180136,
+      "relay": [
+        {
+          "type": "intent",
+          "relay": "r2",
+          "t": 205834.326146091,
+          "session": "e5fb10ce",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "unknown",
+          "reply": null,
+          "acknowledgement": "not sent",
+          "missing": [],
+          "predicted": {
+            "session": "e5fb10ce",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "origin": "input",
+          "key": "3",
+          "previous_value": 60
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205834.661175354,
+          "session": "e5fb10ce",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "e5fb10ce",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "not sent",
+          "missing": []
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205835.070761041,
+          "session": "e5fb10ce",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "e5fb10ce",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "sent",
+          "missing": []
+        }
+      ],
+      "teardown": {
+        "type": "teardown",
+        "t": 205835.134403364,
+        "unfinished_receipt": null
+      },
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "build": "after",
+      "repetition": 0,
+      "client": {
+        "type": "screen",
+        "t": 205839.719495238,
+        "session": "ee47784d",
+        "next": 6,
+        "value": 61,
+        "last": "xor",
+        "state": "returned",
+        "entry": "",
+        "exit": false
+      },
+      "before_pause": 205839.722436095,
+      "relay": [
+        {
+          "type": "intent",
+          "relay": "r2",
+          "t": 205839.384102829,
+          "session": "ee47784d",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "unknown",
+          "reply": null,
+          "acknowledgement": "not sent",
+          "missing": [],
+          "predicted": {
+            "session": "ee47784d",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "origin": "input",
+          "key": "3",
+          "previous_value": 60
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205839.722431531,
+          "session": "ee47784d",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "ee47784d",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "not sent",
+          "missing": []
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205840.131666444,
+          "session": "ee47784d",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "ee47784d",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "sent",
+          "missing": []
+        }
+      ],
+      "teardown": {
+        "type": "teardown",
+        "t": 205840.194761181,
+        "unfinished_receipt": null
+      },
+      "verdict": "pass",
+      "reasons": []
+    },
+    {
+      "build": "after",
+      "repetition": 1,
+      "client": {
+        "type": "screen",
+        "t": 205844.129491285,
+        "session": "e95a939a",
+        "next": 6,
+        "value": 61,
+        "last": "xor",
+        "state": "returned",
+        "entry": "",
+        "exit": false
+      },
+      "before_pause": 205844.123780048,
+      "relay": [
+        {
+          "type": "intent",
+          "relay": "r2",
+          "t": 205843.782754119,
+          "session": "e95a939a",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "unknown",
+          "reply": null,
+          "acknowledgement": "not sent",
+          "missing": [],
+          "predicted": {
+            "session": "e95a939a",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "origin": "input",
+          "key": "3",
+          "previous_value": 60
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205844.123773221,
+          "session": "e95a939a",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "e95a939a",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "not sent",
+          "missing": []
+        },
+        {
+          "type": "receipt",
+          "relay": "r2",
+          "t": 205844.533388052,
+          "session": "e95a939a",
+          "sequence": 5,
+          "command": "xor 1",
+          "outcome": "committed",
+          "reply": {
+            "session": "e95a939a",
+            "next": 6,
+            "value": 61,
+            "last": "xor",
+            "state": "returned"
+          },
+          "acknowledgement": "sent",
+          "missing": []
+        }
+      ],
+      "teardown": {
+        "type": "teardown",
+        "t": 205844.596665393,
+        "unfinished_receipt": null
+      },
+      "verdict": "pass",
+      "reasons": []
+    }
+  ]
+}

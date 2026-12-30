@@ -303,6 +303,71 @@ trial of the runs above: the client's log, the relay and worker journals,
 the supervisor's events, the keeper's record and the verdict. The per-trial
 channel key is made in a temporary directory and is not archived.
 
+## The last receipt
+
+On 30 December the hosted test at `85fa087a` saw the effect of command
+5 without a matching receipt. The [supervisor](../x86_world.py) used to
+stop the relay as soon as the independent client saw the display change.
+The relay can still be reading that display or writing its journal.
+
+In a [controlled comparison](x86-world/receipt-delay.json) on TCG the
+successor paused for 400 ms just before writing its first receipt for
+command 5. The client saw NEXT 6 and value 61 every time. The original
+supervisor began teardown 50–115 ms into the pause. All three runs
+failed with the same missing receipt. In five runs after the change it
+began teardown 466–473 ms after the pause started. All five passed.
+The CI log alone cannot establish which event came first on that host.
+
+The client now keeps sampling during a bounded wait for the open intent.
+A matching receipt must follow that intent, even if an earlier attempt
+used the same sequence. The wait ends if no live relay remains or at
+the relay's six-second display limit. The event log includes any
+unfinished request at teardown. The scorer still checks the recorded
+receipt against the independent observations.
+
+The record includes the final display change, the relay's entries for
+sequence 5, the start of the pause and teardown on each VM's host clock.
+Receipt timestamps are assigned before the write. Run this on each
+checkout after `./positron build gate --platform x86-link`. The comparison
+used repetitions 0, 1, 2 on the earlier checkout and 0, 1, 2, 0, 1 on
+the revision here.
+
+```sh
+python3 - <<'PY'
+import subprocess, tempfile
+from pathlib import Path
+from unittest.mock import patch
+from bench import x86_world
+from tools import build_x86
+relay = """
+from harness.x86_console import main
+from harness.x86_relay import Journal
+import sys, time
+write = Journal.__call__
+def slow(self, r):
+    if r.get('type') == 'receipt' and r.get('sequence') == 5 and r['acknowledgement'] == 'not sent':
+        print('before final receipt', time.monotonic(), file=sys.stderr, flush=True)
+        time.sleep(.4)
+    return write(self, r)
+Journal.__call__ = slow
+main()
+"""
+start = subprocess.Popen
+def delayed(args, *a, **kw):
+    if isinstance(args, list) and args[1:3] == ['-m', 'harness.x86_console']:
+        args = [args[0], '-c', relay, *args[3:]]
+    return start(args, *a, **kw)
+image = build_x86.verified_image(True)
+with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, 'Popen', delayed):
+    for i in range(5):
+        folder = Path(tmp) / str(i)
+        run = x86_world.trial(image, 'tcg', 'relay', folder, i % 3)
+        pause = float((folder / 'r2.stderr').read_text().split('before final receipt ')[1])
+        end = x86_world.evidence(folder)['events'][-1]['t']
+        print(run['verdict'], run['reasons'], round(1000 * (end - pause)), 'ms')
+PY
+```
+
 ## What a physical second computer would change
 
 | Here | With a physical gate computer and a second computer |

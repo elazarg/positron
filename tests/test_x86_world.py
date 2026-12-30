@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import Mock, patch
 
 from bench import x86_world as world_bench, x86_world_score as score
 from harness import x86_boot, x86_console as console, x86_lan as lan, x86_operator as op
@@ -1464,6 +1465,45 @@ class ClientOnModel(unittest.TestCase):
         self.assertEqual(client.latest["entry"], "2")
 
 
+class FinalReceipt(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.session = object.__new__(world_bench.Session)
+        self.session.out = Path(tmp.name)
+        self.relay = Mock()
+        self.relay.poll.return_value = None
+        self.session.processes = {"r2": ("relay", self.relay), "w": ("worker", Mock())}
+        self.log = relay.Journal(self.session.out / "relay.jsonl")
+        self.intent = dict(type="intent", session=SESSION, sequence=5)
+        self.receipt = dict(self.intent, type="receipt")
+
+    def test_wait_for_the_current_attempt_even_if_the_sequence_was_reused(self):
+        self.log(self.intent)
+        self.log(dict(self.receipt, outcome="withdrawn"))
+        self.log(self.intent)
+        self.log(dict(self.receipt, session="another"))
+        self.log(dict(self.receipt, sequence=4))
+        with patch.object(world_bench.time, "sleep", side_effect=lambda _: self.log(self.receipt)) as wait:
+            self.assertIsNone(self.session.finish_receipt())
+            wait.assert_called_once()
+        with patch.object(world_bench.time, "sleep") as wait:
+            self.assertIsNone(self.session.finish_receipt())
+            wait.assert_not_called()
+
+    def test_dead_or_overdue_relay_leaves_its_receipt_missing(self):
+        self.assertIsNone(self.session.finish_receipt())
+        self.log(self.intent)
+        with patch.object(world_bench.time, "sleep") as wait:
+            with patch.object(world_bench.time, "monotonic", side_effect=[10, 10, 16]):
+                self.assertEqual(self.session.finish_receipt(), (SESSION, 5))
+            wait.assert_called_once()
+            self.relay.poll.return_value = -9
+            self.assertEqual(self.session.finish_receipt(), (SESSION, 5))
+            wait.assert_called_once()
+        self.assertEqual(relay.Journal.load(self.log.path)[0], [self.intent])
+
+
 ARCHIVE = Path(__file__).resolve().parents[1] / "bench/results/x86-world"
 
 
@@ -1473,6 +1513,26 @@ class Archive(unittest.TestCase):
 
     def first(self, accel, scenario):
         return world_bench.evidence(ARCHIVE / accel / f"{accel}-{scenario}-0")
+
+    def test_delayed_receipt_and_the_end_of_observation(self):
+        study = json.loads((ARCHIVE / "receipt-delay.json").read_text())
+        self.assertCountEqual([r["build"] for r in study["trials"]], ["before"] * 3 + ["after"] * 5)
+        for r in study["trials"]:
+            screen = r["client"]
+            self.assertEqual((screen["next"], screen["value"]), (6, 61))
+            self.assertLess(screen["t"], r["teardown"]["t"])
+            elapsed = r["teardown"]["t"] - r["before_pause"]
+            applied = r["build"] == "after"
+            self.assertEqual(elapsed >= study["pause_ms"] / 1000, applied)
+            self.assertEqual(r["relay"][0]["type"], "intent")
+            receipts = score.receipts(r["relay"])
+            if applied:
+                self.assertEqual(receipts[screen["session"], 5]["reply"]["value"], screen["value"])
+                self.assertEqual(r["verdict"], "pass")
+            else:
+                self.assertEqual(receipts, {})
+                self.assertEqual(r["verdict"], "fail")
+                self.assertIn("has no receipt", r["reasons"][0])
 
     def test_every_published_verdict_follows_from_its_raw_records(self):
         for accel in ("tcg", "kvm"):

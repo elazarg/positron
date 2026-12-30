@@ -73,7 +73,8 @@ the demos, workloads and commands.
 
 Run `./positron test` after building. See the [test and cleanup checks](GUIDE.md#test-coverage),
 [reliability limits](bench/RELIABILITY.md) and [experiment index](bench/results/EXPERIMENTS.md)
-for reproduction steps and recorded results.
+for reproduction steps and recorded results. The [hosted x86 test](bench/results/X86-WORLD.md#the-last-receipt)
+keeps observing while the relay finishes recording the last command.
 
 [Design](DESIGN.md) · [Machine decisions](bench/control_language/README.md) · [Operating guide](GUIDE.md) · [Plan](PLAN.md) · [Source layout](GUIDE.md#layout)
 
