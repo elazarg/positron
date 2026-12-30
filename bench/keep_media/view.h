@@ -54,13 +54,6 @@ static void notebook(const struct note *draft) {
     rect(margin + page.x * 12, 114 + page.y * step, 10, 2, CYAN);
 }
 
-static void arrow(const struct cursor *c) {
-    for (int i = 0; i < 13; ++i)
-        for (int j = 0; j <= i / 2; ++j)
-            rect(c->x + j, c->y + i, 1, 1,
-                 !j || j == i / 2 || i == 12 ? BG : c->down ? GREEN : WHITE);
-}
-
 static int present(int fresh) {
     if (!ready_screen()) return 0;
     static u32 strip[MAX_W * MAX_SCALE * MAX_SCALE];

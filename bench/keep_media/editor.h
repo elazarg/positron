@@ -6,7 +6,6 @@
 void bind_fixture(void *, struct services *);
 static struct desktop desk = {.view = NOTE};
 static struct workspace book;
-static struct cursor pointer;
 static struct system *host;
 static void *deadline;
 static int shown;
@@ -23,6 +22,8 @@ static const char *revision(void) {
                          : "Boot identity unavailable    /    RAM only";
     case BAD_LOG:
         return "Journal unreadable or inconsistent    /    No writes";
+    case REVISION_ONLY:
+        return "Draft missing    /    Unverified revision copied to RAM    /    No writes";
     case EMPTY:
         return book.request.state == SELECTED ? STORE_NAME " selected" : "RAM only";
     case ISSUE_FAILED:
@@ -132,10 +133,7 @@ static void paint(int fresh, int waiting) {
     label(16, H - 17, WHITE, worker);
     const char *hint = end_hint();
     if (!waiting && !in_menu(ending) && hint) label(W - 112, H - 17, CYAN, hint);
-    if (!in_menu(ending) && pointer.shown) {
-        rect(16, H - 8, 90, 1, CYAN);
-        arrow(&pointer);
-    }
+    if (!in_menu(ending)) paint_pointer();
     shown = present(fresh || !shown);
 }
 
@@ -181,7 +179,7 @@ static void serve_input(int before) {
 }
 
 static void keypress(struct key k) {
-    pointer.pressed = 0;
+    cancel_press();
     if (!ready_screen()) shown = 0;
     if (end_key(k, shown, &book, &desk.draft)) return;
     if (k.scan < 12 || k.scan > 15) {

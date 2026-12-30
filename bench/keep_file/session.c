@@ -66,6 +66,9 @@ static int end_key(struct key k, int visible, const struct workspace *w, const s
     return 1;
 }
 
+/* The boot-file editor is keyboard only. */
+static void cancel_press(void) {}
+static void paint_pointer(void) {}
 #include "../keep_media/editor.h"
 
 u64 file_main(void *image, struct system *sys) {

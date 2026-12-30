@@ -103,9 +103,18 @@ void open_store(struct workspace *w, struct note *draft) {
     if (!w->boot || !read_log()) return;
     w->result = BAD_LOG;
     if (empty_log()) {
-        if (!read_slot(REVISION, &copy) || !blank(&copy, sizeof(copy))) return;
-        offer(k, 1, 0);
-        w->result = EMPTY;
+        if (!read_slot(REVISION, &copy)) return;
+        if (blank(&copy, sizeof(copy))) {
+            offer(k, 1, 0);
+            w->result = EMPTY;
+        } else if (valid(&copy, REVISION) && copy.boot != w->boot) {
+            /* This text has no checkpoint to corroborate it. Keep the request
+             * empty and put the caret at the end of a new RAM draft. */
+            transfer(draft->text, copy.snapshot, copy.size);
+            draft->size = draft->cursor = copy.size;
+            w->origin = copy.boot;
+            w->result = REVISION_ONLY;
+        }
         return;
     }
     const struct record *r = latest(&w->fallback);
@@ -278,6 +287,7 @@ static void issue(struct workspace *w, const struct note *draft) {
 }
 
 void media_key(struct workspace *w, const struct note *draft, unsigned scan) {
+    if (w->result == REVISION_ONLY) return;
     if (!transport_ready()) {
         if (scan == 15) reconnect(w, draft);
         return;

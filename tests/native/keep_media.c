@@ -131,6 +131,106 @@ static void cuts(void) {
 
 static void seal(struct record *r) { sha256((const byte *)r, sizeof(*r) - 32, r->digest); }
 
+static void revision_only(void) {
+    fresh();
+    confirm();
+    type("sunrise");
+    draft.cursor = 1;
+    key(14);
+    assert(w.sequence == 2 && can_finish(&w));
+    a = b = (struct record){0};
+    struct record saved = revision;
+    boot(12);
+    assert(w.result == REVISION_ONLY && w.origin == 11 && !w.sequence && !w.recovered);
+    assert(same_revision(&draft, "sun", 3) && draft.cursor == 3);
+    assert(w.request.state == IDLE && !w.request.peer && !w.request.snapshot.size);
+    assert(!w.request.destination && !w.request.revision && !w.request.head);
+    assert(blank(w.saved, sizeof(w.saved)) && blank(w.verified, sizeof(w.verified)));
+    reads = 0;
+    for (int edit = 0; edit < 2; ++edit) {
+        if (edit) type("new");
+        no_replay();
+        key(14);
+        assert(!can_finish(&w) && !check_store(&w, &draft) && !can_reconnect(&w));
+        assert(!reads && !writes && w.result == REVISION_ONLY && !w.sequence);
+        assert(same_revision(&draft, edit ? "new" : "sun", 3));
+    }
+    assert(!memcmp(&saved, &revision, sizeof(saved)));
+
+    boot(11);
+    assert(w.result == BAD_LOG && !draft.size); /* Same boot. */
+    for (int i = 0; i < 3; ++i) {
+        fail_read = i == 0 ? FIRST : i == 1 ? SECOND : REVISION;
+        boot(12);
+        assert(!draft.size && !w.origin && !can_finish(&w));
+        no_replay();
+    }
+    fail_read = 0;
+    for (int i = 0; i < 2; ++i) {
+        struct record *slot = i ? &a : &b;
+        slot->padding[0] = 1;
+        boot(12);
+        assert(w.result == BAD_LOG && !draft.size && !w.origin);
+        no_replay();
+        slot->padding[0] = 0;
+    }
+    for (int i = 0; i < 12; ++i) {
+        revision = saved;
+        switch (i) {
+        case 0:
+            revision.owner[0]++;
+            break;
+        case 1:
+            revision.boot = 0;
+            break;
+        case 2:
+            revision.revision = 2;
+            break;
+        case 3:
+            revision.sequence = 3;
+            break;
+        case 4:
+            revision.sector = FIRST;
+            break;
+        case 5:
+            revision.cursor = 1;
+            break;
+        case 6:
+            revision.snapshot[1] = 0;
+            break;
+        case 7:
+            revision.size = MAX_TEXT + 1;
+            break;
+        case 8:
+            revision.draft[0] = 'x';
+            break;
+        case 9:
+            revision.padding[0] = 1;
+            break;
+        case 10:
+            revision.length = 1;
+            revision.draft[0] = 'x';
+            break;
+        case 11:
+            revision.digest[31] ^= 1;
+            break;
+        }
+        if (i != 11) seal(&revision);
+        boot(12);
+        assert(w.result == BAD_LOG && !draft.size && !w.origin);
+        no_replay();
+    }
+    revision = saved;
+    revision.size = MAX_TEXT;
+    memset(revision.snapshot, 'm', MAX_TEXT);
+    revision.snapshot[MAX_TEXT - 1] = '\n';
+    seal(&revision);
+    boot(12);
+    assert(w.result == REVISION_ONLY && draft.cursor == MAX_TEXT);
+    assert(same_revision(&draft, revision.snapshot, MAX_TEXT));
+    no_replay();
+}
+
 static void damage(void) {
     fresh();
     confirm();
@@ -621,6 +721,7 @@ static void finish_controls(void) {
 
 int main(void) {
     cuts();
+    revision_only();
     damage();
     stale();
     extremes();

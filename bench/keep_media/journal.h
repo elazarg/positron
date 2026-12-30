@@ -9,6 +9,7 @@ enum result {
     NO_STORE,
     EMPTY,
     BAD_LOG,
+    REVISION_ONLY,
     ISSUE_FAILED,
     WITHHELD,
     MISSING,

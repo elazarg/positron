@@ -2722,10 +2722,17 @@ Two records in a file need separate checks for damage. In the
 the draft records start at sectors 64 and 96 of the file. Each spans
 17 sectors. Both fit inside the same 64-sector FAT cluster. The
 confirmed text starts at sector 128. It can survive even if both draft
-records disappear. Without a checkpoint the editor has no saved cursor
-or second copy against which to verify that text. It must withhold
-verification and further writes. The device's physical failure units
-remain unknown.
+records disappear. The device's physical failure units remain unknown.
+
+When [only a revision survives](bench/results/KEEP-FILE.md#when-only-the-revision-remains),
+the journal can supply text without restoring a request. Both checkpoint
+records must read successfully and contain only zeros. The revision must
+pass its own checks and have a different boot label. Its bytes become
+an editable RAM draft with a new caret at the end. The editor shows the
+writer's label and an explicit warning. There is no saved cursor, peer,
+selection, verification or right to write. A failed read or any competing
+record rules out this path. A digest alone cannot establish freshness
+or authorship.
 
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its

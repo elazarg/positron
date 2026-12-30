@@ -13,16 +13,19 @@ from bench.keep_file.active import build, destination, trial
 from bench.keep_file.local import runner
 from bench.keep_file.local.controls import no_menu
 from bench.keep_file.local.trial import machine, menu, stats
+from bench.keep_file.power import trial as power
 from bench.keep_file.trial import Trial, digest
 from bench.keep_media import witness as screen
 from bench.keep_media.fixture import fixture
 from bench.keep_media.witness import check, visible
 from bench.portable_boot import drivers
-from bench.portable_boot.observe import wait
+from bench.portable_boot.observe import DIM, Screen, wait
 from harness.x86_boot import OVMF
 from tools.boot_cycle import build as slots
 
 from . import layout
+
+TEXT_ONLY = "Draft missing    /    Unverified revision copied to RAM    /    No writes"
 
 
 def mismatch(app, raw, case, storage):
@@ -39,12 +42,14 @@ def damage(app, saved, case):
     note = app.notebook(saved)
     revision = screen.REVISION * screen.BLOCK
     intact = note[revision : revision + screen.LENGTH]
-    verified = reader.decode(intact, screen.REVISION, app.identity)
-    check(verified and verified.confirmed == "sun", "Missing confirmed text")
-    cluster = case == "cluster"
+    original = reader.decode(intact, screen.REVISION, app.identity)
+    check(original and original.confirmed == "sun", "Missing confirmed text")
+    cluster = case != "sector"
     if cluster:
         start, length = layout.CLUSTER, layout.CLUSTER
-        text, state, hint = "", screen.INVALID, None
+        text, state, hint = "", screen.INVALID, "Local editing available"
+        if case == "cluster":
+            text, state = "sun", TEXT_ONLY
     else:
         start = screen.SECOND * screen.BLOCK + screen.PREFIX
         length = screen.BLOCK
@@ -55,10 +60,23 @@ def damage(app, saved, case):
         )
     at = app.start + start
     raw = saved[:at] + bytes(length) + saved[at + length :]
+    # These controls each differ by one byte from the otherwise salvageable file.
+    fault = {"residue": start, "digest": revision + screen.LENGTH - 1}.get(case)
+    if fault is not None:
+        pos = app.start + fault
+        raw = raw[:pos] + bytes([raw[pos] ^ 1]) + raw[pos + 1 :]
     damaged = app.notebook(raw)
+    decoded = reader.decode(
+        damaged[revision : revision + screen.LENGTH], screen.REVISION, app.identity
+    )
     check(
-        note != damaged and damaged[revision : revision + screen.LENGTH] == intact,
-        "Unexpected damage",
+        note != damaged and decoded == (None if case == "digest" else original),
+        "Unexpected revision after damage",
+    )
+    lone = reader.lone_revision(damaged, app.identity, app.binding)
+    check(
+        lone == (original if case == "cluster" else None),
+        "Unexpected text-only recovery",
     )
     if cluster:
         try:
@@ -73,14 +91,38 @@ def damage(app, saved, case):
     with layout.storage(raw) as backend, machine(app, raw, backend) as (vm, row):
         wait(vm.capture, menu, "notebook menu", 45)
         vm.press("n")
-        boot = visible(vm, state, text, checkpoint=hint, cursor=len(text), timeout=35)
+        origin = original.writer if text else None
+        boot = visible(
+            vm,
+            state,
+            text,
+            checkpoint=hint,
+            cursor=len(text),
+            origin=origin,
+            timeout=35,
+        )
+        check(boot != original.writer, "Repeated boot identity")
+        view = Screen(vm.capture())
+        banner = view.says(164, 57, "CONFIRMED", DIM)
+        check(
+            banner == (not cluster) and view.says(426, 16, "0 " if cluster else "1 "),
+            "Wrong confirmation or checkpoint number",
+        )
         vm.save(app.out / f"{case}.png")
         before = stats(vm)
-        vm.press("x", "f2", "f3", "f4", "f5")
+        index = len(backend.disk.log)
+        vm.press("f2", "f3", "f4", "f5", "f10")
+        visible(vm, state, text, checkpoint=power.NO_SAVE)
+        vm.press("r", "x", "f2", "f3", "f4", "f5", "f10")
         edited = text + "x"
-        status = screen.INVALID if cluster else screen.RECOVERED
+        status = state if cluster else screen.RECOVERED
+        visible(vm, status, edited, checkpoint=power.DIRTY)
+        vm.press("p")
         visible(vm, status, edited, checkpoint=hint, cursor=len(edited))
         checked = screen.counted(vm, backend, status, edited, "full")
+        if lone:
+            vm.save(app.out / "typing.png")
+        power.unchanged(vm, backend.disk, index)
         vm.no_writes(raw)
         check(stats(vm) == before, "Disk activity on refused save")
         row.update(
@@ -89,7 +131,13 @@ def damage(app, saved, case):
             boot=boot,
             offset=start,
             length=length,
-            revision=asdict(verified),
+            flip=fault,
+            revision=asdict(decoded) if decoded else None,
+            origin=origin,
+            cursor=len(text),
+            confirmed_banner=banner,
+            after_open_operations=len(backend.disk.log) - index,
+            power_prompts=[power.NO_SAVE, power.DIRTY],
             file=digest(damaged),
             opened=text,
             state=state,
@@ -113,7 +161,7 @@ def scenario(app, raw):
             row["cold"], _ = trial.reopen(app, disk, case, storage=storage)
             check(row["survived"] == row["cold"]["opened"], "Wrong notebook after cut")
             if case == "cut":
-                for fault in ("sector", "cluster"):
+                for fault in ("sector", "cluster", "residue", "digest"):
                     print(app.accel, fault, flush=True)
                     controls.append(damage(app, disk, fault))
         cold = row["cold"]

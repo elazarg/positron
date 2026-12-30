@@ -40,6 +40,15 @@ in the editor and returned to the confirmed dashboard. The same
 service held the folder open throughout the trial. Replacing that
 service and recovering the later draft require separate checks.
 
+**1C and 1D in QEMU.** A [single USB guest](../../bench/results/KEEP-FILE.md#two-restarts-in-one-vm)
+saved and reopened the draft with no companion. The [one-time USB test](../../bench/results/KEEP-FILE.md#when-usb-was-a-one-time-choice)
+showed why a successful save alone cannot justify a restart. The
+[larger disk](../../bench/results/KEEP-FILE.md#when-only-the-revision-remains)
+also showed how a user can recover text without a complete checkpoint.
+The [next physical test](../../PLAN.md#immediate-work) still needs
+independent evidence of firmware handoff and retention. The paired
+stick has no notebook.
+
 | Area | User-visible result | Test that closes the step |
 |---|---|---|
 | 1A · Wi-Fi | Send a complete signed update without moving the stick. | Meet the [transfer and recovery targets](#the-first-fast-link) on both laptops. |

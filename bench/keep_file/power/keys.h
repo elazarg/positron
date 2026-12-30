@@ -11,11 +11,7 @@ static int end_storage(const struct workspace *, const struct note *, int);
 static int power_key(struct key k, int visible, const struct workspace *w,
                      const struct note *draft) {
     if (ending >= POWER) {
-#ifdef ACTIVE_NOTE
         int restart = ending == RESTART;
-#else
-        int restart = 0;
-#endif
         int ask = ending == POWER || restart;
         ending = 0;
         if (ask && visible && !k.scan) {
@@ -27,10 +23,8 @@ static int power_key(struct key k, int visible, const struct workspace *w,
     if (k.scan != 20 || ending) return 0;
     if (visible) {
         ending = w->dirty ? UNSAVED : CANNOT;
-        if (!locked && can_finish(w) && transport_ready()) ending = POWER;
-#ifdef ACTIVE_NOTE
-        if (ending == POWER && can_restart(editor_image)) ending = RESTART;
-#endif
+        if (!locked && can_finish(w) && transport_ready())
+            ending = can_restart(editor_image) ? RESTART : POWER;
     }
     return 1;
 }

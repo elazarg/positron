@@ -15,6 +15,22 @@ The [public kit](worlds/portable/README.md) still keeps
 notes in RAM. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
 discards the draft.
 
+**Why a note?** The paired run gave us two different obligations
+we could check independently. The user had confirmed `sun` and was
+still editing `sunrise`. Saving that work is a useful test of the
+Predator as a workspace. A fixed program can pass it. The [operator
+research](DESIGN.md#1-vision) asks a further question. Can POSITRON
+choose and replace the code doing the work while keeping those
+obligations intact?
+
+**What would close the workspace gap?** Leave the ThinkPad off. On the
+Predator, confirm `sun`, checkpoint `sunrise` with the cursor after
+`sun` and shut down from the keyboard. On a fresh USB boot, verify
+the revision, recover the draft and insert a space at that cursor.
+Check that the signed boot slots stayed intact. This is the physical
+part of [local work and shutdown](gate/x86/ROADMAP.md#hardware-workstreams).
+The [disposable guest](bench/keep_file/README.md) is the rehearsal.
+
 | Priority | Evidence and next step |
 | --- | --- |
 | Local work | [Try the notebook](bench/keep_file/README.md#try-the-window). The guest [checks the next boot](bench/results/KEEP-FILE.md#when-usb-was-a-one-time-choice) separately from saving. Before a physical save, establish how the real firmware releases and reacquires the boot volume. The enrolled stick lacks the test layout. |
@@ -175,6 +191,14 @@ discards the draft.
     Zeroing the shared cluster erased both drafts. The independent
     reader could still decode the revision `sun`. The editor showed
     an empty pad and blocked writes. The physical failure unit is unknown.
+
+21. **Recover text when both drafts are gone · passed in KVM and TCG.**
+    With [only the revision left](bench/results/KEEP-FILE.md#when-only-the-revision-remains),
+    the editor reopened `sun` as unverified text in RAM. It accepted
+    typing and counting. Selection, saving, restart and shutdown caused
+    no storage traffic. One residual byte in either draft record or a
+    damaged revision prevented this recovery. The lost draft and cursor
+    remain unknown. The physical save still needs a separate trial.
 
 ### Physical input
 
@@ -344,12 +368,12 @@ letter matched a fresh split. Reversing the schedule changed none.
 | [Hosted environments](#hosted-workspace) | Test the same behavior on Linux, Windows and the web with the capabilities each host grants. |
 | [Predator tools](bench/dev_cycle/README.md) | Deploy, observe and recover trials. Keep v0.13.4 for recovery. |
 
-**After the copy works**, recover the request and the verified revision
-across reboot on dedicated removable media. With the ThinkPad off, compare
-a local worker and a worker reached [directly over the Internet](gate/x86/ROADMAP.md#untethered-operation)
-on the same task. Current Wi-Fi reaches the ThinkPad. Add drivers, learning or
-bandwidth when a measured shortfall calls for them. HDMI, GPU inference
-and a fixed hierarchy of controllers can wait.
+**Worker placement** is a separate test. Compare a local worker and
+a worker reached [directly over the Internet](gate/x86/ROADMAP.md#untethered-operation)
+on the same task with the ThinkPad off. Current Wi-Fi reaches the
+ThinkPad. Add drivers, learning or bandwidth when a measured shortfall
+calls for them. HDMI, GPU inference and a fixed hierarchy of controllers
+can wait.
 
 ### How to read the rest of the plan
 

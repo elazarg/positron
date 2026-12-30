@@ -15,6 +15,12 @@ A [separate signed trial](../keep_file/README.md) uses the same editor
 with a preallocated file on the boot image. It tests what happens when
 both the note and boot selection share a volatile cache.
 
+Both experiments share a [journal](journal.c). If both draft slots
+read as all zeros and the separate revision passes its checks, the
+editor can [show its text in RAM](../results/KEEP-FILE.md#when-only-the-revision-remains).
+That warning means the later draft and cursor are missing. You can edit
+and count this text. Storage and power requests stay disabled.
+
 ## Restart from the keyboard
 
 On Linux, install the [portable build tools and QEMU](../../worlds/portable/README.md#try-it),

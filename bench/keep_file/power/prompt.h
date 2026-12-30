@@ -1,3 +1,7 @@
+static int can_restart(void *image) {
+    (void)image;
+    return 0;
+}
 #include "keys.h"
 
 static const char *power_text(void) {

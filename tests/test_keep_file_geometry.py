@@ -102,9 +102,12 @@ class Layout(unittest.TestCase):
 
 
 class Evidence(unittest.TestCase):
+    folder = FOLDER
+    more_cases = ()
+
     @classmethod
     def setUpClass(cls):
-        cls.report = json.loads((FOLDER / "trial.json").read_bytes())
+        cls.report = json.loads((cls.folder / "trial.json").read_bytes())
         cls.build = cls.report["build"]
         cls.identity = bytes.fromhex(cls.build["editor"]["volume_id"])
         cls.binding = bytes.fromhex(cls.report["binding"])
@@ -127,7 +130,16 @@ class Evidence(unittest.TestCase):
             self.assertTrue(0 < part["lines"] <= kloc.BUDGETS["stage1"])
         for rows, cases in (
             (self.runs, ("cut", "before", "after", "once")),
-            (self.controls, ("sector", "cluster", "large-on-small", "small-on-large")),
+            (
+                self.controls,
+                (
+                    "sector",
+                    "cluster",
+                    "large-on-small",
+                    "small-on-large",
+                    *self.more_cases,
+                ),
+            ),
         ):
             self.assertCountEqual(
                 [(r["accelerator"], r["case"]) for r in rows],
@@ -246,8 +258,7 @@ class Evidence(unittest.TestCase):
             self.assertEqual(row["typed"], row["opened"] + "x")
             self.assertEqual(row["counted"]["media_operations"], 0)
             if cluster:
-                self.assertEqual(row["opened"], "")
-                self.assertEqual(row["state"], witness.INVALID)
+                self.check_missing(row)
                 with self.assertRaisesRegex(ValueError, "No complete checkpoint"):
                     reader.recover(damaged, self.identity, self.binding)
             else:
@@ -256,3 +267,92 @@ class Evidence(unittest.TestCase):
                 self.assertTrue(
                     reader.recover(damaged, self.identity, self.binding).fallback
                 )
+
+    def check_missing(self, row):
+        self.assertEqual(row["opened"], "")
+        self.assertEqual(row["state"], witness.INVALID)
+
+
+class RevisionOnly(Evidence):
+    folder = FOLDER.parent / "3e5e8014"
+    more_cases = ("digest", "residue")
+
+    def check_missing(self, row):
+        self.assertEqual(row["opened"], "sun")
+        self.assertEqual(
+            row["state"],
+            "Draft missing    /    Unverified revision copied to RAM    /    No writes",
+        )
+
+    def test_text_has_no_confirmation_and_no_storage_or_power_authority(self):
+        sources = {row["accelerator"]: row for row in self.runs if row["case"] == "cut"}
+        for r in self.controls:
+            case = r["case"]
+            if case not in ("sector", "cluster", *self.more_cases):
+                continue
+            saved = sources[r["accelerator"]]
+            self.assertEqual(r["source"], saved["durable"])
+            self.assertEqual(r["after_open_operations"], 0)
+            self.assertEqual(r["confirmed_banner"], case == "sector")
+            self.assertEqual(
+                r["power_prompts"],
+                [
+                    "Need a checked draft and revision    /    Esc  Back to editor",
+                    "Unsaved changes    /    Esc  Back to editor",
+                ],
+            )
+            self.assertEqual(r["cursor"], len(r["opened"]))
+            self.assertEqual(r["typed"], r["opened"] + "x")
+            self.assertEqual(
+                r["counted"],
+                {
+                    "method": "full",
+                    "characters": len(r["typed"]),
+                    "media_operations": 0,
+                },
+            )
+            self.assertEqual(r["origin"], saved["writer"] if r["opened"] else None)
+            self.assertNotEqual(r["boot"], saved["writer"])
+            note = first_save(build.empty(self.identity, self.binding), saved["writer"])
+            if case == "sector":
+                continue
+            damaged = bytearray(witness.put(note, 64, bytes(32768)))
+            pos = {"residue": 64 * 512, "digest": 145 * 512 - 1}.get(case)
+            self.assertEqual(r["flip"], pos)
+            if pos is not None:
+                damaged[pos] ^= 1
+                self.assertEqual(r["state"], witness.INVALID)
+                self.assertEqual(r["opened"], "")
+            self.assertEqual(r["file"], digest(damaged))
+            candidate = reader.lone_revision(damaged, self.identity, self.binding)
+            if case == "cluster":
+                self.assertEqual(
+                    candidate, reader.Record(1, saved["writer"], "sun", "", 0)
+                )
+            else:
+                self.assertIsNone(candidate)
+
+    def test_rejects_ambiguous_or_unbound_text(self):
+        writer = "1234567890ABCDEF"
+        empty = build.empty(self.identity, self.binding)
+        self.assertIsNone(reader.lone_revision(empty, self.identity, self.binding))
+        record = witness.record(empty, 128, writer, text="first\nlast")
+        data = witness.put(empty, 128, record)
+        candidate = reader.lone_revision(data, self.identity, self.binding)
+        self.assertEqual(candidate, reader.Record(1, writer, "first\nlast", "", 0))
+        self.assertIsNone(reader.lone_revision(data, bytes(range(16)), self.binding))
+        self.assertIsNone(reader.lone_revision(data, self.identity, bytes(range(32))))
+        for pos in (
+            0,
+            512,
+            64 * 512,
+            96 * 512,
+            128 * 512,
+            145 * 512 - 1,
+            len(data) - 1,
+        ):
+            changed = bytearray(data)
+            changed[pos] ^= 1
+            self.assertIsNone(
+                reader.lone_revision(changed, self.identity, self.binding), pos
+            )

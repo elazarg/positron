@@ -46,6 +46,15 @@ These meanings belong to this protocol. The serial preview also uses
 `N` when no write was attempted. Neither an empty folder nor an earlier
 error gives permission to resend.
 
+The [local notebook](../results/KEEP-FILE.md#when-only-the-revision-remains)
+can show the same three characters, `sun`, with different
+evidence. If a saved checkpoint and the revision agree, the editor can
+say **verified**. If both checkpoint records are blank and the revision
+alone passes its checks, the editor can show the bytes with a warning.
+Neither damaged history permits another write. A worker needs to know
+what was compared and which actions remain available, even when it
+already knows every character on screen.
+
 Scope identifiers too. In one [hosted example](../../tests/test_autonomy.py)
 the confirmed view is revision 7 and the attempted store slot is 1.
 A worker number belongs to an editor boot. A copy job can count route

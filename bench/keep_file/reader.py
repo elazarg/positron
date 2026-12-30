@@ -64,6 +64,14 @@ def decode(data, sector, identity):
     )
 
 
+def lone_revision(data, identity, binding):
+    """Text only. Both checkpoints must be blank and every other byte accounted for."""
+    raw = data[REVISION * BLOCK : REVISION * BLOCK + LENGTH]
+    if data != put(empty(identity, binding), REVISION, raw):
+        return None
+    return decode(raw, REVISION, identity)
+
+
 def recover(data, identity, binding):
     expected = empty(identity, binding)
     check(len(data) == len(expected), "Wrong notebook size")

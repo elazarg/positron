@@ -561,3 +561,44 @@ measured 98,304 bytes and 1,985 lines. Both choosers embedded the same
 36,864-byte editor. The guest still requires QEMU's USB identity and
 controller path. No physical firmware, port, file allocation or flash
 behavior was reproduced by selecting these dimensions.
+
+## When only the revision remains
+
+**31 December 2026 · QEMU 10.2.1.** After losing both drafts, the
+[earlier editor](keep-file/0bea203f/cluster.png) left the scratchpad
+empty. The [revised editor](keep-file/3e5e8014/cluster.png) recovered
+`sun` from the separate revision. It showed **Unverified revision
+copied to RAM**, the old writer's label and checkpoint zero. It put
+the caret at the end of the text. Neither `rise` nor a cursor position
+survived in the revision.
+
+The [new run](keep-file/3e5e8014/trial.json) repeated the four save
+and restart pairs and both mismatched disk controls above. The results
+were unchanged. All four damage controls below started from copies
+of the first successful save in that run. KVM and TCG each ran every
+case once, 14 boots per accelerator. [Reproduce both versions](../keep_file/README.md#try-the-recorded-disk-dimensions)
+with synthetic kits.
+
+| Bytes changed after saving | Text on opening | Evidence available to the editor |
+| --- | --- | --- |
+| Last sector of the newer draft zeroed | `sun` | The earlier checkpoint and revision still match. Confirmation is visible. |
+| Both drafts zeroed in one cluster | [`sun`](keep-file/3e5e8014/cluster.png) | One intact revision. No checkpoint to compare with it. |
+| Same loss, with one nonzero byte at the start of draft 1 | [Empty](keep-file/3e5e8014/residue.png) | Unexplained draft bytes block recovery. |
+| Same loss, with one changed bit in the revision digest | [Empty](keep-file/3e5e8014/digest.png) | The surviving record fails its own check. |
+
+We pressed **F2** through **F5**, then **F10 R**, typed `x`, tried
+the same storage keys again and pressed **F10 P**. The editor kept
+running in all eight damaged boots. It counted the edited text with
+**F6** and issued zero storage operations after opening. The
+[RAM draft](keep-file/3e5e8014/typing.png) read `sunx` when the
+revision alone survived. The underlying file never changed.
+
+The [journal](../keep_media/journal.c) leaves the request empty. The
+[native test](../../tests/native/keep_media.c) also checks failed reads,
+one stray byte in either slot, an invalid owner, a repeated boot label,
+malformed records and a full 4,096-byte revision. The [independent
+reader](../keep_file/reader.py) still refuses to report a recovered
+checkpoint in the absence of one. The keyboard editor measured
+36,864 bytes and 1,997 lines. This recovers readable text in a guest.
+It cannot authenticate that text, establish freshness, repair the
+file or preserve edits to the RAM copy across a power loss.

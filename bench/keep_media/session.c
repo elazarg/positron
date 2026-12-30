@@ -7,7 +7,20 @@
 #define STORE_NAME "Trial USB"
 #define SELECT_HINT "F2  Select trial USB"
 static const char *end_hint(void) { return power_available() ? "F10  End session" : 0; }
+static struct cursor pointer;
+static void cancel_press(void) { pointer.pressed = 0; }
+static void paint_pointer(void);
 #include "editor.h"
+
+static void paint_pointer(void) {
+    const struct cursor *c = &pointer;
+    if (!c->shown) return;
+    rect(16, H - 8, 90, 1, CYAN);
+    for (int i = 0; i < 13; ++i)
+        for (int j = 0; j <= i / 2; ++j)
+            rect(c->x + j, c->y + i, 1, 1,
+                 !j || j == i / 2 || i == 12 ? BG : c->down ? GREEN : WHITE);
+}
 
 static struct request mouse = {.operation = MOUSE};
 static int clamp(int n, int limit) { return n < 0 ? 0 : n > limit ? limit : n; }

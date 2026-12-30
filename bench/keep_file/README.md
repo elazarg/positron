@@ -437,9 +437,27 @@ the test. The disk hashes in `trial.json` cover the prefix. Compare
 For each run, check `second.sync`, `durable` and `cold.opened`. Each
 new VM receives only the bytes that reached the backing file.
 
-Two [separate controls](../results/KEEP-FILE.md#two-drafts-in-one-cluster)
-zero a sector or a cluster on copies of a successful save. Compare
-`sector.png` with `cluster.png` and check which text was still readable
-in the independent revision. These controls describe the file format.
+Four [damage controls](../results/KEEP-FILE.md#when-only-the-revision-remains)
+use copies of a successful save. In `sector.png` the editor can still
+verify `sun` against the surviving checkpoint. In `cluster.png` both
+checkpoints are blank. The editor shows **Unverified revision copied
+to RAM**. The insertion point is at the end of `sun`. You can type and
+count, but you cannot save, restart or power off from this state.
+Compare `residue.png` and `digest.png` to see the refusals. The file
+reader's `lone_revision` checks for this limited recovery separately
+from `recover`, which requires a checkpoint for a nonempty file.
+
+To repeat the [earlier refusal](../results/KEEP-FILE.md#two-drafts-in-one-cluster)
+on a missing pair of drafts, use the same prerequisites in an archive
+of `3e5e8014`.
+
+```sh
+export CLANG=$(python3 -c 'from tools.build_x86 import compiler; print(compiler())')
+mkdir "$out/previous"
+git archive 3e5e8014 | tar -x -C "$out/previous"
+(cd "$out/previous" && python3 -m bench.keep_file.geometry "$out/before" --accel both)
+```
+
+These controls describe the file format.
 A FAT cluster is an allocation unit. Its size says nothing about how
 many bytes the physical device might lose together.
