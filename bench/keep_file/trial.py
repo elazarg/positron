@@ -43,15 +43,15 @@ def first_save(note, writer):
     )
 
 
-def audit(opened, actual, start, note):
+def audit(opened, actual, start, note, *, entry=ENTRY):
     """Only notebook contents and its own FAT date fields may have changed."""
-    check(opened[ENTRY : ENTRY + 11] == b"POSNOTE BIN", "Wrong notebook entry")
+    check(opened[entry : entry + 11] == b"POSNOTE BIN", "Wrong notebook entry")
     expected = bytearray(opened)
     expected[start : start + len(note)] = note
     for a, b in ((18, 20), (22, 26)):
-        expected[ENTRY + a : ENTRY + b] = actual[ENTRY + a : ENTRY + b]
+        expected[entry + a : entry + b] = actual[entry + a : entry + b]
     check(actual == expected, "Unexpected USB change during editing")
-    return opened[ENTRY : ENTRY + 32] != actual[ENTRY : ENTRY + 32]
+    return opened[entry : entry + 32] != actual[entry : entry + 32]
 
 
 def traffic(rows):
@@ -95,11 +95,14 @@ def edit(vm, folder):
 
 
 class Trial:
-    def __init__(self, accel, key, kit, confirmed, image, identity, at, out):
+    def __init__(
+        self, accel, key, kit, confirmed, image, identity, at, out, *, entry=ENTRY
+    ):
         self.accel, self.key, self.kit = accel, key, kit
         self.confirmed, self.image, self.identity = confirmed, image, identity
         self.binding = sha256(kit[1][:512]).digest()
         self.at, self.start = at, at + slots.FILE_SIZE
+        self.entry = entry
         self.out = out
 
     def notebook(self, disk):

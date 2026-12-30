@@ -513,3 +513,51 @@ implementation will try if the USB disappears or fails later. It does
 not establish how the physical Predator would boot today. The guest
 never sets a boot variable. The portable release and the paired
 SanDisk have no notebook.
+
+## Two drafts in one cluster
+
+**31 December 2026 · QEMU 10.2.1.** The earlier 40 MiB disk allocated
+one sector per cluster. The [physical probe](x86-touch/boot-cycle-physical.json)
+recorded 64. On a [synthetic disk of that size](../keep_file/README.md#try-the-recorded-disk-dimensions),
+both drafts fit inside one FAT cluster. A checked save still survived
+a power cut. A separate test zeroed that one cluster and lost both drafts.
+
+The [record](keep-file/0bea203f/trial.json) covers 12 boots each under
+KVM and TCG. Each row here ran once on each accelerator.
+
+| Event after typing `sunrise` | What the next USB boot showed |
+| --- | --- |
+| Drop the cache after the checked **F4** | [`sunrise` at 3](keep-file/0bea203f/reopen-cut.png). The next space produced `sun rise`. |
+| Hold the sync before applying it, then cut power | [`sun` at 3](keep-file/0bea203f/reopen-before.png). The cache lost 9,728 bytes. |
+| Apply the same sync, withhold the answer and cut power | [`sunrise` at 3](keep-file/0bea203f/reopen-after.png). The cache lost zero bytes. |
+| Choose USB once, press **F10 R**, then **F10 P** | [Power off only](keep-file/0bea203f/power-only.png). **R** left the draft open. The next USB boot found `sunrise` at 3. |
+
+**Damage after a checked save.** We copied the disk from the first
+case twice. The first copy lost the last 512 bytes of draft 2.
+The [editor](keep-file/0bea203f/sector.png) recovered draft 1 and checked
+`sun` against the separate revision. On the second copy we zeroed all
+32 KiB covering sectors 64–127 of `POSNOTE.BIN`. Those include both
+17-sector drafts, starting at 64 and 96. The [editor](keep-file/0bea203f/cluster.png)
+reported an inconsistent journal. An independent decoder could still
+read `sun` from sector 128, but no draft or cursor remained. Both
+editors accepted new typing in RAM and refused writes. These are
+injected byte losses. FAT allocation tells us nothing about the flash
+controller's failure unit.
+
+**Scope.** The disk advertised 120,126,720 sectors of 512 bytes.
+Partition 1 began at sector 2,048 and took 120,124,608 sectors, with
+two FATs and root cluster 2. We chose 64 reserved sectors, 14,688
+sectors per FAT and contiguous files. The [model](../keep_file/geometry/layout.py)
+held only a 40 MiB prefix. In the eight save and reopen pairs QEMU
+never accessed the zero tail. Each save pair wrote 29,184 bytes,
+including writes to the notebook directory entry. Only that entry's
+date fields and the expected records could change. The 8 MiB signed
+slot file and the simulated internal drive remained unchanged. No
+internal write or discard was attempted.
+
+Each chooser also booted once on the other layout per accelerator.
+Both went straight to usual startup without writing. The large chooser
+measured 98,304 bytes and 1,985 lines. Both choosers embedded the same
+36,864-byte editor. The guest still requires QEMU's USB identity and
+controller path. No physical firmware, port, file allocation or flash
+behavior was reproduced by selecting these dimensions.

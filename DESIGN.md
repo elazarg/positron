@@ -2717,6 +2717,16 @@ on **R** and after the storage handoff. The editor receives a yes or
 no answer from the resident program. Firmware still owns
 the next boot and can fall back if the selected device disappears.
 
+Two records in a file need separate checks for damage. In the
+[larger QEMU disk](bench/results/KEEP-FILE.md#two-drafts-in-one-cluster),
+the draft records start at sectors 64 and 96 of the file. Each spans
+17 sectors. Both fit inside the same 64-sector FAT cluster. The
+confirmed text starts at sector 128. It can survive even if both draft
+records disappear. Without a checkpoint the editor has no saved cursor
+or second copy against which to verify that text. It must withhold
+verification and further writes. The device's physical failure units
+remain unknown.
+
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its
 canvas once from the firmware mode, centers it and scales whole pixels.

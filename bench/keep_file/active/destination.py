@@ -70,13 +70,13 @@ def refuse(app, vm, backend):
     return result
 
 
-def exercise(app, raw, control):
+def exercise(app, raw, control, *, storage=fixture):
     with TemporaryDirectory() as tmp:
         loader = stall.inert_trial(Path(tmp))
     internal = x86_media.build(loader)
     seed = ovmf.selection(once.variables(raw), expected_path=once.device_path(raw))
     check(seed["next"] == seed["usb"] == once.NUMBER, "Missing USB selection")
-    with fixture(raw) as backend:
+    with storage(raw) as backend:
         disk = backend.disk
         with guest(
             raw,
@@ -162,7 +162,7 @@ def exercise(app, raw, control):
             at = len(disk.log)
             stick = vm.stick
         end.detached(backend, at, stick, durable)
-    row["cold"], final = reopen(app, durable, "once")
+    row["cold"], final = reopen(app, durable, "once", storage=storage)
     check(final == durable, "Reopening wrote data")
     return row, final
 

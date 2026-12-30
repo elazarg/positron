@@ -148,7 +148,7 @@ class Probe:
         if snapshot and case not in HELD:
             vm.save(snapshot)
         check(self.before == original, "Wrong backing file before sync")
-        audit(original, self.live, self.app.start, note)
+        audit(original, self.live, self.app.start, note, entry=self.app.entry)
         applied = case not in ("before", "error")
         expected = self.live if applied else original
         check(

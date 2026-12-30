@@ -19,7 +19,9 @@ and reopen the note at the same cursor. When the [internal drive is first](bench
 the guest offers power off and keeps the draft open if you press **R**.
 A [separate power cut](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open)
 also preserved `sunrise`. These tests used no radio or second computer.
-The physical SanDisk has no local notebook.
+At the SanDisk's [recorded FAT cluster size](bench/results/KEEP-FILE.md#two-drafts-in-one-cluster),
+the virtual notebook's two draft records share a cluster. Losing
+that cluster lost both drafts. The physical SanDisk has no local notebook.
 
 [<img src="bench/results/keep-file/00842219/window/kvm/ordinary/reopened.png" width="640" alt="The QEMU notebook on its next boot with the cursor between sun and rise and sun still confirmed">](bench/keep_file/README.md#try-the-window)
 

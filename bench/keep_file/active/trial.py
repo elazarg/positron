@@ -21,8 +21,8 @@ def initial(note, label):
     return put(note, screen.REVISION, record(note, screen.REVISION, label))
 
 
-def cut(app, raw, case):
-    with fixture(raw) as backend:
+def cut(app, raw, case, *, storage=fixture):
+    with storage(raw) as backend:
         disk = backend.disk
         with machine(app, raw, backend) as (vm, row):
             writer, prior = open_editor(app, vm, None, case)
@@ -118,13 +118,13 @@ def resume(app, vm, backend, case, raw, note, writer, row):
     return durable
 
 
-def reopen(app, raw, case):
+def reopen(app, raw, case, *, storage=fixture):
     """Only the bytes already persisted by the first VM reach this one."""
     note = app.notebook(raw)
     before = reader.recover(note, app.identity, app.binding)
     check(before.complete, "Unexpected journal on restart")
     cp = before.checkpoint
-    with fixture(raw) as backend:
+    with storage(raw) as backend:
         disk = backend.disk
         with machine(app, raw, backend) as (vm, row):
             writer, prior = open_editor(app, vm, cp, f"reopen-{case}")

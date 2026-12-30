@@ -125,9 +125,8 @@ def visible(
 def counted(vm, backend, status, draft, method):
     before = len(backend.disk.log)
     vm.press("f6")
-    report = (
-        f"{COUNT}    {len(draft)} characters / 1 line    Checked locally ({method})"
-    )
+    unit = "character" if len(draft) == 1 else "characters"
+    report = f"{COUNT}    {len(draft)} {unit} / 1 line    Checked locally ({method})"
     visible(vm, status, draft, report=report)
     operations = len(backend.disk.log) - before
     check(not operations, "Counting touched the volume")

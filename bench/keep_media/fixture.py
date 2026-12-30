@@ -15,11 +15,11 @@ from harness.worlds.portable import firmware
 
 
 @contextmanager
-def fixture(initial):
+def fixture(initial, *, disk_type=FaultDisk):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "volume.img"
         path.write_bytes(initial)
-        disk = FaultDisk(path)
+        disk = disk_type(path)
         backend = NbdBackend(disk)
         try:
             yield backend

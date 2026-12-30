@@ -168,6 +168,14 @@ discards the draft.
     also has a USB entry below first place. The notebook has never
     tested the laptop's restart path.
 
+20. **Use the measured capacity and cluster size · passed in KVM and TCG.**
+    The [larger QEMU disk](bench/results/KEEP-FILE.md#two-drafts-in-one-cluster)
+    preserved `sunrise` at cursor 3 after a checked sync. Separate damage
+    to the newer draft's last sector left the first draft readable.
+    Zeroing the shared cluster erased both drafts. The independent
+    reader could still decode the revision `sun`. The editor showed
+    an empty pad and blocked writes. The physical failure unit is unknown.
+
 ### Physical input
 
 The [ThinkPad stick boot](bench/results/PORTABLE-BOOT.md#thinkpad-stick-boot)

@@ -21,7 +21,7 @@ def editor(identity):
     return power.compile_app(units, "file_main", power.INCLUDED)
 
 
-def bundle(identity, startup, bank_hash):
+def bundle(identity, startup, bank_hash, *, large=False):
     notebook, meta = editor(identity)
     meta["volume_id"] = identity.hex()
     inputs = local.sources(startup, notebook, bank_hash)
@@ -40,11 +40,17 @@ def bundle(identity, startup, bank_hash):
             )
         )
     )
+    included = (local.PREFIX + "chooser.c",)
+    if large:
+        # Select one fixed QEMU geometry at build time, never from disk input.
+        names = ("chooser.c", "remount.c")
+        included += tuple(PREFIX + name for name in names)
+        inputs.update(power.files("bench/keep_file/geometry/" + name for name in names))
     return local.assemble(
         inputs,
         startup,
         notebook,
         meta,
         bank_hash,
-        included=(local.PREFIX + "chooser.c",),
+        included=included,
     )

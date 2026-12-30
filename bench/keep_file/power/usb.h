@@ -72,7 +72,7 @@ static int ready(void) {
         if (!command(0, 0, 0)) continue;
         if (!command(0x25, 0, 8)) return 0;
         capacity = __builtin_bswap32(number(sector)) + 1;
-        return capacity == 81920 && __builtin_bswap32(number(sector + 4)) == 512;
+        return capacity == USB_BLOCKS && __builtin_bswap32(number(sector + 4)) == 512;
     }
     return 0;
 }

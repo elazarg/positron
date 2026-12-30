@@ -394,16 +394,16 @@ python3 -m bench.keep_file.active.restart "$out/ordinary" --accel both
 python3 -m unittest tests.test_keep_file_destination tests.test_keep_file_local
 ```
 
-To repeat the earlier behavior, copy the three Python test files
-into an archive of `bee208de`. The EFI sources and builders come from
-that revision. Keep the same compiler, QEMU and firmware.
+To repeat the earlier behavior, use the three Python test files
+from `0bea203f` in an archive of `bee208de`. The EFI sources and builders
+come from the earlier revision. Keep the same compiler, QEMU and firmware.
 
 ```sh
 export CLANG=$(python3 -c 'from tools.build_x86 import compiler; print(compiler())')
 mkdir "$out/old"
 git archive bee208de | tar -x -C "$out/old"
-cp --parents bench/portable_boot/guest.py bench/keep_file/active/destination.py \
-  bench/keep_file/active/restart.py "$out/old"
+git archive 0bea203f bench/portable_boot/guest.py bench/keep_file/active/destination.py \
+  bench/keep_file/active/restart.py | tar -x -C "$out/old"
 (cd "$out/old" && python3 -m bench.keep_file.active.destination "$out/before" --control)
 ```
 
@@ -414,3 +414,32 @@ The [measurements](../results/KEEP-FILE.md#when-usb-was-a-one-time-choice)
 also compare the saved file with `cold.opened` on a separate USB boot.
 The [native test](../../tests/native/keep_file_prompt.c) changes the
 firmware's answers while the prompt is open and during synchronization.
+
+## Try the recorded disk dimensions
+
+Use the same Linux prerequisites and a new output directory. This
+[driver](geometry/__main__.py) takes no disk or image argument. QEMU
+sees the [recorded capacity and FAT cluster size](../results/x86-touch/boot-cycle-physical.json)
+on the same artificial USB device as in the smaller VM. The two
+choosers are compiled separately. Each expects its own partition
+length and checks the full device capacity before synchronizing.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.keep_file.geometry "$out/large" --accel both
+python3 -m unittest tests.test_keep_file_geometry
+```
+
+The [disk model](geometry/layout.py) keeps a 40 MiB prefix. All files
+fit in that prefix. The rest reads as zeros and any write to it fails
+the test. The disk hashes in `trial.json` cover the prefix. Compare
+`visits` with `geometry` for the advertised size and tail accesses.
+For each run, check `second.sync`, `durable` and `cold.opened`. Each
+new VM receives only the bytes that reached the backing file.
+
+Two [separate controls](../results/KEEP-FILE.md#two-drafts-in-one-cluster)
+zero a sector or a cluster on copies of a successful save. Compare
+`sector.png` with `cluster.png` and check which text was still readable
+in the independent revision. These controls describe the file format.
+A FAT cluster is an allocation unit. Its size says nothing about how
+many bytes the physical device might lose together.

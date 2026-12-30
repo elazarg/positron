@@ -40,6 +40,11 @@ def study_lines():
     default, entry = startup.entry({**files, portable.NATIVE: b""})
     _, chooser = local.bundle(bytes(range(16)), default, bytes(range(32)))
     _, resident = active.bundle(bytes(range(16)), default, bytes(range(32)))
+    _, large = active.bundle(bytes(range(16)), default, bytes(range(32)), large=True)
+    if large["editor"] != resident["editor"] or large["sha256"] == resident["sha256"]:
+        raise ValueError(
+            "The large QEMU disk requires a different chooser and the same editor"
+        )
     return {
         "portable kit": kit["lines"],
         "development entry": entry["lines"],
@@ -61,6 +66,7 @@ def study_lines():
         "local USB editor": chooser["editor"]["lines"],
         "local USB sync": chooser["editor"]["owner"]["lines"],
         "resident USB chooser": resident["lines"],
+        "large QEMU USB chooser": large["lines"],
         "resident USB editor": resident["editor"]["lines"],
     }
 
