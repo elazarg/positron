@@ -1,6 +1,9 @@
 /* USB Bulk-Only Transport. This terminal owner can read and synchronize.
  * It has no data-out stage, general command interface or reset recovery. */
 static struct usb *drive;
+/* Only the resident notebook can supply this bounded keyboard turn.
+ * The terminal helpers never install one. */
+static void (*transfer_turn)(int);
 static u8 input_ep, output_ep;
 static u32 serial, capacity, error;
 static _Alignas(4096) u8 sector[4096];
@@ -31,7 +34,9 @@ static int bulk(u8 ep, void *buffer, u32 length) {
     u64 (*send)(struct usb *, u8, void *, u64 *, u64, u32 *) = drive->bulk;
     u64 n = length;
     u32 result = 0;
-    return (!send(drive, ep, buffer, &n, 1500, &result) && n == length && !result) || fail(1);
+    return (!send(drive, ep, buffer, &n, transfer_turn ? 900 : 1500, &result) && n == length &&
+            !result) ||
+           fail(1);
 }
 
 static int command(u8 op, u32 block, u32 n) {
@@ -50,8 +55,10 @@ static int command(u8 op, u32 block, u32 n) {
     w[15] = op;
     store32(w + 17, __builtin_bswap32(block));
     if (op == 0x28) w[23] = n / 512;
-    if (!bulk(output_ep, w, 31) || (n && !bulk(input_ep, sector, n)) || !bulk(input_ep, w, 13) ||
-        number(w) != 0x53425355 || number(w + 4) != serial || number(w + 8) || w[12] > 1)
+    if (transfer_turn) transfer_turn(1);
+    int ok = bulk(output_ep, w, 31) && (!n || bulk(input_ep, sector, n)) && bulk(input_ep, w, 13);
+    if (transfer_turn) transfer_turn(0);
+    if (!ok || number(w) != 0x53425355 || number(w + 4) != serial || number(w + 8) || w[12] > 1)
         return fail(3);
     if (!w[12]) return 1;
     return op ? fail(4) : 0;

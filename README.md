@@ -16,7 +16,8 @@ the earlier revision. A second process on the ThinkPad found just
 With **one virtual boot stick**, POSITRON can now [save while the
 editor stays open](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open).
 After a simulated power cut, a fresh boot recovered `sunrise` at cursor
-3. A space typed during the save stayed in RAM. No radio or controller
+3. In the [typing comparison](bench/results/KEEP-FILE.md#typing-through-a-driver-change),
+all 32 later characters stayed in RAM in order. No radio or controller
 was present. The physical SanDisk has no local notebook.
 
 [<img src="bench/results/keep-radio/dfb3f863/recovered.png" width="520" alt="Signed guest with sunrise in the scratchpad and sun verified as the earlier revision">](bench/results/KEEP-RADIO.md)

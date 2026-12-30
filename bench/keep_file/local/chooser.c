@@ -69,8 +69,21 @@ static int bank_matches(void) {
     u64 status = root->open ? root->open(root, &f, u"\\POSBOOT.UPD", 1, 0) : UNSUPPORTED;
     u64 closed = root->close(root);
     if (status || !f || !f->close) return 0;
+    int ok = !closed && f->read;
+#ifdef ACTIVE_NOTE
+    /* Check each exact read on the same read-only file. While editing,
+     * give the shared keyboard time between chunks, including the EOF
+     * check on the final chunk. No input on the boot and power paths. */
+    for (u32 at = 0; ok && at < FILE_BYTES; at += 65536) {
+        u64 n = 65536 + (at + 65536 == FILE_BYTES);
+        if (keys) keys(1);
+        ok = !f->read(f, &n, bank + at) && n == 65536;
+        if (keys) keys(0);
+    }
+#else
     u64 n = sizeof(bank);
-    int ok = !closed && f->read && !f->read(f, &n, bank) && n == FILE_BYTES;
+    ok = ok && !f->read(f, &n, bank) && n == FILE_BYTES;
+#endif
     if (f->close(f) || !ok || !same(bank, bank + FILE_BYTES - 512, 512) ||
         !empty(bank + 512, 512) || !envelope(bank + 1024, 1) || number(bank + 1032) != 2 ||
         number(bank + 1044) != KEEP_BOOT)

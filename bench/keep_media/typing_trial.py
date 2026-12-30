@@ -47,7 +47,12 @@ def decode(s):
             glyphs = [
                 c
                 for c in KEYS + "- "
-                if s.says((s.w - 576) // 2 + 12 * col, 100 + 19 * row, c, size=2)
+                if s.says(
+                    (s.w - 576) // 2 + 12 * col,
+                    100 + ((s.h - 165) // 12) * row,
+                    c,
+                    size=2,
+                )
             ]
             check(len(glyphs) == 1, f"Unreadable text after {result!r}")
             if glyphs[0] == " ":

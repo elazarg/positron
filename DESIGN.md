@@ -2660,6 +2660,15 @@ and checks the whole update file. The editor independently compares every
 byte of the notebook through that new handle. Only then may another save
 begin. A failed handoff leaves the editor in RAM.
 
+The editor can also lend the [resident application](bench/keep_file/active/link.h)
+one keyboard callback for the duration of an interactive save. The
+resident can yield between complete USB commands and between 64 KiB
+reads of the open, read-only boot file. The editor closes its own
+notebook handle before it checks input. Neither side can ask the
+callback to write storage, approve a power action or change the
+checkpoint under review. The callback expires before the top-level
+keyboard loop resumes. A power request gets no callback.
+
 In [two cuts without a reply](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open)
 the operator has the same observations through the last request. Its
 model must allow both the old and new checkpoint. The observer running

@@ -32,9 +32,11 @@ def digest(data):
 
 
 class Recorded(unittest.TestCase):
+    folder = RESULTS
+
     @classmethod
     def setUpClass(cls):
-        cls.report = json.loads((RESULTS / "trial.json").read_bytes())
+        cls.report = json.loads((cls.folder / "trial.json").read_bytes())
         cls.runs = cls.report["runs"]
         cls.meta = cls.report["build"]
         cls.identity = bytes.fromhex(cls.meta["editor"]["volume_id"])
@@ -211,3 +213,7 @@ class Recorded(unittest.TestCase):
                 self.assertEqual((r["returned_slot"], r["returned_sequence"]), (1, 2))
             else:
                 self.assertTrue(r["portable_map"])
+
+
+class WithKeyboardTurns(Recorded):
+    folder = RESULTS.parent / "e01270a7" / "cuts"

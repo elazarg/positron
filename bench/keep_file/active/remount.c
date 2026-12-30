@@ -22,7 +22,7 @@ static void *volume(struct services *bs, const struct ticket *t) {
 }
 
 void *remount(struct services *bs, void *image, void *old, const struct ticket *t,
-              const u8 *expected) {
+              const u8 *expected, void (*turn)(int)) {
     if (!image || !old || !t || !allowed(t) || !t->path || !fixture_device(t) ||
         empty(t->binding, 32) || !expected || empty(expected, 32) || !bs || !bs->disconnect ||
         !bs->connect || !bs->handle || !bs->open || !bs->release || old != volume(bs, t))
@@ -30,8 +30,11 @@ void *remount(struct services *bs, void *image, void *old, const struct ticket *
     struct shutdown job = {.magic = OFF_MAGIC};
     copy(job.digest, expected, 32);
     struct link prior;
-    if (!synchronize(bs, image, t, &job, &prior)) return 0;
+    transfer_turn = turn;
+    int ok = synchronize(bs, image, t, &job, &prior);
+    transfer_turn = 0;
     drive = 0;
+    if (!ok) return 0;
     /* The EFI driver list is a preference. Check the actual binding
      * after recursive discovery of the partition and filesystem. */
     void *drivers[] = {prior.driver, 0};

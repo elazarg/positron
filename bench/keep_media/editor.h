@@ -120,11 +120,15 @@ static void paint(int fresh, int waiting) {
         label(164, 57, SOFT, "CONFIRMED");
         label(232, 57, WHITE, excerpt);
     }
-    label(16, H - 47, CYAN,
-          waiting && book.result == ISSUE_FAILED ? "Confirmed text pending" : revision());
+    const char *state = revision();
+    if (waiting && book.result == ISSUE_FAILED)
+        state = "Confirmed text pending";
+    else if (waiting && !transport_ready())
+        state = "Checking storage";
+    label(16, H - 47, CYAN, state);
     const char *prompt = waiting ? "Waiting for USB storage" : end_status();
     label(16, H - 32, WHITE, prompt ? prompt : checkpoint());
-    if (waiting && direct_usb) label(W - 130, H - 32, CYAN, "Edit and count only");
+    if (waiting && (direct_usb || deadline)) label(W - 130, H - 32, CYAN, "Edit and count only");
     label(16, H - 17, WHITE, worker);
     const char *hint = end_hint();
     if (!waiting && !in_menu(ending) && hint) label(W - 112, H - 17, CYAN, hint);

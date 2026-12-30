@@ -271,3 +271,67 @@ and TCG.
 One queued space says little about extended typing. Slow USB commands
 can still overflow the firmware input queue. This study establishes
 neither general input reliability nor physical media retention.
+
+## Typing through a driver change
+
+**The original one-stick editor lost or repeated input in 10 of 16
+runs.** A checkpoint could survive while the person typing saw a
+different draft from the one they typed. The revised editor kept all
+32 keys in order, plus the end marker, in every measured case. In
+both builds, every fresh boot opened only the checkpoint requested
+before those keys arrived.
+
+[Reproduce](../keep_file/README.md#type-through-a-save) ·
+[Control](keep-file/e01270a7/before/trial.json) ·
+[Revised](keep-file/e01270a7/after/trial.json) ·
+[Second sample of the revised build](keep-file/e01270a7/repeat/trial.json)
+
+Each row ran once on KVM and once on TCG in each comparison. Each
+VM had a USB keyboard, the boot disk and no other USB device. The
+keyboard sent `abcdefghijklmnopqrstuvwxyz012345` at a target interval
+of 125 ms. The test then sent a hyphen and requested the count. The
+correct live length was 36 for **F3** and 40 for **F4**. The lengths
+include the starting text and the hyphen.
+
+| Delay | Control characters, KVM / TCG | Revised characters, KVM / TCG | Text on next boot |
+| --- | ---: | ---: | --- |
+| None | 40 / 40 | 40 / 40 | `sunrise` |
+| Eight 550 ms reads during **F3** | 27 / 31 | 36 / 36 | `sun` |
+| Eight 550 ms reads before the **F4** sync | 29 / 34 | 40 / 40 | `sunrise` |
+| Eight 550 ms reads after the sync | 25 / 33 | 40 / 40 | `sunrise` |
+| Five 550 ms reads of the open notebook | 28 / 29 | 40 / 40 | `sunrise` |
+| Eight 550 ms reads of the boot file | 49 / 48 | 40 / 40 | `sunrise` |
+| 650 ms sync delay | 40 / 40 | 40 / 40 | `sunrise` |
+| 1,100 ms sync delay | 40 / 40 | 40 / 40 | `sunrise` |
+
+[Before the change](keep-file/e01270a7/before/raw.png) ·
+[After the change](keep-file/e01270a7/after/raw.png) ·
+[Repeated input](keep-file/e01270a7/before/bank.png) ·
+[Same boot-file delay with keyboard service](keep-file/e01270a7/after/bank.png)
+
+The reader decoded the visible draft after 16 keys and sampled it
+again 600 ms after sending **F6**. It used the current screen height
+for wrapped text. The control even missed the count on one KVM boot.
+Exact errors can change with scheduling. In all ten multi-read cases
+the revised screen showed part of the new text while still waiting
+for storage. The local count agreed with the final text.
+
+The resident program now lets the editor handle input between complete
+USB commands and 64 KiB reads of the boot file. The [editor](../keep_media/editor.h)
+also checks the keyboard between closed notebook operations. A slow
+call gives the firmware up to 150 ms to deliver queued input. Only
+edits and counts are available during this time.
+
+**The shorter timeout has a cost.** USB bulk transfers during editing
+get 900 ms. A 1,100 ms sync stopped storage on both revised guests.
+The model applied the write before delaying the answer. Only the cold
+boot established which draft survived. Terminal power actions keep
+the previous 1,500 ms limit. An indefinitely blocked firmware call,
+faster input and physical USB behavior remain open.
+
+The [cut and restart comparison](keep-file/e01270a7/cuts/trial.json)
+also repeated all nine outcomes and six startup controls on each
+accelerator. The resident boot file measured 94,208 bytes, including
+the 35,840-byte editor. The programs measured 1,861 and 1,955 lines.
+The comparison used `e01270a7` and the changes here on QEMU 10.2.1 and
+OVMF. The two revised samples used independent disposable kits.

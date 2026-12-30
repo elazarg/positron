@@ -18,7 +18,7 @@ int sync_file(void *image) {
     sha256(expected, SIZE, hash);
     void *old = device;
     device = 0;
-    device = s->commit(old, hash);
+    device = s->commit(old, hash, input_turn);
     if (!device) return 0;
     live = 1;
     return transfer(0, 0, 0);

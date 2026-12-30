@@ -14,8 +14,8 @@ static int end_storage(const struct workspace *w, const struct note *draft) {
     return RETURNED;
 }
 
-/* Run after the editor has checked a complete generation and stopped
- * servicing keys between file calls. An unrelated edit never triggers I/O. */
+/* Run after the editor has checked a complete generation. An unrelated
+ * edit never triggers I/O. During the handoff only the draft can change. */
 static void after_key(const struct workspace *w, unsigned scan) {
     if (request_off.detached) return;
     if (w->dirty || w->checking || w->save_failed || !transport_ready() ||

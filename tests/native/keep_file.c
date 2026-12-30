@@ -144,7 +144,8 @@ static void turn(int before) {
 
 #ifdef ACTIVE_NOTE
 static u32 commits, reject, change;
-static void *remount(void *old, const u8 *digest) {
+static void *remount(void *old, const u8 *digest, void (*keyboard)(int)) {
+    assert(keyboard == input_turn);
     assert(!root_open && !file_open && !device && !live && old == current);
     u8 hash[32];
     sha256(drive, sizeof(drive), hash);
@@ -216,7 +217,8 @@ static void exercise_handoff(void) {
     refuse();
     setup();
     bind_fixture(&app, &bs);
-    assert(sync_file(&app) && device == &other);
+    assert(input_turn == turn && sync_file(&app) && device == &other);
+    input_turn = 0;
     assert(write_slot(FIRST, sample) && sync_file(&app));
     assert(device == &hardware && commits == 2 && !root_open && !file_open);
     for (int i = 0; i < 6; ++i) {

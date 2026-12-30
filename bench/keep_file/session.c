@@ -76,6 +76,13 @@ u64 file_main(void *image, struct system *sys) {
     worker = worker_step(&desk.draft, 0, 1);
     paint(1, 0);
     if (!shown) return UNSUPPORTED;
+#ifdef ACTIVE_NOTE
+    struct services *bs = sys->bs;
+    if (bs->event && bs->close && bs->check && bs->set_timer &&
+        bs->event(0x80000000, 0, 0, 0, &deadline))
+        deadline = 0;
+    void *timer = deadline;
+#endif
     while (!leave) {
         u64 index;
         struct key k;
@@ -84,10 +91,15 @@ u64 file_main(void *image, struct system *sys) {
         if (sys->in->read(sys->in, &k)) continue;
         keypress(k);
 #ifdef ACTIVE_NOTE
+        input_turn = serve_input;
         after_key(&book, k.scan);
+        input_turn = 0;
 #endif
         if (!book.recovered) resumed = 0;
         if (!leave) paint(0, 0);
     }
+#ifdef ACTIVE_NOTE
+    if (timer) bs->close(timer);
+#endif
     return 0;
 }

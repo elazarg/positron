@@ -12,7 +12,7 @@
 static u8 disk[81920 * 512], path[70], actual[70];
 static u32 update_at, note_at, root_at;
 static int device, other, agent, fresh;
-static u32 connects;
+static u32 connects, interactive;
 static struct loaded editor, child, parent;
 static struct shutdown job;
 static struct ticket token;
@@ -73,6 +73,17 @@ static enum fault {
     NEW_PATH,
     SHORT_MATCH
 } fault;
+
+#ifdef ACTIVE_NOTE
+static u32 starts, ends;
+static void input(int before) {
+    assert(claims == 1 && !releases);
+    if (before)
+        assert(!stage && !error && starts++ == ends);
+    else
+        assert((!stage || error) && starts == ++ends);
+}
+#endif
 
 static u64 lookup(void *h, const struct guid *id, void **out) {
     if (h == &editor || h == &child || h == &parent) {
@@ -188,7 +199,7 @@ static u64 ep(struct usb *u, u8 which, u8 *p) {
 }
 static u64 send(struct usb *u, u8 endpoint, void *buf, u64 *size, u64 timeout, u32 *result) {
     u8 *p = buf;
-    assert(u == &io && claims && !releases && timeout == 1500 && !*result);
+    assert(u == &io && claims && !releases && timeout == (interactive ? 900 : 1500) && !*result);
     ++transfers;
     if (!stage) {
         assert(endpoint == 2 && *size == 31 && number(p) == 0x43425355 && number(p + 4) == ++tags);
@@ -305,7 +316,9 @@ static void run(enum fault f) {
     io = (struct usb){.descriptor = desc, .interface = iface, .endpoint = ep, .bulk = send};
 #ifdef ACTIVE_NOTE
     token.path = path;
-    void *result = remount(&bs, &child, parent.device, &token, job.digest);
+    starts = ends = 0;
+    void *result = remount(&bs, &child, parent.device, &token, job.digest, interactive ? input : 0);
+    assert(!transfer_turn && !drive && starts == ends && starts == (interactive ? tags : 0));
     assert(result == (f == OK ? &fresh : 0));
     assert(connects == (f == OK || f >= CONNECT_ERROR));
     assert(disconnects == (f == OK || f >= DISCONNECT_FAILED));
@@ -342,6 +355,8 @@ int main(void) {
     path[64] = path[65] = 1;
     store32(path + 66, 0x0004ff7f);
 #ifdef ACTIVE_NOTE
+    run(OK); /* The terminal power path has no keyboard callback. */
+    interactive = 1;
     enum fault last = SHORT_MATCH;
 #else
     enum fault last = RELEASE_ERROR;

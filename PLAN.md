@@ -17,7 +17,7 @@ discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [The one-stick guest saves while editing](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open). Check for lost input during the handoff. Find out when a failed synchronization can be checked again without losing the live draft. Keep boot records and the internal drive out of editor writes. |
+| Local work | [The one-stick guest saves while editing](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open). The [typing test](bench/results/KEEP-FILE.md#typing-through-a-driver-change) passed at eight keys per second. Check whether the guest can retry a failed sync without losing later edits or rewriting a record. Keep boot records and the internal drive out of editor writes. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -136,6 +136,12 @@ discards the draft.
     cursor 3. With no sync reply, cuts on opposite sides of the write
     recovered different drafts. A returned error left typing and counting
     available in RAM. Physical driver ownership and retention remain open.
+
+16. **Typing through a driver change · passed at the measured rate.**
+    The original resident notebook lost and repeated keys during slow
+    reads. [The revised guest](bench/keep_file/README.md#type-through-a-save)
+    kept all 32 characters in order during the test. A 1.1-second
+    reply still stopped the storage path. The draft remained editable.
 
 ### Physical input
 

@@ -240,3 +240,35 @@ firmware variables gets only the surviving USB bytes. Compare its
 A device-wide sync can commit other cached writes on the same device.
 Use only the generated fixture. This study cannot establish how an
 actual boot disk or its firmware handles a driver change or power loss.
+
+## Type through a save
+
+Compare the resident editor with its predecessor. The old checkout
+uses the current screen reader so both measurements can read a line
+that wraps on the 1920 × 1080 display. Only the test driver and screen
+reader come from the new checkout.
+
+```sh
+out=$(mktemp -d)
+script=$PWD/bench/keep_file/active/typing_trial.py
+export CLANG=$(python3 -c 'from tools.build_x86 import compiler; print(compiler())')
+mkdir "$out/old"
+git archive e01270a7 | tar -x -C "$out/old"
+cp bench/keep_media/typing_trial.py "$out/old/bench/keep_media/"
+(cd "$out/old" && PYTHONPATH=. python3 "$script" "$out/before" --control)
+python3 -m bench.keep_file.active.typing_trial "$out/after"
+python3 -m unittest tests.test_keep_file_active tests.test_keep_file_typing
+```
+
+The [driver](active/typing_trial.py) sends the same 32 keys as the
+[two-stick comparison](../keep_media/README.md#type-through-a-slow-save),
+aiming for a key every 125 ms. The screen reader decodes the draft
+after the sixteenth key. After the save, the driver sends a hyphen
+and **F6**. The reader checks each character, its position and the
+local count. The record includes the actual key times and any missed
+count. Every run cuts power and checks the saved text on a fresh boot.
+
+While **Edit and count only** is visible, the test expects draft edits
+to stay separate from the saved snapshot. Even a successful **F3** or
+**F4** cannot include input received after the keypress.
+[Compare the before and after runs](../results/KEEP-FILE.md#typing-through-a-driver-change).
