@@ -48,7 +48,14 @@ def editor(identity, child):
         | files(
             tuple(
                 PREFIX + s
-                for s in ("protocol.h", "prompt.h", "option.h", "editor.c", "bound.c")
+                for s in (
+                    "protocol.h",
+                    "keys.h",
+                    "prompt.h",
+                    "option.h",
+                    "editor.c",
+                    "bound.c",
+                )
             )
         )
         | embedded("shutdown_image", child)

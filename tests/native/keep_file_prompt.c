@@ -9,6 +9,7 @@ static struct workspace book;
 static struct note note;
 #ifdef ACTIVE_NOTE
 #include "../../bench/keep_file/active/option.h"
+#include "keep_file_route.h"
 int retry_sync;
 static int reads, valid, flush_ok, lose_reset;
 static struct reset_table rt;
@@ -22,7 +23,9 @@ int check_store(const struct workspace *w, const struct note *draft) {
 
 int sync_file(void *parent) {
     assert(parent == &image && request_off.detached && !calls++);
-    if (lose_reset) rt.reset = 0;
+    if (lose_reset == 1) rt.reset = 0;
+    if (lose_reset == 2) sys.runtime = 0;
+    fault = on_sync;
     retry_sync = 0;
     return flush_ok;
 }
@@ -52,6 +55,7 @@ static void start(void) {
     editor_sys = 0;
 #ifdef ACTIVE_NOTE
     reads = retry_sync = lose_reset = 0;
+    init_order();
     valid = flush_ok = 1;
     action_requested = ~0u;
     rt = (struct reset_table){.header = {.signature = 0x56524553544e5552ULL, .size = sizeof(rt)},
@@ -66,14 +70,38 @@ static int key(u16 scan, u16 code, int visible) {
 }
 
 static void prompt(void) {
-    assert(key(20, 0, 1) && ending == POWER && !calls && !request_off.detached);
+    assert(key(20, 0, 1) && !calls && !request_off.detached);
     assert(strstr(power_text(), "P  Power off"));
 #ifdef ACTIVE_NOTE
-    assert(strstr(power_text(), "R  Restart"));
+    assert(ending == RESTART && strstr(power_text(), "R  Restart"));
 #else
-    assert(!strstr(power_text(), "Restart"));
+    assert(ending == POWER && !strstr(power_text(), "Restart"));
 #endif
 }
+
+#ifdef ACTIVE_NOTE
+static void moved(void) {
+    check_order();
+    for (int i = 1; i < LAST_FAULT; ++i) {
+        start();
+        fault = i;
+        assert(key(20, 0, 1) && ending == POWER && !strstr(power_text(), "Restart"));
+        assert(strstr(power_text(), "USB boot unverified") && strstr(power_text(), "P  Power off"));
+        fault = NORMAL;
+        assert(key(0, 'R', 1) && !ending && !reads && !calls && action_requested == ~0u);
+        prompt();
+        fault = i;
+        assert(key(0, 'r', 1) && ending == POWER && !reads && !calls && !request_off.detached);
+        assert(action_requested == ~0u && key(0, 'p', 1) && action_requested == 2);
+
+        start();
+        prompt();
+        on_sync = i;
+        assert(key(0, 'R', 1) && ending == ROUTE_LOST && calls == 1 && request_off.detached);
+        assert(strstr(power_text(), "Restart cancelled") && action_requested == ~0u);
+    }
+}
+#endif
 
 int main(void) {
     start();
@@ -104,13 +132,14 @@ int main(void) {
 #endif
     }
 #ifdef ACTIVE_NOTE
-    for (int i = 0; i < 4; ++i) {
+    moved();
+    for (int i = 0; i < 5; ++i) {
         start();
         prompt();
         if (i == 0) rt.reset = 0;
         if (i == 1) valid = 0;
         if (i == 2) flush_ok = 0;
-        if (i == 3) lose_reset = 1;
+        if (i >= 3) lose_reset = i - 2;
         assert(key(0, 'r', 1) && action_requested == ~0u);
         assert(ending == (i < 2 ? USB_REFUSED : USB_UNCERTAIN));
         assert(calls == (i >= 2) && reads == (i >= 1));

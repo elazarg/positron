@@ -1,0 +1,187 @@
+{
+  "usb_once": false,
+  "accelerator": "tcg",
+  "refuse_once": false,
+  "input": "XTest on Xvfb",
+  "viewport": [
+    1280,
+    720
+  ],
+  "original": "baa28e583779cd96cb2d7ab4776569178eedd576f7883822ae209390326ea01b",
+  "update_offset": 5833216,
+  "build": {
+    "lines": 1976,
+    "bytes": 98304,
+    "sha256": "9ff689869a40d1d7d45e285a8da9281e9af9565bf82069d42d673ae769dd4432",
+    "sources": {
+      "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+      "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+      "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+      "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+      "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+      "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+      "worlds/portable/keep.h": "d62f82b405f63d4d7b7d0038286e7bef3092ce383b96fc89d372e9f05a87b629",
+      "gate/x86/ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+      "tools/boot_cycle/format.h": "ec7362627946c31256038941dccf82a6bcc6f2f38371d1a4cbde4dc72b7f1820",
+      "tools/boot_cycle/path.h": "15fa5bda4081184ba6181a397c2a542f1b6aaf31b6e761ab8c09e846d2304685",
+      "bench/keep_file/source.h": "61e4cd3b530504be5df8a5b369ec077f5d4556820544d7e5cc2f8a721a6a83e2",
+      "bench/keep_file/power/device.h": "c1e40d82c1b912fa12ce149a92f6cc2772a9429230318adb5720b9f5e33464b0",
+      "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "gate/x86/portable/graphics.c": "e23fd67b696d42e240fc97440a0149998bac5f04bb5024bc03db843680126576",
+      "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+      "worlds/portable/keep.c": "79b8477525fea3a12ec29a15ca9af5ed1321f1b6c4ac1ba0b9dce15ed13a0f17",
+      "bench/keep_file/local/chooser.c": "a944591164c79f643a45f7897e0407b03ddb94cac3fabc4a036b06bc2a154c49",
+      "tools/boot_cycle/ble/seed.h": "58499df92adebdb5ed5f94972e9b37a0283b78afa4e3abb47e695cb96c10d212",
+      "expected.c": "00afde97883cf5bc3d7c3714d4cd29b4aab1101f8a0a370987aa345d53246782",
+      "startup_image": "af90e7a9932d99e53d9ba40a97a6a986096d03d68a7cf957998d2792e6aa0231",
+      "startup_image_data.c": "b93b428165e9ad43f022ca00d4acf93aa3bca7904181d62acdc0c62051fe4ee4",
+      "notebook_image": "c3f8d3af5355b69d968808224414f58c86666423c80604d417ea87d3d768810b",
+      "notebook_image_data.c": "31d44aa9f3b8023d406cd81a34716666d65888683ab00904774a4e4a9df4f745",
+      "bench/boot_cycle/volume.h": "7524e2c440fbc098f306fe4734ccb92c10b42da5f228f7e3e4cee62184875ce3",
+      "bench/keep_file/power/protocol.h": "52e603786a14eaf2913230f36562b173265832b87fd983f1e923133afbb30e6c",
+      "bench/keep_file/power/handoff.h": "5d0fb4f4acd3a2416a05ce5f2d1eac9dc63609f8f69bac2f1d0c3203b3399ea8",
+      "bench/keep_file/power/usb.h": "d00ac746a9697003bcfb47bb6de1192063ab1e00f8c1de56a269c044af35a5fc",
+      "bench/keep_file/power/verify.h": "86cfbbd8f7b1544f8a6e6b4b6336d31479ad916357170ef7b6803e317597db2e",
+      "bench/keep_file/active/chooser.c": "ee35f12d7fb392611b193aff68ea7538acad0ab02d3f606f6144e9a4a9329ef6",
+      "bench/keep_file/active/route.h": "8fa7d8c82518079780bbff6e18b4e92c031544159887105c334f8038c85f786c",
+      "bench/keep_file/active/link.h": "2da45b37f01eb637852d6937324568aaaeb9a35a76729e0418fab80ae9645adb",
+      "bench/keep_file/active/remount.c": "36f3c93ebca8d56e54260cb5258c4d5742739338ea7d9c2de1199c9c542ac24c"
+    },
+    "bank": "77242b62d9716a1befbbc19998b894c252e82b9d6f88ce415e0afe1b8bf8636b",
+    "editor": {
+      "lines": 2000,
+      "bytes": 36864,
+      "sha256": "c3f8d3af5355b69d968808224414f58c86666423c80604d417ea87d3d768810b",
+      "sources": {
+        "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+        "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+        "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+        "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+        "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+        "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+        "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+        "bench/keep_media/view.h": "a0c604c5e981ac990b4507972830a98b665f85f0e913813dcc705e5fb474d8fd",
+        "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+        "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+        "worlds/portable/keep.c": "79b8477525fea3a12ec29a15ca9af5ed1321f1b6c4ac1ba0b9dce15ed13a0f17",
+        "worlds/portable/keep.h": "d62f82b405f63d4d7b7d0038286e7bef3092ce383b96fc89d372e9f05a87b629",
+        "bench/keep_media/journal.c": "44cfcb7dd9e9efeefaeb0e65ba79be1da503f66530dadcbd496bd260666fde2c",
+        "bench/keep_media/journal.h": "e5d9cbc3f1c0531bb95df2aa291ba332340152c862eed494ea5bbe9e324b5d3b",
+        "bench/keep_media/editor.h": "2bb85122ad58741b11eb91663469ba9b8a9eab68c709557299f5e0df4256f980",
+        "bench/keep_file/session.c": "37fca64e6cf2fa5269c0796900fa3df3a8285459504f23bda13c2a7ae6b168ca",
+        "bench/keep_media/worker/worker.c": "69dee14566c090236a0272d974f21d4970abda5734e08bbb4730bcd9ba6281ef",
+        "bench/keep_media/worker/worker.h": "88ea3f2d836a85e5a4737dd89385b971269bf31eedca4e9dbc5c2df0a22e3a11",
+        "bench/keep_file/file.c": "36ea97092ececbac1f2376c49e7337dc1bb0f2390bac93e88a4a93f51751e0ee",
+        "bench/keep_file/source.h": "61e4cd3b530504be5df8a5b369ec077f5d4556820544d7e5cc2f8a721a6a83e2",
+        "tools/boot_cycle/format.h": "ec7362627946c31256038941dccf82a6bcc6f2f38371d1a4cbde4dc72b7f1820",
+        "tools/boot_cycle/path.h": "15fa5bda4081184ba6181a397c2a542f1b6aaf31b6e761ab8c09e846d2304685",
+        "fixture.c": "1ee54dc3b2d6262214cd0a301ac6d5db296f6a3491fac3472f68a7f93e89c29c",
+        "tools/boot_cycle/ble/seed.h": "299f8096c94f83a8a98f61c6c9b01c9052ccff682d48d5d22613818c755f20c6",
+        "bench/keep_file/power/keys.h": "842a1c4d96cafa05a4bb00dd72a1606bbede1cc7b4f51b5e280789f21a498c83",
+        "bench/keep_file/power/protocol.h": "52e603786a14eaf2913230f36562b173265832b87fd983f1e923133afbb30e6c",
+        "bench/keep_file/active/link.h": "2da45b37f01eb637852d6937324568aaaeb9a35a76729e0418fab80ae9645adb",
+        "bench/keep_file/active/editor.c": "8b0a695ba4c862865eb24ca7d747424839f2aa801c85de84fd1e6adf03409dd2",
+        "bench/keep_file/active/option.h": "c16a4a75ffd5afd27f90e20f319c7b298139f10410551f62eb461a1a50156e58",
+        "bench/keep_file/active/storage.c": "447282d6a600b0ae9582197f97a0f8a6baab8aa600a7e789178f42c56a962c31"
+      },
+      "volume_id": "050aa5f0e8a66a258b621789b7c77e7f"
+    },
+    "startup": {
+      "sha256": "af90e7a9932d99e53d9ba40a97a6a986096d03d68a7cf957998d2792e6aa0231",
+      "bytes": 33280,
+      "lines": 1985,
+      "inputs": {
+        "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+        "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+        "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+        "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+        "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+        "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+        "gate/x86/portable/main.c": "80648c4933fa33de0dbf6324ca6212c2614b09d4f673a0c614f4cfb2eba33b05",
+        "gate/x86/portable/discover.c": "6f419f33f39651bbc1791c7756378efec55fd27bdc5a6cc92a5c296fb95a355e",
+        "gate/x86/portable/graphics.c": "e23fd67b696d42e240fc97440a0149998bac5f04bb5024bc03db843680126576",
+        "gate/x86/portable/text.c": "69e43f9aca95e3334b5d7d18e8ddf300db1037e6d9ea5662636ff5ecbb948c66",
+        "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+        "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+        "gate/x86/portable/media.c": "c947f9d5bf68aa9a30564fdf216923281f7f3f26d281ee53684a840a99b82cdd",
+        "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+        "pins.c": "5d1b7043aa1891149fac4732494ffa6c0ef0fb038c17c4583b741b4b10989c9d",
+        "bench/dev_cycle/startup.c": "f5559b249fe84828df6a45cb805e98d084dc3be60724b20d4beda1fe242a1392",
+        "bench/dev_cycle/input_view.h": "e3f864a047720874fa1f8326f4b6e76b9c9c74d72ebd65aae710d3b7de504e12",
+        "bench/dev_cycle/i2c_view.h": "91bff0217309c82da9ba5b680171de80d0683ba1732f6a1b34168dc5f35060b1",
+        "gate/x86/i2c_pad/route.h": "7bda0fab448f8efec4ba4bd09839a5c4980a1f367a7b8c127bd08279f99650f8",
+        "gate/x86/i2c_pad/pad.h": "ed7495bf2883d9bd9101964168ef8ddf265de39a7252d1d956acac3b7074214d"
+      },
+      "drivers": {
+        "mouse": {
+          "sha256": "bfd2fcde713d0432e3a803cc51be0f64b353d6497de71172362fe06e784e3a55",
+          "bytes": 8704
+        },
+        "pack": {
+          "sha256": "e4182619e554999bbd507d3e27e4f65d075e6ec84dff4f51cc19fa62e4bf3bcf",
+          "bytes": 8704
+        }
+      }
+    }
+  },
+  "qemu": {
+    "micro": 1,
+    "minor": 2,
+    "major": 10
+  },
+  "initial_order": {
+    "order": [
+      2,
+      3,
+      0,
+      1,
+      4
+    ],
+    "usb": 2,
+    "next": null
+  },
+  "boot": "49E248637245DCE1",
+  "first_stats": [
+    0,
+    55808
+  ],
+  "file": "bc5fee3923b8b18368f421d106088ed9db2a174dfe2592a4c98989aa5b665421",
+  "saved": "4facf632626ce0a60f85ff25bd17011645283e925741bca7e9e3f5452595a4cb",
+  "saved_stats": [
+    29184,
+    55808
+  ],
+  "reset": {
+    "event": "RESET",
+    "guest": true,
+    "reason": "guest-reset"
+  },
+  "reopened": "840727910818DBEC",
+  "final_order": {
+    "order": [
+      2,
+      3,
+      0,
+      1,
+      4
+    ],
+    "usb": 2,
+    "next": null
+  },
+  "reopened_stats": [
+    29184,
+    111616
+  ],
+  "internal_identical": true,
+  "exit_status": 0,
+  "durable": "4facf632626ce0a60f85ff25bd17011645283e925741bca7e9e3f5452595a4cb",
+  "syncs": [
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok",
+    "ok"
+  ]
+}

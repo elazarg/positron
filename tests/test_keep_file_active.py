@@ -60,6 +60,11 @@ class Common:
         self.assertNotIn(power.PREFIX + "usb.h", editor["sources"])
         self.assertNotIn("bench/keep_file/file.c", boot["sources"])
 
+    def check_boot_order(self, vm):
+        order = vm["selection"]
+        self.assertIsNone(order["next"])
+        self.assertEqual(order["order"][0], order["usb"])
+
     def test_internal_disk_and_other_boot_choices(self):
         controls = self.report["controls"]
         cases = ("enter", "changed", "late", "notebook", "timeout", "pending")
@@ -72,9 +77,7 @@ class Common:
             self.assertTrue(vm["internal_identical"])
             self.assertEqual(vm["internal_write_or_discard_attempts"], 0)
             if "selection" in vm:
-                order = vm["selection"]
-                self.assertIsNone(order["next"])
-                self.assertEqual(order["order"][0], order["usb"])
+                self.check_boot_order(vm)
         for r in controls:
             if r["case"] == "pending":
                 self.assertEqual(r["consumed"], r["final"])

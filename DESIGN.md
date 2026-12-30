@@ -2701,9 +2701,21 @@ the guest owns the decision to restart. **F10** only displays a choice.
 A separate **R** or **P** requires a visible prompt, an unchanged draft
 and cursor, a verified revision and a new storage check. Only then can
 the editor request a firmware reset or shutdown. If the firmware call
-returns, the editor stays in RAM. No boot variable or slot record is
-part of that request. The next boot reads the file anew and grants no
+returns, the editor stays in RAM. Neither action writes a boot variable
+or a slot record. The next boot reads the file anew and grants no
 write authority until the user selects it again.
+
+Saving the draft and predicting the next boot need different evidence.
+In the [one-time USB test](bench/results/KEEP-FILE.md#when-usb-was-a-one-time-choice),
+both guests verified the same text and cursor. The earlier one then
+started the internal loader. The [resident program](bench/keep_file/active/route.h)
+now reads the current boot number, the full active option and the
+ordered list when attaching the editor. The current entry must be first
+and match the boot USB path. Any pending one-time choice rules out a
+restart. The program compares the option and list again at **F10**,
+on **R** and after the storage handoff. The editor receives a yes or
+no answer from the resident program. Firmware still owns
+the next boot and can fall back if the selected device disappears.
 
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its

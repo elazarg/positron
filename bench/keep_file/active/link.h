@@ -4,5 +4,6 @@ struct session {
     struct ticket source;
     void *(*commit)(void *, const u8 *, void (*)(int));
     void *(*retry)(const u8 *);
+    int (*usb_first)(void);
 };
 #define FILE_HANDOFF struct session

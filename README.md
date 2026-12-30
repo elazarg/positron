@@ -13,11 +13,13 @@ survived a minute offline. The Predator showed `sunrise` and verified
 the earlier revision. A second process on the ThinkPad found just
 `sun`.
 
-With **one virtual boot stick**, POSITRON can now save a draft,
+With **one virtual boot stick**, POSITRON can save a draft,
 [restart from the keyboard](bench/results/KEEP-FILE.md#two-restarts-in-one-vm)
-and reopen the note at the same cursor. A [separate power cut](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open)
-also preserved `sunrise`. Neither test needed a radio or a second
-computer. The physical SanDisk has no local notebook.
+and reopen the note at the same cursor. When the [internal drive is first](bench/results/KEEP-FILE.md#when-usb-was-a-one-time-choice),
+the guest offers power off and keeps the draft open if you press **R**.
+A [separate power cut](bench/results/KEEP-FILE.md#cut-power-with-the-editor-open)
+also preserved `sunrise`. These tests used no radio or second computer.
+The physical SanDisk has no local notebook.
 
 [<img src="bench/results/keep-file/00842219/window/kvm/ordinary/reopened.png" width="640" alt="The QEMU notebook on its next boot with the cursor between sun and rise and sun still confirmed">](bench/keep_file/README.md#try-the-window)
 
@@ -62,7 +64,8 @@ To try the [one-stick experiment](bench/keep_file/README.md#try-the-window)
 on a Linux development host, run `python3 -m bench.keep_file.active.demo`.
 Press **N** at boot, type `sun` and press **F2**, **F3**. Add `rise` and
 press **F4**. After the sync, press **F10**, **R**, then **N** at the
-next boot. Closing the QEMU window discards the simulated drive.
+next boot. To see the power menu when the internal drive is first,
+add `--usb-once`. Closing the QEMU window discards the simulated drive.
 
 ### Run the Rust gate
 

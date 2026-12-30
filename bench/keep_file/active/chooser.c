@@ -6,6 +6,7 @@
 static void attach(struct loaded *, const struct ticket *);
 static void (*keys)(int);
 #include "../local/chooser.c"
+#include "route.h"
 
 void *remount(struct services *, void *, void *, const struct ticket *, const u8 *, void (*)(int));
 
@@ -37,6 +38,7 @@ static void *commit(void *old, const u8 *hash, void (*turn)(int)) {
 static void attach(struct loaded *editor, const struct ticket *choice) {
     session.source = *choice;
     session.commit = commit;
+    session.usb_first = remember_route(editor->system, choice) ? usb_first : 0;
     editor->options = &session;
     editor->options_size = sizeof(session);
 }

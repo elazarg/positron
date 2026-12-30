@@ -1,0 +1,735 @@
+{
+  "build": {
+    "lines": 1922,
+    "bytes": 95744,
+    "sha256": "896f5b4d9f8a4a675f8747d2ebd61928821863bae6c620dd3c03522922ecacee",
+    "sources": {
+      "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+      "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+      "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+      "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+      "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+      "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+      "worlds/portable/keep.h": "d62f82b405f63d4d7b7d0038286e7bef3092ce383b96fc89d372e9f05a87b629",
+      "gate/x86/ble/seed.h": "88544313b89dc832e0cb13f9a95e3bf0d00284fe49d0b19045554672c53cf79b",
+      "tools/boot_cycle/format.h": "ec7362627946c31256038941dccf82a6bcc6f2f38371d1a4cbde4dc72b7f1820",
+      "tools/boot_cycle/path.h": "15fa5bda4081184ba6181a397c2a542f1b6aaf31b6e761ab8c09e846d2304685",
+      "bench/keep_file/source.h": "61e4cd3b530504be5df8a5b369ec077f5d4556820544d7e5cc2f8a721a6a83e2",
+      "bench/keep_file/power/device.h": "c1e40d82c1b912fa12ce149a92f6cc2772a9429230318adb5720b9f5e33464b0",
+      "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "gate/x86/portable/graphics.c": "e23fd67b696d42e240fc97440a0149998bac5f04bb5024bc03db843680126576",
+      "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+      "worlds/portable/keep.c": "79b8477525fea3a12ec29a15ca9af5ed1321f1b6c4ac1ba0b9dce15ed13a0f17",
+      "bench/keep_file/local/chooser.c": "a944591164c79f643a45f7897e0407b03ddb94cac3fabc4a036b06bc2a154c49",
+      "tools/boot_cycle/ble/seed.h": "58499df92adebdb5ed5f94972e9b37a0283b78afa4e3abb47e695cb96c10d212",
+      "expected.c": "4039b5384551a5d1121df7de6e558e75a525b71ec2b1b5be2d61c91b9e21ecd0",
+      "startup_image": "2bb6f8f374c385632bab8ba8bbde4353f32e4f64be0a3268dfbdad5b1bb854cc",
+      "startup_image_data.c": "b93b428165e9ad43f022ca00d4acf93aa3bca7904181d62acdc0c62051fe4ee4",
+      "notebook_image": "a79b17f32bcf8a72387e37e2dcb8b0f6c7d1bebafda5011b035f426b17aee939",
+      "notebook_image_data.c": "5921586e6942b76da8160e94aec2daa48bcfe6ff2885e5b546e4cfd3ada1970f",
+      "bench/boot_cycle/volume.h": "7524e2c440fbc098f306fe4734ccb92c10b42da5f228f7e3e4cee62184875ce3",
+      "bench/keep_file/power/protocol.h": "52e603786a14eaf2913230f36562b173265832b87fd983f1e923133afbb30e6c",
+      "bench/keep_file/power/handoff.h": "5d0fb4f4acd3a2416a05ce5f2d1eac9dc63609f8f69bac2f1d0c3203b3399ea8",
+      "bench/keep_file/power/usb.h": "d00ac746a9697003bcfb47bb6de1192063ab1e00f8c1de56a269c044af35a5fc",
+      "bench/keep_file/power/verify.h": "86cfbbd8f7b1544f8a6e6b4b6336d31479ad916357170ef7b6803e317597db2e",
+      "bench/keep_file/active/chooser.c": "8fcb2732022bfc047677de914b14b051433b144da88cbb2015eab39e5bc3ff35",
+      "bench/keep_file/active/link.h": "8d0e64e059811fa478f2e9c844f12cb30b8f562243b96cece5dd990a7df5551c",
+      "bench/keep_file/active/remount.c": "36f3c93ebca8d56e54260cb5258c4d5742739338ea7d9c2de1199c9c542ac24c"
+    },
+    "bank": "c958c7878fa7d3cb21073ccde159f20573059a35cc236175fa1ff2604f2b9334",
+    "editor": {
+      "lines": 1991,
+      "bytes": 36352,
+      "sha256": "a79b17f32bcf8a72387e37e2dcb8b0f6c7d1bebafda5011b035f426b17aee939",
+      "sources": {
+        "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+        "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+        "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+        "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+        "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+        "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+        "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+        "bench/keep_media/view.h": "a0c604c5e981ac990b4507972830a98b665f85f0e913813dcc705e5fb474d8fd",
+        "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+        "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+        "worlds/portable/keep.c": "79b8477525fea3a12ec29a15ca9af5ed1321f1b6c4ac1ba0b9dce15ed13a0f17",
+        "worlds/portable/keep.h": "d62f82b405f63d4d7b7d0038286e7bef3092ce383b96fc89d372e9f05a87b629",
+        "bench/keep_media/journal.c": "44cfcb7dd9e9efeefaeb0e65ba79be1da503f66530dadcbd496bd260666fde2c",
+        "bench/keep_media/journal.h": "e5d9cbc3f1c0531bb95df2aa291ba332340152c862eed494ea5bbe9e324b5d3b",
+        "bench/keep_media/editor.h": "2bb85122ad58741b11eb91663469ba9b8a9eab68c709557299f5e0df4256f980",
+        "bench/keep_file/session.c": "37fca64e6cf2fa5269c0796900fa3df3a8285459504f23bda13c2a7ae6b168ca",
+        "bench/keep_media/worker/worker.c": "69dee14566c090236a0272d974f21d4970abda5734e08bbb4730bcd9ba6281ef",
+        "bench/keep_media/worker/worker.h": "88ea3f2d836a85e5a4737dd89385b971269bf31eedca4e9dbc5c2df0a22e3a11",
+        "bench/keep_file/file.c": "36ea97092ececbac1f2376c49e7337dc1bb0f2390bac93e88a4a93f51751e0ee",
+        "bench/keep_file/source.h": "61e4cd3b530504be5df8a5b369ec077f5d4556820544d7e5cc2f8a721a6a83e2",
+        "tools/boot_cycle/format.h": "ec7362627946c31256038941dccf82a6bcc6f2f38371d1a4cbde4dc72b7f1820",
+        "tools/boot_cycle/path.h": "15fa5bda4081184ba6181a397c2a542f1b6aaf31b6e761ab8c09e846d2304685",
+        "fixture.c": "7187556f3754e859e2c3918168f5cb8e85aa83a6784730864adff631161cc0c5",
+        "tools/boot_cycle/ble/seed.h": "299f8096c94f83a8a98f61c6c9b01c9052ccff682d48d5d22613818c755f20c6",
+        "bench/keep_file/power/prompt.h": "a36d208b51884170d60c7c186b1df619ff91047537ddc481aff5f2ffc12a2ad8",
+        "bench/keep_file/power/protocol.h": "52e603786a14eaf2913230f36562b173265832b87fd983f1e923133afbb30e6c",
+        "bench/keep_file/active/link.h": "8d0e64e059811fa478f2e9c844f12cb30b8f562243b96cece5dd990a7df5551c",
+        "bench/keep_file/active/editor.c": "8b0a695ba4c862865eb24ca7d747424839f2aa801c85de84fd1e6adf03409dd2",
+        "bench/keep_file/active/option.h": "237b6ff20dbf1cb3bf8777f2e287ff678a48be366a693b27dadfbebe6d9b44e2",
+        "bench/keep_file/active/storage.c": "d7ee8b7f036beade132adcb6aa1099c5f628d8e2a9fb7d2f8adcd43699301f46"
+      },
+      "volume_id": "19ba2c589246018a05851a1c34feebe2"
+    },
+    "startup": {
+      "sha256": "2bb6f8f374c385632bab8ba8bbde4353f32e4f64be0a3268dfbdad5b1bb854cc",
+      "bytes": 33280,
+      "lines": 1985,
+      "inputs": {
+        "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+        "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+        "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+        "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+        "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+        "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+        "gate/x86/portable/main.c": "80648c4933fa33de0dbf6324ca6212c2614b09d4f673a0c614f4cfb2eba33b05",
+        "gate/x86/portable/discover.c": "6f419f33f39651bbc1791c7756378efec55fd27bdc5a6cc92a5c296fb95a355e",
+        "gate/x86/portable/graphics.c": "e23fd67b696d42e240fc97440a0149998bac5f04bb5024bc03db843680126576",
+        "gate/x86/portable/text.c": "69e43f9aca95e3334b5d7d18e8ddf300db1037e6d9ea5662636ff5ecbb948c66",
+        "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+        "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+        "gate/x86/portable/media.c": "c947f9d5bf68aa9a30564fdf216923281f7f3f26d281ee53684a840a99b82cdd",
+        "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+        "pins.c": "484da7a3cd5a560a0bc38417d5b5e34c0e20bd87b07e4235154d599f1fe85dcb",
+        "bench/dev_cycle/startup.c": "f5559b249fe84828df6a45cb805e98d084dc3be60724b20d4beda1fe242a1392",
+        "bench/dev_cycle/input_view.h": "e3f864a047720874fa1f8326f4b6e76b9c9c74d72ebd65aae710d3b7de504e12",
+        "bench/dev_cycle/i2c_view.h": "91bff0217309c82da9ba5b680171de80d0683ba1732f6a1b34168dc5f35060b1",
+        "gate/x86/i2c_pad/route.h": "7bda0fab448f8efec4ba4bd09839a5c4980a1f367a7b8c127bd08279f99650f8",
+        "gate/x86/i2c_pad/pad.h": "ed7495bf2883d9bd9101964168ef8ddf265de39a7252d1d956acac3b7074214d"
+      },
+      "drivers": {
+        "mouse": {
+          "sha256": "bfd2fcde713d0432e3a803cc51be0f64b353d6497de71172362fe06e784e3a55",
+          "bytes": 8704
+        },
+        "pack": {
+          "sha256": "5cf7feb52172fc92095e8802466e5a75fdef8cc0e7219f489965fcb4dbb0b08e",
+          "bytes": 8704
+        }
+      }
+    }
+  },
+  "qemu": {
+    "micro": 1,
+    "minor": 2,
+    "major": 10
+  },
+  "ovmf": {
+    "CODE": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+    "VARS": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+  },
+  "binding": "e12acd941010cae2ced59848c87d55f561dbf38b1e13c1fe1153562ca4cdadc0",
+  "update_offset": 5830656,
+  "runs": [
+    {
+      "accelerator": "kvm",
+      "original": "e6c4a41759b59982c9e161c16a3287b63cc854e6b6b2a4493698cbc27f5ac016",
+      "loader": "0157c3dd4df29c8ae13d6476528ed212e52aa25d82957ce3a186e159b1d98ecb",
+      "internal": "7e69b0441ffe7b86e5209c3b305b2232231f2772ed3be4137cb7ab0b9df6b98f",
+      "writer": "D6681C56E81401D2",
+      "seed": {
+        "order": [
+          225
+        ],
+        "usb": 225,
+        "next": 225
+      },
+      "selection": {
+        "order": [
+          3,
+          225,
+          2,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      },
+      "initial_options": {
+        "Boot0000": "7cecd39025081ffa990dbe7078111b2c15102f9da7ac85f25ce54935b9ae0a96",
+        "Boot0001": "e52e99d0e07a49d2553de3de65e8da30fa0bddf34002a1fa17e8c79356c2e190",
+        "Boot0002": "24b5db66b4e33868b24d0c6fe199101cafc398d7ee0b4a47225901b8243b1a8a",
+        "Boot0003": "76033074d96498b28ef2b66a4b2757dfb19f5d541cbeef1b297f72e132e9f619",
+        "Boot0004": "958f4f31d4d763a98ad522e44f8174a446d439d9475ecbf24049b3b40d33ad87",
+        "Boot00E1": "a64a1e0443630530e4eccfbcf65ac59c33d6ebc862147ac19cc90621940b7a4f",
+        "BootOrder": "37568dc702f93326f9f93a64da63858f9846249fb78881a52fbaa21b6a143b9e"
+      },
+      "initial_reads": 55808,
+      "first": {
+        "case": "initial",
+        "key": "f3",
+        "elapsed_ms": 1281,
+        "before": "e6c4a41759b59982c9e161c16a3287b63cc854e6b6b2a4493698cbc27f5ac016",
+        "live": "9763609cc07d558a9b604e3a205400f66d892e2fb4137fe1ad45ea5e0ae732e3",
+        "before_reply": "9763609cc07d558a9b604e3a205400f66d892e2fb4137fe1ad45ea5e0ae732e3",
+        "file": "f26a0a180670fd023f58a61a09c922a9297f25ac8b06f1b04a034635c08ad22a",
+        "writes": [
+          ["write", 3278, 1],
+          ["write", 27836, 16],
+          ["write", 3278, 1],
+          ["write", 27852, 1],
+          ["write", 27900, 16],
+          ["write", 3278, 1],
+          ["write", 27916, 1],
+          ["write", 3278, 1]
+        ],
+        "sync": "ok",
+        "reply_ok": true,
+        "raw_before": 131072,
+        "raw_readback": 131072,
+        "firmware_bank": 8388608,
+        "firmware_readback": 131072,
+        "firmware_fault": false,
+        "saved": {
+          "checkpoint": {
+            "generation": 1,
+            "writer": "D6681C56E81401D2",
+            "confirmed": "sun",
+            "draft": "sun",
+            "cursor": 3
+          },
+          "revision": "match",
+          "fallback": false
+        },
+        "stopped": false,
+        "retry_offered": false
+      },
+      "second": {
+        "case": "next",
+        "key": "f4",
+        "elapsed_ms": 1709,
+        "before": "9763609cc07d558a9b604e3a205400f66d892e2fb4137fe1ad45ea5e0ae732e3",
+        "live": "57f27d692c90dc41bb092b659212fc5dbc1d2949c0c83182e5399232e63b735a",
+        "before_reply": "57f27d692c90dc41bb092b659212fc5dbc1d2949c0c83182e5399232e63b735a",
+        "file": "e7ab243e73d0112eb5369c267ecab73d4202a5e5244e32c9432aac8b0683b739",
+        "writes": [
+          ["write", 27868, 16],
+          ["write", 3278, 1],
+          ["write", 27884, 1],
+          ["write", 3278, 1]
+        ],
+        "sync": "ok",
+        "reply_ok": true,
+        "raw_before": 131072,
+        "raw_readback": 131072,
+        "firmware_bank": 8388608,
+        "firmware_readback": 131072,
+        "firmware_fault": false,
+        "saved": {
+          "checkpoint": {
+            "generation": 2,
+            "writer": "D6681C56E81401D2",
+            "confirmed": "sun",
+            "draft": "sunrise",
+            "cursor": 3
+          },
+          "revision": "match",
+          "fallback": false
+        },
+        "stopped": false,
+        "retry_offered": false
+      },
+      "power": {
+        "key": "r",
+        "fault": "restart",
+        "event": {
+          "event": "RESET",
+          "guest": true,
+          "reason": "guest-reset"
+        },
+        "syncs": [
+          "ok"
+        ],
+        "before_reply": "57f27d692c90dc41bb092b659212fc5dbc1d2949c0c83182e5399232e63b735a",
+        "lost_bytes": 0,
+        "raw_before": 131072,
+        "raw_readback": 131072,
+        "firmware_bank": 8388608,
+        "firmware_readback": 131072,
+        "firmware_fault": false,
+        "usb_write_bytes": 29184,
+        "internal_read_bytes": 55808
+      },
+      "marker": "STALL\n",
+      "internal_read_bytes": 261120,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true,
+      "final_options": {
+        "Boot0000": "7cecd39025081ffa990dbe7078111b2c15102f9da7ac85f25ce54935b9ae0a96",
+        "Boot0001": "e52e99d0e07a49d2553de3de65e8da30fa0bddf34002a1fa17e8c79356c2e190",
+        "Boot0002": "24b5db66b4e33868b24d0c6fe199101cafc398d7ee0b4a47225901b8243b1a8a",
+        "Boot0003": "76033074d96498b28ef2b66a4b2757dfb19f5d541cbeef1b297f72e132e9f619",
+        "Boot0004": "958f4f31d4d763a98ad522e44f8174a446d439d9475ecbf24049b3b40d33ad87",
+        "Boot00E1": "a64a1e0443630530e4eccfbcf65ac59c33d6ebc862147ac19cc90621940b7a4f",
+        "BootOrder": "37568dc702f93326f9f93a64da63858f9846249fb78881a52fbaa21b6a143b9e"
+      },
+      "usb_write_bytes": 29184,
+      "durable": "57f27d692c90dc41bb092b659212fc5dbc1d2949c0c83182e5399232e63b735a",
+      "bank": "c958c7878fa7d3cb21073ccde159f20573059a35cc236175fa1ff2604f2b9334",
+      "cold": {
+        "original": "57f27d692c90dc41bb092b659212fc5dbc1d2949c0c83182e5399232e63b735a",
+        "accelerator": "kvm",
+        "opened": {
+          "checkpoint": {
+            "generation": 2,
+            "writer": "D6681C56E81401D2",
+            "confirmed": "sun",
+            "draft": "sunrise",
+            "cursor": 3
+          },
+          "revision": "match",
+          "fallback": false
+        },
+        "boot": "C35B3F174F9F7463",
+        "file_opened": "e7ab243e73d0112eb5369c267ecab73d4202a5e5244e32c9432aac8b0683b739",
+        "before_selection_writes": 0,
+        "internal_reads_during_editing": 0,
+        "bank": "c958c7878fa7d3cb21073ccde159f20573059a35cc236175fa1ff2604f2b9334",
+        "durable": "57f27d692c90dc41bb092b659212fc5dbc1d2949c0c83182e5399232e63b735a",
+        "lost_bytes": 0,
+        "file_durable": "e7ab243e73d0112eb5369c267ecab73d4202a5e5244e32c9432aac8b0683b739",
+        "usb_write_bytes": 0,
+        "internal_read_bytes": 55808,
+        "internal_identical": true,
+        "internal_write_or_discard_attempts": 0,
+        "selection": {
+          "order": [
+            2,
+            3,
+            0,
+            1,
+            4
+          ],
+          "usb": 2,
+          "next": null
+        }
+      }
+    },
+    {
+      "accelerator": "tcg",
+      "original": "e6c4a41759b59982c9e161c16a3287b63cc854e6b6b2a4493698cbc27f5ac016",
+      "loader": "0157c3dd4df29c8ae13d6476528ed212e52aa25d82957ce3a186e159b1d98ecb",
+      "internal": "7e69b0441ffe7b86e5209c3b305b2232231f2772ed3be4137cb7ab0b9df6b98f",
+      "writer": "EC342E394E17A404",
+      "seed": {
+        "order": [
+          225
+        ],
+        "usb": 225,
+        "next": 225
+      },
+      "selection": {
+        "order": [
+          3,
+          225,
+          2,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      },
+      "initial_options": {
+        "Boot0000": "7cecd39025081ffa990dbe7078111b2c15102f9da7ac85f25ce54935b9ae0a96",
+        "Boot0001": "e52e99d0e07a49d2553de3de65e8da30fa0bddf34002a1fa17e8c79356c2e190",
+        "Boot0002": "24b5db66b4e33868b24d0c6fe199101cafc398d7ee0b4a47225901b8243b1a8a",
+        "Boot0003": "76033074d96498b28ef2b66a4b2757dfb19f5d541cbeef1b297f72e132e9f619",
+        "Boot0004": "958f4f31d4d763a98ad522e44f8174a446d439d9475ecbf24049b3b40d33ad87",
+        "Boot00E1": "a64a1e0443630530e4eccfbcf65ac59c33d6ebc862147ac19cc90621940b7a4f",
+        "BootOrder": "37568dc702f93326f9f93a64da63858f9846249fb78881a52fbaa21b6a143b9e"
+      },
+      "initial_reads": 55808,
+      "first": {
+        "case": "initial",
+        "key": "f3",
+        "elapsed_ms": 3045,
+        "before": "e6c4a41759b59982c9e161c16a3287b63cc854e6b6b2a4493698cbc27f5ac016",
+        "live": "fc172122bb8da6e7115ef83e130c3bbad719086affbf6e7f4a5e1e7369e0d4af",
+        "before_reply": "fc172122bb8da6e7115ef83e130c3bbad719086affbf6e7f4a5e1e7369e0d4af",
+        "file": "1069157870ed60c9f3532076ce499693ba916a142213d7744eaaa79c3ff4f8ce",
+        "writes": [
+          ["write", 3278, 1],
+          ["write", 27836, 16],
+          ["write", 3278, 1],
+          ["write", 27852, 1],
+          ["write", 27900, 16],
+          ["write", 3278, 1],
+          ["write", 27916, 1],
+          ["write", 3278, 1]
+        ],
+        "sync": "ok",
+        "reply_ok": true,
+        "raw_before": 131072,
+        "raw_readback": 131072,
+        "firmware_bank": 8388608,
+        "firmware_readback": 131072,
+        "firmware_fault": false,
+        "saved": {
+          "checkpoint": {
+            "generation": 1,
+            "writer": "EC342E394E17A404",
+            "confirmed": "sun",
+            "draft": "sun",
+            "cursor": 3
+          },
+          "revision": "match",
+          "fallback": false
+        },
+        "stopped": false,
+        "retry_offered": false
+      },
+      "second": {
+        "case": "next",
+        "key": "f4",
+        "elapsed_ms": 2146,
+        "before": "fc172122bb8da6e7115ef83e130c3bbad719086affbf6e7f4a5e1e7369e0d4af",
+        "live": "c0f154d8ff93e2f74c96af9b7eb7f1ca8efb0a81e2829440d9689204f6d73249",
+        "before_reply": "c0f154d8ff93e2f74c96af9b7eb7f1ca8efb0a81e2829440d9689204f6d73249",
+        "file": "66352aa249d5d6bdca6ed5b4c46b8eb6ad9f6b6b64353e1bbb7b8da977ecebec",
+        "writes": [
+          ["write", 27868, 16],
+          ["write", 3278, 1],
+          ["write", 27884, 1],
+          ["write", 3278, 1]
+        ],
+        "sync": "ok",
+        "reply_ok": true,
+        "raw_before": 131072,
+        "raw_readback": 131072,
+        "firmware_bank": 8388608,
+        "firmware_readback": 131072,
+        "firmware_fault": false,
+        "saved": {
+          "checkpoint": {
+            "generation": 2,
+            "writer": "EC342E394E17A404",
+            "confirmed": "sun",
+            "draft": "sunrise",
+            "cursor": 3
+          },
+          "revision": "match",
+          "fallback": false
+        },
+        "stopped": false,
+        "retry_offered": false
+      },
+      "power": {
+        "key": "r",
+        "fault": "restart",
+        "event": {
+          "event": "RESET",
+          "guest": true,
+          "reason": "guest-reset"
+        },
+        "syncs": [
+          "ok"
+        ],
+        "before_reply": "c0f154d8ff93e2f74c96af9b7eb7f1ca8efb0a81e2829440d9689204f6d73249",
+        "lost_bytes": 0,
+        "raw_before": 131072,
+        "raw_readback": 131072,
+        "firmware_bank": 8388608,
+        "firmware_readback": 131072,
+        "firmware_fault": false,
+        "usb_write_bytes": 29184,
+        "internal_read_bytes": 55808
+      },
+      "marker": "STALL\n",
+      "internal_read_bytes": 261120,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true,
+      "final_options": {
+        "Boot0000": "7cecd39025081ffa990dbe7078111b2c15102f9da7ac85f25ce54935b9ae0a96",
+        "Boot0001": "e52e99d0e07a49d2553de3de65e8da30fa0bddf34002a1fa17e8c79356c2e190",
+        "Boot0002": "24b5db66b4e33868b24d0c6fe199101cafc398d7ee0b4a47225901b8243b1a8a",
+        "Boot0003": "76033074d96498b28ef2b66a4b2757dfb19f5d541cbeef1b297f72e132e9f619",
+        "Boot0004": "958f4f31d4d763a98ad522e44f8174a446d439d9475ecbf24049b3b40d33ad87",
+        "Boot00E1": "a64a1e0443630530e4eccfbcf65ac59c33d6ebc862147ac19cc90621940b7a4f",
+        "BootOrder": "37568dc702f93326f9f93a64da63858f9846249fb78881a52fbaa21b6a143b9e"
+      },
+      "usb_write_bytes": 29184,
+      "durable": "c0f154d8ff93e2f74c96af9b7eb7f1ca8efb0a81e2829440d9689204f6d73249",
+      "bank": "c958c7878fa7d3cb21073ccde159f20573059a35cc236175fa1ff2604f2b9334",
+      "cold": {
+        "original": "c0f154d8ff93e2f74c96af9b7eb7f1ca8efb0a81e2829440d9689204f6d73249",
+        "accelerator": "tcg",
+        "opened": {
+          "checkpoint": {
+            "generation": 2,
+            "writer": "EC342E394E17A404",
+            "confirmed": "sun",
+            "draft": "sunrise",
+            "cursor": 3
+          },
+          "revision": "match",
+          "fallback": false
+        },
+        "boot": "F9A0750BE5CF60BB",
+        "file_opened": "66352aa249d5d6bdca6ed5b4c46b8eb6ad9f6b6b64353e1bbb7b8da977ecebec",
+        "before_selection_writes": 0,
+        "internal_reads_during_editing": 0,
+        "bank": "c958c7878fa7d3cb21073ccde159f20573059a35cc236175fa1ff2604f2b9334",
+        "durable": "c0f154d8ff93e2f74c96af9b7eb7f1ca8efb0a81e2829440d9689204f6d73249",
+        "lost_bytes": 0,
+        "file_durable": "66352aa249d5d6bdca6ed5b4c46b8eb6ad9f6b6b64353e1bbb7b8da977ecebec",
+        "usb_write_bytes": 0,
+        "internal_read_bytes": 55808,
+        "internal_identical": true,
+        "internal_write_or_discard_attempts": 0,
+        "selection": {
+          "order": [
+            2,
+            3,
+            0,
+            1,
+            4
+          ],
+          "usb": 2,
+          "next": null
+        }
+      }
+    }
+  ],
+  "controls": [
+    {
+      "original": "e6c4a41759b59982c9e161c16a3287b63cc854e6b6b2a4493698cbc27f5ac016",
+      "accelerator": "kvm",
+      "case": "enter",
+      "portable_map": true,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "selection": {
+        "order": [
+          2,
+          3,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      }
+    },
+    {
+      "original": "887626e176e48dfe62a249b7669f11ffa2aac128a715f45eb1e14332cb2f7415",
+      "accelerator": "kvm",
+      "case": "changed",
+      "portable_map": true,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "selection": {
+        "order": [
+          2,
+          3,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      }
+    },
+    {
+      "original": "e6c4a41759b59982c9e161c16a3287b63cc854e6b6b2a4493698cbc27f5ac016",
+      "accelerator": "kvm",
+      "second_read_changed": true,
+      "case": "late",
+      "portable_map": true,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "selection": {
+        "order": [
+          2,
+          3,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      }
+    },
+    {
+      "original": "92821dc395f3efd6bf3f5b79f06e8ccc5a2e4d2f822929841a5b7bec1f05e348",
+      "accelerator": "kvm",
+      "ram_only": true,
+      "case": "notebook",
+      "portable_map": true,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "selection": {
+        "order": [
+          2,
+          3,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      }
+    },
+    {
+      "original": "57f27d692c90dc41bb092b659212fc5dbc1d2949c0c83182e5399232e63b735a",
+      "internal": "519e08951174447ad8af4da5036035d6ca274ea93bf64764b89806e4b6a59828",
+      "case": "timeout",
+      "accelerator": "kvm",
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    },
+    {
+      "original": "e38304cbbdc07781dbb1793165d632292fe1e52290951906d69525ded73e708c",
+      "internal": "519e08951174447ad8af4da5036035d6ca274ea93bf64764b89806e4b6a59828",
+      "case": "pending",
+      "accelerator": "kvm",
+      "boot": "743993F5C1E11969",
+      "consumed": "57565a81d12c2eb6b075c025d65add1ca53b1281d8c56f79f1864720986db14e",
+      "trial_image": "495fd1ed773a37e7744fa91548050203630ff0322fa7a581257179ecb7e2a1c0",
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "trial_pending": false,
+      "exit_writes": 0,
+      "final": "57565a81d12c2eb6b075c025d65add1ca53b1281d8c56f79f1864720986db14e",
+      "usb_write_bytes": 1024,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    },
+    {
+      "original": "e6c4a41759b59982c9e161c16a3287b63cc854e6b6b2a4493698cbc27f5ac016",
+      "accelerator": "tcg",
+      "case": "enter",
+      "portable_map": true,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "selection": {
+        "order": [
+          2,
+          3,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      }
+    },
+    {
+      "original": "887626e176e48dfe62a249b7669f11ffa2aac128a715f45eb1e14332cb2f7415",
+      "accelerator": "tcg",
+      "case": "changed",
+      "portable_map": true,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "selection": {
+        "order": [
+          2,
+          3,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      }
+    },
+    {
+      "original": "e6c4a41759b59982c9e161c16a3287b63cc854e6b6b2a4493698cbc27f5ac016",
+      "accelerator": "tcg",
+      "second_read_changed": true,
+      "case": "late",
+      "portable_map": true,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "selection": {
+        "order": [
+          2,
+          3,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      }
+    },
+    {
+      "original": "92821dc395f3efd6bf3f5b79f06e8ccc5a2e4d2f822929841a5b7bec1f05e348",
+      "accelerator": "tcg",
+      "ram_only": true,
+      "case": "notebook",
+      "portable_map": true,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_identical": true,
+      "internal_write_or_discard_attempts": 0,
+      "selection": {
+        "order": [
+          2,
+          3,
+          0,
+          1,
+          4
+        ],
+        "usb": 2,
+        "next": null
+      }
+    },
+    {
+      "original": "c0f154d8ff93e2f74c96af9b7eb7f1ca8efb0a81e2829440d9689204f6d73249",
+      "internal": "519e08951174447ad8af4da5036035d6ca274ea93bf64764b89806e4b6a59828",
+      "case": "timeout",
+      "accelerator": "tcg",
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "usb_write_bytes": 0,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    },
+    {
+      "original": "e38304cbbdc07781dbb1793165d632292fe1e52290951906d69525ded73e708c",
+      "internal": "519e08951174447ad8af4da5036035d6ca274ea93bf64764b89806e4b6a59828",
+      "case": "pending",
+      "accelerator": "tcg",
+      "boot": "86501B8B60E9ACBE",
+      "consumed": "8cddb4a391dcb3e1c579d26f1434cfceb48dd8162c50eb4577de6e051ef0348c",
+      "trial_image": "495fd1ed773a37e7744fa91548050203630ff0322fa7a581257179ecb7e2a1c0",
+      "returned_slot": 1,
+      "returned_sequence": 2,
+      "trial_pending": false,
+      "exit_writes": 0,
+      "final": "8cddb4a391dcb3e1c579d26f1434cfceb48dd8162c50eb4577de6e051ef0348c",
+      "usb_write_bytes": 1024,
+      "internal_read_bytes": 55808,
+      "internal_write_or_discard_attempts": 0,
+      "internal_identical": true
+    }
+  ],
+  "control": true
+}

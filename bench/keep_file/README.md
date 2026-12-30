@@ -52,6 +52,19 @@ editor stays open for typing and counting. A failed power request
 cannot retry the transfer or resume startup on an old volume handle.
 Only a failed interactive checkpoint can offer [F5](#retry-a-checkpoint-sync).
 
+By default the demo puts USB first. To try a [one-time USB boot](#check-where-restart-goes)
+with the internal drive first, run the following command.
+
+```sh
+python3 -m bench.keep_file.active.demo --usb-once
+```
+
+Follow steps 1 to 3. You can add `--refuse-once` to test recovery too.
+At **F10**, [USB boot unverified](../results/keep-file/bee208de/after/power-only.png)
+means the guest cannot establish that the same USB entry will be tried
+first. Press **R**. The prompt closes and the draft stays open. **F6**
+still counts the text. **F10 P** requests a checked power off.
+
 ## Run the comparison
 
 Use the [development guest prerequisites](../dev_cycle/README.md#rehearse-without-the-laptops),
@@ -365,3 +378,39 @@ The [results](../results/KEEP-FILE.md#two-restarts-in-one-vm) distinguish
 firmware startup reads from reads while editing. They also include
 the [earlier cuts](#save-without-ending-the-session) and
 [retry cases](#retry-a-checkpoint-sync) repeated with the new editor.
+
+## Check where restart goes
+
+The [driver](active/destination.py) starts with a one-time USB choice
+in a disposable copy of the OVMF variables. It gives the virtual NVMe a
+single [inert EFI program](../boot_cycle/stall.c) that signals entry on
+the emulator's debug port and halts. No host drive is exposed to QEMU.
+Run from the repository root with the same prerequisites as the window.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.keep_file.active.destination "$out/after" --accel both
+python3 -m bench.keep_file.active.restart "$out/ordinary" --accel both
+python3 -m unittest tests.test_keep_file_destination tests.test_keep_file_local
+```
+
+To repeat the earlier behavior, copy the three Python test files
+into an archive of `bee208de`. The EFI sources and builders come from
+that revision. Keep the same compiler, QEMU and firmware.
+
+```sh
+export CLANG=$(python3 -c 'from tools.build_x86 import compiler; print(compiler())')
+mkdir "$out/old"
+git archive bee208de | tar -x -C "$out/old"
+cp --parents bench/portable_boot/guest.py bench/keep_file/active/destination.py \
+  bench/keep_file/active/restart.py "$out/old"
+(cd "$out/old" && python3 -m bench.keep_file.active.destination "$out/before" --control)
+```
+
+In each `trial.json`, compare `seed` with `selection` to see the
+one-time choice disappear. Check `power.event`, `marker` and the
+internal read counts. A reset alone cannot say which loader ran.
+The [measurements](../results/KEEP-FILE.md#when-usb-was-a-one-time-choice)
+also compare the saved file with `cold.opened` on a separate USB boot.
+The [native test](../../tests/native/keep_file_prompt.c) changes the
+firmware's answers while the prompt is open and during synchronization.

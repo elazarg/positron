@@ -10,7 +10,7 @@ PREFIX = "bench/keep_file/active/"
 def editor(identity):
     units = base.sources(identity) | power.files(
         (
-            power.PREFIX + "prompt.h",
+            power.PREFIX + "keys.h",
             power.PREFIX + "protocol.h",
             PREFIX + "link.h",
             PREFIX + "editor.c",
@@ -34,6 +34,7 @@ def bundle(identity, startup, bank_hash):
                 power.PREFIX + "usb.h",
                 power.PREFIX + "verify.h",
                 PREFIX + "chooser.c",
+                PREFIX + "route.h",
                 PREFIX + "link.h",
                 PREFIX + "remount.c",
             )

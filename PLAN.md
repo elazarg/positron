@@ -2,7 +2,7 @@
 
 ## Immediate work
 
-**30 December 2026 · Keep working on the Predator without the ThinkPad.**
+**31 December 2026 · Keep working on the Predator without the ThinkPad.**
 The [paired trial](bench/results/KEEP-RADIO.md#predator-to-thinkpad)
 verified the original `sun` after a minute offline while the owner saw
 `sunrise` on the Predator. Only the first three bytes survived exit.
@@ -17,7 +17,7 @@ discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [Two keyboard restarts](bench/results/KEEP-FILE.md#two-restarts-in-one-vm) kept the draft, cursor and USB boot choice. [Try the window](bench/keep_file/README.md#try-the-window). Before a physical save, establish how the real firmware releases and reacquires the boot volume. The enrolled stick lacks the test layout. |
+| Local work | [Try the notebook](bench/keep_file/README.md#try-the-window). The guest [checks the next boot](bench/results/KEEP-FILE.md#when-usb-was-a-one-time-choice) separately from saving. Before a physical save, establish how the real firmware releases and reacquires the boot volume. The enrolled stick lacks the test layout. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -158,6 +158,15 @@ discards the draft.
     the final check stopped the requested reset on each accelerator.
     The [window demo](bench/keep_file/README.md#try-the-window) handles
     save, sync retry, restart and shutdown from the guest keyboard.
+
+19. **Check the restart destination · passed in KVM and TCG.**
+    When USB was a [one-time choice](bench/results/KEEP-FILE.md#when-usb-was-a-one-time-choice),
+    the earlier notebook restarted into a marker on the simulated
+    internal drive. The new one kept editing available, powered off
+    on request and reopened the saved draft when booted from USB.
+    It wrote no boot variable. The [physical record](bench/results/BOOT-CYCLE.md#physical-sequence)
+    also has a USB entry below first place. The notebook has never
+    tested the laptop's restart path.
 
 ### Physical input
 

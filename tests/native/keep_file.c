@@ -192,6 +192,7 @@ static void setup(void) {
 #ifdef ACTIVE_NOTE
     commits = reject = change = retries = retry_sync = 0;
     choice.commit = remount;
+    choice.usb_first = 0;
     choice.retry = 0;
     app.options = &choice;
     app.options_size = sizeof(choice);
@@ -221,6 +222,8 @@ static void refuse(void) {
 }
 
 #ifdef ACTIVE_NOTE
+static int usb_ready(void) { return !reject; }
+
 static void exercise_handoff(void) {
     setup();
     app.options = &token;
@@ -228,7 +231,14 @@ static void exercise_handoff(void) {
     refuse();
     setup();
     bind_fixture(&app, &bs);
+    assert(!can_restart(&app));
+    choice.usb_first = usb_ready;
+    assert(can_restart(&app));
+    reject = 1;
+    assert(!can_restart(&app));
+    reject = 0;
     assert(input_turn == turn && sync_file(&app) && device == &other);
+    assert(can_restart(&app));
     input_turn = 0;
     assert(write_slot(FIRST, sample) && sync_file(&app));
     assert(device == &hardware && commits == 2 && !root_open && !file_open);
@@ -241,6 +251,8 @@ static void exercise_handoff(void) {
         if (i == 3) reject = 1;
         if (i == 4) change = 1;
         if (i == 5) fault = SHORT_READ;
+        choice.usb_first = usb_ready;
+        assert(can_restart(&app) == (i >= 4));
         assert(!sync_file(&app) && !live && commits == (i >= 3));
         unsigned calls = roots;
         assert(!sync_file(&app) && !write_slot(FIRST, sample) && !read_slot(FIRST, result));

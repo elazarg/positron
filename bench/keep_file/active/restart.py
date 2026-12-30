@@ -28,9 +28,9 @@ class Power(Probe):
             return self.flush_disk()
         super().flush()
 
-    def request(self, expected, state, checkpoint, text, cursor):
+    def request(self, expected, state, checkpoint, text, cursor, *, prompt=PROMPT):
         vm, disk, case = self.vm, self.disk, self.case
-        end.confirm(vm, disk, state, text, cursor, checkpoint, prompt=PROMPT)
+        end.confirm(vm, disk, state, text, cursor, checkpoint, prompt=prompt)
         if case == "restart":
             vm.save(self.app.out / "restart.png")
         index = len(disk.log)

@@ -123,6 +123,7 @@ def guest(
     no_shutdown=False,
     allow_reset=False,
     window=False,
+    usb_once=False,
 ):
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -142,6 +143,8 @@ def guest(
         if rom is None:
             firmware(work)
         else:
+            if usb_once:
+                raise ValueError("The one-time USB fixture needs OVMF")
             (work / "firmware.rom").write_bytes(rom)
             for item in (
                 "if=pflash,unit=0,format=raw,readonly=on,file=code.fd",
@@ -160,6 +163,19 @@ def guest(
         args[args.index("qemu-xhci,id=xhci")] = f"{controller},id=usb"
         idx = args.index("usb-storage,bus=xhci.0,drive=stick,removable=on,bootindex=1")
         args[idx] = args[idx].replace("bus=xhci.0", "bus=usb.0")
+        if usb_once:
+            # A single USB selection in scratch firmware. On reset the
+            # first option is the inert marker on the simulated NVMe.
+            from bench.dev_cycle.guest import variables
+
+            (work / "vars.fd").write_bytes(variables(image))
+            args[idx] = args[idx].replace("bootindex=1", "bootindex=2")
+            args += [
+                "-chardev",
+                "file,id=marker,path=internal-entry",
+                "-device",
+                "isa-debugcon,iobase=0xe9,chardev=marker",
+            ]
         if width and height:
             args[args.index("VGA")] = f"{display},xres={width},yres={height}"
         else:
@@ -175,7 +191,7 @@ def guest(
             "-drive",
             "if=none,id=internal,format=raw,file=internal.img",
             "-device",
-            "nvme,drive=internal,serial=LOCALTEST,bootindex=2",
+            f"nvme,drive=internal,serial=LOCALTEST,bootindex={1 if usb_once else 2}",
         ]
         if keyboard != "i8042":
             args[args.index("-machine") + 1] += ",i8042=off"

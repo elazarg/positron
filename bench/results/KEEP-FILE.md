@@ -444,3 +444,72 @@ The comparison used QEMU 10.2.1, OVMF and `00842219` with the restart
 changes here. The resident boot file measured 95,744 bytes and 1,922
 lines. Its editor measured 36,352 bytes and 1,991 lines. No physical
 keyboard, stick or Predator firmware was used.
+
+## When USB was a one-time choice
+
+**31 December 2026 · QEMU x86-64.** The earlier notebook saved the
+right draft and restarted into the wrong program. Its original test
+had USB first. On the [Predator](BOOT-CYCLE.md#physical-sequence) the
+matching USB entry was below first place. We reproduced that difference
+with an inert program on a disposable internal drive.
+
+[Try the window](../keep_file/README.md#try-the-window) ·
+[Reproduce both runs](../keep_file/README.md#check-where-restart-goes)
+
+| After a one-time USB boot | Earlier [menu](keep-file/bee208de/before/restart.png) | Revised [menu](keep-file/bee208de/after/power-only.png) |
+| --- | --- | --- |
+| **F10 R** after saving `sunrise` | Guest reset. Internal program signalled entry and halted. | Returned to the draft. **F6** counted seven characters. |
+| Further power action | None | **F10 P** synchronized the file and powered off. |
+| Internal bytes read at startup | 55,808 | 55,808 |
+| Additional internal bytes read | 205,312 | 0 |
+| Next deliberate USB boot | `sunrise` at cursor 3, `sun` confirmed | Same |
+
+KVM and TCG each gave these results [before](keep-file/bee208de/before/trial.json)
+and [after](keep-file/bee208de/after/trial.json). Both builds wrote
+29,184 bytes to the simulated USB. All four runs recorded zero internal
+write and discard attempts. The marker was the [same EFI program](../boot_cycle/stall.c)
+on the same virtual NVMe image in every run. It sent `STALL` over a
+debug port. This distinguishes running the program from firmware
+reading the disk during discovery. A fresh VM received only the
+surviving USB image to check recovery.
+
+The [test fixture](../dev_cycle/guest.py) set `BootNext` to the
+partition and file entry 225. OVMF consumed it before launching the
+guest. The remaining order was 3, 225, 2, 0, 1, 4. Entry 3 was NVMe
+and 2 was the USB device. The hashes of the active entries and order
+matched before and after the power action. The [UEFI boot manager](https://uefi.org/specs/UEFI/2.10/03_Boot_Manager.html)
+can follow a one-time choice and then return to its usual order.
+
+The [new check](../keep_file/active/route.h) uses only
+[GetVariable](https://uefi.org/specs/UEFI/2.10/08_Services_Runtime_Services.html).
+It requires a matching active USB option first, a well-formed order
+with no repeated number and no pending `BootNext`. The complete option
+and order must still match the observations at editor entry. The
+[native test](../../tests/native/keep_file_route.h) supplied 26 changed
+or invalid answers at three points. A change at **F10** withheld
+restart. A change at **R** blocked it before storage access. A change
+during the final sync left the editor in RAM without a reset.
+
+With [USB first](keep-file/bee208de/ordinary/trial.json), both guests
+again reopened the notebook twice in the same VM, then powered off.
+A refusal, late response, failed read after synchronization or changed
+readback of either file blocked the restart on both accelerators. Each
+of the three series also ran six startup controls per accelerator.
+
+**Try both boot orders.** We sent keys to the GTK window on a private
+Xvfb display. With `--usb-once`, the [KVM](keep-file/bee208de/window/kvm/once/trial.json)
+and [TCG](keep-file/bee208de/window/tcg/both/trial.json) windows kept
+the [draft open after R](keep-file/bee208de/window/tcg/both/after-r.png).
+With USB first, the [KVM](keep-file/bee208de/window/kvm/refusal/trial.json)
+and [TCG](keep-file/bee208de/window/tcg/ordinary/trial.json) windows
+restarted. One window in each pair also used `--refuse-once`. Both
+retries wrote zero data bytes.
+
+These experiments used `bee208de` and the revision here. The boot
+application grew by five sectors to 98,304 bytes and 1,976 lines.
+The editor measured 36,864 bytes and 2,000 lines. Each series used its
+own synthetic kit. This check cannot guarantee which device a firmware
+implementation will try if the USB disappears or fails later. It does
+not establish how the physical Predator would boot today. The guest
+never sets a boot variable. The portable release and the paired
+SanDisk have no notebook.
