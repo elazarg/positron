@@ -98,3 +98,49 @@ ran four cases and one independent restart. The simulated controller
 signed and loaded the temporary program after reconnecting. A machine
 without that controller still needs a local way to finish. A cut before
 the device acknowledges synchronization remains unresolved.
+
+## Power off from the editor
+
+**F10 P** synchronized the one-stick notebook without a controller.
+In both KVM and TCG the guest reread all 131,072 bytes after the sync,
+released the USB device and requested shutdown. An independent reader
+recovered `sun`, `sunrise` and cursor 3. The next guest booted straight
+to the dashboard. The signed editor still needs a fresh trial to return.
+
+[Reproduce](../keep_file/README.md#power-off-from-the-keyboard) ·
+[Measurements](keep-file/034f4a6d/trial.json) ·
+[Confirmation](keep-file/034f4a6d/menu.png) ·
+[Editing after a failed sync](keep-file/034f4a6d/stopped.png)
+
+| Observation after **P** | Guest requested shutdown | Bytes discarded on cache loss | Surviving state |
+| --- | --- | ---: | --- |
+| Both comparisons and sync succeeded | Yes | 0 | Draft intact, A empty |
+| Direct USB read differed from the file | No | 30,208 | Empty notebook, A pending |
+| Backend refused the sync | No | 30,208 | Empty notebook, A pending |
+| First read after the sync failed | No | 0 | Draft intact, A empty |
+
+**What the guest could tell.** Each fault left the editor open.
+Typing, moving the cursor and counting worked. Even the sequence
+**Esc D** left the session open and inserted the `d`. The screen
+showed `sunrisexd` and nine characters. No subsequent key sent any
+disk traffic. Blank and dirty drafts and cancellation before the
+handoff also caused zero I/O.
+
+**What the observer could tell.** QEMU issued a second flush while
+stopping. The [observer](../keep_file/power/trial.py) hashed the
+entire backing file before servicing the first flush and again before
+replying. The first hash matched the original USB and the second
+matched the complete edited image in both successful sync cases.
+The two fresh boots per accelerator started with exactly those
+images and changed neither. The editor and helper made no internal
+reads after startup, and no internal write or discard attempts occurred.
+The helper issued no block writes.
+
+The study used the sources on `034f4a6d` plus this change, QEMU 10.2.1,
+OVMF and an independently generated key and notebook ID. Each accelerator
+ran four cases and two fresh boots. The editor measured 1,972 lines and
+44,032 bytes including the embedded helper. The helper measured 959
+lines and 8,704 bytes. The [native mock](../../tests/native/keep_file_power.c)
+also refused wrong devices, conflicting owners, unexpected transfers,
+FAT disagreements and failures during release. No measurements here
+cover a physical power cut or a real driver disconnect.

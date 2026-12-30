@@ -101,3 +101,46 @@ releases the device. There is no command to accept sectors, upload
 contents, change the boot order or restart. A successful reply covers
 the device's entire cache. The program has no independent view of
 what the flash retained. The harness checks that separately.
+
+## Power off from the keyboard
+
+The [keyboard variant](power/option.h) embeds an EFI application that
+can take over **one simulated QEMU USB device** at the very end. Start
+the same one-use trial with a volatile cache. Complete steps 1 and 2
+above, press **F10** and review the prompt. **Esc** cancels without
+device traffic. **P** asks for a final check, device sync and shutdown.
+A blank or dirty draft cannot pass. Ordinary **Esc D** remains available
+before the handoff and does not perform this sync.
+
+```sh
+out=$(mktemp -d)
+python3 -m bench.keep_file.power "$out/power" --accel both
+python3 -m unittest tests.test_keep_file_power
+python3 -m tools.ci_images --studies
+```
+
+The [helper](power/owner.c) checks the parent, ticket, device path,
+MBR signature, geometry and USB descriptors. It requires one firmware
+driver on the same USB and block handle. It disconnects that driver
+only, checks that the block protocol is gone and opens USB I/O with
+`BY_DRIVER`. A competing driver blocks that open under the
+[UEFI protocol rules](https://uefi.org/specs/UEFI/2.10/07_Services_Boot_Services.html#efi-boot-services-openprotocol).
+The [transport](power/usb.h) accepts only readiness, capacity, read and
+synchronize commands. The [FAT reader](power/verify.h) checks the two
+tables, both selector markers, empty A, the shape and sequence of B
+and the entire notebook digest before and after the sync. The selector
+still handles signature verification. This reader does not check the
+B payload or all possible filesystem aliases.
+
+Once a disconnect starts, **Esc D**, retries and storage keys stay
+disabled. Firmware may already have released a handle even if its
+reply reports an error. A later failure leaves the text, cursor and
+**F6** available in memory. The helper has no command to turn power
+off. Only the editor can request it after a checked release.
+
+Compare `first_sync.before_reply` with `live` in the
+[results](../results/KEEP-FILE.md#power-off-from-the-editor). The
+harness checks the backing file inside the NBD request, before it
+replies to the guest. A later QEMU flush cannot explain that result.
+There is no real stick, firmware driver handoff on the Predator or
+power-loss guarantee in this test.

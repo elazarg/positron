@@ -2605,8 +2605,26 @@ After returning to the confirmed dashboard the native driver can
 It accepts no block address or payload. Rechecking the boot records
 answers whether the device still presents the same selection. A
 successful synchronization is a separate observation. Losing power
-after it and reading the file again tests a third claim. The current
+after it and reading the file again tests a third claim. This
 controller-dependent sequence leaves the whole editing interval exposed.
+
+The [keyboard variant](bench/keep_file/README.md#power-off-from-the-keyboard)
+makes the final action explicit. Before confirming, firmware still
+owns the USB storage and the editor can return to its selector. At
+confirmation it rechecks the draft, cursor and revision and gives a
+second EFI application the digest of the file. That application may
+disconnect one identified driver on the synthetic USB. This is a
+one-way transition even if disconnect reports an error. A stale handle
+could otherwise take the editor back into a partially dismantled
+filesystem. The only remaining storage operations are direct reads,
+one device synchronization and release. The parent can request power
+off only on a successful second comparison and release.
+
+The [two failure runs](bench/results/KEEP-FILE.md#power-off-from-the-editor)
+give the same advice to the user. Keep editing in RAM and do not
+power off. They leave different evidence. When the device refused the
+sync the old bytes survived. When the next read failed the new bytes
+survived. Neither observation authorizes rewriting the file.
 
 The checkpoint describes a cursor in the text. Pixel coordinates belong
 to the current boot. The [editor](bench/keep_media/view.h) sizes its

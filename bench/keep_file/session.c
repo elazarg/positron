@@ -1,5 +1,5 @@
-/* A one-use application returns to its caller. Never change boot variables,
- * install a driver or ask firmware to reset the computer from this session. */
+/* A signed file session returns to its caller. The separate QEMU-only
+ * build can also end the session by handing off the boot device. */
 #include "../keep_media/journal.h"
 #include "driver.h"
 
@@ -7,9 +7,18 @@
 #define SELECT_HINT "F2  Select POSNOTE.BIN on boot USB"
 static int ending, leave, discard, store_stale, locked, resumed, selected;
 
-static int in_menu(int mode) { return mode; }
+#ifdef POWER_OPTION
+#include "power/option.h"
+static const char *end_hint(void) { return request_off.detached ? 0 : "Esc Back  F10 End"; }
+static int in_menu(int mode) { return mode && !request_off.detached; }
+#else
 static const char *end_hint(void) { return "Esc  Dashboard"; }
+static int in_menu(int mode) { return mode; }
+#endif
 static const char *end_status(void) {
+#ifdef POWER_OPTION
+    if (ending >= POWER) return power_text();
+#endif
     if (ending)
         return discard ? "Unsaved work    /    D  Discard and leave    Esc  Cancel"
                        : "Return to dashboard?    D  Leave    Esc  Cancel";
@@ -22,7 +31,12 @@ static const char *end_status(void) {
 }
 
 static int end_key(struct key k, int visible, const struct workspace *w, const struct note *draft) {
+#ifdef POWER_OPTION
+    if (request_off.detached) return k.scan >= 12 && k.scan != 16;
+    if (power_key(k, visible, w, draft)) return 1;
+#else
     (void)draft;
+#endif
     if (ending) {
         leave = visible && !k.scan && (k.code == 'd' || k.code == 'D');
         ending = 0;
@@ -46,6 +60,10 @@ static int end_key(struct key k, int visible, const struct workspace *w, const s
 
 u64 file_main(void *image, struct system *sys) {
     if (init_screen(image, sys)) return UNSUPPORTED;
+#ifdef POWER_OPTION
+    editor_sys = sys;
+    editor_image = image;
+#endif
     start_store(image, sys->bs);
     locked = book.sequence && (book.result != MATCH || book.fallback);
     resumed = !locked && book.recovered;

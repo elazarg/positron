@@ -15,6 +15,7 @@ def study_lines():
     from bench.dev_cycle import startup
     from bench.input_radio import build as observer
     from bench.keep_file import build as notebook
+    from bench.keep_file.power import build as power
     from bench.keep_media import build as offline
     from bench.keep_radio import build as copy
 
@@ -29,6 +30,7 @@ def study_lines():
     _, _, direct = offline.build()
     _, _, firmware = offline.build(direct=False)
     _, single = notebook.bundle(bytes(range(16)))
+    _, terminal = power.bundle(bytes(range(16)))
     driver = sha256(files[portable.MOUSE]).hexdigest()
     if any(image["mouse"]["sha256"] != driver for image in (direct, firmware)):
         raise ValueError("Offline editor and portable kit use different mouse drivers")
@@ -49,6 +51,8 @@ def study_lines():
         "offline firmware control": firmware["lines"],
         "offline mouse": direct["mouse"]["lines"],
         "boot USB notebook": single["lines"],
+        "boot USB power menu": terminal["lines"],
+        "boot USB sync": terminal["owner"]["lines"],
     }
 
 

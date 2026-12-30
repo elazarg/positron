@@ -95,6 +95,7 @@ def guest(
     mouse=False,
     backend=None,
     writethrough=False,
+    no_shutdown=False,
 ):
     """The only writable drives and EFI variables live in TemporaryDirectory."""
     with tempfile.TemporaryDirectory() as d:
@@ -129,6 +130,8 @@ def guest(
         def argv(*args, **kwargs):
             args = original(*args, **kwargs)
             args.remove("-no-reboot")
+            if no_shutdown:
+                args.append("-no-shutdown")
             args[args.index("VGA")] = f"VGA,xres=1920,yres={height}"
             old = "if=none,id=stick,format=raw,readonly=on,file=usb.img"
             drive = f"if=none,id=stick,format=raw,readonly={'on' if readonly else 'off'},file={usb}"
