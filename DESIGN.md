@@ -2576,6 +2576,18 @@ and lose its reply. Both stop that USB binding. The owner keeps the
 draft available and leaves the checkpoint unverified. Only a later
 observation can distinguish the two histories.
 
+The [return test](bench/results/KEEP-MEDIA.md#when-the-store-comes-back)
+puts that observation in the same editor. Losing a binding stops
+all commands on it. Once firmware has released the old interface,
+**F5** can inspect a new one at the original port. The adapter blocks
+writes during this check. The owner requires the same revision digest
+and a history consistent with the last verified checkpoint. The only
+acceptable advance is the exact pending record, including the cursor
+and boot label, with its predecessor intact. This resolves which slot
+can receive the next checkpoint. It gives no evidence about an
+unacknowledged synchronization. The live draft stays in memory until
+the user explicitly saves it again.
+
 There is no need to nest a whole simulator for each outside actor.
 Give the rehearsal a way to predict what that actor might do next and
 what would become visible. A queue needs a few state variables. For a

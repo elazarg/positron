@@ -62,13 +62,20 @@ static const char *checkpoint(void) {
         return book.request.state == SELECTED
                    ? "F3  Keep revision and checkpoint draft    /    F2  Cancel"
                    : "F2  Select trial USB";
-    if ((book.sequence || book.checking) && !transport_ready())
+    if ((book.sequence || book.checking) && !transport_ready()) {
+        if (!can_reconnect(&book)) return "Keep this session open to continue editing";
+        if (book.attachment == PROBE_FAILED)
+            return "USB check failed    /    F5  Check original USB again";
         return book.checking || book.save_failed
-                   ? "Checkpoint unverified    /    Keep this session open"
-                   : "Keep this session open to continue editing";
+                   ? "Checkpoint unverified    /    F5  Check reconnected USB"
+                   : "F5  Check reconnected USB";
+    }
     if (book.checking) return "Checkpoint unverified    /    F5  Check again";
     if (!book.sequence) return "Local editing available";
     if (book.save_failed) return "Checkpoint unverified    /    Current edits in RAM";
+    if (book.attachment == REATTACHED)
+        return book.dirty ? "USB checked    /    F4  Checkpoint draft and cursor"
+                          : "USB checked    /    Current checkpoint read back";
     if (book.dirty) return "Changes in RAM    /    F4  Checkpoint draft and cursor";
     if (book.fallback) return "Recovered checkpoint    /    Other slot missing or damaged";
     return book.recovered ? "Recovered checkpoint"
@@ -202,11 +209,13 @@ static void keypress(struct key k) {
         return;
     }
     /* A failed Blt requires a full repaint before another storage action. */
-    if (shown && k.scan != 12 && transport_ready()) paint(0, 1);
+    int reconnecting = k.scan == 15 && !transport_ready() && can_reconnect(&book);
+    if (shown && k.scan != 12 && (transport_ready() || reconnecting)) paint(0, 1);
     if (!shown) return;
     input_turn = serve_input;
     media_key(&book, &desk.draft, k.scan);
     input_turn = 0;
+    if (reconnecting && transport_ready()) store_stale = 0;
 }
 
 u64 media_main(void *image, struct system *sys) {

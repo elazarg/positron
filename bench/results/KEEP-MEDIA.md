@@ -99,6 +99,10 @@ outside this repair, even when a read happens to match.
 
 The [driver](../keep_media/recheck.py) checked the failed request,
 visible text and cursor on restart and all 1 MiB of each volume.
+With the newer live editor the driver waits for the checkpoint
+readback before pressing **F3**, then checks that another **F3**
+causes no disk access. Presses during **Waiting for USB storage**
+can be ignored.
 Each recording covers four boots. The control at `beb74cf3`
 ([KVM](keep-media/beb74cf3/before-kvm.json), [TCG](keep-media/beb74cf3/before-tcg.json))
 measured 1,773 lines. The revision built on that checkout
@@ -251,6 +255,70 @@ and 36,352 bytes. The firmware comparison remains synchronous throughout
 each operation. These 64 boots used one scripted sequence and one timing
 profile. Exact losses varied in development runs. The results cannot
 identify which layer dropped reports or guarantee lossless physical input.
+
+## When the store comes back
+
+**The editor kept the newer text in RAM and checked which checkpoint
+survived.** The old editor could still type after the loss, but the
+only way to reopen storage discarded those edits. The new **F5** check
+used the original port after firmware released the old binding. It
+read the volume marker before each of the two journal slots and the
+confirmed revision. **F4** then saved the live draft into the other slot.
+
+The [test](../keep_media/return_trial.py) started from checkpoint 2,
+`sunrise` with the cursor after `sun`. Inserting a space and pressing
+**F4** proposed checkpoint 3. Each row below interrupted that
+operation. In each case the same running editor reached `sun xyrise`
+with the cursor after `y`. The table shows what a fresh VM found
+after another explicit **F4**, a power cut and loss of volatile data.
+
+| How the store was lost | Previous editor | Checkpoint found by F5 | Revised editor |
+| --- | --- | --- | --- |
+| 1.1 s read before writing | `sunrise` | 2 | `sun xyrise` in 3 |
+| 1.1 s reply to the final flush | `sun rise` | 3 | `sun xyrise` in 4 |
+| Removal during the first 8 KiB write | `sunrise` | 2, torn sibling | `sun xyrise` in 3 |
+
+[<img src="keep-media/63885ba7/flush.png" width="640" alt="USB checked at checkpoint 3 with sun confirmed, later letters in the live draft and F4 available">](keep-media/63885ba7/flush.png)
+
+The [next boot](keep-media/63885ba7/flush-restart.png) reopened the
+later text at cursor 6 and verified the same `sun`. In the timeout
+cases, **F5** on the stopped interface caused no disk operations.
+After reinsertion **F4** and **F3** also caused none. The harness delayed
+the last **F5** read by 550 ms and sent `y` while the wait message was
+visible. The editor kept the key. The check issued six reads and zero
+writes. Even when the timed-out flush reached the disk, reading its
+record still left a new save due. Each subsequent **F4** issued three
+flushes and read back the new checkpoint. The [archive test](../../tests/test_keep_media.py)
+checks this sequence directly in the disk log.
+
+In a separate test the stick returned twice with
+identical text and cursor. Both power prompts warned of unsaved
+work before the deliberate save.
+
+Each accelerator also received four substitute images. We attempted
+a save after each refusal. All four stayed byte-identical and saw
+zero writes. The same editor subsequently checked the original stick
+and saved its live draft.
+
+| What changed | Starting sectors read during the rejected F5 |
+| --- | --- |
+| One byte in the volume ID | 0 |
+| A failed read of the second journal slot | 0, 64, 0, 96 |
+| [Only the cursor](keep-media/63885ba7/different-refused.png) in an otherwise valid checkpoint 3 | 0, 64, 0, 96 |
+| A valid revision containing `sky` | 0, 64, 0, 96, 0, 128 |
+
+The [comparison](../keep_media/README.md#check-a-returning-usb-store)
+used six boots per accelerator at `63885ba7`
+([KVM](keep-media/63885ba7/before-kvm.json), [TCG](keep-media/63885ba7/before-tcg.json))
+and 16 each with these changes
+([KVM](keep-media/63885ba7/after-kvm.json), [TCG](keep-media/63885ba7/after-tcg.json)).
+Each trial reused the original backing file across disconnection.
+The harness reconstructed all 1 MiB from the keystrokes and boot
+label before reinsertion and after power loss. The substitute drives
+had independent files and servers. The revised direct image measured
+1,869 lines. An exact clone can pass these checks. The study assumes
+one trusted writer and a firmware driver that releases the old handle.
+It covers neither physical reattachment nor an interrupted first copy.
 
 ## Reading the records
 

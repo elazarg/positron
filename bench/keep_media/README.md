@@ -52,8 +52,9 @@ generation the editor could check. Zero means none.
 
 If the screen says **Storage stopped**, keep the window open for
 access to the current text. A timed-out request may have taken effect.
-The editor leaves the disk alone for the rest of this boot. The
-interactive demo erases its images on exit.
+In the [removal test](#check-a-returning-usb-store) the editor offers
+**F5** to check a reconnected store. The interactive demo has no
+removal controls and erases its images on exit.
 
 ## Try two boots
 
@@ -136,6 +137,34 @@ or repeated characters vary with timing. The current test requires
 all 32 in order and a separate end marker. It also checks the
 entire disk against the text and cursor from the initiating key.
 
+## Check a returning USB store
+
+A timeout ends access through the current binding. If the firmware
+releases it and the original stick returns to the same port, press
+**F5** when offered. The direct driver checks the returned device
+without writing. **USB checked** means the original revision and
+checkpoint history match. **F4** saves the live draft and cursor.
+If **USB check failed** appears, keep editing in RAM. Only the
+previously verified workspace can use this path. It cannot finish
+an interrupted first publication.
+
+Use the [scripted comparison](../results/KEEP-MEDIA.md#when-the-store-comes-back)
+to remove and reinsert virtual USB devices. It reuses the original
+image and server across the disconnect. Each substitute has a separate
+temporary image. As above, run with Git history from the repository root.
+
+```sh
+out=$(mktemp -d)
+script=$PWD/bench/keep_media/return_trial.py
+export CLANG=$(python3 -c 'from tools.build_x86 import compiler; print(compiler())')
+git worktree add --detach "$out/old" 63885ba7
+for accel in kvm tcg; do
+  (cd "$out/old" && PYTHONPATH=. python3 "$script" "$out/before-$accel" --control --accel "$accel")
+  python3 -m bench.keep_media.return_trial "$out/after-$accel" --accel "$accel"
+done
+git worktree remove "$out/old"
+```
+
 ## Recover a failed checkpoint read
 
 When the screen offers **F5** for a checkpoint, you can keep typing.
@@ -180,7 +209,7 @@ owner. It checks endpoints, removable status, capacity and the volume
 header. Each record read and both parts of a write require the original
 header. A mismatched marker drops the binding. POSITRON sends [USB bulk-only commands](transport.h) including
 SCSI cache synchronization. A bad tag, short transfer or invalid status
-ends access until reboot. A well-formed failed command discards the data
+ends access through that binding. A well-formed failed command discards the data
 and leaves room for another check. The
 [USB transport specification](https://www.usb.org/sites/default/files/usbmassbulk_10.pdf#page=14)
 describes these status fields. The separate [comparison image](firmware.c) uses
@@ -218,6 +247,14 @@ It leaves the live text and cursor alone. A changed record, unreadable
 slot or failed synchronization can still block the next save. Keep
 the editor open if later edits matter. Restart loses work held only
 in RAM and can never resume a withheld publication.
+
+After a later write loses its binding, the running owner can still
+recognize the exact proposed record. On reattachment it accepts the
+last verified checkpoint or that one successor with its predecessor
+intact. The revision record must still match in full. The owner keeps
+the current text and cursor in both cases. Finding the proposed record
+does not prove synchronization. The editor requests a new **F4** even
+if its current text and cursor still match that record.
 
 This study assumes one trusted writer and disposable media. A checksum
 cannot detect a coherent rollback of the whole volume. The guest relies

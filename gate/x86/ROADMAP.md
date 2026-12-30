@@ -276,7 +276,9 @@ using its host's network or filesystem proves only the hosted case.
    [typing trial](../../bench/results/KEEP-MEDIA.md#typing-through-a-slow-save)
    exposed lost keys during successful saves. Servicing input between
    USB commands kept the 32 test characters separate from the saved
-   draft. Check longer stalls and different typing rates. A physical
+   draft. [F5 checked the returning device](../../bench/results/KEEP-MEDIA.md#when-the-store-comes-back)
+   before F4 could save later edits. A matching USB path alone gave
+   no write access. Check longer stalls and different typing rates. A physical
    persistence test needs an explicitly selected test device and an
    independent check after power loss. The [existing updater](../../bench/BOOT-CYCLE.md)
    provides no document store.

@@ -87,6 +87,151 @@ class Native(unittest.TestCase):
 
 
 class Evidence(unittest.TestCase):
+    def test_reconnection_compares_history_before_accepting_another_save(self):
+        folder = RESULTS / "63885ba7"
+        expected_reads = [0, 64, 0, 96, 0, 128]
+        reads = [["read", s, 17 if s else 1] for s in expected_reads]
+        marker = reads[0]
+        sync = ["flush", 0, 0]
+        rejected = {"marker": 1, "revision": 6, "different": 4, "unreadable": 4}
+        for accel in ("kvm", "tcg"):
+            for prefix in ("before", "after"):
+                old = prefix == "before"
+                trial = json.loads((folder / f"{prefix}-{accel}.json").read_bytes())
+                self.assertEqual(
+                    (trial["accelerator"], trial["control"], trial["i8042"]),
+                    (accel, old, False),
+                )
+                self.assertLessEqual(trial["build"]["lines"], kloc.BUDGETS["stage1"])
+                cases = ["read", "flush", "prefix"]
+                if not old:
+                    cases.extend(rejected)
+                    cases.append("twice")
+                self.assertEqual(len(trial["boots"]), 2 * len(cases))
+                header = b"USBNOTE1" + bytes.fromhex(trial["build"]["volume_id"])
+                volume = header.ljust(build.VOLUME, b"\0")
+                for i, name in enumerate(cases):
+                    start, cold = trial["boots"][2 * i : 2 * i + 2]
+                    self.assertEqual(
+                        (start["case"], cold["case"]), (name, name + "-restart")
+                    )
+                    writer = start["writer"]
+                    self.assertNotEqual(writer, cold["reader"])
+                    advanced = name in ("flush", "different", "twice")
+                    if name == "twice":
+                        self.assertEqual(start["first_probe"], expected_reads)
+                        self.assertEqual(start["unsaved_checks"], 2)
+                    self.assertEqual(
+                        (start["draft"], start["cursor"]), ("sun xyrise", 6)
+                    )
+                    self.assertEqual(start["probe"], [] if old else expected_reads)
+                    writes = [r[1] for r in start["io"] if r[0] == "write"]
+                    attempted = (
+                        [64, 80] if advanced else [64] if name == "prefix" else []
+                    )
+                    resumed = [] if old else [96, 112] if advanced else [64, 80]
+                    self.assertEqual(start["resumed_writes"], resumed)
+                    self.assertEqual(cold["io"], [marker, *reads])
+                    self.assertEqual(start["writes"], len(writes))
+                    self.assertEqual(
+                        writes, [64, 80, 128, 144, 96, 112, *attempted, *resumed]
+                    )
+                    self.assertEqual(
+                        cold["writes"] + cold["cache_lost"] + start["cache_lost"], 0
+                    )
+                    delayed = [op for op in start["io"] if len(op) > 3]
+                    fault = (
+                        ["flush", 0, 0]
+                        if advanced
+                        else ["write", 64, 16]
+                        if name == "prefix"
+                        else ["read", 64, 17]
+                    )
+                    seconds = 0.8 if name == "prefix" else 1.1
+                    expected = [[*fault, f"applied, answered {seconds} s late"]]
+                    if not old:
+                        last = [*reads[-1], "applied, answered 0.55 s late"]
+                        expected.append(last)
+                        # Independently match the F5 check, F4 journal check,
+                        # synchronized write and readback against the raw log.
+                        suffix = [
+                            *reads[:-1],
+                            last,
+                            *reads[:4],
+                            marker,
+                            sync,
+                            ["write", resumed[0], 16],
+                            sync,
+                            marker,
+                            ["write", resumed[1], 1],
+                            sync,
+                            marker,
+                            ["read", resumed[0], 17],
+                        ]
+                        self.assertEqual(start["io"][-len(suffix) :], suffix)
+                    self.assertEqual(delayed, expected)
+
+                    disk = witness.put(
+                        volume, 64, witness.record(volume, 64, writer, "sun", 3)
+                    )
+                    disk = witness.put(disk, 128, witness.record(disk, 128, writer))
+                    disk = witness.put(
+                        disk,
+                        96,
+                        witness.record(disk, 96, writer, "sunrise", 3, generation=2),
+                    )
+                    if attempted:
+                        data = witness.record(
+                            disk, 64, writer, "sun rise", 4, generation=3
+                        )
+                        disk = witness.put(disk, 64, data if advanced else data[:8192])
+                    self.assertEqual(start["retained"], sha256(disk).hexdigest())
+                    if name in rejected:
+                        other = disk
+                        if name == "marker":
+                            other = bytearray(disk)
+                            other[8] ^= 1
+                        if name == "revision":
+                            other = witness.put(
+                                disk, 128, witness.record(disk, 128, writer, text="sky")
+                            )
+                        if name == "different":
+                            data = witness.record(
+                                disk, 64, writer, "sun rise", 3, generation=3
+                            )
+                            other = witness.put(disk, 64, data)
+                        self.assertEqual(
+                            start["rejected"],
+                            {
+                                "writes": 0,
+                                "sectors": expected_reads[: rejected[name]],
+                                "last_read": "error injected, not applied"
+                                if name == "unreadable"
+                                else "ok",
+                                "disk_sha256": sha256(other).hexdigest(),
+                            },
+                        )
+                    else:
+                        self.assertIsNone(start["rejected"])
+                    text, cursor = ("sun rise", 4) if advanced else ("sunrise", 3)
+                    if not old:
+                        text, cursor = "sun xyrise", 6
+                        data = witness.record(
+                            disk,
+                            resumed[0],
+                            writer,
+                            text,
+                            cursor,
+                            generation=4 if advanced else 3,
+                        )
+                        disk = witness.put(disk, resumed[0], data)
+                    self.assertEqual(
+                        (cold["recovered"], cold["cursor"], cold["confirmed"]),
+                        (text, cursor, "sun"),
+                    )
+                    self.assertEqual(start["disk_sha256"], sha256(disk).hexdigest())
+                    self.assertEqual(start["disk_sha256"], cold["disk_sha256"])
+
     def test_typing_and_the_snapshot_at_confirmation(self):
         folder = RESULTS / "88aa6ec3"
         keys = "abcdefghijklmnopqrstuvwxyz012345"

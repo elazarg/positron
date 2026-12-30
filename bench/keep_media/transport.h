@@ -1,5 +1,5 @@
 /* Bulk-only transport for one otherwise unowned QEMU USB disk.
- * A stopped binding stays stopped until the next boot. */
+ * A stopped binding cannot issue another command. */
 static const struct guid binding_id = {
     0x18a031ab, 0xb443, 0x4d1a, {0xa5, 0xc0, 12, 9, 0x26, 0x1e, 0x9f, 0x71}};
 static struct usb *claimed;
@@ -104,8 +104,11 @@ static int command(u8 op, u32 sector, void *buffer, u32 length) {
 static void claim(void *image) {
     if (!services->install || !services->open || !services->release || target(services, &block_id))
         return;
-    driver.image = driver.handle = image;
-    if (services->install(&driver.handle, &binding_id, 0, &driver)) return;
+    if (image) {
+        driver.image = driver.handle = image;
+        if (services->install(&driver.handle, &binding_id, 0, &driver)) return;
+    } else if (!driver.handle)
+        return;
     enabled = 1;
     u64 status = start(&driver, selected, 0);
     enabled = 0;

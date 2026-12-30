@@ -40,6 +40,12 @@ static struct blocks *acquire(u32 *id) {
 }
 
 int transport_ready(void) { return 1; }
+int probe_available(void) { return 0; }
+int begin_probe(void) { return 0; }
+int end_probe(int accept) {
+    (void)accept;
+    return 0;
+}
 int finish_usb(void) { return 0; }
 
 int read_slot(unsigned sector, void *data) {

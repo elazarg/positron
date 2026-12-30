@@ -12,6 +12,8 @@ static struct record a, b, revision;
 static unsigned limit, torn, fail_read, fail_after, fail_flush, writes, reads;
 static struct workspace w;
 static struct note draft;
+static int online = 1, probing, available = 1;
+static unsigned lose;
 static unsigned edit_on_call;
 
 /* Model a turn of the real editor before a command returns. */
@@ -37,10 +39,15 @@ int read_slot(unsigned sector, void *data) {
 }
 
 int write_slot(unsigned sector, const void *data) {
+    assert(online && !probing);
     ++writes;
     edit_during_io();
     unsigned count = torn == sector ? limit : SECTORS;
     memcpy(region(sector), data, count * SECTOR);
+    if (sector == lose) {
+        online = 0;
+        return 0;
+    }
     if (sector == fail_after) fail_read = sector;
     return count == SECTORS && sector != fail_flush;
 }
@@ -385,10 +392,134 @@ static void rechecks(void) {
     assert(writes == 3 && w.save_failed && w.sequence == 1);
 }
 
-static int online, stop_ok, reset_count, stop_count;
+static int stop_ok, reset_count, stop_count;
 static int mouse_stopped, mouse_calls;
 static u32 reset_kind;
 int transport_ready(void) { return online; }
+int probe_available(void) { return available; }
+int begin_probe(void) {
+    assert(!online && !probing);
+    probing = 1;
+    return 1;
+}
+int end_probe(int accept) {
+    assert(probing && !online);
+    probing = 0;
+    online = accept;
+    return accept;
+}
+
+static void reconnects(void) {
+    fresh();
+    confirm();
+    type("sunrise");
+    key(14);
+    type("sun rise");
+    lose = FIRST;
+    key(14);
+    lose = 0;
+    assert(w.sequence == 2 && w.checking && w.save_failed && !online);
+    struct record prior = b, next = a, original = revision;
+    type("later");
+    draft.cursor = 2;
+    reads = writes = 0;
+    available = 0;
+    key(15);
+    available = 1;
+    w.issue_error = 1;
+    key(15);
+    w.issue_error = 0;
+    assert(!reads && !writes);
+    for (unsigned i = 0; i < 7; ++i) {
+        a = next;
+        b = prior;
+        revision = original;
+        switch (i) {
+        case 0:
+            a.boot++;
+            seal(&a);
+            break;
+        case 1:
+            b.cursor--;
+            seal(&b);
+            break;
+        case 2:
+            revision.boot++;
+            seal(&revision);
+            break;
+        case 3:
+            a.cursor--;
+            seal(&a);
+            break;
+        case 4:
+            fail_read = FIRST;
+            break;
+        case 5:
+            fail_read = REVISION;
+            break;
+        case 6:
+            b = (struct record){0};
+            break;
+        }
+        key(15);
+        key(12);
+        key(13);
+        key(14);
+        assert(w.attachment == PROBE_FAILED && !online && !writes && w.checking && w.sequence == 2);
+        assert(!probing && same_revision(&draft, "later", 5) && draft.cursor == 2);
+        fail_read = 0;
+    }
+    b = prior;
+    key(15);
+    assert(online && !writes && !w.checking && w.sequence == 3 && w.dirty && !can_finish(&w));
+    assert(w.attachment == REATTACHED && same_revision(&draft, "later", 5) && draft.cursor == 2);
+    key(14);
+    assert(writes == 1 && w.sequence == 4 && can_finish(&w));
+    boot(13);
+    assert(same_revision(&draft, "later", 5) && draft.cursor == 2 && w.result == MATCH);
+
+    /* Earlier generation still intact, incomplete replacement ignored. */
+    type("a different note");
+    lose = torn = FIRST;
+    limit = 16;
+    key(14);
+    lose = torn = 0;
+    assert(!online && w.checking);
+    writes = 0;
+    key(15);
+    assert(online && w.fallback && w.sequence == 4 && w.dirty && !writes);
+    key(14);
+    assert(writes == 1 && w.sequence == 5 && can_finish(&w));
+    online = 0;
+    key(15);
+    assert(online && !w.dirty && w.sequence == 5 && can_finish(&w) && writes == 1);
+
+    /* Identical live bytes cannot stand in for a lost synchronization. */
+    type("same");
+    lose = SECOND;
+    key(14);
+    lose = 0;
+    assert(!online && w.checking);
+    writes = 0;
+    key(15);
+    assert(online && w.sequence == 6 && w.dirty && !can_finish(&w) && !writes);
+    online = 0;
+    key(15);
+    assert(online && w.sequence == 6 && w.dirty && !can_finish(&w) && !writes);
+    key(14);
+    assert(writes == 1 && w.sequence == 7 && can_finish(&w));
+
+    /* An unconfirmed store cannot use the reconnect path to authorize a copy. */
+    fresh();
+    type("test");
+    key(12);
+    online = 0;
+    reads = 0;
+    key(15);
+    key(13);
+    assert(!online && !reads && !writes && !can_reconnect(&w));
+    online = 1;
+}
 int finish_usb(void) {
     assert(online);
     ++stop_count;
@@ -495,5 +626,6 @@ int main(void) {
     extremes();
     editing();
     rechecks();
+    reconnects();
     finish_controls();
 }

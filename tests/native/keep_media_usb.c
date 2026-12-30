@@ -113,6 +113,7 @@ static u64 endpoint(struct usb *device, u8 i, u8 *e) {
 static void reset(enum test which) {
     mode = which;
     calls = writes = syncs = releases = 0;
+    inspecting = ended = 0;
     claimed = 0;
     enabled = 1;
     live = !start(&driver, selected, 0);
@@ -137,14 +138,27 @@ int main(void) {
     assert(!finish_usb() && syncs == 1 && !releases && transport_ready());
     mode = OK;
     assert(finish_usb() && syncs == 2 && releases == 1 && !writes && !claimed);
+    assert(!probe_available() && !begin_probe());
     unsigned closed = calls;
     assert(!read_slot(FIRST, payload) && !finish_usb() && calls == closed);
     reset(FAIL_CLOSE);
     assert(!finish_usb() && !transport_ready() && syncs == 1 && releases == 1 && claimed);
     closed = calls;
     assert(!finish_usb() && !write_slot(FIRST, payload) && calls == closed);
+    assert(!begin_probe());
     reset(HEADER);
     assert(!finish_usb() && !syncs && !writes && releases == 1);
+
+    reset(OK);
+    inspecting = 1;
+    assert(!transport_ready() && !write_slot(FIRST, payload) && !finish_usb() && !calls);
+    assert(read_slot(SECOND, payload) && !writes && !syncs);
+    assert(!end_probe(0) && releases == 1 && !transport_ready() && !claimed);
+    assert(!end_probe(1));
+    reset(OK);
+    inspecting = 1;
+    assert(read_slot(FIRST, payload) && end_probe(1) && transport_ready());
+    assert(write_slot(SECOND, payload) && writes == 2 && syncs == 3);
 
     reset(OK);
     assert(!write_slot(0, payload) && !write_slot(SECOND + 1, payload) && !calls);
@@ -175,6 +189,7 @@ int main(void) {
         unsigned stopped = calls;
         mode = OK;
         assert(!read_slot(SECOND, payload) && !write_slot(REVISION, payload) && stopped == calls);
+        assert(!begin_probe() && calls == stopped);
         assert(turns == 2);
     }
 }

@@ -1,0 +1,415 @@
+{
+  "accelerator": "kvm",
+  "qemu": {
+    "micro": 1,
+    "minor": 2,
+    "major": 10
+  },
+  "ovmf": {
+    "CODE": "0d362a7daf354c9b16cf6b257f6853a3e4e10b274de414060652b33d4e8f3730",
+    "VARS": "5d2ac383371b408398accee7ec27c8c09ea5b74a0de0ceea6513388b15be5d1e"
+  },
+  "build": {
+    "compiler": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+    "linker": "LLD 22.1.6 (/checkout/src/llvm-project/llvm dcc3606807c989700e0ac1cac18c31741bcd40d9)",
+    "volume_id": "1401e8e0ccfcf30556f1641f39139f52",
+    "efi_bytes": 36864,
+    "efi_sha256": "c27b108be2e236b027ac7c703731fafd74b53f57b9b23fecd70d5e7c6507499e",
+    "lines": 1869,
+    "mouse": {
+      "sha256": "bfd2fcde713d0432e3a803cc51be0f64b353d6497de71172362fe06e784e3a55",
+      "bytes": 8704,
+      "lines": 702
+    },
+    "sources": {
+      "gate/x86/boot.h": "611b69171033feeeac01d441735e44d21f44272c9559fbf2010fbfbcc1a6b486",
+      "gate/x86/draw.h": "37256974c9099b571548083a18cf28e3b10c89e0c4f4f21900a23b549f12eb6c",
+      "gate/x86/portable/efi.h": "3fc0fd5e187f66fc866cf41bf71b17af3e23151e050137830326e329824b90f5",
+      "gate/x86/portable/driver.h": "01f6f8313326c86b3d08b12cb5c30d36df32ede9bda1f6cff7bd4d178b95a1e0",
+      "gate/x86/portable/platform.h": "9ea60f240ff11656a5c1ecfe4a66bf43cd5ec63fe1daea4830e692de50e42212",
+      "gate/x86/portable/bus.c": "0ef1a78242b942addc0dadbceef20c0546724b33ae9e0c4f0cfa71c2482d6439",
+      "gate/x86/portable/checksum.c": "c5f6408bdce4372331d4d6cf7805ee85a6b69d74d7da2e880924f852d653e84c",
+      "gate/x86/portable/media.c": "c947f9d5bf68aa9a30564fdf216923281f7f3f26d281ee53684a840a99b82cdd",
+      "bench/keep_media/view.h": "8b8f94ad97aee5383c8dc47deac0ea6472612eb7245fa67fca1c7b1ae10216ba",
+      "worlds/portable/desktop.c": "5887ef05a69e52deda0492720af3e59bd3668c57f245e793b10b22c8161e5027",
+      "worlds/portable/desktop.h": "6b189dacf6a2514a86d854be4ba513b8d70063c77257c54b2e6e7ca5fcec2286",
+      "worlds/portable/keep.c": "79b8477525fea3a12ec29a15ca9af5ed1321f1b6c4ac1ba0b9dce15ed13a0f17",
+      "worlds/portable/keep.h": "d62f82b405f63d4d7b7d0038286e7bef3092ce383b96fc89d372e9f05a87b629",
+      "bench/keep_media/device.h": "0c5d36a88575832735154fc182c714e6d5937a5592b20b21b552f298ed6795f9",
+      "bench/keep_media/journal.c": "44cfcb7dd9e9efeefaeb0e65ba79be1da503f66530dadcbd496bd260666fde2c",
+      "bench/keep_media/journal.h": "e5d9cbc3f1c0531bb95df2aa291ba332340152c862eed494ea5bbe9e324b5d3b",
+      "bench/keep_media/finish.h": "f462f439d57c11405f310d02b87f8faf4e3bb4f0e39c1b8923b02d4dba4c3d65",
+      "bench/keep_media/session.c": "13f75a7573b9c60b423c5a7018548854f601ab5096ef9cb20c96d7bf5d13ce7a",
+      "bench/keep_media/worker/worker.c": "69dee14566c090236a0272d974f21d4970abda5734e08bbb4730bcd9ba6281ef",
+      "bench/keep_media/worker/worker.h": "88ea3f2d836a85e5a4737dd89385b971269bf31eedca4e9dbc5c2df0a22e3a11",
+      "bench/keep_media/device.c": "4aaaf68fc3397b916585458dc34473ecbf630044984ff87e0a30021eadaef57a",
+      "bench/keep_media/transport.h": "90fd1065091e372748656eecdeb9387a8a473b05c03dee46372bdd256b631b77",
+      "fixture.c": "8fcf16efffcfb3d7fc42db76b3ce163326cdc80191daa680b178fbab75bdd891",
+      "pins.c": "b7614e3cf16a4673c6f8b6f21dcc0069c3d49da522519c75b66925b969817141"
+    }
+  },
+  "boots": [
+    {
+      "case": "read",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17,"applied, answered 1.1 s late"],["flush",0,0],["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17,"applied, answered 0.55 s late"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17]],
+      "cache_lost": 0,
+      "writes": 8,
+      "flushes": 13,
+      "writer": "045FCBDABFB886D6",
+      "retained": "dc54862f44d39ea6d36e2a1f5b811a6138898d2ee8ff2ea802b11a1aa9a140a0",
+      "rejected": null,
+      "probe": [
+        0,
+        64,
+        0,
+        96,
+        0,
+        128
+      ],
+      "draft": "sun xyrise",
+      "cursor": 6,
+      "resumed_writes": [
+        64,
+        80
+      ],
+      "disk_sha256": "79b44188f7de09ab872b6713c98eeb0cc792e1e677758840a972c9d21302cd38"
+    },
+    {
+      "case": "read-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "79b44188f7de09ab872b6713c98eeb0cc792e1e677758840a972c9d21302cd38",
+      "reader": "78E302DC1206117F",
+      "recovered": "sun xyrise",
+      "cursor": 6,
+      "confirmed": "sun"
+    },
+    {
+      "case": "flush",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0,"applied, answered 1.1 s late"],["flush",0,0],["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17,"applied, answered 0.55 s late"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17]],
+      "cache_lost": 0,
+      "writes": 10,
+      "flushes": 16,
+      "writer": "13E595748A282352",
+      "retained": "737aa060e0a6d3104ab7b0174a731c9414e4520da4606a780a179e6c84393061",
+      "rejected": null,
+      "probe": [
+        0,
+        64,
+        0,
+        96,
+        0,
+        128
+      ],
+      "draft": "sun xyrise",
+      "cursor": 6,
+      "resumed_writes": [
+        96,
+        112
+      ],
+      "disk_sha256": "b1e9224755044c9362b37a847204d8ce3a1e6256937715eac89b4d843d69da57"
+    },
+    {
+      "case": "flush-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "b1e9224755044c9362b37a847204d8ce3a1e6256937715eac89b4d843d69da57",
+      "reader": "01707E29918AD366",
+      "recovered": "sun xyrise",
+      "cursor": 6,
+      "confirmed": "sun"
+    },
+    {
+      "case": "prefix",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16,"applied, answered 0.8 s late"],["flush",0,0],["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17,"applied, answered 0.55 s late"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17]],
+      "cache_lost": 0,
+      "writes": 9,
+      "flushes": 14,
+      "writer": "AE191A8930E9CC23",
+      "retained": "c3d0d81c8ee55e4150ac5f3586eff67e6dbeb69594137af30315400da06f9176",
+      "rejected": null,
+      "probe": [
+        0,
+        64,
+        0,
+        96,
+        0,
+        128
+      ],
+      "draft": "sun xyrise",
+      "cursor": 6,
+      "resumed_writes": [
+        64,
+        80
+      ],
+      "disk_sha256": "2ef52652254466e1c94550927d36a5362296ea4b5058d76a8d76c61e4ff06502"
+    },
+    {
+      "case": "prefix-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "2ef52652254466e1c94550927d36a5362296ea4b5058d76a8d76c61e4ff06502",
+      "reader": "F334FE3634352DB5",
+      "recovered": "sun xyrise",
+      "cursor": 6,
+      "confirmed": "sun"
+    },
+    {
+      "case": "marker",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17,"applied, answered 1.1 s late"],["flush",0,0],["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17,"applied, answered 0.55 s late"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17]],
+      "cache_lost": 0,
+      "writes": 8,
+      "flushes": 13,
+      "writer": "966F831A5D429E2F",
+      "retained": "071d192234968b73877bcd9eea82531bfc2b6548ea2107cfbe68ccf4b69e7819",
+      "rejected": {
+        "sectors": [
+          0
+        ],
+        "last_read": "ok",
+        "writes": 0,
+        "disk_sha256": "7dd29a7ae70193e4351695b2e7cfc19ebf46d67f345c5db0840143ed028c8517"
+      },
+      "probe": [
+        0,
+        64,
+        0,
+        96,
+        0,
+        128
+      ],
+      "draft": "sun xyrise",
+      "cursor": 6,
+      "resumed_writes": [
+        64,
+        80
+      ],
+      "disk_sha256": "885b4ddb79df684fe80d0bfe3cd567dcfb3f410813b345492f2af74960f3e5dc"
+    },
+    {
+      "case": "marker-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "885b4ddb79df684fe80d0bfe3cd567dcfb3f410813b345492f2af74960f3e5dc",
+      "reader": "EE2444E62914D0C8",
+      "recovered": "sun xyrise",
+      "cursor": 6,
+      "confirmed": "sun"
+    },
+    {
+      "case": "revision",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17,"applied, answered 1.1 s late"],["flush",0,0],["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17,"applied, answered 0.55 s late"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17]],
+      "cache_lost": 0,
+      "writes": 8,
+      "flushes": 13,
+      "writer": "31DD9BA2D1A535CE",
+      "retained": "14454052cf47d6e13cb0aec368b37b630afbb89110daf8b3e4979fe732f3c8bb",
+      "rejected": {
+        "sectors": [
+          0,
+          64,
+          0,
+          96,
+          0,
+          128
+        ],
+        "last_read": "ok",
+        "writes": 0,
+        "disk_sha256": "6f9fd101ff4edd6e7ebc0fb8c5aff38c12a675a7c943f45f92ada5fe98c62d9c"
+      },
+      "probe": [
+        0,
+        64,
+        0,
+        96,
+        0,
+        128
+      ],
+      "draft": "sun xyrise",
+      "cursor": 6,
+      "resumed_writes": [
+        64,
+        80
+      ],
+      "disk_sha256": "673871ef55444caba2f33e5b3fbb78859985de84b0289781acf71433b18bcb0a"
+    },
+    {
+      "case": "revision-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "673871ef55444caba2f33e5b3fbb78859985de84b0289781acf71433b18bcb0a",
+      "reader": "B0572104FBD8E3F6",
+      "recovered": "sun xyrise",
+      "cursor": 6,
+      "confirmed": "sun"
+    },
+    {
+      "case": "different",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0,"applied, answered 1.1 s late"],["flush",0,0],["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17,"applied, answered 0.55 s late"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17]],
+      "cache_lost": 0,
+      "writes": 10,
+      "flushes": 16,
+      "writer": "AC4695F543E532F1",
+      "retained": "132f195ae95b03eedc19d1885bd9d35844fd575b6c6c24bebdca9f08d585b133",
+      "rejected": {
+        "sectors": [
+          0,
+          64,
+          0,
+          96
+        ],
+        "last_read": "ok",
+        "writes": 0,
+        "disk_sha256": "369625bf422da26388000867176d5b38c80beba6dd401145228f6730e660fe04"
+      },
+      "probe": [
+        0,
+        64,
+        0,
+        96,
+        0,
+        128
+      ],
+      "draft": "sun xyrise",
+      "cursor": 6,
+      "resumed_writes": [
+        96,
+        112
+      ],
+      "disk_sha256": "4d60e6cdd0f39b1c92ecdae6533f81712cafab032db3d012b3a6c3a8ee6b88f9"
+    },
+    {
+      "case": "different-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "4d60e6cdd0f39b1c92ecdae6533f81712cafab032db3d012b3a6c3a8ee6b88f9",
+      "reader": "F04DF73E4BC5C752",
+      "recovered": "sun xyrise",
+      "cursor": 6,
+      "confirmed": "sun"
+    },
+    {
+      "case": "unreadable",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17,"applied, answered 1.1 s late"],["flush",0,0],["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17,"applied, answered 0.55 s late"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17]],
+      "cache_lost": 0,
+      "writes": 8,
+      "flushes": 13,
+      "writer": "CB11AC57948F14CF",
+      "retained": "39dcd18b0158d5c8987c1bf438c519f4eb80868125fa27c704dd2393299190ab",
+      "rejected": {
+        "sectors": [
+          0,
+          64,
+          0,
+          96
+        ],
+        "last_read": "error injected, not applied",
+        "writes": 0,
+        "disk_sha256": "39dcd18b0158d5c8987c1bf438c519f4eb80868125fa27c704dd2393299190ab"
+      },
+      "probe": [
+        0,
+        64,
+        0,
+        96,
+        0,
+        128
+      ],
+      "draft": "sun xyrise",
+      "cursor": 6,
+      "resumed_writes": [
+        64,
+        80
+      ],
+      "disk_sha256": "3eb4ac514ae89213696c2962359f739a14d6a3070b2474e5c55777e86554e33d"
+    },
+    {
+      "case": "unreadable-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "3eb4ac514ae89213696c2962359f739a14d6a3070b2474e5c55777e86554e33d",
+      "reader": "A266475D96145D28",
+      "recovered": "sun xyrise",
+      "cursor": 6,
+      "confirmed": "sun"
+    },
+    {
+      "case": "twice",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0],["read",0,1],["read",64,17],["read",0,1],["read",128,17],["read",0,1],["flush",0,0],["write",128,16],["flush",0,0],["read",0,1],["write",144,1],["flush",0,0],["read",0,1],["read",128,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",64,16],["flush",0,0],["read",0,1],["write",80,1],["flush",0,0,"applied, answered 1.1 s late"],["flush",0,0],["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17],["flush",0,0],["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17,"applied, answered 0.55 s late"],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["flush",0,0],["write",96,16],["flush",0,0],["read",0,1],["write",112,1],["flush",0,0],["read",0,1],["read",96,17]],
+      "cache_lost": 0,
+      "writes": 10,
+      "flushes": 17,
+      "writer": "F32FA2F0BF8F949C",
+      "retained": "287d3c533161fbdcdec4a73c59fb6920879c45e72815ff1a4b727b659a6d17a8",
+      "rejected": null,
+      "probe": [
+        0,
+        64,
+        0,
+        96,
+        0,
+        128
+      ],
+      "draft": "sun xyrise",
+      "cursor": 6,
+      "resumed_writes": [
+        96,
+        112
+      ],
+      "disk_sha256": "fe9d2a2de1529199270f6a71ff8f753299c6b9effe2f17da4bf7592588517fa6",
+      "first_probe": [
+        0,
+        64,
+        0,
+        96,
+        0,
+        128
+      ],
+      "unsaved_checks": 2
+    },
+    {
+      "case": "twice-restart",
+      "cache": "writeback",
+      "io": [["read",0,1],["read",0,1],["read",64,17],["read",0,1],["read",96,17],["read",0,1],["read",128,17]],
+      "cache_lost": 0,
+      "writes": 0,
+      "flushes": 0,
+      "disk_sha256": "fe9d2a2de1529199270f6a71ff8f753299c6b9effe2f17da4bf7592588517fa6",
+      "reader": "CFFC643DBF69B9E6",
+      "recovered": "sun xyrise",
+      "cursor": 6,
+      "confirmed": "sun"
+    }
+  ],
+  "control": false,
+  "i8042": false
+}

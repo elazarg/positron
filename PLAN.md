@@ -8,16 +8,16 @@ verified the original `sun` after a minute offline while the owner saw
 `sunrise` on the Predator. Only the first three bytes survived exit.
 In a [separate VM](bench/results/KEEP-MEDIA.md) the later draft and
 cursor survived a simulated power cut and a keyboard restart.
-The guest kept typing through slow saves and storage removal. An
-unanswered flush can still leave a newer draft on disk than the
-running editor can verify.
+The guest kept typing through slow saves and storage removal. When
+the same virtual stick returned, the editor checked which write
+had reached it and saved the new edits on request.
 The [public kit](worlds/portable/README.md) still keeps
 notes in RAM. Switching to the [maintenance dashboard](bench/dev_cycle/README.md)
 discards the draft.
 
 | Priority | Evidence and next step |
 | --- | --- |
-| Local work | [Restart from the keyboard](bench/keep_media/README.md#restart-from-the-keyboard). The next problem is keeping the live draft while checking storage again after a timeout. A replacement device must receive no writes. Keep the Windows disk and boot slots out of the experiment. |
+| Local work | [Check the returning store](bench/keep_media/README.md#check-a-returning-usb-store) or [restart from the keyboard](bench/keep_media/README.md#restart-from-the-keyboard). Real persistence still needs a dedicated data device, explicit selection and a check after power loss. Keep the Windows disk and boot slots out of the experiment. |
 | On the next portable boot | [Check pointer motion](#physical-input) on a second machine and keep USB recovery separate from firmware input. |
 | Power | [Synthetic battery readings](bench/results/POWER.md) passed on two layouts. Resolve the actual firmware dependencies and ownership before attempting a hardware reading. |
 | Research | [Rehearse reflexes](#a-resident-simulator-for-proposed-reflexes) and [test what a replacement worker needs to know](bench/results/CONTROL-LANGUAGE.md). |
@@ -89,6 +89,13 @@ discards the draft.
    the text and cursor at **F3** or **F4**. The shorter timeout also
    stopped a slow but responsive store. A permanently blocked call,
    other rates and physical removal remain open.
+9. **Returning store · passed in KVM and TCG.** After the firmware
+   released the stopped interface, [F5](bench/results/KEEP-MEDIA.md#when-the-store-comes-back)
+   checked the device at the same port. A different marker, changed
+   revision, one changed cursor or a failed read blocked writing.
+   On the original, **F4** saved the later edits without replacing the
+   newest good slot. A new boot verified the earlier revision and
+   reopened the draft. A byte-for-byte clone remains indistinguishable.
 
 ### Physical input
 

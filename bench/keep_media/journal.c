@@ -125,18 +125,28 @@ void open_store(struct workspace *w, struct note *draft) {
     verify(w);
 }
 
+static int matches_saved(const struct workspace *w, const struct record *r) {
+    return r && r->sequence == w->sequence && equal(r->digest, w->saved, sizeof(w->saved)) &&
+           same_revision(&w->request.snapshot, r->snapshot, r->size);
+}
+
 static const struct record *current(const struct workspace *w) {
     int fallback = 0;
     const struct record *r = latest(&fallback);
-    if (!r || r->sequence != w->sequence || !equal(r->digest, w->saved, sizeof(w->saved)) ||
-        !same_revision(&w->request.snapshot, r->snapshot, r->size))
-        return 0;
-    return r;
+    return matches_saved(w, r) ? r : 0;
+}
+
+static int checked(const struct workspace *w) {
+    return w->result == MATCH && w->request.state == VERIFIED && w->sequence && !w->issue_error;
 }
 
 int can_finish(const struct workspace *w) {
-    return w->result == MATCH && w->request.state == VERIFIED && w->sequence && !w->dirty &&
-           !w->checking && !w->save_failed && !w->issue_error;
+    return checked(w) && !w->dirty && !w->checking && !w->save_failed;
+}
+
+static int original_revision(const struct workspace *w) {
+    return read_slot(REVISION, &copy) && valid(&copy, REVISION) &&
+           equal(w->verified, copy.digest, sizeof(w->verified));
 }
 
 /* Fresh device observations for the final key. Even if an edit failed to
@@ -145,8 +155,7 @@ int check_store(const struct workspace *w, const struct note *draft) {
     if (!can_finish(w) || !read_log()) return 0;
     const struct record *r = current(w);
     return r && draft->cursor == r->cursor && same_revision(draft, r->draft, r->length) &&
-           read_slot(REVISION, &copy) && valid(&copy, REVISION) &&
-           equal(w->verified, copy.digest, sizeof(w->verified));
+           original_revision(w);
 }
 
 static void adopt(struct workspace *w, const struct note *draft, const struct record *r) {
@@ -154,6 +163,37 @@ static void adopt(struct workspace *w, const struct note *draft, const struct re
     transfer(w->saved, r->digest, sizeof(w->saved));
     w->dirty = draft->cursor != r->cursor || !same_revision(draft, r->draft, r->length);
     w->checking = w->save_failed = w->fallback = w->recovered = 0;
+    w->attachment = ORIGINAL;
+}
+
+static int pending(const struct workspace *w, const struct record *r, int fallback) {
+    const struct record *prior = r == &first ? &second : &first;
+    return w->checking && r && !fallback && r->sequence == w->sequence + 1 && r->boot == w->boot &&
+           equal(r->digest, w->pending, sizeof(w->pending)) &&
+           (!w->sequence || equal(prior->digest, w->saved, sizeof(w->saved)));
+}
+
+int can_reconnect(const struct workspace *w) { return checked(w) && probe_available(); }
+
+/* F5 on a new attachment is read-only. A late write might have advanced
+ * exactly once. Never accept a different writer's newer draft or reload
+ * the disk text over edits made while disconnected. */
+static void reconnect(struct workspace *w, const struct note *draft) {
+    if (!can_reconnect(w)) return;
+    w->attachment = PROBE_FAILED;
+    if (!begin_probe()) return;
+    int fallback = 0;
+    const struct record *r = read_log() ? latest(&fallback) : 0;
+    int advanced = pending(w, r, fallback);
+    int ok = (advanced || matches_saved(w, r)) && original_revision(w);
+    if (!end_probe(ok) || !ok) return;
+    /* Reading the same record again cannot supply a missing sync, even
+     * on a second attachment with identical live text and cursor. */
+    int needs_save = advanced || w->dirty;
+    adopt(w, draft, r);
+    w->dirty |= needs_save;
+    w->fallback = fallback;
+    w->attachment = REATTACHED;
 }
 
 /* Only a completed write with a failed read can get here. Never reload the
@@ -162,11 +202,7 @@ static void recheck(struct workspace *w, const struct note *draft) {
     int fallback = 0;
     if (!read_log()) return;
     const struct record *r = latest(&fallback);
-    const struct record *prior = r == &first ? &second : &first;
-    if (!r || fallback || r->sequence != w->sequence + 1 || r->boot != w->boot ||
-        !equal(r->digest, w->pending, sizeof(w->pending)) ||
-        (w->sequence && !equal(prior->digest, w->saved, sizeof(w->saved))))
-        return;
+    if (!pending(w, r, fallback)) return;
     if (!w->sequence) w->result = WITHHELD;
     adopt(w, draft, r);
 }
@@ -198,8 +234,11 @@ static int save(struct workspace *w, const struct note *draft) {
     for (unsigned i = 0; i < sizeof(r->padding); ++i)
         r->padding[i] = 0;
     sha256((const byte *)r, sizeof(*r) - sizeof(r->digest), r->digest);
-    if (!write_slot(r->sector, r)) return 0;
-    if (!read_slot(r->sector, &first) || !equal(&first, r, sizeof(*r))) {
+    /* Keep a stopped write's exact digest for the reattachment check.
+     * A failed command on a live binding still cannot authorize adoption. */
+    int completed = write_slot(r->sector, r);
+    if (!completed && (!w->sequence || transport_ready())) return 0;
+    if (!completed || !read_slot(r->sector, &first) || !equal(&first, r, sizeof(*r))) {
         transfer(w->pending, r->digest, sizeof(w->pending));
         w->checking = 1;
         return 0;
@@ -239,6 +278,10 @@ static void issue(struct workspace *w, const struct note *draft) {
 }
 
 void media_key(struct workspace *w, const struct note *draft, unsigned scan) {
+    if (!transport_ready()) {
+        if (scan == 15) reconnect(w, draft);
+        return;
+    }
     if (w->checking) {
         if (scan == 15) recheck(w, draft);
         return;

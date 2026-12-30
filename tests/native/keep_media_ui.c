@@ -21,6 +21,10 @@ unsigned run_driver(struct services *bs, void *image, struct request *request) {
     return ABSENT;
 }
 int transport_ready(void) { return 1; }
+int can_reconnect(const struct workspace *w) {
+    (void)w;
+    return 0;
+}
 int finish_usb(void) {
     assert(0);
     return 0;

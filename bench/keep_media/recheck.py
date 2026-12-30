@@ -75,15 +75,18 @@ def exercise(app, initial, control):
                 sectors == ([] if control else [0, FIRST, 0, SECOND]),
                 "Unexpected F5 reads",
             )
-            vm.press("f4", "f3", "f3")
+            # The live editor ignores storage keys while a save is busy.
+            # Wait for the checkpoint and the first F3 before testing a repeat.
+            vm.press("f4")
+            saved = message if control else screen.SAVED
+            visible(vm, after, final, checkpoint=saved, confirmed="sun")
+            vm.press("f3")
             status = before if control else screen.EARLIER
-            visible(
-                vm,
-                status,
-                final,
-                checkpoint=message if control else screen.SAVED,
-                confirmed="sun",
-            )
+            visible(vm, status, final, checkpoint=saved, confirmed="sun")
+            repeated = len(disk.log)
+            vm.press("f3")
+            visible(vm, status, final, checkpoint=saved, confirmed="sun")
+            check(len(disk.log) == repeated, "Repeat F3 touched storage")
             vm.save(app.folder / f"{name}.png")
         expected = put(app.empty, FIRST, record(app.empty, FIRST, writer, "sun", 3))
         if not initial or not control:

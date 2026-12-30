@@ -27,6 +27,14 @@ static void *target(struct services *bs, const struct guid *kind) {
 static u32 little(const u8 *p) { return p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
 static void bind_device(void *image);
 
+static int candidate(struct services *bs) {
+    selected = target(bs, &usb_id);
+    struct usb *usb = selected ? interface(bs, selected, &usb_id) : 0;
+    u8 d[18];
+    return usb && usb->descriptor && !usb->descriptor(usb, d) && d[0] == 18 && d[1] == 1 &&
+           d[8] == 0xf4 && d[9] == 0x46 && d[10] == 1 && !d[11];
+}
+
 void bind_fixture(void *image, struct services *bs) {
     struct loaded *app = interface(bs, image, &loaded_id);
     const u8 *p = app && app->device ? interface(bs, app->device, &path_id) : 0;
@@ -43,12 +51,7 @@ void bind_fixture(void *image, struct services *bs) {
     path[24] = 127;
     path[25] = 255;
     path[26] = 4;
-    selected = target(bs, &usb_id);
-    struct usb *usb = selected ? interface(bs, selected, &usb_id) : 0;
-    u8 d[18];
-    if (!usb || !usb->descriptor || usb->descriptor(usb, d) || d[0] != 18 || d[1] != 1 ||
-        d[8] != 0xf4 || d[9] != 0x46 || d[10] != 1 || d[11])
-        return;
+    if (!candidate(bs)) return;
     services = bs;
     bind_device(image);
 }
